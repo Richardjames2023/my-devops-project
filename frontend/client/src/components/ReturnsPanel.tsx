@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import Link from "next/link";
 import { AlertCircle, CheckCircle2, Clock3, FileImage, Package, RotateCcw, ShieldCheck, UploadCloud } from "lucide-react";
 import { ApiError, apiRequest, hasAuthSession } from "@/lib/api/client";
 
@@ -341,7 +342,7 @@ export default function ReturnsPanel() {
           <ShieldCheck size={30} />
           <strong>Sign in to manage your returns</strong>
           <span>Your orders and return eligibility are private to your customer account.</span>
-          <a className="returns-primary-link" href="/login">Sign in to continue</a>
+          <Link className="returns-primary-link" href="/login">Sign in to continue</Link>
         </div>
       </section>
     );
@@ -446,7 +447,7 @@ export default function ReturnsPanel() {
                           max={item.eligibleQuantity}
                           value={selected.quantity}
                           onChange={(event) => {
-                            const quantity = Math.max(1, Math.min(item.eligibleQuantity, Number(event.target.value) || 1));
+                            const quantity = Math.max(1, Math.min(item.eligibleQuantity, Math.floor(Number(event.target.value) || 1)));
                             updateSelectedItem(item.orderItemId, { quantity });
                           }}
                           disabled={submitting}
