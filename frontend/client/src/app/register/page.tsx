@@ -13,7 +13,7 @@ const registrationSchema = z.object({
   lastName: z.string().trim().min(2, "Enter your last name (at least 2 characters).").max(50, "Last name must be 50 characters or fewer.").regex(/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u, "Use letters, spaces, apostrophes or hyphens only."),
   email: z.string().trim().email("Enter a valid email address.").max(254, "Email address is too long."),
   phone: z.string().trim().min(1, "Enter your Nigerian mobile number.").refine((value) => /^(?:0[789]\d{9}|[789]\d{9})$/.test(value.replace(/[\s().-]/g, "")), "Enter a valid Nigerian mobile number, e.g. 08012345678."),
-  password: z.string().min(12, "Use at least 12 characters for your password.").max(128, "Password must be 128 characters or fewer."),
+  password: z.string().min(8, "Use at least 8 characters for your password.").max(128, "Password must be 128 characters or fewer."),
   confirmPassword: z.string().min(1, "Please confirm your password."),
   acceptPolicies: z.literal(true, { error: "You must accept the Terms & Conditions and Privacy Policy to create an account." }),
 }).superRefine((values, context) => {
@@ -61,6 +61,15 @@ export default function RegisterPage() {
   const [website, setWebsite] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+  const passwordChecks = [
+    { label: "At least 8 characters", met: form.password.length >= 8 },
+    { label: "12 or more characters is stronger", met: form.password.length >= 12 },
+    { label: "Uppercase and lowercase letters", met: /[a-z]/.test(form.password) && /[A-Z]/.test(form.password) },
+    { label: "At least one number", met: /[0-9]/.test(form.password) },
+    { label: "A symbol (such as !, @ or #)", met: /[^A-Za-z0-9]/.test(form.password) },
+  ];
+  const passwordStrengthScore = (form.password.length >= 8 ? 1 : 0) + (form.password.length >= 12 ? 1 : 0) + passwordChecks.slice(2).filter((check) => check.met).length;
+  const passwordStrength = !form.password ? null : passwordStrengthScore <= 1 ? "Weak" : passwordStrengthScore <= 3 ? "Fair" : passwordStrengthScore === 4 ? "Good" : "Strong";
 
   const handleTurnstileVerify = useCallback((token: string) => {
     setTurnstileToken(token);
@@ -291,7 +300,7 @@ export default function RegisterPage() {
               <label htmlFor="reg-password">Password *</label>
               <div className="customer-auth-password-control">
                 <input id="reg-password" type={showPassword ? "text" : "password"}
-                  autoComplete="new-password" required minLength={12} maxLength={128} placeholder="Create a password"
+                  autoComplete="new-password" required minLength={8} maxLength={128} placeholder="Create a password"
                   value={form.password} {...fieldProps("password")}
                   onChange={(event) => updateField("password", event.target.value)} />
                 <button type="button" className="customer-auth-password-toggle"
@@ -302,6 +311,16 @@ export default function RegisterPage() {
                 </button>
               </div>
               {fieldError("password")}
+              <div className="customer-auth-password-guidance" aria-live="polite">
+                <div className="customer-auth-password-guidance__top">
+                  <span>Use at least 8 characters. Longer passphrases are stronger.</span>
+                  {passwordStrength && <strong className={`is-${passwordStrength.toLowerCase()}`}>{passwordStrength}</strong>}
+                </div>
+                <div className="customer-auth-password-strength" aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((level) => <span key={level} className={passwordStrengthScore >= level ? `is-${passwordStrength?.toLowerCase()}` : ""} />)}
+                </div>
+                {form.password.length > 0 && <ul>{passwordChecks.map((check) => <li key={check.label} className={check.met ? "is-met" : ""}><span aria-hidden="true">{check.met ? "✓" : "•"}</span>{check.label}</li>)}</ul>}
+              </div>
             </div>
 
             <div className="customer-auth-field">
