@@ -560,4 +560,95 @@ describe("PostgreSQL return quantity guards", () => {
     }
   });
 
+
+  it("uses the earliest delivery date when one order item is split across packages", async () => {
+    const fixture = await createFixture();
+
+    try {
+      await pool.query(
+        `UPDATE deliveries
+         SET "deliveredAt" = NOW() - INTERVAL '8 days'
+         WHERE id = $1`,
+        [fixture.deliveredDeliveryId],
+      );
+      await pool.query(
+        `UPDATE packages SET status = 'DELIVERED' WHERE id = $1`,
+        [fixture.undeliveredPackageId],
+      );
+      await pool.query(
+        `UPDATE deliveries
+         SET status = 'DELIVERED', "deliveredAt" = NOW()
+         WHERE id = $1`,
+        [fixture.undeliveredDeliveryId],
+      );
+
+      const eligibility = await getReturnEligibility(fixture.orderId, {
+        userId: fixture.userId,
+      });
+
+      expect(eligibility.items[0]).toMatchObject({
+        deliveredQuantity: 3,
+        eligibleQuantity: 0,
+        eligible: false,
+        reason: "The seven-day return window has expired",
+      });
+      expect(eligibility.items[0]?.deliveredAt?.getTime()).toBeLessThan(
+        Date.now() - 7 * 24 * 60 * 60 * 1000,
+      );
+
+      await expect(
+        createReturnRequest(fixture.userId, {
+          orderId: fixture.orderId,
+          reason: "Return units from a later split delivery",
+          items: [{
+            orderItemId: fixture.orderItemId,
+            quantity: 1,
+            condition: "UNOPENED",
+          }],
+        }),
+      ).rejects.toThrow(/seven-day return window.*expired/i);
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
+  it("prevents concurrent requests from reserving the same delivered unit", async () => {
+    const fixture = await createFixture();
+
+    try {
+      const submit = (reason: string) =>
+        createReturnRequest(fixture.userId, {
+          orderId: fixture.orderId,
+          reason,
+          items: [{
+            orderItemId: fixture.orderItemId,
+            quantity: 1,
+            condition: "UNOPENED",
+          }],
+        });
+
+      const outcomes = await Promise.allSettled([
+        submit("Concurrent return request A"),
+        submit("Concurrent return request B"),
+      ]);
+
+      expect(outcomes.filter((outcome) => outcome.status === "fulfilled"))
+        .toHaveLength(1);
+      expect(outcomes.filter((outcome) => outcome.status === "rejected"))
+        .toHaveLength(1);
+
+      const eligibility = await getReturnEligibility(fixture.orderId, {
+        userId: fixture.userId,
+      });
+      expect(eligibility.items[0]).toMatchObject({
+        deliveredQuantity: 1,
+        previouslyRequestedOrAcceptedQuantity: 1,
+        eligibleQuantity: 0,
+        eligible: false,
+      });
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
 });
