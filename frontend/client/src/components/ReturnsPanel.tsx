@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Clock3, FileImage, Package, RotateCcw, ShieldCheck, UploadCloud } from "lucide-react";
 import { ApiError, apiRequest, hasAuthSession } from "@/lib/api/client";
 
@@ -19,7 +20,7 @@ type CustomerOrder = {
   orderNumber: string;
   status: string;
   currency: string;
-  totalAmount: number;
+  totalAmount: number | string;
   createdAt: string;
   items: OrderItem[];
 };
@@ -99,13 +100,13 @@ function formatDate(value: string | null): string {
   }).format(new Date(value));
 }
 
-function formatMoney(amount: number, currency: string): string {
+function formatMoney(amount: number | string, currency: string): string {
   try {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
       currency: currency || "NGN",
       maximumFractionDigits: 0,
-    }).format(amount);
+    }).format(Number(amount));
   } catch {
     return String(amount);
   }
@@ -174,7 +175,7 @@ export default function ReturnsPanel() {
     setSelectedItems({});
     setEligibility(null);
 
-    apiRequest<EligibilityResponse>("/returns/eligibility/" + encodeURIComponent(orderId), {
+    apiRequest<EligibilityResponse>(`/returns/eligibility/${encodeURIComponent(orderId)}`, {
       authenticated: true,
     })
       .then((response) => {
@@ -245,7 +246,7 @@ export default function ReturnsPanel() {
     if (files.length === 0) return;
     const formData = new FormData();
     files.forEach((file) => formData.append("evidence", file));
-    await apiRequest("/returns/" + encodeURIComponent(returnRequestId) + "/evidence", {
+    await apiRequest(`/returns/${encodeURIComponent(returnRequestId)}/evidence`, {
       method: "POST",
       body: formData,
       authenticated: true,
@@ -268,7 +269,7 @@ export default function ReturnsPanel() {
     }
   }
 
-  async function submitRequest(event: React.FormEvent<HTMLFormElement>) {
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setSuccess("");
@@ -392,7 +393,7 @@ export default function ReturnsPanel() {
       <form className="returns-form" onSubmit={submitRequest}>
         <label className="returns-field">
           <span>Choose an order</span>
-          <select value={orderId} onChange={(event) => { setOrderId(event.target.value); setSuccess(""); setCreatedReturnId(""); setEvidenceError(""); }}>
+          <select value={orderId} disabled={Boolean(evidenceError)} onChange={(event) => { setOrderId(event.target.value); setSuccess(""); setCreatedReturnId(""); setEvidenceError(""); }}>
             <option value="">Select an order</option>
             {orders.map((order) => (
               <option key={order.id} value={order.id}>
@@ -496,7 +497,7 @@ export default function ReturnsPanel() {
             )}
             <div className="returns-submit-row">
               <span>{selectedCount} product{selectedCount === 1 ? "" : "s"} · {selectedQuantity} unit{selectedQuantity === 1 ? "" : "s"} selected</span>
-              <button type="submit" disabled={submitting || loadingEligibility || selectedCount === 0 || !reason}>
+              <button type="submit" disabled={submitting || Boolean(evidenceError) || loadingEligibility || selectedCount === 0 || !reason}>
                 <RotateCcw size={16}/>{submitting ? "Submitting…" : "Submit return request"}
               </button>
             </div>
