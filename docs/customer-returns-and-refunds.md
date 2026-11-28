@@ -189,7 +189,7 @@ These are reference patterns, not a commitment to offer every carrier, pickup, d
 3. **Implemented:** submission now validates the deadline per selected order item, rather than using the latest delivered date for the entire order.
 4. **Implemented:** separate active requests are allowed; order-row locking, serializable transaction and item-level quantity reservation remain.
 5. **Known limitation:** split quantities for the same order item use the earliest delivered package date until package-level return allocation is modelled.
-6. **Regression coverage added:** delivered-quantity eligibility, seven-day expiry, partial return quantities, pending/rejected/cancelled/completed reservation behavior, and valid/invalid/expired/revoked guest tokens. **Remaining coverage:** split-shipment edge cases, concurrent submissions and additional lifecycle-state combinations.
+6. **Regression coverage added:** delivered-quantity eligibility, seven-day expiry, partial return quantities, pending/rejected/cancelled/completed reservation behavior, valid/invalid/expired/revoked guest tokens, the conservative earliest-delivery fallback for an item split across packages, and concurrent submissions attempting to reserve the same delivered unit. The two latest cases have been added to the PostgreSQL suite but still require local execution. **Remaining coverage:** additional lifecycle-state combinations. Exact per-package-batch eligibility remains unsupported until return quantities can be allocated to delivery batches.
 7. Keep all eligibility checks in the creation transaction; preview endpoints are advisory only.
 
 ### Phase 2 — Customer request frontend
