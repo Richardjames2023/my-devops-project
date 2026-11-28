@@ -319,7 +319,7 @@ export default function RegisterPage() {
                 <div className="customer-auth-password-strength" aria-hidden="true">
                   {[1, 2, 3, 4, 5].map((level) => <span key={level} className={passwordStrengthScore >= level ? `is-${passwordStrength?.toLowerCase()}` : ""} />)}
                 </div>
-                {form.password.length > 0 && <ul>{passwordChecks.map((check) => <li key={check.label} className={check.met ? "is-met" : ""}><span aria-hidden="true">{check.met ? "✓" : "•"}</span>{check.label}</li>)}</ul>}
+
               </div>
             </div>
 
