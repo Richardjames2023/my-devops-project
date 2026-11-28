@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { hashGuestOrderAccessToken } from "../orders/guest-order-access";
