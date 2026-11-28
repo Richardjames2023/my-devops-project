@@ -165,6 +165,7 @@ export default function ReturnsPanel() {
 
   useEffect(() => {
     if (!orderId || !hasAuthSession()) {
+      setLoadingEligibility(false);
       setEligibility(null);
       setSelectedItems({});
       return;
