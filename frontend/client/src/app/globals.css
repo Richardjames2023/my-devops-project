@@ -7177,35 +7177,3 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   gap: 3px;
 }
 .customer-auth-password-strength span { height: 4px; }
-
-/* Registration validation: keep error copy below inputs, never overlay field content */
-.customer-auth-form-fields > .customer-auth-field {
-  position: static;
-}
-.customer-auth-form .customer-auth-field-error {
-  position: static;
-  inset: auto;
-  display: block;
-  overflow: visible;
-  margin: 2px 0 0;
-  color: #c62828;
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 1.4;
-  text-overflow: clip;
-  white-space: normal;
-  pointer-events: auto;
-}
-.customer-auth-form .customer-auth-field-error--phone {
-  margin-left: 0;
-}
-.customer-auth-form .customer-auth-field input[aria-invalid="true"],
-.customer-auth-form .customer-auth-field .customer-auth-password-control input[aria-invalid="true"],
-.customer-auth-form .customer-auth-field .customer-auth-phone-control input[aria-invalid="true"] {
-  padding-bottom: 0;
-}
-@media (max-width: 480px) {
-  .customer-auth-form .customer-auth-field-error {
-    font-size: 10px;
-  }
-}
