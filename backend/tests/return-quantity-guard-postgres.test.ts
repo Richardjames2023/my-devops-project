@@ -384,6 +384,19 @@ describe("PostgreSQL return quantity guards", () => {
         eligibleQuantity: 1,
         eligible: true,
       });
+
+      await pool.query(
+        `UPDATE return_items SET "acceptedQuantity" = 1 WHERE "returnRequestId" = $1`,
+        [returnRequestId],
+      );
+      const accepted = await getReturnEligibility(fixture.orderId, {
+        userId: fixture.userId,
+      });
+      expect(accepted.items[0]).toMatchObject({
+        previouslyRequestedOrAcceptedQuantity: 1,
+        eligibleQuantity: 0,
+        eligible: false,
+      });
     } finally {
       await cleanupFixture(fixture);
     }
