@@ -313,7 +313,6 @@ export default function RegisterPage() {
               {fieldError("password")}
               <div className="customer-auth-password-guidance" aria-live="polite">
                 <div className="customer-auth-password-guidance__top">
-                  <span>Use at least 8 characters. Longer passphrases are stronger.</span>
                   {passwordStrength && <strong className={`is-${passwordStrength.toLowerCase()}`}>{passwordStrength}</strong>}
                 </div>
                 <div className="customer-auth-password-strength" aria-hidden="true">
