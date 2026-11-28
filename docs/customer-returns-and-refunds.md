@@ -1,6 +1,6 @@
 # Customer Returns & Refunds — Product and Engineering Plan
 
-**Status:** Approved direction; Phase 1 backend implementation started  
+**Status:** Approved direction; Phase 1 backend milestone in review; Phase 2 customer frontend in progress  
 **Owner:** ClickClickBuy engineering  
 **Scope:** Customer self-service returns, return evidence, return tracking, inspection and refund visibility  
 **Initial branch:** `feat/customer-returns-self-service`
@@ -192,13 +192,15 @@ These are reference patterns, not a commitment to offer every carrier, pickup, d
 6. **Regression coverage added:** delivered-quantity eligibility, seven-day expiry, partial return quantities, pending/rejected/cancelled/completed reservation behavior, valid/invalid/expired/revoked guest tokens, the conservative earliest-delivery fallback for an item split across packages, and concurrent submissions attempting to reserve the same delivered unit. The two latest cases have been added to the PostgreSQL suite but still require local execution. **Remaining coverage:** additional lifecycle-state combinations. Exact per-package-batch eligibility remains unsupported until return quantities can be allocated to delivery batches.
 7. Keep all eligibility checks in the creation transaction; preview endpoints are advisory only.
 
-### Phase 2 — Customer request frontend
+### Phase 2 — Customer request frontend (in progress)
 
-1. Replace the Returns & Refunds demo panel in `frontend/client/src/app/account/page.tsx`.
-2. Replace demo account/order dependencies with authenticated API data for this workflow.
-3. Build order selection, item/quantity selection, reason/condition, optional description and evidence upload.
-4. Use the existing API client, auth/session behavior and API error conventions.
-5. Preserve responsive ShopSphere/ClickClickBuy styling and existing account navigation.
+1. **Implemented in the frontend work branch:** replace the Returns & Refunds demo panel with a dedicated customer request component in `frontend/client/src/components/ReturnsPanel.tsx`.
+2. **Implemented:** use the existing email/password login endpoint and authenticated `GET /api/v1/auth/me` response to establish the live customer profile for the account page. Access/refresh tokens remain in the existing in-memory API client; a page reload requires signing in again until the planned secure session/BFF work is available.
+3. **Implemented:** load real customer orders from `GET /api/v1/orders` and retrieve per-order eligibility from `GET /api/v1/returns/eligibility/:orderId`.
+4. **Implemented:** select eligible products and quantities, capture the existing condition enum, map customer-friendly reason choices to the existing free-text reason contract, and accept an optional description.
+5. **Implemented:** upload optional evidence using the existing multipart field `evidence`, respecting the five-file, 20 MB and MIME restrictions. If upload fails after request creation, retain the request reference and allow retrying evidence upload without creating another return.
+6. Preserve the existing responsive ClickClickBuy account layout and navigation. Other account sections remain clearly identified as demo previews and are not represented as live data.
+7. **Still outstanding in Phase 2:** browser/device verification, frontend tests for the return journey, and the guest-customer request interface. New customer registration remains covered by the separate Turnstile/authentication work; this returns flow currently assumes an existing verified customer account.
 
 ### Phase 3 — Return tracking and refund visibility
 
