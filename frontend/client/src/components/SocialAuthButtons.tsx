@@ -10,7 +10,13 @@ declare global {
       accounts: {
         id: {
           initialize: (options: { client_id: string; callback: (response: { credential: string }) => void }) => void;
-          prompt: () => void;
+          renderButton: (parent: HTMLElement, options: {
+            theme?: "outline" | "filled_blue" | "filled_black";
+            size?: "large" | "medium" | "small";
+            text?: "signin_with" | "signup_with" | "continue_with" | "signin";
+            shape?: "rectangular" | "pill" | "circle" | "square";
+            width?: number;
+          }) => void;
         };
       };
     };
@@ -26,7 +32,7 @@ type SocialSession = { accessToken: string; refreshToken: string };
 
 export default function SocialAuthButtons() {
   const router = useRouter();
-  const [googleReady, setGoogleReady] = useState(false);
+  const googleButtonRef = useRef<HTMLDivElement>(null);
   const [facebookReady, setFacebookReady] = useState(false);
   const [busy, setBusy] = useState<"google" | "facebook" | null>(null);
   const [error, setError] = useState("");
@@ -54,7 +60,15 @@ export default function SocialAuthButtons() {
           },
         });
         googleInitialized.current = true;
-        setGoogleReady(true);
+        if (googleButtonRef.current) {
+          window.google.accounts.id.renderButton(googleButtonRef.current, {
+            theme: "outline",
+            size: "large",
+            text: "continue_with",
+            shape: "rectangular",
+            width: 280,
+          });
+        }
       };
       if (window.google) ready();
       else {
@@ -88,15 +102,6 @@ export default function SocialAuthButtons() {
     }
   }, [facebookAppId, googleClientId, router]);
 
-  function signInWithGoogle() {
-    setError("");
-    if (!googleReady || !window.google) {
-      setError("Google sign-in is not configured. Please try again later.");
-      return;
-    }
-    window.google.accounts.id.prompt();
-  }
-
   function signInWithFacebook() {
     setError("");
     if (!facebookReady || !window.FB) {
@@ -125,9 +130,11 @@ export default function SocialAuthButtons() {
   return (
     <>
       <div className="customer-auth-socials">
-        <button type="button" onClick={signInWithGoogle} disabled={busy !== null} aria-label="Continue with Google">
-          <span className="customer-auth-google-mark">G</span>{busy === "google" ? "Connecting..." : "Continue with Google"}
-        </button>
+        {googleClientId ? <div ref={googleButtonRef} aria-label="Continue with Google" /> : (
+          <button type="button" disabled aria-label="Google sign-in unavailable">
+            <span className="customer-auth-google-mark">G</span>Google sign-in unavailable
+          </button>
+        )}
         <button type="button" onClick={signInWithFacebook} disabled={busy !== null} aria-label="Continue with Facebook">
           <span className="customer-auth-facebook-mark">f</span>{busy === "facebook" ? "Connecting..." : "Continue with Facebook"}
         </button>
