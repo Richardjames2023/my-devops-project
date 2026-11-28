@@ -7145,3 +7145,35 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .customer-auth-password-strength span {
   height: 4px;
 }
+
+/* Align the live password label and five-part meter on one clean row */
+.customer-auth-password-guidance {
+  display: flex;
+  width: min(100%, 230px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  margin-top: 7px;
+}
+.customer-auth-password-guidance__top {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  font-size: 10px;
+  line-height: 1.2;
+}
+.customer-auth-password-guidance__top > strong {
+  margin: 0;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.customer-auth-password-strength {
+  display: grid;
+  width: 112px;
+  flex: 1 1 112px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+.customer-auth-password-strength span { height: 4px; }
