@@ -231,47 +231,10 @@ export async function createReturnRequest(
         throw new AppError("Order not found", 404);
       }
 
-      const deliveredAtDates = order.fulfillment?.packages
-        .filter(
-          (pkg) =>
-            pkg.status === "DELIVERED" &&
-            pkg.delivery?.status === "DELIVERED" &&
-            pkg.delivery.deliveredAt !== null,
-        )
-        .map((pkg) => pkg.delivery!.deliveredAt!);
-
-      if (!deliveredAtDates || deliveredAtDates.length === 0) {
-        throw new AppError(
-          "This order has not been delivered and cannot be returned",
-          400,
-        );
-      }
-
-      const latestDeliveredAt = new Date(
-        Math.max(...deliveredAtDates.map((date) => date.getTime())),
-      );
-
-      const returnDeadline = new Date(latestDeliveredAt);
-      returnDeadline.setDate(returnDeadline.getDate() + RETURN_WINDOW_DAYS);
-
-      if (new Date() > returnDeadline) {
-        throw new AppError("The return window for this order has expired", 400);
-      }
-
-      const existingActiveReturn = order.returnRequests.find((request) =>
-        ["PENDING", "UNDER_REVIEW", "APPROVED", "RECEIVED", "INSPECTED"].includes(
-          request.status,
-        ),
-      );
-
-      if (existingActiveReturn) {
-        throw new AppError(
-          "This order already has an active return request",
-          409,
-        );
-      }
-
+      // Eligibility is evaluated per order item below. This prevents a later
+      // split-package delivery from extending the return window for earlier items.
       const deliveredQuantityByOrderItem = new Map<string, number>();
+      const earliestDeliveredAtByOrderItem = new Map<string, Date>();
 
       for (const pkg of order.fulfillment?.packages ?? []) {
         if (
@@ -288,6 +251,18 @@ export async function createReturnRequest(
             (deliveredQuantityByOrderItem.get(packageItem.orderItemId) ?? 0) +
               packageItem.quantity,
           );
+          const existingDeliveryDate = earliestDeliveredAtByOrderItem.get(
+            packageItem.orderItemId,
+          );
+          if (
+            !existingDeliveryDate ||
+            pkg.delivery!.deliveredAt! < existingDeliveryDate
+          ) {
+            earliestDeliveredAtByOrderItem.set(
+              packageItem.orderItemId,
+              pkg.delivery!.deliveredAt!,
+            );
+          }
         }
       }
 
@@ -323,6 +298,23 @@ export async function createReturnRequest(
 
         const deliveredQuantity =
           deliveredQuantityByOrderItem.get(orderItem.id) ?? 0;
+        const deliveredAt = earliestDeliveredAtByOrderItem.get(orderItem.id);
+        if (deliveredQuantity <= 0 || !deliveredAt) {
+          throw new AppError(
+            `${orderItem.productName} has not been delivered and cannot be returned`,
+            400,
+          );
+        }
+
+        const returnDeadline = new Date(deliveredAt);
+        returnDeadline.setDate(returnDeadline.getDate() + RETURN_WINDOW_DAYS);
+        if (new Date() > returnDeadline) {
+          throw new AppError(
+            `The seven-day return window for ${orderItem.productName} has expired`,
+            400,
+          );
+        }
+
         const previouslyRequested =
           previouslyRequestedByOrderItem.get(orderItem.id) ?? 0;
         const availableReturnQuantity =
