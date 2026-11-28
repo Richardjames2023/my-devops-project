@@ -309,8 +309,8 @@ export default function RegisterPage() {
                   aria-pressed={showPassword}>
                   {showPassword ? <EyeOff size={21} /> : <Eye size={21} />}
                 </button>
+                {fieldError("password")}
               </div>
-              {fieldError("password")}
               <div className="customer-auth-password-guidance" aria-live="polite">
                 <div className="customer-auth-password-guidance__top">
                   {passwordStrength && <strong className={`is-${passwordStrength.toLowerCase()}`}>{passwordStrength}</strong>}
@@ -335,8 +335,8 @@ export default function RegisterPage() {
                   aria-pressed={showConfirmPassword}>
                   {showConfirmPassword ? <EyeOff size={21} /> : <Eye size={21} />}
                 </button>
+                {fieldError("confirmPassword")}
               </div>
-              {fieldError("confirmPassword")}
             </div>
           </div>
 
