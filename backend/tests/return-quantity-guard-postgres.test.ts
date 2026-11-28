@@ -31,6 +31,9 @@ const { createReturnRequest, listGuestReturnRequests, getGuestReturnRequest, dis
     disconnectDatabase: database.disconnectDatabase,
   };
 });
+const { getReturnEligibility } = await import(
+  "../src/modules/return/return-eligibility.service"
+);
 
 interface Fixture {
   userId: string;
@@ -268,6 +271,277 @@ describe("PostgreSQL return quantity guards", () => {
       await expect(
         getGuestReturnRequest(fixture.orderId, created.id, guestToken),
       ).rejects.toThrow("Return request not found");
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
+  it("previews only delivered quantities and exposes the seven-day deadline", async () => {
+    const fixture = await createFixture();
+
+    try {
+      const result = await getReturnEligibility(fixture.orderId, {
+        userId: fixture.userId,
+      });
+      const item = result.items[0]!;
+
+      expect(result.returnWindowDays).toBe(7);
+      expect(item).toMatchObject({
+        orderItemId: fixture.orderItemId,
+        orderedQuantity: 3,
+        deliveredQuantity: 1,
+        eligibleQuantity: 1,
+        eligible: true,
+        reason: null,
+      });
+      expect(item.returnDeadline).toBeInstanceOf(Date);
+      expect(item.deliveredAt).toBeInstanceOf(Date);
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
+  it("reserves pending return quantities but releases rejected and cancelled quantities", async () => {
+    const fixture = await createFixture();
+
+    try {
+      const pendingId = randomUUID();
+      await pool.query(
+        `INSERT INTO return_requests
+         (id, "orderId", "userId", status, reason, "requestedAt", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, 'PENDING', 'Pending reservation', NOW(), NOW(), NOW())`,
+        [pendingId, fixture.orderId, fixture.userId],
+      );
+      await pool.query(
+        `INSERT INTO return_items
+         (id, "returnRequestId", "orderItemId", quantity, condition, "createdAt")
+         VALUES ($1, $2, $3, 1, 'UNOPENED', NOW())`,
+        [randomUUID(), pendingId, fixture.orderItemId],
+      );
+
+      const pending = await getReturnEligibility(fixture.orderId, {
+        userId: fixture.userId,
+      });
+      expect(pending.items[0]).toMatchObject({
+        previouslyRequestedOrAcceptedQuantity: 1,
+        eligibleQuantity: 0,
+        eligible: false,
+      });
+
+      await pool.query(
+        `UPDATE return_requests SET status = 'REJECTED' WHERE id = $1`,
+        [pendingId],
+      );
+      const rejected = await getReturnEligibility(fixture.orderId, {
+        userId: fixture.userId,
+      });
+      expect(rejected.items[0]).toMatchObject({
+        previouslyRequestedOrAcceptedQuantity: 0,
+        eligibleQuantity: 1,
+        eligible: true,
+      });
+
+      await pool.query(
+        `UPDATE return_requests SET status = 'CANCELLED' WHERE id = $1`,
+        [pendingId],
+      );
+      const cancelled = await getReturnEligibility(fixture.orderId, {
+        userId: fixture.userId,
+      });
+      expect(cancelled.items[0]).toMatchObject({
+        previouslyRequestedOrAcceptedQuantity: 0,
+        eligibleQuantity: 1,
+        eligible: true,
+      });
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
+  it("uses accepted quantity rather than requested quantity for completed returns", async () => {
+    const fixture = await createFixture();
+
+    try {
+      const returnRequestId = randomUUID();
+      await pool.query(
+        `INSERT INTO return_requests
+         (id, "orderId", "userId", status, reason, "requestedAt", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, 'COMPLETED', 'Completed return', NOW(), NOW(), NOW())`,
+        [returnRequestId, fixture.orderId, fixture.userId],
+      );
+      await pool.query(
+        `INSERT INTO return_items
+         (id, "returnRequestId", "orderItemId", quantity, "acceptedQuantity", condition, "createdAt")
+         VALUES ($1, $2, $3, 1, 0, 'UNOPENED', NOW())`,
+        [randomUUID(), returnRequestId, fixture.orderItemId],
+      );
+
+      const result = await getReturnEligibility(fixture.orderId, {
+        userId: fixture.userId,
+      });
+      expect(result.items[0]).toMatchObject({
+        previouslyRequestedOrAcceptedQuantity: 0,
+        eligibleQuantity: 1,
+        eligible: true,
+      });
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
+  it("marks items ineligible after the seven-day return window expires", async () => {
+    const fixture = await createFixture();
+
+    try {
+      await pool.query(
+        `UPDATE deliveries
+         SET "deliveredAt" = NOW() - INTERVAL '8 days'
+         WHERE id = $1`,
+        [fixture.deliveredDeliveryId],
+      );
+
+      const result = await getReturnEligibility(fixture.orderId, {
+        userId: fixture.userId,
+      });
+      expect(result.items[0]).toMatchObject({
+        deliveredQuantity: 1,
+        eligibleQuantity: 0,
+        eligible: false,
+        reason: "The seven-day return window has expired",
+      });
+
+      await expect(
+        createReturnRequest(fixture.userId, {
+          orderId: fixture.orderId,
+          reason: "Attempt after return window",
+          items: [{
+            orderItemId: fixture.orderItemId,
+            quantity: 1,
+            condition: "UNOPENED",
+          }],
+        }),
+      ).rejects.toThrow(/seven-day return window.*expired/i);
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
+  it("allows multiple partial return requests without reserving the same delivered units twice", async () => {
+    const fixture = await createFixture();
+
+    try {
+      await pool.query(
+        `UPDATE package_items
+         SET quantity = CASE
+           WHEN "packageId" = $1 THEN 2
+           ELSE 1
+         END
+         WHERE "orderItemId" = $2`,
+        [fixture.deliveredPackageId, fixture.orderItemId],
+      );
+
+      const first = await createReturnRequest(fixture.userId, {
+        orderId: fixture.orderId,
+        reason: "First partial return",
+        items: [{
+          orderItemId: fixture.orderItemId,
+          quantity: 1,
+          condition: "UNOPENED",
+        }],
+      });
+      const second = await createReturnRequest(fixture.userId, {
+        orderId: fixture.orderId,
+        reason: "Second partial return",
+        items: [{
+          orderItemId: fixture.orderItemId,
+          quantity: 1,
+          condition: "UNOPENED",
+        }],
+      });
+
+      expect(first.id).not.toBe(second.id);
+
+      const eligibility = await getReturnEligibility(fixture.orderId, {
+        userId: fixture.userId,
+      });
+      expect(eligibility.items[0]).toMatchObject({
+        deliveredQuantity: 2,
+        previouslyRequestedOrAcceptedQuantity: 2,
+        eligibleQuantity: 0,
+        eligible: false,
+      });
+
+      await expect(
+        createReturnRequest(fixture.userId, {
+          orderId: fixture.orderId,
+          reason: "Third partial return exceeds delivered units",
+          items: [{
+            orderItemId: fixture.orderItemId,
+            quantity: 1,
+            condition: "UNOPENED",
+          }],
+        }),
+      ).rejects.toThrow(/exceeds the delivered quantity/i);
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
+  it("authorizes guest eligibility only with a valid, active order token", async () => {
+    const fixture = await createFixture();
+    const guestToken = randomUUID().replace(/-/g, "").repeat(2);
+    const tokenHash = createHash("sha256").update(guestToken).digest("hex");
+
+    try {
+      await pool.query(
+        `UPDATE orders
+         SET "userId" = NULL,
+             "guestAccessTokenHash" = $2,
+             "guestAccessTokenExpiresAt" = timezone('UTC', NOW()) + INTERVAL '2 years',
+             "guestAccessTokenRevokedAt" = NULL
+         WHERE id = $1`,
+        [fixture.orderId, tokenHash],
+      );
+
+      const valid = await getReturnEligibility(fixture.orderId, {
+        guestAccessToken: guestToken,
+      });
+      expect(valid.items[0]).toMatchObject({
+        deliveredQuantity: 1,
+        eligibleQuantity: 1,
+        eligible: true,
+      });
+
+      await expect(
+        getReturnEligibility(fixture.orderId, {
+          guestAccessToken: "0".repeat(64),
+        }),
+      ).rejects.toMatchObject({ statusCode: 404 });
+
+      await pool.query(
+        `UPDATE orders
+         SET "guestAccessTokenExpiresAt" = timezone('UTC', NOW()) - INTERVAL '1 second'
+         WHERE id = $1`,
+        [fixture.orderId],
+      );
+      await expect(
+        getReturnEligibility(fixture.orderId, {
+          guestAccessToken: guestToken,
+        }),
+      ).rejects.toMatchObject({ statusCode: 404 });
+
+      await pool.query(
+        `UPDATE orders
+         SET "guestAccessTokenExpiresAt" = timezone('UTC', NOW()) + INTERVAL '2 years',
+             "guestAccessTokenRevokedAt" = NOW()
+         WHERE id = $1`,
+        [fixture.orderId],
+      );
+      await expect(
+        getReturnEligibility(fixture.orderId, {
+          guestAccessToken: guestToken,
+        }),
+      ).rejects.toMatchObject({ statusCode: 404 });
     } finally {
       await cleanupFixture(fixture);
     }
