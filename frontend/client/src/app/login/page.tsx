@@ -100,7 +100,6 @@ export default function LoginPage() {
           <label htmlFor="login-email">Email address</label>
           <div className={`customer-auth-input customer-login-input ${error ? "has-error" : ""}`}>
             <Mail size={18}/><input id="login-email" type="email" autoComplete="email" required value={email} aria-invalid={Boolean(error)} onChange={e=>{setEmail(e.target.value);setError("");}} placeholder="you@example.com"/>
-            {error && <span className="customer-auth-field-error customer-login-field-error" role="alert">{error}</span>}
           </div>
           <div className="customer-login-password-heading">
             <label htmlFor="login-password">Password</label>
@@ -109,8 +108,8 @@ export default function LoginPage() {
           <div className={`customer-auth-input customer-login-input ${error ? "has-error" : ""}`}>
             <LockKeyhole size={18}/><input id="login-password" type={showPassword?"text":"password"} autoComplete="current-password" required value={password} aria-invalid={Boolean(error)} onChange={e=>{setPassword(e.target.value);setError("");}} placeholder="Enter your password"/>
             <button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button>
+            {error && <span className="customer-auth-field-error customer-login-field-error" role="alert">{error}</span>}
           </div>
-          {error && <p className="customer-auth-error customer-login-error-summary" role="alert">{error}</p>}
           <button className="customer-auth-submit" type="submit" disabled={loading}>{loading ? "Signing in…" : "Sign In"}</button>
         </form>
       ) : (
