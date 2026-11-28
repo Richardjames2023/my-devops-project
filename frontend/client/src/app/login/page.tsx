@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, Phone, ShoppingBag } from "lucide-react";
 import { ApiError, apiRequest, setAuthTokens } from "@/lib/api/client";
-import { loginDemoCustomerByPhone } from "@/lib/demo-account";
 
 type LoginMethod = "email" | "phone";
 type LoginResponse = {
