@@ -11,6 +11,10 @@ const envSchema = z.object({
 
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
 
+  GOOGLE_CLIENT_ID: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  FACEBOOK_APP_ID: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  FACEBOOK_APP_SECRET: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+
   TURNSTILE_SECRET_KEY: z.preprocess(
     (value) => value === "" ? undefined : value,
     z.string().min(1, "TURNSTILE_SECRET_KEY cannot be empty").optional(),
