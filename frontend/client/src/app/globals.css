@@ -7119,3 +7119,29 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 @media(max-width:480px) {
  .customer-auth-password-guidance ul { grid-template-columns:1fr; }
 }
+
+/* Compact password meter: keep only the live strength label and meter */
+.customer-auth-password-guidance {
+  width: min(100%, 230px);
+  gap: 5px;
+  margin-top: 6px;
+}
+.customer-auth-password-guidance__top {
+  align-items: center;
+  gap: 8px;
+  font-size: 9px;
+  line-height: 1.3;
+}
+.customer-auth-password-guidance__top > span {
+  max-width: 155px;
+}
+.customer-auth-password-guidance__top strong {
+  margin-left: auto;
+  font-size: 10px;
+}
+.customer-auth-password-strength {
+  gap: 3px;
+}
+.customer-auth-password-strength span {
+  height: 4px;
+}
