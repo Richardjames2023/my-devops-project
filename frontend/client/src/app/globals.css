@@ -7063,3 +7063,37 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   cursor: not-allowed;
   opacity: 0.6;
 }
+
+/* Registration success: dedicated post-signup confirmation */
+.customer-auth-page--confirmation { min-height:calc(100dvh - 132px); }
+.customer-auth-confirmation { max-width:680px; text-align:center; }
+.customer-auth-confirmation__icon { display:grid; width:86px; height:86px; place-items:center; margin:0 auto 22px; border:1px solid #ccebd8; border-radius:50%; color:#16834a; background:#effaf3; box-shadow:0 8px 24px rgba(22,131,74,.08); }
+.customer-auth-confirmation__eyebrow { margin:0 0 9px; color:#e96c1c; font-size:11px; font-weight:900; letter-spacing:.14em; }
+.customer-auth-confirmation h1 { margin:0; color:#102b50; font-size:clamp(29px,3.2vw,39px); font-weight:900; letter-spacing:-.045em; line-height:1.15; }
+.customer-auth-confirmation__intro { max-width:490px; margin:13px auto 25px; color:#667891; font-size:15px; line-height:1.7; }
+.customer-auth-confirmation__email { display:flex; align-items:center; gap:14px; margin:0 0 25px; border:1px solid #dce6f2; border-radius:13px; padding:17px 19px; background:#f7f9fc; text-align:left; }
+.customer-auth-confirmation__email-icon { display:grid; width:46px; height:46px; flex:0 0 46px; place-items:center; border-radius:11px; color:#e96c1c; background:#fff0e5; }
+.customer-auth-confirmation__email>div { display:grid; min-width:0; gap:5px; }
+.customer-auth-confirmation__label { color:#77869a; font-size:11px; font-weight:700; }
+.customer-auth-confirmation__email strong { overflow-wrap:anywhere; color:#173457; font-size:15px; font-weight:850; }
+.customer-auth-confirmation__steps { display:grid; gap:13px; margin:0 0 23px; text-align:left; }
+.customer-auth-confirmation__steps h2 { margin:0 0 2px; color:#173457; font-size:16px; font-weight:850; }
+.customer-auth-confirmation__step { display:flex; align-items:center; gap:12px; }
+.customer-auth-confirmation__step>span { display:grid; width:29px; height:29px; flex:0 0 29px; place-items:center; border-radius:50%; color:#b9500c; background:#fff0e5; font-size:12px; font-weight:900; }
+.customer-auth-confirmation__step p { margin:0; color:#536780; font-size:13px; line-height:1.55; }
+.customer-auth-confirmation__notice { display:flex; align-items:flex-start; gap:10px; margin:0 0 20px; border:1px solid #cfe7d8; border-radius:11px; padding:13px 15px; color:#197447; background:#f0faf3; text-align:left; }
+.customer-auth-confirmation__notice svg { flex:0 0 19px; margin-top:1px; }
+.customer-auth-confirmation__notice p { margin:0; color:#35664c; font-size:12px; line-height:1.6; }
+.customer-auth-confirmation__primary { display:flex; min-height:52px; align-items:center; justify-content:center; gap:10px; width:100%; border-radius:10px; color:#fff; background:#e96c1c; box-shadow:0 6px 16px rgba(233,108,28,.18); font-size:14px; font-weight:850; transition:background .2s ease,transform .2s ease,box-shadow .2s ease; }
+.customer-auth-confirmation__primary:hover { transform:translateY(-1px); background:#d95e12; box-shadow:0 9px 20px rgba(233,108,28,.22); }
+.customer-auth-confirmation__support { margin:19px 0 0; color:#78869a; font-size:12px; }
+.customer-auth-confirmation__support a { color:#1769c2; font-weight:800; }
+@media(max-width:700px) {
+ .customer-auth-page--confirmation { min-height:0; padding:25px 14px 38px; }
+ .customer-auth-confirmation { padding:27px 21px; }
+ .customer-auth-confirmation__icon { width:72px; height:72px; margin-bottom:19px; }
+ .customer-auth-confirmation__intro { font-size:13px; }
+ .customer-auth-confirmation__email { padding:14px; }
+ .customer-auth-confirmation__email strong { font-size:13px; }
+}
+@media(prefers-reduced-motion:reduce) { .customer-auth-confirmation__primary { transition:none; } }
