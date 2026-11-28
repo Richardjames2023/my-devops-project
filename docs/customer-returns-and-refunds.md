@@ -1,6 +1,6 @@
 # Customer Returns & Refunds — Product and Engineering Plan
 
-**Status:** Approved direction; implementation in progress  
+**Status:** Approved direction; Phase 1 backend implementation started  
 **Owner:** ClickClickBuy engineering  
 **Scope:** Customer self-service returns, return evidence, return tracking, inspection and refund visibility  
 **Initial branch:** `feat/customer-returns-self-service`
@@ -40,15 +40,15 @@ Current service: `backend/src/modules/return/return.service.ts`
 
 - The order must belong to the authenticated customer, or be accessed through a valid guest order token.
 - At least one package must be delivered.
-- The current return window is seven days after the **latest delivered package date on the order**.
-- An active return currently blocks another active return for the same order.
+- The agreed default return window is seven days, evaluated against each selected order item's delivery history.
+- Separate active requests are now allowed for distinct eligible items; item-level quantity reservations remain authoritative.
 - Requested order items must belong to the order.
 - Requested quantities are limited to delivered quantities less quantities already returned or reserved by prior requests.
 - Creation runs in a serializable transaction.
 
-**Known policy/logic concern:** using the latest delivered package date for the entire order can extend the return window for items delivered earlier in split shipments. The implementation should calculate eligibility using the delivery date(s) associated with each order item, subject to a documented policy decision.
+**Split-package limitation:** the current `ReturnItem` model does not allocate requested return quantities to individual `PackageItem` delivery batches. The initial implementation uses the earliest delivered package date associated with an order item. This prevents a later split shipment from extending the deadline for earlier units, but is conservative for quantities delivered later in separate packages. Precise per-batch eligibility requires modelling delivery allocations for return quantities.
 
-**Known product limitation:** one active return per order prevents a customer from creating a separate request for a different eligible item while another request remains active. The quantity-reservation logic is already item-aware; changing this guard requires concurrency and lifecycle tests, not simply deleting the check.
+**Multiple requests:** the order-wide active-return restriction has been removed. Existing item-level quantity reservation and order-row locking remain in place so separate requests can cover different eligible items without reserving the same units twice. This change requires regression tests for concurrent requests and all return lifecycle statuses.
 
 ### Evidence upload
 
@@ -182,14 +182,15 @@ These are reference patterns, not a commitment to offer every carrier, pickup, d
 
 ## 5. Implementation plan
 
-### Phase 1 — Backend correctness and eligibility (start here)
+### Phase 1 — Backend correctness and eligibility (in progress)
 
-1. Add a customer-facing eligibility/returnable-items read endpoint (registered customer and guest equivalent where appropriate).
-2. Calculate delivered and returnable quantities per order item, accounting for split packages and prior return reservations.
-3. Resolve the return-window policy and calculate deadlines from the relevant delivery record(s), not the latest unrelated package.
-4. Review the one-active-return-per-order restriction; support independent item-level requests only with concurrency-safe quantity reservation and regression tests.
-5. Add tests for split shipments, partially delivered orders, partial quantities, previous requests in every lifecycle status, guest access and concurrent submissions.
-6. Keep all eligibility checks in the creation transaction; preview endpoints are advisory only.
+1. **Implemented:** customer and guest eligibility preview endpoints: `GET /api/v1/returns/eligibility/:orderId` and `GET /api/v1/returns/guest/:orderId/eligibility`.
+2. **Implemented:** preview includes delivered quantities, prior reservations, seven-day deadline, eligible quantity and a customer-readable ineligibility reason.
+3. **Implemented:** submission now validates the deadline per selected order item, rather than using the latest delivered date for the entire order.
+4. **Implemented:** separate active requests are allowed; order-row locking, serializable transaction and item-level quantity reservation remain.
+5. **Known limitation:** split quantities for the same order item use the earliest delivered package date until package-level return allocation is modelled.
+6. **Next:** add regression tests for split shipments, partially delivered orders, partial quantities, previous requests in every lifecycle status, guest access and concurrent submissions.
+7. Keep all eligibility checks in the creation transaction; preview endpoints are advisory only.
 
 ### Phase 2 — Customer request frontend
 
