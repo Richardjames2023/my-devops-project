@@ -7032,7 +7032,12 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 
 
 /* Registration bot protection */
+.customer-auth-honeypot[hidden] {
+  display: none !important;
+}
+
 .customer-auth-honeypot {
+  display: none !important;
   position: absolute !important;
   width: 1px !important;
   height: 1px !important;
