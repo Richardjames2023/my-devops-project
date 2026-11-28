@@ -65,7 +65,7 @@ export const forgotPasswordSchema = z.object({
 
 export const resetPasswordSchema = z.object({
   token: z.string().min(32).max(256),
-  newPassword: z.string().min(12, "Password must be at least 12 characters long").max(128, "Password must be at most 128 characters long"),
+  newPassword: z.string().min(8, "Password must be at least 8 characters long").max(128, "Password must be at most 128 characters long"),
 });
 
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
