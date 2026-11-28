@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, ShoppingBag } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, EyeOff, MailCheck, ShoppingBag } from "lucide-react";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
 import TurnstileWidget from "@/components/security/TurnstileWidget";
@@ -53,6 +53,7 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<RegistrationErrors>({});
   const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState("");
+  const [registrationEmail, setRegistrationEmail] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -126,7 +127,7 @@ export default function RegisterPage() {
     setErrors({});
     setIsSubmitting(true);
     try {
-      const response = await apiRequest<{ message: string }>("/auth/register", {
+      await apiRequest<{ message: string }>("/auth/register", {
         method: "POST",
         body: {
           firstName: result.data.firstName,
@@ -138,7 +139,8 @@ export default function RegisterPage() {
           website,
         },
       });
-      setNotice(response.message || "Account created. Please check your email for a verification link.");
+      setRegistrationEmail(result.data.email.toLowerCase());
+      setNotice("");
       setForm(initialForm);
       setAcceptPolicies(false);
       setSubmitted(false);
@@ -167,6 +169,42 @@ export default function RegisterPage() {
         {errors[field]}
       </span>
     ) : null;
+  }
+
+  if (registrationEmail) {
+    return (
+      <div className="customer-auth-page customer-auth-page--confirmation">
+        <section className="customer-auth-card customer-auth-confirmation customer-auth-panel-enter" aria-labelledby="registration-success-title">
+          <div className="customer-auth-confirmation__icon" aria-hidden="true">
+            <MailCheck size={42} strokeWidth={1.8} />
+          </div>
+          <p className="customer-auth-confirmation__eyebrow">WELCOME TO CLICKCLICKBUY</p>
+          <h1 id="registration-success-title">Your account is created!</h1>
+          <p className="customer-auth-confirmation__intro">
+            You're one step away from shopping with us. Verify your email address to activate your account.
+          </p>
+          <div className="customer-auth-confirmation__email">
+            <span className="customer-auth-confirmation__email-icon"><MailCheck size={21} /></span>
+            <div>
+              <span className="customer-auth-confirmation__label">Verification email address</span>
+              <strong>{registrationEmail}</strong>
+            </div>
+          </div>
+          <div className="customer-auth-confirmation__steps">
+            <h2>What happens next?</h2>
+            <div className="customer-auth-confirmation__step"><span>1</span><p>Open the verification email sent to the address above.</p></div>
+            <div className="customer-auth-confirmation__step"><span>2</span><p>Click the verification link to confirm your email address.</p></div>
+            <div className="customer-auth-confirmation__step"><span>3</span><p>Return here and sign in to start shopping.</p></div>
+          </div>
+          <div className="customer-auth-confirmation__notice" role="status">
+            <CheckCircle2 size={19} />
+            <p>Email verification is required before you can sign in. If the message hasn't arrived, check your spam folder or try again later.</p>
+          </div>
+          <Link className="customer-auth-confirmation__primary" href="/login">Continue to Sign In <ArrowRight size={18} /></Link>
+          <p className="customer-auth-confirmation__support">Need help? <Link href="/help">Visit our Help Centre</Link></p>
+        </section>
+      </div>
+    );
   }
 
   return (
