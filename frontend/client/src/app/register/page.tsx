@@ -1,19 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Eye, EyeOff, ShoppingBag } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, EyeOff, MailCheck, ShoppingBag } from "lucide-react";
 import { z } from "zod";
-import { registerDemoCustomer } from "@/lib/demo-account";
+import { ApiError, apiRequest } from "@/lib/api/client";
+import TurnstileWidget from "@/components/security/TurnstileWidget";
 
 const registrationSchema = z.object({
   firstName: z.string().trim().min(2, "Enter your first name (at least 2 characters).").max(50, "First name must be 50 characters or fewer.").regex(/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u, "Use letters, spaces, apostrophes or hyphens only."),
   lastName: z.string().trim().min(2, "Enter your last name (at least 2 characters).").max(50, "Last name must be 50 characters or fewer.").regex(/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u, "Use letters, spaces, apostrophes or hyphens only."),
   email: z.string().trim().email("Enter a valid email address.").max(254, "Email address is too long."),
   phone: z.string().trim().min(1, "Enter your Nigerian mobile number.").refine((value) => /^(?:0[789]\d{9}|[789]\d{9})$/.test(value.replace(/[\s().-]/g, "")), "Enter a valid Nigerian mobile number, e.g. 08012345678."),
-  password: z.string().min(12, "Use at least 12 characters for your password.").max(128, "Password must be 128 characters or fewer."),
+  password: z.string().min(8, "Use at least 8 characters for your password.").max(128, "Password must be 128 characters or fewer."),
   confirmPassword: z.string().min(1, "Please confirm your password."),
   acceptPolicies: z.literal(true, { error: "You must accept the Terms & Conditions and Privacy Policy to create an account." }),
 }).superRefine((values, context) => {
@@ -48,14 +48,38 @@ const initialForm: RegistrationValues = {
 };
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [form, setForm] = useState(initialForm);
   const [acceptPolicies, setAcceptPolicies] = useState(false);
   const [errors, setErrors] = useState<RegistrationErrors>({});
   const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState("");
+  const [registrationEmail, setRegistrationEmail] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [website, setWebsite] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+  const passwordChecks = [
+    { label: "At least 8 characters", met: form.password.length >= 8 },
+    { label: "12 or more characters is stronger", met: form.password.length >= 12 },
+    { label: "Uppercase and lowercase letters", met: /[a-z]/.test(form.password) && /[A-Z]/.test(form.password) },
+    { label: "At least one number", met: /[0-9]/.test(form.password) },
+    { label: "A symbol (such as !, @ or #)", met: /[^A-Za-z0-9]/.test(form.password) },
+  ];
+  const passwordStrengthScore = (form.password.length >= 8 ? 1 : 0) + (form.password.length >= 12 ? 1 : 0) + passwordChecks.slice(2).filter((check) => check.met).length;
+  const passwordStrength = !form.password ? null : passwordStrengthScore <= 1 ? "Weak" : passwordStrengthScore <= 3 ? "Fair" : passwordStrengthScore === 4 ? "Good" : "Strong";
+
+  const handleTurnstileVerify = useCallback((token: string) => {
+    setTurnstileToken(token);
+    setNotice("");
+  }, []);
+  const handleTurnstileExpire = useCallback(() => setTurnstileToken(null), []);
+  const handleTurnstileError = useCallback(() => {
+    setTurnstileToken(null);
+    setNotice("The security check could not load. Please refresh the page and try again.");
+  }, []);
 
   function validateField(field: RegistrationField) {
     const result = registrationSchema.safeParse({ ...form, acceptPolicies });
@@ -88,7 +112,7 @@ export default function RegisterPage() {
     }
   }
 
-  function submitRegistration(event: FormEvent<HTMLFormElement>) {
+  async function submitRegistration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitted(true);
     setNotice("");
@@ -104,17 +128,38 @@ export default function RegisterPage() {
       return;
     }
 
-    setErrors({});
+    if (!turnstileToken) {
+      setNotice("Please complete the security check before creating your account.");
+      return;
+    }
 
-    // This branch still uses the local storefront demo account. The live
-    // backend registration endpoint will be connected in the auth integration.
-    registerDemoCustomer({
-      firstName: result.data.firstName,
-      lastName: result.data.lastName,
-      email: result.data.email.toLowerCase(),
-      phone: `+234${result.data.phone.replace(/[\s().-]/g, "").replace(/^0/, "")}`,
-    });
-    router.replace("/account");
+    setErrors({});
+    setIsSubmitting(true);
+    try {
+      await apiRequest<{ message: string }>("/auth/register", {
+        method: "POST",
+        body: {
+          firstName: result.data.firstName,
+          lastName: result.data.lastName,
+          email: result.data.email.toLowerCase(),
+          phone: `+234${result.data.phone.replace(/[\\s().-]/g, "").replace(/^0/, "")}`,
+          password: result.data.password,
+          turnstileToken,
+          website,
+        },
+      });
+      setRegistrationEmail(result.data.email.toLowerCase());
+      setNotice("");
+      setForm(initialForm);
+      setAcceptPolicies(false);
+      setSubmitted(false);
+    } catch (cause) {
+      setNotice(cause instanceof ApiError ? cause.message : "We couldn't complete registration. Please try again.");
+    } finally {
+      setTurnstileToken(null);
+      setTurnstileResetKey((current) => current + 1);
+      setIsSubmitting(false);
+    }
   }
 
   function fieldProps(field: RegistrationField) {
@@ -133,6 +178,42 @@ export default function RegisterPage() {
         {errors[field]}
       </span>
     ) : null;
+  }
+
+  if (registrationEmail) {
+    return (
+      <div className="customer-auth-page customer-auth-page--confirmation">
+        <section className="customer-auth-card customer-auth-confirmation customer-auth-panel-enter" aria-labelledby="registration-success-title">
+          <div className="customer-auth-confirmation__icon" aria-hidden="true">
+            <MailCheck size={42} strokeWidth={1.8} />
+          </div>
+          <p className="customer-auth-confirmation__eyebrow">WELCOME TO CLICKCLICKBUY</p>
+          <h1 id="registration-success-title">Your account is created!</h1>
+          <p className="customer-auth-confirmation__intro">
+            You're one step away from shopping with us. Verify your email address to activate your account.
+          </p>
+          <div className="customer-auth-confirmation__email">
+            <span className="customer-auth-confirmation__email-icon"><MailCheck size={21} /></span>
+            <div>
+              <span className="customer-auth-confirmation__label">Verification email address</span>
+              <strong>{registrationEmail}</strong>
+            </div>
+          </div>
+          <div className="customer-auth-confirmation__steps">
+            <h2>What happens next?</h2>
+            <div className="customer-auth-confirmation__step"><span>1</span><p>Open the verification email sent to the address above.</p></div>
+            <div className="customer-auth-confirmation__step"><span>2</span><p>Click the verification link to confirm your email address.</p></div>
+            <div className="customer-auth-confirmation__step"><span>3</span><p>Return here and sign in to start shopping.</p></div>
+          </div>
+          <div className="customer-auth-confirmation__notice" role="status">
+            <CheckCircle2 size={19} />
+            <p>Email verification is required before you can sign in. If the message hasn't arrived, check your spam folder or try again later.</p>
+          </div>
+          <Link className="customer-auth-confirmation__primary" href="/login">Continue to Sign In <ArrowRight size={18} /></Link>
+          <p className="customer-auth-confirmation__support">Need help? <Link href="/help">Visit our Help Centre</Link></p>
+        </section>
+      </div>
+    );
   }
 
   return (
@@ -219,7 +300,7 @@ export default function RegisterPage() {
               <label htmlFor="reg-password">Password *</label>
               <div className="customer-auth-password-control">
                 <input id="reg-password" type={showPassword ? "text" : "password"}
-                  autoComplete="new-password" required minLength={12} maxLength={128} placeholder="Create a password"
+                  autoComplete="new-password" required minLength={8} maxLength={128} placeholder="Create a password"
                   value={form.password} {...fieldProps("password")}
                   onChange={(event) => updateField("password", event.target.value)} />
                 <button type="button" className="customer-auth-password-toggle"
@@ -228,8 +309,17 @@ export default function RegisterPage() {
                   aria-pressed={showPassword}>
                   {showPassword ? <EyeOff size={21} /> : <Eye size={21} />}
                 </button>
+                {fieldError("password")}
               </div>
-              {fieldError("password")}
+              <div className="customer-auth-password-guidance" aria-live="polite">
+                <div className="customer-auth-password-guidance__top">
+                  {passwordStrength && <strong className={`is-${passwordStrength.toLowerCase()}`}>{passwordStrength}</strong>}
+                </div>
+                <div className="customer-auth-password-strength" aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((level) => <span key={level} className={passwordStrengthScore >= level ? `is-${passwordStrength?.toLowerCase()}` : ""} />)}
+                </div>
+
+              </div>
             </div>
 
             <div className="customer-auth-field">
@@ -245,8 +335,8 @@ export default function RegisterPage() {
                   aria-pressed={showConfirmPassword}>
                   {showConfirmPassword ? <EyeOff size={21} /> : <Eye size={21} />}
                 </button>
+                {fieldError("confirmPassword")}
               </div>
-              {fieldError("confirmPassword")}
             </div>
           </div>
 
@@ -275,8 +365,24 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          <button className="customer-auth-submit" type="submit">
-            Create Account
+          <div className="customer-auth-honeypot" aria-hidden="true">
+            <label htmlFor="reg-website">Leave this field empty</label>
+            <input id="reg-website" name="website" type="text" tabIndex={-1}
+              autoComplete="off" value={website}
+              onChange={(event) => setWebsite(event.target.value)} />
+          </div>
+
+          <TurnstileWidget
+            siteKey={turnstileSiteKey}
+            resetKey={turnstileResetKey}
+            onVerify={handleTurnstileVerify}
+            onExpire={handleTurnstileExpire}
+            onError={handleTurnstileError}
+          />
+
+          <button className="customer-auth-submit" type="submit"
+            disabled={isSubmitting || !turnstileToken}>
+            {isSubmitting ? "Creating account..." : "Create Account"}
           </button>
         </form>
 
