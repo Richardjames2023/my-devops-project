@@ -432,7 +432,7 @@ export default function ReturnsPanel() {
                     <span className="returns-item__identity">
                       <strong>{item.productName}</strong>
                       {item.variantName && <small>{item.variantName}</small>}
-                      <small>Ordered {item.orderedQuantity} · Delivered {item.deliveredQuantity} · Previously requested/accepted {item.previouslyRequestedOrAcceptedQuantity}</small>
+                      <small>Ordered {item.orderedQuantity} · Delivered {item.deliveredQuantity} · Already requested/accepted {item.previouslyRequestedOrAcceptedQuantity} · Eligible now {item.eligibleQuantity}</small>
                       {item.returnDeadline && <small>Return deadline: {formatDate(item.returnDeadline)}</small>}
                       {!item.eligible && <small className="returns-item__reason">{item.reason ?? "This item is not eligible for return."}</small>}
                     </span>
@@ -471,7 +471,7 @@ export default function ReturnsPanel() {
           </div>
         )}
 
-        {eligibility && (
+        {eligibility && eligibility.items.some((item) => item.eligible) && (
           <>
             <label className="returns-field">
               <span>Why are you returning these items?</span>
