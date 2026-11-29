@@ -55,6 +55,10 @@ export default function RegisterPage() {
   const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState("");
   const [registrationEmail, setRegistrationEmail] = useState("");
+  const [isExistingAccountConflict, setIsExistingAccountConflict] = useState(false);
+  const [isResendingVerification, setIsResendingVerification] = useState(false);
+  const [resendSubmitted, setResendSubmitted] = useState(false);
+  const [resendNotice, setResendNotice] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -150,16 +154,46 @@ export default function RegisterPage() {
         },
       });
       setRegistrationEmail(result.data.email.toLowerCase());
+      setIsExistingAccountConflict(false);
+      setResendSubmitted(false);
+      setResendNotice("");
       setNotice("");
       setForm(initialForm);
       setAcceptPolicies(false);
       setSubmitted(false);
     } catch (cause) {
-      setNotice(cause instanceof ApiError ? cause.message : "We couldn't complete registration. Please try again.");
+      if (cause instanceof ApiError && cause.status === 409) {
+        setRegistrationEmail(result.data.email.toLowerCase());
+        setIsExistingAccountConflict(true);
+        setResendSubmitted(false);
+        setResendNotice("");
+      } else {
+        setNotice(cause instanceof ApiError ? cause.message : "We couldn't complete registration. Please try again.");
+      }
     } finally {
       setTurnstileToken(null);
       setTurnstileResetKey((current) => current + 1);
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    if (!registrationEmail || isResendingVerification || resendSubmitted) return;
+
+    setIsResendingVerification(true);
+    setResendNotice("");
+
+    try {
+      await apiRequest<{ message: string }>("/auth/verify-email/resend", {
+        method: "POST",
+        body: { email: registrationEmail },
+      });
+      setResendSubmitted(true);
+      setResendNotice("If an unverified account exists for this email, a verification link will be sent. Please check your inbox and spam folder.");
+    } catch (cause) {
+      setResendNotice(cause instanceof ApiError ? cause.message : "We couldn't process your request. Please try again later.");
+    } finally {
+      setIsResendingVerification(false);
     }
   }
 
@@ -189,9 +223,13 @@ export default function RegisterPage() {
             <MailCheck size={42} strokeWidth={1.8} />
           </div>
           <p className="customer-auth-confirmation__eyebrow">WELCOME TO CLICKCLICKBUY</p>
-          <h1 id="registration-success-title">Your account is created!</h1>
+          <h1 id="registration-success-title">
+            {isExistingAccountConflict ? "Check your email" : "Your account is created!"}
+          </h1>
           <p className="customer-auth-confirmation__intro">
-            You're one step away from shopping with us. Verify your email address to activate your account.
+            {isExistingAccountConflict
+              ? "We couldn't complete a new registration with this email. If you've registered before and haven't verified your address, you can request another verification link below."
+              : "You're one step away from shopping with us. Verify your email address to activate your account."}
           </p>
           <div className="customer-auth-confirmation__email">
             <span className="customer-auth-confirmation__email-icon"><MailCheck size={21} /></span>
@@ -208,8 +246,25 @@ export default function RegisterPage() {
           </div>
           <div className="customer-auth-confirmation__notice" role="status">
             <CheckCircle2 size={19} />
-            <p>Email verification is required before you can sign in. If the message hasn't arrived, check your spam folder or try again later.</p>
+            <p>Email verification is required before you can sign in. If the message hasn&apos;t arrived, check your spam folder or try again later.</p>
           </div>
+          {isExistingAccountConflict && (
+            <div className="customer-auth-resend">
+              <button
+                type="button"
+                className="customer-auth-confirmation__primary"
+                onClick={handleResendVerification}
+                disabled={isResendingVerification || resendSubmitted}
+              >
+                {isResendingVerification
+                  ? "Sending verification email..."
+                  : resendSubmitted
+                    ? "Request submitted"
+                    : "Resend verification email"}
+              </button>
+              {resendNotice && <p role="status" aria-live="polite">{resendNotice}</p>}
+            </div>
+          )}
           <Link className="customer-auth-confirmation__primary" href="/login">Continue to Sign In <ArrowRight size={18} /></Link>
           <p className="customer-auth-confirmation__support">Need help? <Link href="/help">Visit our Help Centre</Link></p>
         </section>
