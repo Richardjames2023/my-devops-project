@@ -208,6 +208,34 @@ async function suppressStaffInvitationDeliveries(
   });
 }
 
+async function expireStaffInvitations(
+  tx: Prisma.TransactionClient,
+  email?: string,
+): Promise<void> {
+  const emailFilter = email ? Prisma.sql`AND email = ${email}` : Prisma.empty;
+  const expired = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT id
+    FROM staff_invitations
+    WHERE status = 'PENDING'
+      AND "expiresAt" <= NOW()
+      ${emailFilter}
+    ORDER BY id
+    FOR UPDATE
+  `;
+
+  if (!expired.length) return;
+
+  const invitationIds = expired.map(({ id }) => id);
+  await tx.staffInvitation.updateMany({
+    where: { id: { in: invitationIds }, status: "PENDING" },
+    data: { status: "EXPIRED" },
+  });
+
+  for (const invitationId of invitationIds) {
+    await suppressStaffInvitationDeliveries(tx, invitationId);
+  }
+}
+
 export async function createStaffInvitation(
   actorId: string,
   input: { email: string; roleIds: string[]; expiresInDays?: number | undefined },
@@ -233,13 +261,7 @@ export async function createStaffInvitation(
       SELECT pg_advisory_xact_lock(hashtextextended(${email}, 0))
     `;
 
-    await tx.$executeRaw`
-      UPDATE staff_invitations
-      SET status = 'EXPIRED', "updatedAt" = NOW()
-      WHERE email = ${email}
-        AND status = 'PENDING'
-        AND "expiresAt" <= NOW()
-    `;
+    await expireStaffInvitations(tx, email);
 
     const existingStaff = await tx.staffAccount.findUnique({
       where: { email },
@@ -304,12 +326,9 @@ export async function listStaffInvitations() {
   // Use the database clock for expiry decisions so the transition is
   // consistent with PostgreSQL timestamps and is not affected by app-server
   // clock skew or DateTime parameter precision.
-  await prisma.$executeRaw`
-    UPDATE staff_invitations
-    SET status = 'EXPIRED', "updatedAt" = NOW()
-    WHERE status = 'PENDING'
-      AND "expiresAt" <= NOW()
-  `;
+  await prisma.$transaction(async (tx) => {
+    await expireStaffInvitations(tx);
+  });
   return prisma.staffInvitation.findMany({
     select: {
       id: true, email: true, status: true, expiresAt: true, acceptedAt: true,
