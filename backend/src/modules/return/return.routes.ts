@@ -17,6 +17,7 @@ import { uploadEvidence } from "./return-evidence.controller";
 import { uploadReturnEvidence } from "./return-evidence.upload";
 import { viewEvidence } from "./return-evidence-view.controller";
 import { streamEvidenceFile } from "./return-evidence-file.controller";
+import { getMineEligibility, getGuestEligibility } from "./return-eligibility.controller";
 import {
   uploadGuestEvidence,
   viewGuestEvidence,
@@ -27,6 +28,7 @@ import {
 const router = Router();
 
 // Guest after-sales endpoints use the order access token returned at checkout.
+router.get("/guest/:orderId/eligibility", guestOrderRetrievalLimiter, getGuestEligibility);
 router.get("/guest/:orderId", guestOrderRetrievalLimiter, listGuestReturns);
 router.post("/guest/:orderId", guestOrderLimiter, createGuestReturn);
 router.get("/guest/:orderId/:returnRequestId", guestOrderRetrievalLimiter, getGuestReturn);
@@ -48,6 +50,7 @@ router.get(
   streamGuestEvidenceFile,
 );
 
+router.get("/eligibility/:orderId", authenticate, requireCustomer, getMineEligibility);
 router.get("/", authenticate, requireCustomer, listMine);
 router.get("/:returnRequestId", authenticate, requireCustomer, getMine);
 

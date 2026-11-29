@@ -46,7 +46,7 @@ export default function ForgotPasswordPage() {
         ) : (
           <>
             <h1>Forgot your password?</h1>
-            <p className="customer-auth-intro">Enter the email address associated with your account and we'll send password reset instructions.</p>
+            <p className="customer-auth-intro">Enter the email address associated with your account and we&apos;ll send password reset instructions.</p>
             <form onSubmit={handleSubmit} className="customer-auth-form customer-auth-panel-enter customer-recovery-form">
               <label htmlFor="recovery-email">Email address</label>
               <div className={`customer-auth-input customer-login-input ${error ? "has-error" : ""}`}>
