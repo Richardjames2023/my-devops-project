@@ -436,8 +436,9 @@ describe("PostgreSQL staff invitation lifecycle", () => {
     expect(audit.rows.map(({ action }) => action)).toContain("STAFF_INVITATION_REVOKED");
   });
 
-  it("marks expired invitations as EXPIRED and rejects acceptance", async () => {
+  it("expires invitations, suppresses queued email, revokes acceptance sessions, and rejects acceptance", async () => {
     const created = await createInvitation(`expired-${suffix}@test.local`);
+    const session = await exchangeStaffInvitationToken(created.invitationToken);
     const expiryUpdate = await pool.query(
       `UPDATE staff_invitations
        SET "expiresAt" = NOW() - INTERVAL '1 minute'
@@ -459,6 +460,30 @@ describe("PostgreSQL staff invitation lifecycle", () => {
     const expired = listed.find(({ id }) => id === created.invitation.id);
     expect(expired?.status).toBe("EXPIRED");
 
+    const delivery = await pool.query(
+      `SELECT status FROM notification_email_deliveries
+       WHERE "eventRecipientKey" LIKE $1`,
+      [`staff-invitation:${created.invitation.id}:%`],
+    );
+    expect(delivery.rows).toHaveLength(1);
+    expect(delivery.rows[0]?.status).toBe("SUPPRESSED");
+
+    const acceptanceSession = await pool.query(
+      `SELECT "revokedAt" FROM staff_invitation_acceptance_sessions
+       WHERE "invitationId" = $1 AND "tokenHash" = $2`,
+      [created.invitation.id, hashRefreshToken(session.sessionToken)],
+    );
+    expect(acceptanceSession.rows).toHaveLength(1);
+    expect(acceptanceSession.rows[0]?.revokedAt).toBeTruthy();
+
+    await expect(
+      completeStaffInvitation({
+        sessionToken: session.sessionToken,
+        password: "A-strong-staff-password-2026",
+        firstName: "Expired",
+        lastName: "Invite",
+      }),
+    ).rejects.toMatchObject({ statusCode: 400 });
     await expect(
       acceptStaffInvitation({
         token: created.invitationToken,
@@ -467,6 +492,44 @@ describe("PostgreSQL staff invitation lifecycle", () => {
         lastName: "Invite",
       }),
     ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("suppresses expired invitation deliveries before creating a replacement invitation", async () => {
+    const email = `replace-expired-${suffix}@test.local`;
+    const expiredInvitation = await createInvitation(email);
+    const session = await exchangeStaffInvitationToken(expiredInvitation.invitationToken);
+    await pool.query(
+      `UPDATE staff_invitations
+       SET "expiresAt" = NOW() - INTERVAL '1 minute'
+       WHERE id = $1`,
+      [expiredInvitation.invitation.id],
+    );
+
+    const replacement = await createInvitation(email);
+    expect(replacement.invitation.status).toBe("PENDING");
+    expect(replacement.invitation.id).not.toBe(expiredInvitation.invitation.id);
+
+    const oldInvitation = await pool.query(
+      `SELECT status FROM staff_invitations WHERE id = $1`,
+      [expiredInvitation.invitation.id],
+    );
+    expect(oldInvitation.rows[0]?.status).toBe("EXPIRED");
+
+    const oldDelivery = await pool.query(
+      `SELECT status FROM notification_email_deliveries
+       WHERE "eventRecipientKey" LIKE $1`,
+      [`staff-invitation:${expiredInvitation.invitation.id}:%`],
+    );
+    expect(oldDelivery.rows).toHaveLength(1);
+    expect(oldDelivery.rows[0]?.status).toBe("SUPPRESSED");
+
+    const oldSession = await pool.query(
+      `SELECT "revokedAt" FROM staff_invitation_acceptance_sessions
+       WHERE "invitationId" = $1 AND "tokenHash" = $2`,
+      [expiredInvitation.invitation.id, hashRefreshToken(session.sessionToken)],
+    );
+    expect(oldSession.rows).toHaveLength(1);
+    expect(oldSession.rows[0]?.revokedAt).toBeTruthy();
   });
 
   it("locks the invitation before its acceptance session when resend/revoke is in flight", async () => {
