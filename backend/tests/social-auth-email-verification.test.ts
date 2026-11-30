@@ -44,6 +44,7 @@ vi.mock("../src/config/auth", () => ({ REFRESH_TOKEN_EXPIRES_IN_DAYS: 30 }));
 import {
   authenticateWithFacebook,
   authenticateWithGoogle,
+  linkFacebookIdentity,
 } from "../src/modules/auth/social-auth.service";
 
 const unverifiedCustomer = {
@@ -62,6 +63,9 @@ describe("social authentication email verification", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.hashPassword.mockResolvedValue("hashed-random-password");
+    mocks.generateAccessToken.mockReturnValue("access-token");
+    mocks.generateRefreshToken.mockReturnValue("refresh-token");
+    mocks.hashRefreshToken.mockReturnValue("hashed-refresh-token");
     mocks.ensureVerification.mockResolvedValue(undefined);
     mocks.prisma.$transaction.mockImplementation(async (callback: (tx: unknown) => unknown) =>
       callback({
@@ -136,4 +140,98 @@ describe("social authentication email verification", () => {
       .rejects.toThrow("Google did not provide a verified email address");
     expect(mocks.prisma.socialAccount.findUnique).not.toHaveBeenCalled();
   });
+  it("issues a full session for a Google identity with an explicit verified email", async () => {
+    const verifiedCustomer = {
+      id: "customer-1",
+      email: "ada@example.com",
+      firstName: "Ada",
+      lastName: "Lovelace",
+      phone: null,
+      emailVerified: true,
+      isActive: true,
+      sessionVersion: 0,
+      userRoles: [{ role: { name: "CUSTOMER", permissions: [] } }],
+    };
+    mocks.googleVerify.mockResolvedValue({
+      getPayload: () => ({
+        sub: "google-user-1",
+        email: "ada@example.com",
+        email_verified: true,
+        given_name: "Ada",
+        family_name: "Lovelace",
+      }),
+    });
+    mocks.prisma.socialAccount.findUnique.mockResolvedValue(null);
+    mocks.prisma.user.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(verifiedCustomer)
+      .mockResolvedValueOnce(verifiedCustomer);
+    mocks.prisma.role.findUnique.mockResolvedValue({ id: "customer-role" });
+    mocks.prisma.$transaction
+      .mockImplementationOnce(async (callback: (tx: unknown) => unknown) =>
+        callback({ user: { create: vi.fn().mockResolvedValue({ id: "customer-1" }) } }),
+      )
+      .mockImplementationOnce(async (callback: (tx: unknown) => unknown) =>
+        callback({
+          $executeRaw: vi.fn(),
+          user: { findUnique: vi.fn().mockResolvedValue({ isActive: true, emailVerified: true, sessionVersion: 0 }) },
+          refreshToken: { create: vi.fn() },
+        }),
+      );
+
+    const result = await authenticateWithGoogle("g".repeat(100));
+
+    expect(result).toMatchObject({
+      accessToken: "access-token",
+      refreshToken: "refresh-token",
+      user: { email: "ada@example.com", emailVerified: true },
+    });
+    expect(mocks.ensureVerification).not.toHaveBeenCalled();
+  });
+
+  it("allows a signed-in customer to link a Facebook identity without trusting its email claim", async () => {
+    mocks.prisma.user.findUnique.mockResolvedValue({
+      id: "customer-1",
+      isActive: true,
+      userRoles: [{ role: { name: "CUSTOMER" } }],
+    });
+    mocks.prisma.socialAccount.findUnique.mockResolvedValue({ userId: "customer-1" });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response({
+        data: { is_valid: true, app_id: "facebook-app-id", user_id: "facebook-user-2" },
+      }))
+      .mockResolvedValueOnce(response({
+        id: "facebook-user-2",
+        email: "a-different-facebook-email@example.com",
+        first_name: "Ada",
+        last_name: "Lovelace",
+      })));
+
+    await expect(linkFacebookIdentity("customer-1", "f".repeat(80))).resolves.toBeUndefined();
+    expect(mocks.prisma.socialAccount.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects linking a Facebook identity already owned by another customer", async () => {
+    mocks.prisma.user.findUnique.mockResolvedValue({
+      id: "customer-1",
+      isActive: true,
+      userRoles: [{ role: { name: "CUSTOMER" } }],
+    });
+    mocks.prisma.socialAccount.findUnique.mockResolvedValue({ userId: "another-customer" });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response({
+        data: { is_valid: true, app_id: "facebook-app-id", user_id: "facebook-user-2" },
+      }))
+      .mockResolvedValueOnce(response({
+        id: "facebook-user-2",
+        email: "ada@example.com",
+        first_name: "Ada",
+        last_name: "Lovelace",
+      })));
+
+    await expect(linkFacebookIdentity("customer-1", "f".repeat(80)))
+      .rejects.toThrow("This provider identity is already linked to another account");
+    expect(mocks.prisma.socialAccount.create).not.toHaveBeenCalled();
+  });
+
 });
