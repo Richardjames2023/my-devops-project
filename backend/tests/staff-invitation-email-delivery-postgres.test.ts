@@ -38,7 +38,7 @@ async function createInvitationDelivery(input: { stale?: boolean } = {}) {
     `INSERT INTO staff_invitations
      (id, email, "tokenHash", status, "expiresAt", "createdAt", "updatedAt")
      VALUES ($1, $2, $3, 'PENDING', NOW() + INTERVAL '2 days', NOW(), NOW())`,
-    [invitationId, `invited-${invitationId}@test.local`, tokenHash],
+    [invitationId, `invited-${invitationId}@notification-email.test`, tokenHash],
   );
   await pool.query(
     `INSERT INTO notification_email_deliveries
@@ -47,7 +47,7 @@ async function createInvitationDelivery(input: { stale?: boolean } = {}) {
      VALUES ($1, $2, 'staff.invitation', $3::jsonb, $4, 'QUEUED', 0, NOW(), NOW(), NOW())`,
     [
       deliveryId,
-      `invited-${invitationId}@test.local`,
+      `invited-${invitationId}@notification-email.test`,
       JSON.stringify({ invitationId, encryptedToken }),
       `staff-invitation:${invitationId}:${tokenHash}`,
     ],
@@ -106,7 +106,7 @@ describe("PostgreSQL staff invitation email delivery", () => {
     expect(result).toMatchObject({ claimed: 1, accepted: 1, failed: 0, skipped: false });
     expect(send).toHaveBeenCalledTimes(1);
     const sent = send.mock.calls[0]?.[0];
-    expect(sent?.to).toBe(`invited-${fixture.invitationId}@test.local`);
+    expect(sent?.to).toBe(`invited-${fixture.invitationId}@notification-email.test`);
     expect(sent?.html).toContain(`#token=${fixture.token}`);
     expect(sent?.html).not.toContain(`?token=${fixture.token}`);
     const persisted = await pool.query(

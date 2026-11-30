@@ -10,27 +10,40 @@ if (new URL(databaseUrl).pathname !== "/shop_db_test") {
 }
 
 process.env.DATABASE_URL = databaseUrl;
-process.env.JWT_ACCESS_SECRET ??= "notification-email-test-secret-at-least-32-characters";
+process.env.JWT_ACCESS_SECRET ??=
+  "notification-email-test-secret-at-least-32-characters";
 process.env.CORS_ORIGIN ??= "http://localhost:3000";
 process.env.NODE_ENV = "test";
 process.env.EMAIL_DELIVERY_ENABLED = "false";
 
 const pool = new Pool({ connectionString: databaseUrl, max: 4 });
-const [{ processNotificationEmailBatch }, { disconnectDatabase }, { EmailProviderError }] = await Promise.all([
+const [
+  { processNotificationEmailBatch },
+  { disconnectDatabase },
+  { EmailProviderError },
+] = await Promise.all([
   import("../src/modules/notifications/notification-email.processor"),
   import("../src/infrastructure/prisma/client"),
   import("../src/modules/notifications/email/email-provider"),
 ]);
 
-type Fixture = { deliveryId: string; notificationId: string; outboxId: string; staffId: string };
+type Fixture = {
+  deliveryId: string;
+  notificationId: string;
+  outboxId: string;
+  staffId: string;
+};
 const fixtures: Fixture[] = [];
 
-async function createFixture(input: {
-  templateKey?: string;
-  templateData?: Record<string, unknown>;
-  eventType?: string;
-  eventRecipientIdentity?: "CUSTOMER" | "GUEST" | "STAFF";
-} = {}): Promise<Fixture> {
+async function createFixture(
+  input: {
+    templateKey?: string;
+    templateData?: Record<string, unknown>;
+    eventType?: string;
+    eventRecipientIdentity?: "CUSTOMER" | "GUEST" | "STAFF";
+    recipientEmail?: string;
+  } = {},
+): Promise<Fixture> {
   const staffId = randomUUID();
   const outboxId = randomUUID();
   const notificationId = randomUUID();
@@ -71,12 +84,14 @@ async function createFixture(input: {
     [
       deliveryId,
       notificationId,
-      `${staffId}@notification-email.test`,
+      input.recipientEmail ?? `${staffId}@notification-email.test`,
       input.templateKey ?? "staff.payment-reconciliation-required",
-      JSON.stringify(input.templateData ?? {
-        orderNumber: "ORD-EMAIL-100",
-        actionUrl: "/staff/payments/test",
-      }),
+      JSON.stringify(
+        input.templateData ?? {
+          orderNumber: "ORD-EMAIL-100",
+          actionUrl: "/staff/payments/test",
+        },
+      ),
       input.eventRecipientIdentity
         ? `v1:${outboxId}:${input.eventRecipientIdentity}:${staffId}`
         : null,
@@ -91,7 +106,8 @@ async function createFixture(input: {
 async function getDelivery(deliveryId: string) {
   const result = await pool.query(
     `SELECT status, "attemptCount", "providerMessageId", "acceptedAt",
-            "nextAttemptAt", "lockedAt", "lockedBy", "lastError"
+            "nextAttemptAt", "lockedAt", "lockedBy", "lastError",
+            "suppressedAt"
      FROM notification_email_deliveries WHERE id = $1`,
     [deliveryId],
   );
@@ -105,16 +121,26 @@ async function cleanup(): Promise<void> {
   const staffIds = fixtures.map((item) => item.staffId);
 
   if (deliveryIds.length) {
-    await pool.query(`DELETE FROM notification_email_deliveries WHERE id = ANY($1::uuid[])`, [deliveryIds]);
+    await pool.query(
+      `DELETE FROM notification_email_deliveries WHERE id = ANY($1::uuid[])`,
+      [deliveryIds],
+    );
   }
   if (notificationIds.length) {
-    await pool.query(`DELETE FROM notifications WHERE id = ANY($1::uuid[])`, [notificationIds]);
+    await pool.query(`DELETE FROM notifications WHERE id = ANY($1::uuid[])`, [
+      notificationIds,
+    ]);
   }
   if (outboxIds.length) {
-    await pool.query(`DELETE FROM notification_outbox WHERE id = ANY($1::uuid[])`, [outboxIds]);
+    await pool.query(
+      `DELETE FROM notification_outbox WHERE id = ANY($1::uuid[])`,
+      [outboxIds],
+    );
   }
   if (staffIds.length) {
-    await pool.query(`DELETE FROM staff_accounts WHERE id = ANY($1::uuid[])`, [staffIds]);
+    await pool.query(`DELETE FROM staff_accounts WHERE id = ANY($1::uuid[])`, [
+      staffIds,
+    ]);
   }
 }
 
@@ -139,9 +165,18 @@ describe("PostgreSQL notification email delivery worker", () => {
     const fixture = await createFixture();
     const send = vi.fn<EmailProvider["send"]>();
 
-    const result = await processNotificationEmailBatch({ deliveryId: fixture.deliveryId, provider: { send }, enabled: false });
+    const result = await processNotificationEmailBatch({
+      deliveryId: fixture.deliveryId,
+      provider: { send },
+      enabled: false,
+    });
 
-    expect(result).toEqual({ claimed: 0, accepted: 0, failed: 0, skipped: true });
+    expect(result).toEqual({
+      claimed: 0,
+      accepted: 0,
+      failed: 0,
+      skipped: true,
+    });
     expect(send).not.toHaveBeenCalled();
     expect(await getDelivery(fixture.deliveryId)).toMatchObject({
       status: "QUEUED",
@@ -164,7 +199,12 @@ describe("PostgreSQL notification email delivery worker", () => {
       enabled: true,
     });
 
-    expect(result).toEqual({ claimed: 0, accepted: 0, failed: 0, skipped: false });
+    expect(result).toEqual({
+      claimed: 0,
+      accepted: 0,
+      failed: 0,
+      skipped: false,
+    });
     expect(send).not.toHaveBeenCalled();
     expect(await getDelivery(fixture.deliveryId)).toMatchObject({
       status: "SUPPRESSED",
@@ -177,7 +217,9 @@ describe("PostgreSQL notification email delivery worker", () => {
 
   it("sends through the injected provider and records provider acceptance", async () => {
     const fixture = await createFixture();
-    const send = vi.fn<EmailProvider["send"]>().mockResolvedValue({ messageId: "resend-test-message-100" });
+    const send = vi
+      .fn<EmailProvider["send"]>()
+      .mockResolvedValue({ messageId: "resend-test-message-100" });
 
     const result = await processNotificationEmailBatch({
       deliveryId: fixture.deliveryId,
@@ -185,12 +227,19 @@ describe("PostgreSQL notification email delivery worker", () => {
       enabled: true,
     });
 
-    expect(result).toEqual({ claimed: 1, accepted: 1, failed: 0, skipped: false });
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({
-      to: `${fixture.staffId}@notification-email.test`,
-      subject: "Payment review required for order ORD-EMAIL-100",
-      idempotencyKey: `notification-email:${fixture.deliveryId}`,
-    }));
+    expect(result).toEqual({
+      claimed: 1,
+      accepted: 1,
+      failed: 0,
+      skipped: false,
+    });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: `${fixture.staffId}@notification-email.test`,
+        subject: "Payment review required for order ORD-EMAIL-100",
+        idempotencyKey: `notification-email:${fixture.deliveryId}`,
+      }),
+    );
     expect(await getDelivery(fixture.deliveryId)).toMatchObject({
       status: "ACCEPTED",
       attemptCount: 1,
@@ -204,8 +253,12 @@ describe("PostgreSQL notification email delivery worker", () => {
 
   it("schedules a retry after a transient provider failure", async () => {
     const fixture = await createFixture();
-    const send = vi.fn<EmailProvider["send"]>().mockRejectedValue(new EmailProviderError("Rate limited", true, 429));
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const send = vi
+      .fn<EmailProvider["send"]>()
+      .mockRejectedValue(new EmailProviderError("Rate limited", true, 429));
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
 
     try {
       const result = await processNotificationEmailBatch({
@@ -213,7 +266,12 @@ describe("PostgreSQL notification email delivery worker", () => {
         provider: { send },
         enabled: true,
       });
-      expect(result).toEqual({ claimed: 1, accepted: 0, failed: 1, skipped: false });
+      expect(result).toEqual({
+        claimed: 1,
+        accepted: 0,
+        failed: 1,
+        skipped: false,
+      });
       const row = await getDelivery(fixture.deliveryId);
       expect(row).toMatchObject({
         status: "RETRYING",
@@ -230,8 +288,12 @@ describe("PostgreSQL notification email delivery worker", () => {
 
   it("marks permanent provider errors as DEAD without retrying", async () => {
     const fixture = await createFixture();
-    const send = vi.fn().mockRejectedValue(new EmailProviderError("Invalid sender", false, 400));
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const send = vi
+      .fn()
+      .mockRejectedValue(new EmailProviderError("Invalid sender", false, 400));
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
 
     try {
       const result = await processNotificationEmailBatch({
@@ -239,7 +301,12 @@ describe("PostgreSQL notification email delivery worker", () => {
         provider: { send },
         enabled: true,
       });
-      expect(result).toEqual({ claimed: 1, accepted: 0, failed: 1, skipped: false });
+      expect(result).toEqual({
+        claimed: 1,
+        accepted: 0,
+        failed: 1,
+        skipped: false,
+      });
       expect(await getDelivery(fixture.deliveryId)).toMatchObject({
         status: "DEAD",
         attemptCount: 1,
@@ -255,7 +322,9 @@ describe("PostgreSQL notification email delivery worker", () => {
   it("marks a malformed queued template as DEAD instead of retrying it forever", async () => {
     const fixture = await createFixture({ templateKey: "unknown.template" });
     const send = vi.fn();
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
 
     try {
       const result = await processNotificationEmailBatch({
@@ -282,8 +351,16 @@ describe("PostgreSQL notification email delivery worker", () => {
     });
 
     const results = await Promise.all([
-      processNotificationEmailBatch({ deliveryId: fixture.deliveryId, provider: { send }, enabled: true }),
-      processNotificationEmailBatch({ deliveryId: fixture.deliveryId, provider: { send }, enabled: true }),
+      processNotificationEmailBatch({
+        deliveryId: fixture.deliveryId,
+        provider: { send },
+        enabled: true,
+      }),
+      processNotificationEmailBatch({
+        deliveryId: fixture.deliveryId,
+        provider: { send },
+        enabled: true,
+      }),
     ]);
 
     expect(results.reduce((sum, result) => sum + result.claimed, 0)).toBe(1);
@@ -293,5 +370,37 @@ describe("PostgreSQL notification email delivery worker", () => {
       status: "ACCEPTED",
       providerMessageId: "resend-concurrent-message",
     });
+  });
+
+  it("suppresses synthetic test recipients before claiming or sending", async () => {
+    const fixture = await createFixture({
+      recipientEmail: `${randomUUID()}@TEST.LOCAL`,
+    });
+    const send = vi.fn<EmailProvider["send"]>();
+
+    const result = await processNotificationEmailBatch({
+      deliveryId: fixture.deliveryId,
+      provider: { send },
+      enabled: true,
+    });
+
+    expect(result).toEqual({
+      claimed: 0,
+      accepted: 0,
+      failed: 0,
+      skipped: false,
+    });
+
+    expect(send).not.toHaveBeenCalled();
+
+    expect(await getDelivery(fixture.deliveryId)).toMatchObject({
+      status: "SUPPRESSED",
+      attemptCount: 0,
+      lockedAt: null,
+      lockedBy: null,
+      lastError: "Suppressed: synthetic test recipient domain",
+    });
+
+    expect((await getDelivery(fixture.deliveryId)).suppressedAt).toBeTruthy();
   });
 });

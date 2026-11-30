@@ -8,8 +8,15 @@ import {
   EmailProviderError,
   type EmailProvider,
 } from "./email/email-provider";
-import { renderNotificationEmail, renderStaffInvitationEmail } from "./email/email-templates";
-import { decryptInvitationSecret, getInvitationEncryptionKeyring, type EncryptedSecretEnvelope } from "../staff/staff-invitation-encryption";
+import {
+  renderNotificationEmail,
+  renderStaffInvitationEmail,
+} from "./email/email-templates";
+import {
+  decryptInvitationSecret,
+  getInvitationEncryptionKeyring,
+  type EncryptedSecretEnvelope,
+} from "../staff/staff-invitation-encryption";
 import { hashRefreshToken } from "../../common/utils/refreshToken";
 import { logger } from "../../config/logger";
 
@@ -35,9 +42,14 @@ export interface ProcessEmailBatchOptions {
 
 function getProvider(): EmailProvider {
   if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
-    throw new Error("Email delivery is enabled but Resend configuration is incomplete");
+    throw new Error(
+      "Email delivery is enabled but Resend configuration is incomplete",
+    );
   }
-  return createResendEmailProvider({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM });
+  return createResendEmailProvider({
+    apiKey: env.RESEND_API_KEY,
+    from: env.EMAIL_FROM,
+  });
 }
 
 function retryDelay(attemptCount: number): number {
@@ -101,6 +113,32 @@ async function suppressPolicyDisallowedOutboxEmails(): Promise<void> {
   `;
 }
 
+async function suppressSyntheticRecipientDeliveries(
+  deliveryId?: string,
+): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE notification_email_deliveries AS delivery
+    SET status = 'SUPPRESSED',
+        "suppressedAt" = COALESCE("suppressedAt", NOW()),
+        "lastError" = 'Suppressed: synthetic test recipient domain',
+        "lockedAt" = NULL,
+        "lockedBy" = NULL,
+        "updatedAt" = NOW()
+    WHERE LOWER(SPLIT_PART(BTRIM(delivery."recipientEmail"), '@', 2)) = 'test.local'
+      AND (
+        delivery.status IN ('QUEUED', 'RETRYING')
+        OR (
+          delivery.status = 'PROCESSING'
+          AND delivery."lockedAt" <= NOW() - (${LEASE_MS} * INTERVAL '1 millisecond')
+        )
+      )
+      AND (
+        ${deliveryId ?? null}::text IS NULL
+        OR delivery.id::text = ${deliveryId ?? null}::text
+      )
+  `;
+}
+
 async function claimBatch(deliveryId?: string): Promise<ClaimedDelivery[]> {
   const workerId = randomUUID();
 
@@ -122,6 +160,7 @@ async function claimBatch(deliveryId?: string): Promise<ClaimedDelivery[]> {
           AND delivery."lockedAt" <= NOW() - (${LEASE_MS} * INTERVAL '1 millisecond')
         )
       )
+      AND LOWER(SPLIT_PART(BTRIM(delivery."recipientEmail"), '@', 2)) <> 'test.local'
       ${idFilter}
       AND NOT EXISTS (
         SELECT 1
@@ -170,7 +209,6 @@ async function claimBatch(deliveryId?: string): Promise<ClaimedDelivery[]> {
   `;
 }
 
-
 class StaleStaffInvitationDeliveryError extends Error {
   constructor() {
     super("Staff invitation is no longer deliverable");
@@ -178,27 +216,40 @@ class StaleStaffInvitationDeliveryError extends Error {
   }
 }
 
-function isEncryptedSecretEnvelope(value: unknown): value is EncryptedSecretEnvelope {
+function isEncryptedSecretEnvelope(
+  value: unknown,
+): value is EncryptedSecretEnvelope {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const candidate = value as Record<string, unknown>;
-  return candidate.version === 1 &&
+  return (
+    candidate.version === 1 &&
     candidate.algorithm === "aes-256-gcm" &&
     typeof candidate.keyId === "string" &&
     typeof candidate.nonce === "string" &&
     typeof candidate.authTag === "string" &&
-    typeof candidate.ciphertext === "string";
+    typeof candidate.ciphertext === "string"
+  );
 }
 
-async function renderStaffInvitationDelivery(delivery: ClaimedDelivery, tx: Prisma.TransactionClient) {
+async function renderStaffInvitationDelivery(
+  delivery: ClaimedDelivery,
+  tx: Prisma.TransactionClient,
+) {
   const data = delivery.templateData;
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("Invalid staff invitation email payload");
   }
   const payload = data as Record<string, unknown>;
-  if (typeof payload.invitationId !== "string" || !isEncryptedSecretEnvelope(payload.encryptedToken)) {
+  if (
+    typeof payload.invitationId !== "string" ||
+    !isEncryptedSecretEnvelope(payload.encryptedToken)
+  ) {
     throw new Error("Invalid staff invitation email payload");
   }
-  if (!env.STAFF_INVITATION_ENCRYPTION_KEY && !env.STAFF_INVITATION_ENCRYPTION_KEYRING) {
+  if (
+    !env.STAFF_INVITATION_ENCRYPTION_KEY &&
+    !env.STAFF_INVITATION_ENCRYPTION_KEYRING
+  ) {
     throw new Error("Staff invitation email encryption is not configured");
   }
   const keyring = getInvitationEncryptionKeyring(
@@ -207,11 +258,13 @@ async function renderStaffInvitationDelivery(delivery: ClaimedDelivery, tx: Pris
     env.STAFF_INVITATION_ENCRYPTION_ACTIVE_KEY_ID,
   );
   const token = decryptInvitationSecret(payload.encryptedToken, keyring);
-  const [invitation] = await tx.$queryRaw<Array<{
-    email: string;
-    tokenHash: string;
-    isValid: boolean;
-  }>>`
+  const [invitation] = await tx.$queryRaw<
+    Array<{
+      email: string;
+      tokenHash: string;
+      isValid: boolean;
+    }>
+  >`
     SELECT email, "tokenHash", status = 'PENDING' AND "expiresAt" > NOW() AS "isValid"
     FROM staff_invitations
     WHERE id = ${payload.invitationId}::uuid
@@ -224,13 +277,20 @@ async function renderStaffInvitationDelivery(delivery: ClaimedDelivery, tx: Pris
   const expectedHash = hashRefreshToken(token);
   const expected = Buffer.from(expectedHash, "hex");
   const current = Buffer.from(invitation.tokenHash, "hex");
-  if (expected.length !== current.length || !timingSafeEqual(expected, current)) {
+  if (
+    expected.length !== current.length ||
+    !timingSafeEqual(expected, current)
+  ) {
     throw new StaleStaffInvitationDeliveryError();
   }
 
-  const configuredUrl = env.STAFF_INVITATION_ACCEPTANCE_URL ??
-    (env.APP_BASE_URL ? new URL("/staff/accept-invitation", env.APP_BASE_URL).toString() : undefined);
-  if (!configuredUrl) throw new Error("Staff invitation acceptance URL is not configured");
+  const configuredUrl =
+    env.STAFF_INVITATION_ACCEPTANCE_URL ??
+    (env.APP_BASE_URL
+      ? new URL("/staff/accept-invitation", env.APP_BASE_URL).toString()
+      : undefined);
+  if (!configuredUrl)
+    throw new Error("Staff invitation acceptance URL is not configured");
   const url = new URL(configuredUrl);
   if (!isValidStaffInvitationAcceptanceUrl(url.toString(), env.NODE_ENV)) {
     throw new Error("Staff invitation acceptance URL is invalid");
@@ -248,35 +308,46 @@ async function sendStaffInvitationDelivery(
   // either this send linearizes first or the state change wins and this send
   // observes a stale invitation. The delivery row itself is not locked here,
   // avoiding a lock-order cycle with resend's invitation-then-delivery updates.
-  await prisma.$transaction(async (tx) => {
-    const rendered = await renderStaffInvitationDelivery(delivery, tx);
-    const result = await provider.send({
-      to: delivery.recipientEmail,
-      subject: rendered.subject,
-      html: rendered.html,
-      text: rendered.text,
-      idempotencyKey: "notification-email:" + delivery.id,
-    });
-    const updated = await tx.notificationEmailDelivery.updateMany({
-      where: { id: delivery.id, status: "PROCESSING", lockedBy: delivery.lockedBy },
-      data: {
-        status: "ACCEPTED",
-        providerMessageId: result.messageId,
-        acceptedAt: new Date(),
-        lockedAt: null,
-        lockedBy: null,
-        lastError: null,
-      },
-    });
-    if (updated.count !== 1) {
-      throw new Error("Notification email delivery lease was lost");
-    }
-  }, { maxWait: 10_000, timeout: 45_000 });
+  await prisma.$transaction(
+    async (tx) => {
+      const rendered = await renderStaffInvitationDelivery(delivery, tx);
+      const result = await provider.send({
+        to: delivery.recipientEmail,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+        idempotencyKey: "notification-email:" + delivery.id,
+      });
+      const updated = await tx.notificationEmailDelivery.updateMany({
+        where: {
+          id: delivery.id,
+          status: "PROCESSING",
+          lockedBy: delivery.lockedBy,
+        },
+        data: {
+          status: "ACCEPTED",
+          providerMessageId: result.messageId,
+          acceptedAt: new Date(),
+          lockedAt: null,
+          lockedBy: null,
+          lastError: null,
+        },
+      });
+      if (updated.count !== 1) {
+        throw new Error("Notification email delivery lease was lost");
+      }
+    },
+    { maxWait: 10_000, timeout: 45_000 },
+  );
 }
 
 async function markSuppressed(delivery: ClaimedDelivery): Promise<void> {
   await prisma.notificationEmailDelivery.updateMany({
-    where: { id: delivery.id, status: "PROCESSING", lockedBy: delivery.lockedBy },
+    where: {
+      id: delivery.id,
+      status: "PROCESSING",
+      lockedBy: delivery.lockedBy,
+    },
     data: {
       status: "SUPPRESSED",
       suppressedAt: new Date(),
@@ -292,7 +363,11 @@ async function markAccepted(
   messageId: string,
 ): Promise<void> {
   const result = await prisma.notificationEmailDelivery.updateMany({
-    where: { id: delivery.id, status: "PROCESSING", lockedBy: delivery.lockedBy },
+    where: {
+      id: delivery.id,
+      status: "PROCESSING",
+      lockedBy: delivery.lockedBy,
+    },
     data: {
       status: "ACCEPTED",
       providerMessageId: messageId,
@@ -302,16 +377,27 @@ async function markAccepted(
       lastError: null,
     },
   });
-  if (result.count !== 1) throw new Error("Notification email delivery lease was lost");
+  if (result.count !== 1)
+    throw new Error("Notification email delivery lease was lost");
 }
 
-async function markFailed(delivery: ClaimedDelivery, error: unknown): Promise<void> {
-  const retryable = error instanceof EmailProviderError ? error.retryable : false;
+async function markFailed(
+  delivery: ClaimedDelivery,
+  error: unknown,
+): Promise<void> {
+  const retryable =
+    error instanceof EmailProviderError ? error.retryable : false;
   const terminal = !retryable || delivery.attemptCount >= MAX_ATTEMPTS;
-  const message = (error instanceof Error ? error.message : String(error)).slice(0, 2000);
+  const message = (
+    error instanceof Error ? error.message : String(error)
+  ).slice(0, 2000);
 
   await prisma.notificationEmailDelivery.updateMany({
-    where: { id: delivery.id, status: "PROCESSING", lockedBy: delivery.lockedBy },
+    where: {
+      id: delivery.id,
+      status: "PROCESSING",
+      lockedBy: delivery.lockedBy,
+    },
     data: {
       status: terminal ? "DEAD" : "RETRYING",
       nextAttemptAt: new Date(Date.now() + retryDelay(delivery.attemptCount)),
@@ -324,10 +410,16 @@ async function markFailed(delivery: ClaimedDelivery, error: unknown): Promise<vo
 
 export async function processNotificationEmailBatch(
   options: ProcessEmailBatchOptions = {},
-): Promise<{ claimed: number; accepted: number; failed: number; skipped: boolean }> {
+): Promise<{
+  claimed: number;
+  accepted: number;
+  failed: number;
+  skipped: boolean;
+}> {
   const enabled = options.enabled ?? env.EMAIL_DELIVERY_ENABLED;
   if (!enabled) return { claimed: 0, accepted: 0, failed: 0, skipped: true };
 
+  await suppressSyntheticRecipientDeliveries(options.deliveryId);
   await suppressPolicyDisallowedOutboxEmails();
   const provider = options.provider ?? getProvider();
   const deliveries = await claimBatch(options.deliveryId);
@@ -346,14 +438,28 @@ export async function processNotificationEmailBatch(
         }
         failed += 1;
         try {
-          const safeError = error instanceof EmailProviderError
-            ? new EmailProviderError("Staff invitation email delivery failed", error.retryable, error.statusCode)
-            : new Error("Staff invitation email could not be prepared or sent");
+          const safeError =
+            error instanceof EmailProviderError
+              ? new EmailProviderError(
+                  "Staff invitation email delivery failed",
+                  error.retryable,
+                  error.statusCode,
+                )
+              : new Error(
+                  "Staff invitation email could not be prepared or sent",
+                );
           await markFailed(delivery, safeError);
         } catch (recordError) {
-          logger.error("Failed to record notification email delivery failure", undefined, { deliveryId: delivery.id, ...safeEmailErrorContext(recordError) });
+          logger.error(
+            "Failed to record notification email delivery failure",
+            undefined,
+            { deliveryId: delivery.id, ...safeEmailErrorContext(recordError) },
+          );
         }
-        logger.error("Staff invitation email delivery failed", undefined, { deliveryId: delivery.id, ...safeEmailErrorContext(error) });
+        logger.error("Staff invitation email delivery failed", undefined, {
+          deliveryId: delivery.id,
+          ...safeEmailErrorContext(error),
+        });
       }
       continue;
     }
@@ -378,9 +484,17 @@ export async function processNotificationEmailBatch(
       try {
         await markFailed(delivery, error);
       } catch (recordError) {
-        logger.error("Failed to record notification email delivery failure", recordError, { deliveryId: delivery.id });
+        logger.error(
+          "Failed to record notification email delivery failure",
+          recordError,
+          { deliveryId: delivery.id },
+        );
       }
-      logger.error("Notification email delivery failed", undefined, { deliveryId: delivery.id, templateKey: delivery.templateKey, ...safeEmailErrorContext(error) });
+      logger.error("Notification email delivery failed", undefined, {
+        deliveryId: delivery.id,
+        templateKey: delivery.templateKey,
+        ...safeEmailErrorContext(error),
+      });
       continue;
     }
 
@@ -389,7 +503,14 @@ export async function processNotificationEmailBatch(
       accepted += 1;
     } catch (error) {
       failed += 1;
-      logger.error("Email provider accepted delivery but database acceptance could not be recorded", undefined, { deliveryId: delivery.id, errorName: error instanceof Error ? error.name : "UnknownError" });
+      logger.error(
+        "Email provider accepted delivery but database acceptance could not be recorded",
+        undefined,
+        {
+          deliveryId: delivery.id,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        },
+      );
     }
   }
 
