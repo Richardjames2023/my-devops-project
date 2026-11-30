@@ -7302,3 +7302,8 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
  .returns-submit-row { align-items:stretch; flex-direction:column; }
  .returns-submit-row button { width:100%; }
 }
+
+
+.customer-auth-info p { margin: 0; }
+.customer-auth-info button { margin-top: 8px; border: 0; padding: 0; color: #1769c2; background: transparent; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+.customer-auth-info button:disabled { opacity: .6; cursor: wait; }
