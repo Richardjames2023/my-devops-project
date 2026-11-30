@@ -18,6 +18,12 @@ import {
   forgotPasswordLimiter,
   resetPasswordLimiter,
 } from "../../common/middleware/rate-limit.middleware";
+import {
+  googleSignIn,
+  facebookSignIn,
+  linkGoogle,
+  linkFacebook,
+} from "./social-auth.controller";
 
 const router = Router();
 
@@ -28,6 +34,11 @@ router.post("/forgot-password", forgotPasswordLimiter, forgotPassword);
 router.post("/reset-password", resetPasswordLimiter, resetPassword);
 router.post("/login", loginLimiter, login);
 router.post("/refresh", refreshLimiter, refresh);
+router.post("/google", loginLimiter, googleSignIn);
+router.post("/facebook", loginLimiter, facebookSignIn);
+
+router.post("/google/link", authenticate, requireCustomer, linkGoogle);
+router.post("/facebook/link", authenticate, requireCustomer, linkFacebook);
 
 router.get("/me", authenticate, requireCustomer, getMe);
 
