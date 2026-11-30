@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, apiRequest, setAuthTokens } from "@/lib/api/client";
 
@@ -44,7 +44,7 @@ export default function SocialAuthButtons() {
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const facebookAppId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID;
 
-  function completeSocialAuthentication(result: SocialAuthResult) {
+  const completeSocialAuthentication = useCallback((result: SocialAuthResult) => {
     if ("verificationRequired" in result) {
       setPendingEmail(result.email);
       setNotice(result.message);
@@ -53,7 +53,7 @@ export default function SocialAuthButtons() {
     }
     setAuthTokens(result);
     router.replace("/account");
-  }
+  }, [router]);
 
   async function resendVerification() {
     if (!pendingEmail) return;
@@ -131,7 +131,7 @@ export default function SocialAuthButtons() {
         document.body.appendChild(script);
       }
     }
-  }, [facebookAppId, googleClientId, router]);
+  }, [facebookAppId, googleClientId, router, completeSocialAuthentication]);
 
   function signInWithFacebook() {
     setError("");
