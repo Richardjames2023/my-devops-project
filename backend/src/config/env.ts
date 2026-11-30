@@ -129,6 +129,9 @@ const envSchema = z.object({
   ),
   STAFF_INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(48),
   STAFF_INVITATION_ACCEPTANCE_SESSION_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  FACEBOOK_APP_ID: z.string().optional(),
+  FACEBOOK_APP_SECRET: z.string().optional(),
 }).superRefine((value, context) => {
   const hasInputRate = value.CHAT_AI_INPUT_USD_PER_MILLION_TOKENS !== undefined;
   const hasOutputRate = value.CHAT_AI_OUTPUT_USD_PER_MILLION_TOKENS !== undefined;
