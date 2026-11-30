@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
+import { z } from "zod";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { env } from "../../config/env";
@@ -11,6 +12,16 @@ import { ensureCustomerEmailVerification } from "./auth.service";
 
 type Provider = "GOOGLE" | "FACEBOOK";
 type Profile = { provider: Provider; providerUserId: string; email: string; firstName: string; lastName: string; emailVerified: boolean };
+type FacebookDebugResponse = {
+  data?: { is_valid?: boolean; app_id?: string; user_id?: string };
+};
+type FacebookProfileResponse = {
+  id?: string;
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  name?: string;
+};
 
 const googleClient = new OAuth2Client();
 
@@ -45,11 +56,11 @@ async function verifyFacebookCredential(accessToken: string): Promise<Profile> {
   const debugUrl = new URL("https://graph.facebook.com/v27.0/debug_token");
   debugUrl.searchParams.set("input_token", accessToken);
   debugUrl.searchParams.set("access_token", appToken);
-  let debug: any;
+  let debug: FacebookDebugResponse;
   try {
     const response = await fetch(debugUrl, { signal: AbortSignal.timeout(8_000) });
     if (!response.ok) throw new Error("Token inspection failed");
-    debug = await response.json();
+    debug = await response.json() as FacebookDebugResponse;
   } catch {
     throw new AppError("Unable to verify Facebook credential", 502);
   }
@@ -61,22 +72,23 @@ async function verifyFacebookCredential(accessToken: string): Promise<Profile> {
   const profileUrl = new URL("https://graph.facebook.com/v27.0/me");
   profileUrl.searchParams.set("fields", "id,first_name,last_name,name,email");
   profileUrl.searchParams.set("access_token", accessToken);
-  let profile: any;
+  let profile: FacebookProfileResponse;
   try {
     const response = await fetch(profileUrl, { signal: AbortSignal.timeout(8_000) });
     if (!response.ok) throw new Error("Profile request failed");
-    profile = await response.json();
+    profile = await response.json() as FacebookProfileResponse;
   } catch {
     throw new AppError("Unable to retrieve Facebook profile", 502);
   }
-  if (profile?.id !== token.user_id || typeof profile.email !== "string" || !profile.email.includes("@")) {
+  const email = typeof profile.email === "string" ? profile.email.trim() : "";
+  if (profile.id !== token.user_id || !z.string().email().safeParse(email).success) {
     throw new AppError("Facebook must provide an email address to create or access your account", 400);
   }
   const fallbackNames = String(profile.name ?? "").trim().split(/\s+/);
   return {
     provider: "FACEBOOK",
     providerUserId: profile.id,
-    email: profile.email.toLowerCase(),
+    email: email.toLowerCase(),
     firstName: profile.first_name ?? fallbackNames[0] ?? "Customer",
     lastName: profile.last_name ?? fallbackNames.slice(1).join(" "),
     // Meta's email field is returned only when the email permission is granted.
