@@ -74,6 +74,47 @@ export async function registerUser(input: RegisterInput) {
   };
 }
 
+/**
+ * Ensure an active, unverified customer has a usable verification link queued.
+ * Existing unexpired links are retained so repeated social sign-in attempts do
+ * not invalidate an email the customer has already received.
+ */
+export async function ensureCustomerEmailVerification(userId: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${userId}::text, 0))`;
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { email: true, firstName: true, emailVerified: true, isActive: true },
+    });
+    if (!user || !user.isActive || user.emailVerified) return;
+
+    const existingToken = await tx.customerEmailVerificationToken.findFirst({
+      where: { userId, consumedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true },
+    });
+    if (existingToken) return;
+
+    const verificationToken = crypto.randomBytes(32).toString("hex");
+    await tx.customerEmailVerificationToken.create({
+      data: {
+        userId,
+        tokenHash: hashRefreshToken(verificationToken),
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      },
+    });
+    await tx.notificationEmailDelivery.create({
+      data: {
+        recipientEmail: user.email,
+        templateKey: "customer.email-verification",
+        templateData: {
+          firstName: user.firstName,
+          actionUrl: "/verify-email?token=" + encodeURIComponent(verificationToken),
+        },
+      },
+    });
+  });
+}
+
 export async function resendCustomerEmailVerification(
   email: string,
 ): Promise<void> {
@@ -517,6 +558,15 @@ export async function refreshAccessToken(input: RefreshTokenInput) {
     // password changes use the same user lock, so no refresh token can be
     // created after their revocation pass has completed.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${storedToken.userId}::text, 0))`;
+    const currentUser = await tx.user.findUnique({
+      where: { id: storedToken.userId },
+      select: { isActive: true, emailVerified: true, sessionVersion: true },
+    });
+    if (!currentUser?.isActive) throw new AppError("Account is inactive", 403);
+    if (!currentUser.emailVerified) throw new AppError("Please verify your email address before logging in", 403);
+    if (currentUser.sessionVersion !== user.sessionVersion) {
+      throw new AppError("Account security state changed. Please log in again.", 401);
+    }
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${storedToken.familyId}::text, 0))`;
     const now = new Date();
     const claimed = await tx.refreshToken.updateMany({
