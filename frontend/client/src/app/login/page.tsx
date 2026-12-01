@@ -56,7 +56,7 @@ export default function LoginPage() {
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "We could not sign you in. Please try again.";
       setError(message);
-      if (err instanceof ApiError && err.status === 403 && /verify your email/i.test(message)) setVerificationNotice("Your account needs email verification before you can sign in.");
+      if (err instanceof ApiError && err.status === 403 && /verify your email address/i.test(message)) setVerificationNotice("Your account needs email verification before you can sign in.");
     } finally {
       setLoading(false);
     }
