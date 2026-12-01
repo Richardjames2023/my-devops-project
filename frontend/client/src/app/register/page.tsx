@@ -178,7 +178,7 @@ export default function RegisterPage() {
     if (!registrationEmail || resending) return;
     setResending(true);
     try {
-      const result = await apiRequest("/auth/verify-email/resend", {method:"POST",body:{email:registrationEmail}});
+      const result = await apiRequest<{message:string}>("/auth/verify-email/resend", {method:"POST",body:{email:registrationEmail}});
       setResendMessage(result.message);
     } catch (cause) {
       setResendMessage(cause instanceof ApiError ? cause.message : "We could not resend the verification email.");
