@@ -46,7 +46,7 @@ test("registration conflict gives neutral guidance and allows resend", async ({ 
   let resendBody;
   await page.addInitScript(() => {
     window.turnstile = {
-      render: (_container, options) => { window.__turnstileCallback = options.callback; setTimeout(() => options.callback("playwright-turnstile-token"), 0); return "test-widget"; },
+      render: (_container, options) => { window.__turnstileCallback = options.callback; options.callback("playwright-turnstile-token"); return "test-widget"; },
       reset: () => {}, remove: () => {},
     };
   });
