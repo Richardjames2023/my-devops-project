@@ -21,6 +21,13 @@ function verifyEmailToken(token: string): Promise<VerificationResponse> {
     body: { token },
   });
   verificationRequests.set(token, request);
+  // Allow a retry after a transient/network failure; keep successful results
+  // cached so a remount cannot resubmit an already-consumed token.
+  void request.catch(() => {
+    if (verificationRequests.get(token) === request) {
+      verificationRequests.delete(token);
+    }
+  });
   return request;
 }
 
