@@ -1,0 +1,36 @@
+name: Customer email verification browser tests
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "frontend/client/**"
+      - ".github/workflows/customer-email-verification-e2e.yml"
+
+jobs:
+  customer-auth-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+      - name: Install frontend dependencies
+        working-directory: frontend/client
+        run: pnpm install --frozen-lockfile
+      - name: Install isolated Playwright runner
+        run: npm install --prefix "$RUNNER_TEMP/e2e" --no-save @playwright/test
+      - name: Install Chromium
+        run: "$RUNNER_TEMP/e2e/node_modules/.bin/playwright install --with-deps chromium"
+      - name: Run customer authentication browser tests
+        working-directory: frontend/client
+        env:
+          CI: "true"
+          NODE_PATH: ${{ runner.temp }}/e2e/node_modules
+        run: "$RUNNER_TEMP/e2e/node_modules/.bin/playwright test"
