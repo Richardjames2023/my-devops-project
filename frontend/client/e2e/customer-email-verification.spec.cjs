@@ -34,7 +34,7 @@ test("unverified login offers resend and displays the generic response", async (
   });
   await page.goto("/login");
   await page.getByLabel("Email address").fill("customer@example.com");
-  await page.getByLabel("Password").fill("CorrectHorseBattery1!");
+  await page.getByRole("textbox", { name: "Password", exact: true }).fill("CorrectHorseBattery1!");
   await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page.getByRole("button", { name: "Resend verification email" })).toBeVisible();
   await page.getByRole("button", { name: "Resend verification email" }).click();
@@ -62,7 +62,7 @@ test("registration conflict gives neutral guidance and allows resend", async ({ 
   await page.getByLabel("Last name *").fill("Lovelace");
   await page.getByLabel("Email address *").fill("ada@example.com");
   await page.getByLabel("Phone number *").fill("8012345678");
-  await page.getByLabel("Password *").fill("StrongPassword123!");
+  await page.getByRole("textbox", { name: "Password *", exact: true }).fill("StrongPassword123!");
   await page.getByLabel("Confirm password *").fill("StrongPassword123!");
   await page.getByLabel(/I have read and agree/).check();
   await expect.poll(() => page.evaluate(() => typeof window.__turnstileCallback)).toBe("function");
@@ -90,7 +90,8 @@ test("Google sign-in pending verification offers resend without creating a sessi
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ message: "If an unverified account exists for this email, a verification link will be sent." }) });
   });
   await page.goto("/login");
-  await page.getByRole("button", { name: "Google test sign-in" }).click();
+  await expect(page.locator(".customer-auth-socials button").filter({ hasText: "Google test sign-in" })).toBeVisible({ timeout: 10000 });
+  await page.locator(".customer-auth-socials button").filter({ hasText: "Google test sign-in" }).click();
   await expect(page.getByText("Verify your email address to finish signing in.")).toBeVisible();
   await page.getByRole("button", { name: "Resend verification email" }).click();
   await expect(page.getByText(/If an unverified account exists/)).toBeVisible();
@@ -111,6 +112,7 @@ test("Facebook sign-in pending verification offers resend", async ({ page }) => 
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ message: "If an unverified account exists for this email, a verification link will be sent." }) });
   });
   await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Continue with Facebook" })).toBeEnabled({ timeout: 10000 });
   await page.getByRole("button", { name: "Continue with Facebook" }).click();
   await expect(page.getByText("Verify your email address to finish signing in.")).toBeVisible();
   await page.getByRole("button", { name: "Resend verification email" }).click();
