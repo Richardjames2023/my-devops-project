@@ -213,7 +213,7 @@ export default function RegisterPage() {
           <p className="customer-auth-confirmation__eyebrow">WELCOME TO CLICKCLICKBUY</p>
           <h1 id="registration-success-title">{existingAccount ? "Already registered?" : "Your account is created!"}</h1>
           <p className="customer-auth-confirmation__intro">
-            {existingAccount ? "An account with this email may already exist. If it is awaiting email verification, you can request another link below." : "You&apos;re one step away from shopping with us. Verify your email address to activate your account."}
+            {existingAccount ? "An account with this email may already exist. If it is awaiting email verification, you can request another link below." : "You're one step away from shopping with us. Verify your email address to activate your account."}
           </p>
           <div className="customer-auth-confirmation__email">
             <span className="customer-auth-confirmation__email-icon"><MailCheck size={21} /></span>
@@ -230,7 +230,7 @@ export default function RegisterPage() {
           </div>
           <div className="customer-auth-confirmation__notice" role="status">
             <CheckCircle2 size={19} />
-            <p>{existingAccount ? "If this account is unverified, a new verification link can be requested below. If it is already active, continue to sign in or reset your password." : "Email verification is required before you can sign in. If the message hasn&apos;t arrived, check your spam folder or try again later."}</p>
+            <p>{existingAccount ? "If this account is unverified, a new verification link can be requested below. If it is already active, continue to sign in or reset your password." : "Email verification is required before you can sign in. If the message hasn't arrived, check your spam folder or try again later."}</p>
           </div>
           {existingAccount && <div className="customer-auth-resend"><button type="button" className="customer-auth-confirmation__primary" onClick={handleResendVerification} disabled={resending}>{resending ? "Sending..." : "Resend verification email"}</button>{resendMessage && <p role="status">{resendMessage}</p>}</div>}
           <Link className="customer-auth-confirmation__primary" href="/login">Continue to Sign In <ArrowRight size={18} /></Link>
