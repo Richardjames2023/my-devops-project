@@ -165,7 +165,7 @@ export default function SocialAuthButtons() {
             <span className="customer-auth-google-mark">G</span>Google sign-in unavailable
           </button>
         )}
-        <button type="button" onClick={signInWithFacebook} disabled={busy !== null} aria-label="Continue with Facebook">
+        <button type="button" onClick={signInWithFacebook} disabled={!facebookReady || busy !== null} aria-label="Continue with Facebook">
           <span className="customer-auth-facebook-mark">f</span>{busy === "facebook" ? "Connecting..." : "Continue with Facebook"}
         </button>
       </div>
