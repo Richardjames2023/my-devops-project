@@ -7,6 +7,7 @@ import { ArrowRight, CheckCircle2, Eye, EyeOff, MailCheck, ShoppingBag } from "l
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
 import TurnstileWidget from "@/components/security/TurnstileWidget";
+import SocialAuthButtons from "@/components/SocialAuthButtons";
 
 const registrationSchema = z.object({
   firstName: z.string().trim().min(2, "Enter your first name (at least 2 characters).").max(50, "First name must be 50 characters or fewer.").regex(/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u, "Use letters, spaces, apostrophes or hyphens only."),
