@@ -55,6 +55,9 @@ export default function RegisterPage() {
   const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState("");
   const [registrationEmail, setRegistrationEmail] = useState("");
+  const [existingUnverified, setExistingUnverified] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -150,17 +153,36 @@ export default function RegisterPage() {
         },
       });
       setRegistrationEmail(result.data.email.toLowerCase());
+      setExistingUnverified(false);
+      setResendMessage("");
       setNotice("");
       setForm(initialForm);
       setAcceptPolicies(false);
       setSubmitted(false);
     } catch (cause) {
-      setNotice(cause instanceof ApiError ? cause.message : "We couldn't complete registration. Please try again.");
+      if (cause instanceof ApiError && cause.status === 409) {
+        setRegistrationEmail(result.data.email.toLowerCase());
+        setExistingUnverified(true);
+        setResendMessage("");
+      } else {
+        setNotice(cause instanceof ApiError ? cause.message : "Registration could not be completed. Please try again.");
+      }
     } finally {
       setTurnstileToken(null);
       setTurnstileResetKey((current) => current + 1);
       setIsSubmitting(false);
     }
+  }
+
+  async function handleResendVerification() {
+    if (!registrationEmail || resending) return;
+    setResending(true);
+    try {
+      const result = await apiRequest("/auth/verify-email/resend", {method:"POST",body:{email:registrationEmail}});
+      setResendMessage(result.message);
+    } catch (cause) {
+      setResendMessage(cause instanceof ApiError ? cause.message : "We could not resend the verification email.");
+    } finally { setResending(false); }
   }
 
   function fieldProps(field: RegistrationField) {
@@ -189,7 +211,7 @@ export default function RegisterPage() {
             <MailCheck size={42} strokeWidth={1.8} />
           </div>
           <p className="customer-auth-confirmation__eyebrow">WELCOME TO CLICKCLICKBUY</p>
-          <h1 id="registration-success-title">Your account is created!</h1>
+          <h1 id="registration-success-title">{existingUnverified ? "Check your email" : "Your account is created!"}</h1>
           <p className="customer-auth-confirmation__intro">
             You&apos;re one step away from shopping with us. Verify your email address to activate your account.
           </p>
@@ -210,6 +232,7 @@ export default function RegisterPage() {
             <CheckCircle2 size={19} />
             <p>Email verification is required before you can sign in. If the message hasn&apos;t arrived, check your spam folder or try again later.</p>
           </div>
+          {existingUnverified && <div className="customer-auth-resend"><button type="button" className="customer-auth-confirmation__primary" onClick={handleResendVerification} disabled={resending}>{resending ? "Sending..." : "Resend verification email"}</button>{resendMessage && <p role="status">{resendMessage}</p>}</div>}
           <Link className="customer-auth-confirmation__primary" href="/login">Continue to Sign In <ArrowRight size={18} /></Link>
           <p className="customer-auth-confirmation__support">Need help? <Link href="/help">Visit our Help Centre</Link></p>
         </section>
