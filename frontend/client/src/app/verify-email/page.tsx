@@ -1,13 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, MailCheck, XCircle } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api/client";
 type Status = "verifying" | "success" | "error";
 export default function VerifyEmailPage() {
  const [status,setStatus] = useState<Status>("verifying");
+ const verificationStarted = useRef(false);
  const [message,setMessage] = useState("We're confirming your email address. This should only take a moment.");
  useEffect(() => {
+  if (verificationStarted.current) return;
+  verificationStarted.current = true;
   let active = true;
   const token = new URLSearchParams(window.location.search).get("token");
   if (!token || token.length < 32 || token.length > 256) { setStatus("error"); setMessage("This verification link is incomplete or invalid. Request a new verification email and try again."); return () => { active=false; }; }
