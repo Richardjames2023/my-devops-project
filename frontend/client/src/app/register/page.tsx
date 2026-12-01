@@ -55,7 +55,7 @@ export default function RegisterPage() {
   const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState("");
   const [registrationEmail, setRegistrationEmail] = useState("");
-  const [existingAccount, setExistingUnverified] = useState(false);
+  const [existingAccount, setExistingAccount] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -153,7 +153,7 @@ export default function RegisterPage() {
         },
       });
       setRegistrationEmail(result.data.email.toLowerCase());
-      setExistingUnverified(false);
+      setExistingAccount(false);
       setResendMessage("");
       setNotice("");
       setForm(initialForm);
@@ -162,7 +162,7 @@ export default function RegisterPage() {
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
         setRegistrationEmail(result.data.email.toLowerCase());
-        setExistingUnverified(true);
+        setExistingAccount(true);
         setResendMessage("");
       } else {
         setNotice(cause instanceof ApiError ? cause.message : "Registration could not be completed. Please try again.");
