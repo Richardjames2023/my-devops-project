@@ -34,7 +34,7 @@ export default function LoginPage() {
     if (!email.trim() || resendingVerification) return;
     setResendingVerification(true);
     try {
-      const result = await apiRequest("/auth/verify-email/resend", {method:"POST",body:{email:email.trim()}});
+      const result = await apiRequest<{message:string}>("/auth/verify-email/resend", {method:"POST",body:{email:email.trim()}});
       setVerificationNotice(result.message);
     } catch (cause) {
       setVerificationNotice(cause instanceof ApiError ? cause.message : "We could not resend the verification email.");
