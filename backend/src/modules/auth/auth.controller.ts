@@ -181,22 +181,6 @@ export async function getMe(
       emailVerified: true,
       isActive: true,
       createdAt: true,
-      userRoles: {
-        select: {
-          role: {
-            select: {
-              name: true,
-              permissions: {
-                select: {
-                  permission: {
-                    select: { name: true },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
     },
   });
 
@@ -205,18 +189,11 @@ export async function getMe(
     return;
   }
 
-  const roles = user.userRoles.map(({ role }) => role.name);
-  const permissions = [
-    ...new Set(
-      user.userRoles.flatMap(({ role }) =>
-        role.permissions.map(({ permission }) => permission.name),
-      ),
-    ),
-  ];
-
-  const { userRoles: _userRoles, isActive: _isActive, ...profile } = user;
+  // Roles and permissions remain server-side authorization data. The customer
+  // profile endpoint returns only fields needed to render the account UI.
+  const { isActive: _isActive, ...profile } = user;
   res.status(200).json({
     message: "Profile retrieved successfully",
-    user: { ...profile, roles, permissions },
+    user: profile,
   });
 }
