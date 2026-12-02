@@ -7,18 +7,26 @@ export const API_BASE_URL = (
 
 type ApiErrorPayload = {
   message?: string;
+  code?: string;
   errors?: unknown;
 };
 
 export class ApiError extends Error {
   readonly status: number;
   readonly details: unknown;
+  readonly code?: string;
 
-  constructor(message: string, status: number, details?: unknown) {
+  constructor(
+    message: string,
+    status: number,
+    details?: unknown,
+    code?: string,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 }
 
@@ -135,7 +143,12 @@ export async function apiRequest<T>(
         ? payload
         : "The request could not be completed.");
 
-    throw new ApiError(message, response.status, errorPayload?.errors ?? payload);
+    throw new ApiError(
+      message,
+      response.status,
+      errorPayload?.errors ?? payload,
+      errorPayload?.code,
+    );
   }
 
   return payload as T;
