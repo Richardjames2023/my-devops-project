@@ -56,37 +56,37 @@ export async function registerUser(input: RegisterInput) {
   const tokenHash = hashRefreshToken(verificationToken);
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-  let user;
+  let user: Awaited<ReturnType<typeof prisma.user.create>>;
   try {
     user = await prisma.$transaction(async (tx) => {
-    const createdUser = await tx.user.create({
-      data: {
-        email: input.email,
-        passwordHash,
-        firstName: input.firstName,
-        lastName: input.lastName,
-        phone: input.phone ?? null,
-      },
-    });
-    await tx.userRole.create({
-      data: { userId: createdUser.id, roleId: customerRole.id },
-    });
-    await tx.customerEmailVerificationToken.create({
-      data: { userId: createdUser.id, tokenHash, expiresAt },
-    });
-    await tx.notificationEmailDelivery.create({
-      data: {
-        recipientEmail: createdUser.email,
-        templateKey: "customer.email-verification",
-        templateData: {
-          firstName: createdUser.firstName,
-          actionUrl:
-            "/verify-email#token=" + encodeURIComponent(verificationToken),
+      const createdUser = await tx.user.create({
+        data: {
+          email: input.email,
+          passwordHash,
+          firstName: input.firstName,
+          lastName: input.lastName,
+          phone: input.phone ?? null,
         },
-      },
-    });
-    return createdUser;
-    });
+      });
+      await tx.userRole.create({
+        data: { userId: createdUser.id, roleId: customerRole.id },
+      });
+      await tx.customerEmailVerificationToken.create({
+        data: { userId: createdUser.id, tokenHash, expiresAt },
+      });
+      await tx.notificationEmailDelivery.create({
+        data: {
+          recipientEmail: createdUser.email,
+          templateKey: "customer.email-verification",
+          templateData: {
+            firstName: createdUser.firstName,
+            actionUrl:
+              "/verify-email#token=" + encodeURIComponent(verificationToken),
+          },
+        },
+      });
+      return createdUser;
+      });
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
