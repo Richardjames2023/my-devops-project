@@ -82,7 +82,6 @@ describe("PostgreSQL customer email verification", () => {
 
       expect(url.searchParams.has("token")).toBe(false);
       expect(token).toBeTruthy();
-      expect(token).toBeTruthy();
 
       await resendCustomerEmailVerification(email);
       const resent = await pool.query(

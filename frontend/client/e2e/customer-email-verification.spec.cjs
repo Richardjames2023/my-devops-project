@@ -40,6 +40,10 @@ test("expired verification link shows the backend error and recovery path", asyn
   }));
   await page.goto("/verify-email?token=" + "e".repeat(64));
   await expect(page.getByRole("heading", { name: "Verification unsuccessful" })).toBeVisible();
+
+  // Confirm the sensitive token has been removed from the browser URL.
+  await expect(page).toHaveURL(/\/verify-email$/);
+
   await expect(page.getByText("This verification link has expired.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Return to registration" })).toBeVisible();
 });
