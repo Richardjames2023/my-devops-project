@@ -56,7 +56,7 @@ export async function registerUser(input: RegisterInput) {
         templateData: {
           firstName: createdUser.firstName,
           actionUrl:
-            "/verify-email?token=" + encodeURIComponent(verificationToken),
+            "/verify-email#token=" + encodeURIComponent(verificationToken),
         },
       },
     });
@@ -108,7 +108,7 @@ export async function ensureCustomerEmailVerification(userId: string): Promise<v
         templateKey: "customer.email-verification",
         templateData: {
           firstName: user.firstName,
-          actionUrl: "/verify-email?token=" + encodeURIComponent(verificationToken),
+          actionUrl: "/verify-email#token=" + encodeURIComponent(verificationToken),
         },
       },
     });
@@ -157,7 +157,7 @@ export async function resendCustomerEmailVerification(
         templateData: {
           firstName: current.firstName,
           actionUrl:
-            "/verify-email?token=" + encodeURIComponent(verificationToken),
+            "/verify-email#token=" + encodeURIComponent(verificationToken),
         },
       },
     });

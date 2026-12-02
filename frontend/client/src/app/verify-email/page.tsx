@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, MailCheck, XCircle } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api/client";
@@ -37,15 +37,39 @@ export default function VerifyEmailPage() {
     "We're confirming your email address. This should only take a moment.",
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let active = true;
-    const token = new URLSearchParams(window.location.search).get("token");
+
+    const currentUrl = new URL(window.location.href);
+    const fragmentParams = new URLSearchParams(currentUrl.hash.slice(1));
+
+    const fragmentToken = fragmentParams.get("token");
+    const legacyToken = currentUrl.searchParams.get("token");
+    const token = fragmentToken ?? legacyToken;
+
+    // Remove verification tokens from the visible URL before submitting.
+    if (fragmentToken !== null || legacyToken !== null) {
+      if (fragmentToken !== null) {
+        fragmentParams.delete("token");
+        const remainingHash = fragmentParams.toString();
+        currentUrl.hash = remainingHash ? `#${remainingHash}` : "";
+      }
+
+      currentUrl.searchParams.delete("token");
+
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`,
+      );
+    }
 
     if (!token || token.length < 32 || token.length > 256) {
       setStatus("error");
       setMessage(
         "This verification link is incomplete or invalid. Request a new verification email and try again.",
       );
+
       return () => {
         active = false;
       };
@@ -89,7 +113,9 @@ export default function VerifyEmailPage() {
             <MailCheck size={42} />
           )}
         </div>
-        <p className="customer-auth-confirmation__eyebrow">CLICKCLICKBUY ACCOUNT</p>
+        <p className="customer-auth-confirmation__eyebrow">
+          CLICKCLICKBUY ACCOUNT
+        </p>
         <h1>
           {status === "success"
             ? "Email verified!"
@@ -103,11 +129,16 @@ export default function VerifyEmailPage() {
             Continue to Sign In
           </Link>
         ) : status === "error" ? (
-          <Link className="customer-auth-confirmation__primary" href="/register">
+          <Link
+            className="customer-auth-confirmation__primary"
+            href="/register"
+          >
             Return to registration
           </Link>
         ) : (
-          <p className="customer-auth-confirmation__support">Please keep this page open.</p>
+          <p className="customer-auth-confirmation__support">
+            Please keep this page open.
+          </p>
         )}
       </section>
     </div>

@@ -18,17 +18,25 @@ describe("transactional email templates", () => {
     expect(email.text).toContain("NGN 1250.00");
   });
 
-  it("renders a customer email-verification link with a 24-hour expiry notice", () => {
-    const email = renderNotificationEmail("customer.email-verification", {
-      firstName: "<Customer>",
-      actionUrl: "/verify-email?token=opaque-token",
-    }, "https://shop.example.com");
 
-    expect(email.subject).toBe("Verify your email address");
-    expect(email.html).toContain("&lt;Customer&gt;");
-    expect(email.html).toContain("https://shop.example.com/verify-email?token=opaque-token");
-    expect(email.text).toContain("expires in 24 hours");
-  });
+it("renders a customer email-verification link with a 24-hour expiry notice", () => {
+  const email = renderNotificationEmail(
+    "customer.email-verification",
+    {
+      firstName: "<Customer>",
+      actionUrl: "/verify-email#token=opaque-token",
+    },
+    "https://shop.example.com",
+  );
+
+  expect(email.subject).toBe("Verify your email address");
+  expect(email.html).toContain("&lt;Customer&gt;");
+  expect(email.html).toContain(
+    "https://shop.example.com/verify-email#token=opaque-token",
+  );
+  expect(email.text).toContain("expires in 24 hours");
+});
+
 
   it("renders a customer password-reset link with a 60-minute expiry notice", () => {
     const email = renderNotificationEmail("customer.password-reset", {

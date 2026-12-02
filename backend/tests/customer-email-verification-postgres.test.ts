@@ -5,17 +5,28 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
 if (new URL(databaseUrl).pathname !== "/shop_db_test") {
-  throw new Error("Customer email verification tests may only use shop_db_test");
+  throw new Error(
+    "Customer email verification tests may only use shop_db_test",
+  );
 }
 
 process.env.DATABASE_URL = databaseUrl;
-process.env.JWT_ACCESS_SECRET ??= "customer-email-verification-test-secret-at-least-32-characters";
+process.env.JWT_ACCESS_SECRET ??=
+  "customer-email-verification-test-secret-at-least-32-characters";
 process.env.CORS_ORIGIN ??= "http://localhost:3000";
 process.env.NODE_ENV = "test";
 process.env.EMAIL_DELIVERY_ENABLED = "false";
 
 const pool = new Pool({ connectionString: databaseUrl, max: 2 });
-const [{ registerUser, verifyCustomerEmail, resendCustomerEmailVerification, loginUser }, { disconnectDatabase }] = await Promise.all([
+const [
+  {
+    registerUser,
+    verifyCustomerEmail,
+    resendCustomerEmailVerification,
+    loginUser,
+  },
+  { disconnectDatabase },
+] = await Promise.all([
   import("../src/modules/auth/auth.service"),
   import("../src/infrastructure/prisma/client"),
 ]);
@@ -53,8 +64,9 @@ describe("PostgreSQL customer email verification", () => {
       userId = user.id;
       expect(user.emailVerified).toBe(false);
 
-      await expect(loginUser({ email, password: "Strong-test-password-2026" }))
-        .rejects.toMatchObject({ statusCode: 403 });
+      await expect(
+        loginUser({ email, password: "Strong-test-password-2026" }),
+      ).rejects.toMatchObject({ statusCode: 403 });
 
       const queued = await pool.query(
         `SELECT "templateData" FROM notification_email_deliveries
@@ -63,8 +75,13 @@ describe("PostgreSQL customer email verification", () => {
         [email],
       );
       expect(queued.rows).toHaveLength(1);
-      const actionUrl = (queued.rows[0].templateData as { actionUrl: string }).actionUrl;
-      const token = new URL(actionUrl, "https://shop.example.com").searchParams.get("token");
+      const actionUrl = (queued.rows[0].templateData as { actionUrl: string })
+        .actionUrl;
+      const url = new URL(actionUrl, "https://shop.example.com");
+      const token = new URLSearchParams(url.hash.slice(1)).get("token");
+
+      expect(url.searchParams.has("token")).toBe(false);
+      expect(token).toBeTruthy();
       expect(token).toBeTruthy();
 
       await resendCustomerEmailVerification(email);
@@ -74,13 +91,23 @@ describe("PostgreSQL customer email verification", () => {
          ORDER BY "createdAt" DESC, id DESC LIMIT 1`,
         [email],
       );
-      const resentUrl = (resent.rows[0].templateData as { actionUrl: string }).actionUrl;
-      const resentToken = new URL(resentUrl, "https://shop.example.com").searchParams.get("token");
+      const resentUrl = (resent.rows[0].templateData as { actionUrl: string })
+        .actionUrl;
+      const parsedResentUrl = new URL(resentUrl, "https://shop.example.com");
+      const resentToken = new URLSearchParams(
+        parsedResentUrl.hash.slice(1),
+      ).get("token");
+
+      expect(parsedResentUrl.searchParams.has("token")).toBe(false);
       expect(resentToken).toBeTruthy();
-      await expect(verifyCustomerEmail(token!)).rejects.toMatchObject({ statusCode: 400 });
+      await expect(verifyCustomerEmail(token!)).rejects.toMatchObject({
+        statusCode: 400,
+      });
 
       await verifyCustomerEmail(resentToken!);
-      await expect(verifyCustomerEmail(resentToken!)).rejects.toMatchObject({ statusCode: 400 });
+      await expect(verifyCustomerEmail(resentToken!)).rejects.toMatchObject({
+        statusCode: 400,
+      });
 
       const verified = await pool.query(
         `SELECT "emailVerified" FROM users WHERE id = $1`,
@@ -88,7 +115,10 @@ describe("PostgreSQL customer email verification", () => {
       );
       expect(verified.rows[0].emailVerified).toBe(true);
 
-      const session = await loginUser({ email, password: "Strong-test-password-2026" });
+      const session = await loginUser({
+        email,
+        password: "Strong-test-password-2026",
+      });
       expect(session.accessToken).toBeTruthy();
       expect(session.refreshToken).toBeTruthy();
       expect(session.user.emailVerified).toBe(true);

@@ -1,17 +1,38 @@
 const { test, expect } = require("@playwright/test");
 const api = "**/api/v1";
 
+
 test("valid verification link verifies once and shows success", async ({ page }) => {
   let calls = 0;
+
   await page.route(`${api}/auth/verify-email`, async (route) => {
     calls += 1;
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ message: "Your email address has been verified." }) });
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        message: "Your email address has been verified.",
+      }),
+    });
   });
-  await page.goto("/verify-email?token=" + "v".repeat(64));
-  await expect(page.getByRole("heading", { name: "Email verified!" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Continue to Sign In" })).toHaveAttribute("href", "/login");
+
+  await page.goto("/verify-email#token=" + "v".repeat(64));
+
+  await expect(
+    page.getByRole("heading", { name: "Email verified!" }),
+  ).toBeVisible();
+
+  // NEW: Confirm the token has disappeared from the browser URL.
+  await expect(page).toHaveURL(/\/verify-email$/);
+  expect(page.url()).not.toContain("v".repeat(64));
+
+  await expect(
+    page.getByRole("link", { name: "Continue to Sign In" }),
+  ).toHaveAttribute("href", "/login");
+
   expect(calls).toBe(1);
 });
+
 
 test("expired verification link shows the backend error and recovery path", async ({ page }) => {
   await page.route(`${api}/auth/verify-email`, (route) => route.fulfill({
