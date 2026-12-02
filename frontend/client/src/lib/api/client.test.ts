@@ -1,4 +1,4 @@
-import axios, {
+import {
   AxiosError,
   AxiosHeaders,
   type AxiosResponse,
@@ -6,7 +6,6 @@ import axios, {
 } from "axios";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  ApiError,
   apiClient,
   apiRequest,
   clearAuthTokens,
