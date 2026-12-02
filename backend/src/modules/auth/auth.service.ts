@@ -20,7 +20,14 @@ export async function registerUser(input: RegisterInput) {
   const existingUser = await prisma.user.findUnique({
     where: { email: input.email },
   });
-  if (existingUser) throw new AppError("Unable to create account", 409);
+  if (existingUser) {
+    throw new AppError(
+      "Unable to create account",
+      409,
+      true,
+      "EMAIL_ALREADY_EXISTS",
+    );
+  }
 
   const customerRole = await prisma.role.findUnique({
     where: { name: "CUSTOMER" },
