@@ -88,7 +88,7 @@ export default function AccountPage(){
           setLiveOrders(orderResult.value.orders??[]);
           setOrdersTotal(orderResult.value.pagination?.total??orderResult.value.orders?.length??0);
         }else{
-          setAccountError("Your profile loaded, but order history is temporarily unavailable.");
+          setNotice("Your profile loaded, but order history is temporarily unavailable. Please refresh to try again.");
         }
         if(wishlistResult.status==="fulfilled"){
           setWishlistCount(wishlistResult.value.wishlist?.itemCount??wishlistResult.value.wishlist?.items?.length??0);
