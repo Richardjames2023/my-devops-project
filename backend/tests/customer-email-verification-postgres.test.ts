@@ -53,6 +53,7 @@ describe("PostgreSQL customer email verification", () => {
   it("classifies duplicate registration email and phone conflicts", async () => {
     const email = `duplicate-${randomUUID()}@test.local`;
     const phone = `+23480${randomUUID().replace(/-/g, "").slice(0, 9)}`;
+    const phoneConflictEmail = `phone-conflict-${randomUUID()}@test.local`;
     let userId: string | undefined;
 
     try {
@@ -80,7 +81,7 @@ describe("PostgreSQL customer email verification", () => {
 
       await expect(
         registerUser({
-          email: `another-${randomUUID()}@test.local`,
+          email: phoneConflictEmail,
           phone,
           password: "Strong-test-password-2026",
           firstName: "Duplicate",
@@ -96,7 +97,7 @@ describe("PostgreSQL customer email verification", () => {
          FROM notification_email_deliveries
          WHERE "recipientEmail" IN ($1, $2)
            AND "templateKey" = 'customer.email-verification'`,
-        [email, `another-${email}`],
+        [email, phoneConflictEmail],
       );
       expect(deliveries.rows[0].count).toBe(1);
     } finally {
