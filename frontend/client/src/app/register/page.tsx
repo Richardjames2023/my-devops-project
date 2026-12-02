@@ -160,12 +160,20 @@ export default function RegisterPage() {
       setAcceptPolicies(false);
       setSubmitted(false);
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 409) {
+      if (
+        cause instanceof ApiError &&
+        cause.status === 409 &&
+        cause.code === "EMAIL_ALREADY_EXISTS"
+      ) {
         setRegistrationEmail(result.data.email.toLowerCase());
         setExistingAccount(true);
         setResendMessage("");
       } else {
-        setNotice(cause instanceof ApiError ? cause.message : "Registration could not be completed. Please try again.");
+        setNotice(
+          cause instanceof ApiError
+            ? cause.message
+            : "Registration could not be completed. Please try again.",
+        );
       }
     } finally {
       setTurnstileToken(null);
