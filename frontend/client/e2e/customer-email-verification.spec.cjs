@@ -99,6 +99,39 @@ test("registration conflict gives neutral guidance and allows resend", async ({ 
   expect(resendBody).toEqual({ email: "ada@example.com" });
 });
 
+test("phone-number conflict does not display the existing-email verification screen", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.turnstile = {
+      render: (_container, options) => { window.__turnstileCallback = options.callback; options.callback("playwright-turnstile-token"); return "test-widget"; },
+      reset: () => {}, remove: () => {},
+    };
+  });
+  await page.route(`${api}/auth/register`, (route) => route.fulfill({
+    status: 409,
+    contentType: "application/json",
+    body: JSON.stringify({
+      message: "This phone number cannot be used for this registration.",
+      code: "PHONE_ALREADY_EXISTS",
+    }),
+  }));
+
+  await page.goto("/register");
+  await page.getByLabel("First name *").fill("Ada");
+  await page.getByLabel("Last name *").fill("Lovelace");
+  await page.getByLabel("Email address *").fill("new-customer@example.com");
+  await page.getByLabel("Phone number *").fill("8012345678");
+  await page.getByRole("textbox", { name: "Password *", exact: true }).fill("StrongPassword123!");
+  await page.getByLabel("Confirm password *").fill("StrongPassword123!");
+  await page.getByLabel(/I have read and agree/).check();
+  await expect.poll(() => page.evaluate(() => typeof window.__turnstileCallback)).toBe("function");
+  await page.getByRole("button", { name: "Create Account" }).click();
+
+  await expect(page.getByText("This phone number cannot be used for this registration.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Already registered?" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Resend verification email" })).toHaveCount(0);
+});
+
 test("Google sign-in pending verification offers resend without creating a session", async ({ page }) => {
   await page.addInitScript(() => {
     window.google = { accounts: { id: {
