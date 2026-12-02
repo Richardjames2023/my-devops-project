@@ -11,10 +11,10 @@ import {
   MessageSquare, CheckCircle2, FileText, Settings2, Star,
 } from "lucide-react";
 import {
-  DemoAddress, DemoCustomer, DemoOrder, DemoTicket, createDemoTicket, deleteDemoAddress,
-  demoProducts, getDemoAddresses, getDemoCustomer, getDemoOrders, getDemoRewards, getDemoRecentlyViewed, getDemoWishlistAlerts, saveDemoWishlistAlerts,
+  DemoAddress, DemoCustomer, DemoTicket, createDemoTicket, deleteDemoAddress,
+  demoProducts, getDemoAddresses, getDemoOrders, getDemoRewards, getDemoRecentlyViewed, getDemoWishlistAlerts, saveDemoWishlistAlerts,
   getDemoTickets, getDemoTransactions, getDemoUnreadCount, getDemoWishlist, getDemoReviews,
-  logoutDemoCustomer, saveDemoAddress, saveDemoReview, toggleDemoWishlist, updateDemoCustomer,
+  logoutDemoCustomer, saveDemoAddress, saveDemoReview, toggleDemoWishlist, 
 } from "@/lib/demo-account";
 import { apiRequest, clearAuthTokens, hasAuthSession } from "@/lib/api/client";
 import ReturnsPanel from "@/components/ReturnsPanel";
@@ -73,19 +73,26 @@ export default function AccountPage(){
   const initializeAccount=async()=>{
     if(hasAuthSession()){
       try{
-        const [response,orderResponse,wishlistResponse]=await Promise.all([
-          apiRequest<CustomerProfileResponse>("/auth/me",{authenticated:true}),
-          apiRequest<CustomerOrdersResponse>("/orders?page=1&limit=50",{authenticated:true}),
-          apiRequest<CustomerWishlistResponse>("/wishlist",{authenticated:true}),
-        ]);
+        const response=await apiRequest<CustomerProfileResponse>("/auth/me",{authenticated:true});
         if(!active)return;
         const user=response.user;
         const liveCustomer:DemoCustomer={id:user.id,firstName:user.firstName,lastName:user.lastName,email:user.email,phone:user.phone??"",createdAt:user.createdAt};
         setCustomer(liveCustomer);
         setProfileForm({firstName:liveCustomer.firstName,lastName:liveCustomer.lastName,email:liveCustomer.email,phone:liveCustomer.phone});
-        setLiveOrders(orderResponse.orders??[]);
-        setOrdersTotal(orderResponse.pagination?.total??orderResponse.orders?.length??0);
-        setWishlistCount(wishlistResponse.wishlist?.itemCount??wishlistResponse.wishlist?.items?.length??0);
+        const [orderResult,wishlistResult]=await Promise.allSettled([
+          apiRequest<CustomerOrdersResponse>("/orders?page=1&limit=50",{authenticated:true}),
+          apiRequest<CustomerWishlistResponse>("/wishlist",{authenticated:true}),
+        ]);
+        if(!active)return;
+        if(orderResult.status==="fulfilled"){
+          setLiveOrders(orderResult.value.orders??[]);
+          setOrdersTotal(orderResult.value.pagination?.total??orderResult.value.orders?.length??0);
+        }else{
+          setAccountError("Your profile loaded, but order history is temporarily unavailable.");
+        }
+        if(wishlistResult.status==="fulfilled"){
+          setWishlistCount(wishlistResult.value.wishlist?.itemCount??wishlistResult.value.wishlist?.items?.length??0);
+        }
       }catch(error){
         if(!active)return;
         clearAuthTokens();
