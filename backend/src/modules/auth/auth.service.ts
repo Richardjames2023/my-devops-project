@@ -86,7 +86,7 @@ export async function registerUser(input: RegisterInput) {
         },
       });
       return createdUser;
-      });
+    });
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
