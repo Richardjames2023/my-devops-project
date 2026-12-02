@@ -171,6 +171,7 @@ describe("API client", () => {
       new Response(
         JSON.stringify({
           message: "Invalid checkout request",
+          code: "CHECKOUT_INVALID",
           errors: [{ field: "shippingAddress", message: "Required" }],
         }),
         {
@@ -189,6 +190,7 @@ describe("API client", () => {
         message: "Invalid checkout request",
         status: 400,
         details: [{ field: "shippingAddress", message: "Required" }],
+        code: "CHECKOUT_INVALID",
       });
     }
   });
