@@ -12,8 +12,8 @@ import {
 } from "lucide-react";
 import {
   DemoAddress, DemoCustomer, DemoTicket, createDemoTicket, deleteDemoAddress,
-  demoProducts, getDemoAddresses, getDemoOrders, getDemoRewards, getDemoRecentlyViewed, getDemoWishlistAlerts, saveDemoWishlistAlerts,
-  getDemoTickets, getDemoTransactions, getDemoUnreadCount, getDemoWishlist, getDemoReviews,
+  demoProducts, getDemoAddresses, getDemoRewards, getDemoRecentlyViewed, saveDemoWishlistAlerts,
+  getDemoTickets, getDemoTransactions, getDemoUnreadCount, getDemoReviews,
   logoutDemoCustomer, saveDemoAddress, saveDemoReview, toggleDemoWishlist, 
 } from "@/lib/demo-account";
 import { ApiError, apiRequest, clearAuthTokens, hasAuthSession } from "@/lib/api/client";
