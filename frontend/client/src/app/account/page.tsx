@@ -58,7 +58,8 @@ const money=(n:number|string,currency="NGN")=>new Intl.NumberFormat("en-NG",{sty
 const date=(s:string)=>new Intl.DateTimeFormat("en-NG",{day:"numeric",month:"short",year:"numeric"}).format(new Date(s));
 
 export default function AccountPage(){
- const [customer,setCustomer]=useState<DemoCustomer|null>(null),[section,setSection]=useState("overview"),[tab,setTab]=useState<Tab>("all"),[ready,setReady]=useState(false),[accountMenuOpen,setAccountMenuOpen]=useState(false);\n const [liveOrders,setLiveOrders]=useState<LiveOrder[]>([]),[ordersTotal,setOrdersTotal]=useState(0),[wishlistCount,setWishlistCount]=useState(0),[accountError,setAccountError]=useState("");
+ const [customer,setCustomer]=useState<DemoCustomer|null>(null),[section,setSection]=useState("overview"),[tab,setTab]=useState<Tab>("all"),[ready,setReady]=useState(false),[accountMenuOpen,setAccountMenuOpen]=useState(false);
+ const [liveOrders,setLiveOrders]=useState<LiveOrder[]>([]),[ordersTotal,setOrdersTotal]=useState(0),[wishlistCount,setWishlistCount]=useState(0),[accountError,setAccountError]=useState("");
  const [addresses,setAddresses]=useState<DemoAddress[]>([]),[tickets,setTickets]=useState<DemoTicket[]>([]),[wishlist,setWishlist]=useState<string[]>([]),[alerts,setAlerts]=useState({priceDrops:true,backInStock:true}),[reviewOrder,setReviewOrder]=useState(""),[rating,setRating]=useState(5),[review,setReview]=useState(""),[notice,setNotice]=useState("");
  const [ticketForm,setTicketForm]=useState({subject:"",orderNumber:"",category:"Order enquiry",message:""});
  const [addressForm,setAddressForm]=useState({label:"",recipient:"",phone:"",street:"",area:"",city:"",state:"FCT",default:false});
