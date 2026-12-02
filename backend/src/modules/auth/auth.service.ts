@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 
@@ -29,6 +30,21 @@ export async function registerUser(input: RegisterInput) {
     );
   }
 
+  if (input.phone) {
+    const existingPhone = await prisma.user.findUnique({
+      where: { phone: input.phone },
+      select: { id: true },
+    });
+    if (existingPhone) {
+      throw new AppError(
+        "This phone number is already registered.",
+        409,
+        true,
+        "PHONE_ALREADY_EXISTS",
+      );
+    }
+  }
+
   const customerRole = await prisma.role.findUnique({
     where: { name: "CUSTOMER" },
   });
@@ -40,7 +56,9 @@ export async function registerUser(input: RegisterInput) {
   const tokenHash = hashRefreshToken(verificationToken);
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-  const user = await prisma.$transaction(async (tx) => {
+  let user;
+  try {
+    user = await prisma.$transaction(async (tx) => {
     const createdUser = await tx.user.create({
       data: {
         email: input.email,
@@ -68,7 +86,44 @@ export async function registerUser(input: RegisterInput) {
       },
     });
     return createdUser;
-  });
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      // Recheck after the failed transaction has rolled back. This also
+      // handles concurrent registrations where both requests passed prechecks.
+      const emailConflict = await prisma.user.findUnique({
+        where: { email: input.email },
+        select: { id: true },
+      });
+      if (emailConflict) {
+        throw new AppError(
+          "Unable to create account",
+          409,
+          true,
+          "EMAIL_ALREADY_EXISTS",
+        );
+      }
+
+      if (input.phone) {
+        const phoneConflict = await prisma.user.findUnique({
+          where: { phone: input.phone },
+          select: { id: true },
+        });
+        if (phoneConflict) {
+          throw new AppError(
+            "This phone number is already registered.",
+            409,
+            true,
+            "PHONE_ALREADY_EXISTS",
+          );
+        }
+      }
+    }
+    throw error;
+  }
 
   return {
     id: user.id,
