@@ -9,7 +9,7 @@ import axios, {
 export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ??
   (process.env.NODE_ENV === "production" ? "" : "http://localhost:5000/api/v1")
-).replace(/\\/+$/, "");
+).replace(/\/+$/, "");
 
 type ApiErrorPayload = {
   message?: string;
