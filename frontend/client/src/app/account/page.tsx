@@ -16,7 +16,7 @@ import {
   getDemoTickets, getDemoTransactions, getDemoUnreadCount, getDemoWishlist, getDemoReviews,
   logoutDemoCustomer, saveDemoAddress, saveDemoReview, toggleDemoWishlist, 
 } from "@/lib/demo-account";
-import { apiRequest, clearAuthTokens, hasAuthSession } from "@/lib/api/client";
+import { ApiError, apiRequest, clearAuthTokens, hasAuthSession } from "@/lib/api/client";
 import ReturnsPanel from "@/components/ReturnsPanel";
 
 type CustomerProfileResponse = {
@@ -95,7 +95,7 @@ export default function AccountPage(){
         }
       }catch(error){
         if(!active)return;
-        clearAuthTokens();
+        if(error instanceof ApiError && (error.status===401 || error.status===403)) clearAuthTokens();
         setCustomer(null);
         setAccountError(error instanceof Error ? error.message : "Your account could not be loaded. Please sign in again.");
       }
