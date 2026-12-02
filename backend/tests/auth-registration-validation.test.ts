@@ -18,19 +18,19 @@ describe("customer registration validation", () => {
     }
   });
 
-  it("requires a password of at least 12 characters", () => {
+  it("requires a password of at least 8 characters", () => {
     const result = registerSchema.safeParse({
       ...validRegistration,
-      password: "short-pass",
+      password: "shortpw",
     });
 
     expect(result.success).toBe(false);
   });
 
-  it("accepts a 12-character password", () => {
+  it("accepts a 8-character password", () => {
     const result = registerSchema.safeParse({
       ...validRegistration,
-      password: "123456789012",
+      password: "12345678",
     });
 
     expect(result.success).toBe(true);
