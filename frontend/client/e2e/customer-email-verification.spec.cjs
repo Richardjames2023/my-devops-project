@@ -76,7 +76,7 @@ test("registration conflict gives neutral guidance and allows resend", async ({ 
     };
   });
   await page.route(`${api}/auth/register`, (route) => route.fulfill({
-    status: 409, contentType: "application/json", body: JSON.stringify({ message: "Unable to create account" }),
+    status: 409, contentType: "application/json", body: JSON.stringify({ message: "Unable to create account", code: "EMAIL_ALREADY_EXISTS" }),
   }));
   await page.route(`${api}/auth/verify-email/resend`, async (route) => {
     resendBody = route.request().postDataJSON();
