@@ -83,7 +83,7 @@ describe("central Axios API client", () => {
   it("serializes JSON request bodies and sets content type", async () => {
     const body = { productVariantId: "variant-1", quantity: 2 };
     await apiRequest("/cart/items", { method: "POST", body });
-    expect(requestConfig?.data).toEqual(body);
+    expect(requestConfig?.data).toBe(JSON.stringify(body));
     expect(requestConfig?.headers.get("Content-Type")).toContain("application/json");
   });
 
