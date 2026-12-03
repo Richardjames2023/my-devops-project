@@ -41,6 +41,7 @@ const ShippingForm = ({ setShippingForm, initialValues }: { setShippingForm: (da
         {field("area", "Area", "e.g. Wuse 2")}
         {field("city", "Town or city", "e.g. Abuja")}
       </div>
+      {field("postalCode", "Postal code", "e.g. 900001")}
       <div className="checkout-field">
         <label htmlFor="state">State</label>
         <select id="state" {...register("state")}>
@@ -65,15 +66,15 @@ const ShippingForm = ({ setShippingForm, initialValues }: { setShippingForm: (da
             <strong className="checkout-speed-arrival">Estimate confirmed for your area</strong>
             <span className="checkout-speed-foot">Fee confirmed for your address</span>
           </label>
-          <label className={selectedSpeed === "express" ? "is-selected" : ""}>
-            <input type="radio" value="express" {...register("deliverySpeed")}/>
-            <span className="checkout-speed-top"><Clock3 size={17}/><strong>Express</strong><span className="checkout-fastest">Faster option</span></span>
+          <label className="is-unavailable" aria-disabled="true">
+            <input type="radio" value="express" disabled />
+            <span className="checkout-speed-top"><Clock3 size={17}/><strong>Express</strong><span className="checkout-fastest">Coming soon</span></span>
             <small>DELIVERY ESTIMATE</small>
-            <strong className="checkout-speed-arrival">Express availability confirmed for your area</strong>
-            <span className="checkout-speed-foot">Express fee confirmed for your address</span>
+            <strong className="checkout-speed-arrival">Not currently available</strong>
+            <span className="checkout-speed-foot">Standard delivery is available</span>
           </label>
         </div>
-        <p className="checkout-field-help">Fees depend on your area and the size of your order. Sundays are not delivery days. Final delivery fee is confirmed for your address.</p>
+        <p className="checkout-field-help">Standard delivery fees are calculated by the backend for your delivery zone. Express delivery will be enabled when its rates and service rules are configured.</p>
       </fieldset>
 
       <div className="checkout-field">
