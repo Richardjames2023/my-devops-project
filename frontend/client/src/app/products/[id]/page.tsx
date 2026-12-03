@@ -9,7 +9,6 @@ import { notFound } from "next/navigation";
 
 export default function ProductPage() {
   const params = useParams<{ id: string }>();
-  const searchParams = useSearchParams();
   const [product, setProduct] = useState<ReturnType<typeof mapCatalogProduct> | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
