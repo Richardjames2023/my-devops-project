@@ -163,8 +163,7 @@ export async function login(req: Request, res: Response): Promise<void> {
 }
 
 export async function refresh(req: Request, res: Response): Promise<void> {
-  const refreshToken = req.cookies?.[CUSTOMER_REFRESH_COOKIE] ??
-    (typeof req.body?.refreshToken === "string" ? req.body.refreshToken : undefined);
+  const refreshToken = req.cookies?.[CUSTOMER_REFRESH_COOKIE];
   const result = refreshTokenSchema.safeParse({ refreshToken });
 
   if (!result.success) {
