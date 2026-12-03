@@ -77,7 +77,7 @@ const ProductCard = ({ product, variant = "default" }: { product: ProductType; v
         {discount !== null && discount > 0 && <span className="catalogue-card__discount">{discount}% off</span>}
         <button type="button" className={`catalogue-card__save ${saved ? "is-saved" : ""}`} aria-label={saved ? `Remove ${product.name} from saved items` : `Save ${product.name}`} aria-pressed={saved} onClick={() => void toggleWishlist()} disabled={saving}><Heart size={15} fill={saved ? "currentColor" : "none"}/></button>
         <div className="catalogue-card__body">
-          <Link href={`/products/${product.id}`} className="catalogue-card__details">
+          <Link href={`/products/${product.slug ?? product.id}`} className="catalogue-card__details">
             <span className="catalogue-card__category">{product.categoryName}</span>
             <h2>{product.name}</h2>
           </Link>
@@ -96,7 +96,7 @@ const ProductCard = ({ product, variant = "default" }: { product: ProductType; v
 
   return (
     <article className="overflow-hidden rounded-xl border border-[var(--shop-border)] bg-white shadow-sm transition-shadow hover:shadow-lg">
-      <Link href={`/products/${product.id}`} className="block">
+      <Link href={`/products/${product.slug ?? product.id}`} className="block">
         <div className="relative aspect-[1.4/1] bg-[var(--shop-search)]">{imageSrc ? <Image src={imageSrc} alt={product.name} fill sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw" className="object-cover transition-transform duration-300 hover:scale-105"/> : <span className="flex h-full items-center justify-center text-xs text-[var(--shop-muted)]">Image coming soon</span>}</div>
       </Link>
       <div className="flex flex-col gap-2 p-3">
