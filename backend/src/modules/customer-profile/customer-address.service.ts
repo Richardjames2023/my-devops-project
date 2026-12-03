@@ -1,7 +1,8 @@
+import type { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 
-async function lockCustomerAddressBook(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], userId: string) {
+async function lockCustomerAddressBook(tx: Prisma.TransactionClient, userId: string) {
   await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
 }
 
