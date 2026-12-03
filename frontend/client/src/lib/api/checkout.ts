@@ -111,10 +111,10 @@ export async function verifyCheckoutReturn(reference: string) {
   const cachedRaw = window.sessionStorage.getItem("ccb_checkout_confirmation");
   if (cachedRaw) {
     try {
-      const cached = JSON.parse(cachedRaw) as { reference: string; orderNumber: string; paymentStatus: string; reconciliationRequired: boolean; isGuest?: boolean };
+      const cached = JSON.parse(cachedRaw) as { reference: string; orderNumber: string; paymentStatus: string; reconciliationRequired: boolean; isGuest?: boolean; totalAmount?: string; currency?: string };
       if (cached.reference === reference) {
         return {
-          order: { orderNumber: cached.orderNumber },
+          order: { orderNumber: cached.orderNumber, totalAmount: cached.totalAmount, currency: cached.currency },
           payment: { status: cached.paymentStatus },
           reconciliationRequired: cached.reconciliationRequired,
           isGuest: Boolean(cached.isGuest),
@@ -153,6 +153,8 @@ export async function verifyCheckoutReturn(reference: string) {
   window.sessionStorage.setItem("ccb_checkout_confirmation", JSON.stringify({
     reference,
     orderNumber: String(response.order.orderNumber ?? state.orderNumber),
+    totalAmount: String(response.order.totalAmount ?? ""),
+    currency: String(response.order.currency ?? "NGN"),
     paymentStatus: response.payment.status ?? "UNKNOWN",
     reconciliationRequired: Boolean(response.reconciliationRequired),
     isGuest: Boolean(state.guestAccessToken),
