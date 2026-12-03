@@ -57,7 +57,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
     try {
       if (!(await restoreAuthSession())) { window.location.assign("/login?redirect=" + encodeURIComponent(window.location.pathname)); return; }
       const result = saved
-        ? await apiRequest<{wishlist:{items:Array<{product:{id:string}}>}}>("/wishlist/" + product.id, {method:"DELETE",authenticated:true})
+        ? await apiRequest<{wishlist:{items:Array<{product:{id:string}}>}}>(`/wishlist/${product.id}`, {method:"DELETE",authenticated:true})
         : await apiRequest<{wishlist:{items:Array<{product:{id:string}}>}}>("/wishlist", {method:"POST",authenticated:true,body:{productId:product.id}});
       setSaved(result.wishlist.items.some((item) => item.product.id === product.id));
       toast.success(saved ? "Removed from saved items" : "Added to saved items");
@@ -74,12 +74,12 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
       if (!(await restoreAuthSession())) { window.location.assign("/login?redirect=" + encodeURIComponent(window.location.pathname)); return; }
       const body = {rating:reviewRating,title:reviewTitle.trim() || null,comment:reviewComment.trim()};
       if (reviewEligibility.existingReview) {
-        await apiRequest("/reviews/products/" + product.id + "/mine", {method:"PATCH",authenticated:true,body});
+        await apiRequest(`/reviews/products/${product.id}/mine`, {method:"PATCH",authenticated:true,body});
       } else {
-        await apiRequest("/reviews/products/" + product.id, {method:"POST",authenticated:true,body});
+        await apiRequest(`/reviews/products/${product.id}`, {method:"POST",authenticated:true,body});
       }
       setReviewMessage("Your review has been submitted and is awaiting moderation.");
-      const eligibility = await apiRequest<typeof reviewEligibility>("/reviews/products/" + product.id + "/eligibility", {authenticated:true});
+      const eligibility = await apiRequest<typeof reviewEligibility>(`/reviews/products/${product.id}/eligibility`, {authenticated:true});
       setReviewEligibility(eligibility);
     } catch (error) { setReviewMessage(error instanceof Error ? error.message : "Unable to submit your review."); }
     finally { setReviewSubmitting(false); }
