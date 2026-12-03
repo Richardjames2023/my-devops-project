@@ -20,19 +20,27 @@ const ProductCard = ({ product, variant = "default" }: { product: ProductType; v
     ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
     : product.discountPercent ?? null;
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     if (product.stockStatus === "out-of-stock") {
       toast.error("This item is currently out of stock");
       return;
     }
-    addToCart({ ...product, quantity: 1, selectedSize: productTypes.size, selectedColor: productTypes.color });
-    toast.success("Product added to cart");
+    if (!product.productVariantId) {
+      toast.error("This product is not available for purchase yet");
+      return;
+    }
+    try {
+      await addToCart({ ...product, productVariantId: product.productVariantId, quantity: 1, selectedSize: productTypes.size, selectedColor: productTypes.color });
+      toast.success("Product added to cart");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not add this product to your cart");
+    }
   };
 
   if (variant === "catalogue") {
     return (
       <article className="catalogue-card">
-        <Link href={`/products/${product.id}`} className="catalogue-card__image-link">
+        <Link href={`/products/${product.slug ?? product.id}`} className="catalogue-card__image-link">
           <div className="catalogue-card__image">
             <Image src={imageSrc} alt={product.name} fill loading="lazy" sizes="(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 25vw" className="object-contain transition-transform duration-300 hover:scale-105"/>
           </div>
