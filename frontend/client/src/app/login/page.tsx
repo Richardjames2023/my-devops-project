@@ -11,7 +11,6 @@ import SocialAuthButtons from "@/components/SocialAuthButtons";
 type LoginMethod = "email" | "phone";
 type LoginResponse = {
   accessToken: string;
-  refreshToken: string;
   user: { id: string; email: string; firstName: string; lastName: string; emailVerified: boolean };
 };
 
@@ -50,6 +49,7 @@ export default function LoginPage() {
       const result = await apiRequest<LoginResponse>("/auth/login", {
         method: "POST",
         body: { email: email.trim(), password },
+        credentials: "include",
       });
       setAuthTokens({ accessToken: result.accessToken });
       router.replace("/account");
