@@ -10,6 +10,7 @@ type Confirmation = {
   order?: { orderNumber?: string; status?: string };
   payment?: { status?: string };
   reconciliationRequired?: boolean;
+  isGuest?: boolean;
 };
 
 function PaymentCallbackContent() {
@@ -53,7 +54,7 @@ function PaymentCallbackContent() {
             <p>Your payment has been verified by Paystack and recorded by ClickClickBuy.</p>
             <div className="checkout-result-reference"><span>Order number</span><strong>{confirmation?.order?.orderNumber ?? "Confirmed"}</strong></div>
             <div className="checkout-result-next"><CheckCircle2 size={18}/><span>Payment status: {confirmation?.payment?.status ?? "SUCCESS"}</span></div>
-            <div className="checkout-result-actions"><Link href="/account">View your account <PackageCheck size={16}/></Link><Link href="/products">Continue shopping</Link></div>
+            <div className="checkout-result-actions">{confirmation?.isGuest ? <Link href="/products">Continue shopping</Link> : <Link href="/account">View your account <PackageCheck size={16}/></Link>}<Link href="/products">Continue shopping</Link></div>
           </>
         ) : state === "review" ? (
           <>
@@ -68,7 +69,7 @@ function PaymentCallbackContent() {
             <p>{error ?? "The payment status is not confirmed. This does not necessarily mean the payment failed. Please do not pay again until the transaction has been checked."}</p>
             {reference && <div className="checkout-result-reference"><span>Paystack reference</span><strong>{reference}</strong></div>}
             <div className="checkout-result-next is-error"><AlertCircle size={18}/><span>Order status has not been marked as paid by this page.</span></div>
-            <div className="checkout-result-actions"><Link href="/account">Check your orders</Link><Link href="/cart">Return to basket</Link></div>
+            <div className="checkout-result-actions"><Link href={`/payment/callback?reference=${encodeURIComponent(reference)}`}>Try verification again</Link><Link href="/cart">Return to basket</Link></div>
           </>
         )}
       </section>
