@@ -39,7 +39,12 @@ function mapServerCart(cart: ServerCart): CartItemType[] {
 }
 
 let loadPromise: Promise<void> | null = null;
+let authListenerRegistered = false;
 const useCartStore = create<Store>((set, get) => {
+  if (typeof window !== "undefined" && !authListenerRegistered) {
+    window.addEventListener("customer-auth-changed", () => { void get().loadCart(); });
+    authListenerRegistered = true;
+  }
   const apply = (cart: ServerCart) => set({ cart: mapServerCart(cart), hasHydrated: true, isLoading: false });
   return {
     cart: [],
