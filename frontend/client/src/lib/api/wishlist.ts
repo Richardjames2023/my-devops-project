@@ -25,24 +25,40 @@ export type WishlistResponse = {
   };
 };
 
+let wishlistCache: WishlistResponse | null = null;
+let wishlistPromise: Promise<WishlistResponse> | null = null;
+
+export function invalidateWishlistCache(): void { wishlistCache = null; wishlistPromise = null; }
+
 export async function loadWishlist(): Promise<WishlistResponse> {
+  if (wishlistCache) return wishlistCache;
+  if (wishlistPromise) return wishlistPromise;
+  wishlistPromise = (async () => {
   if (!(await restoreAuthSession())) {
     throw new Error("Sign in to view your saved items.");
   }
-  return apiRequest<WishlistResponse>("/wishlist", { authenticated: true });
+  const result = await apiRequest<WishlistResponse>("/wishlist", { authenticated: true });
+  wishlistCache = result;
+  return result;
+  })();
+  try { return await wishlistPromise; } finally { wishlistPromise = null; }
 }
 
 export async function addToWishlist(productId: string): Promise<WishlistResponse> {
-  return apiRequest<WishlistResponse>("/wishlist", {
+  const result = await apiRequest<WishlistResponse>("/wishlist", {
     method: "POST",
     authenticated: true,
     body: { productId },
   });
+  wishlistCache = result;
+  return result;
 }
 
 export async function removeFromWishlist(productId: string): Promise<WishlistResponse> {
-  return apiRequest<WishlistResponse>(`/wishlist/${productId}`, {
+  const result = await apiRequest<WishlistResponse>(`/wishlist/${productId}`, {
     method: "DELETE",
     authenticated: true,
   });
+  wishlistCache = result;
+  return result;
 }
