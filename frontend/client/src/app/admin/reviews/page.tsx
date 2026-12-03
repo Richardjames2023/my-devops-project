@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AxiosError } from "axios";
+import type { AxiosError } from "axios";
 import { Check, ChevronLeft, ChevronRight, LogIn, LogOut, RefreshCw, ShieldAlert, Star, X } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 
