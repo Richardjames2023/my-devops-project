@@ -65,7 +65,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
     void (async () => {
       try {
         if (!(await restoreAuthSession())) {
-          if (active) setReviewAuthState("guest");
+          if (active) { setReviewAuthState("guest"); setReviewEligibilityState("ineligible"); }
           return;
         }
         if (active) setReviewAuthState("customer");
@@ -77,7 +77,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
           .catch(() => undefined);
         await loadReviewEligibility();
 
-      } catch { if (active && !hasAuthSession()) { setReviewAuthState("guest"); setReviewEligibilityState("checking"); } }
+      } catch { if (active && !hasAuthSession()) { setReviewAuthState("guest"); setReviewEligibilityState("ineligible"); } }
     })();
     return () => { active = false; };
   }, [loadReviewEligibility, product.id]);
