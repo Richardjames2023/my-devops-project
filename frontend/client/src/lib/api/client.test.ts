@@ -11,6 +11,7 @@ import {
   clearAuthTokens,
   getAccessToken,
   setAccessToken,
+  restoreAuthSession,
 } from "./client";
 
 describe("central Axios API client", () => {
@@ -48,6 +49,14 @@ describe("central Axios API client", () => {
   it("stores and retrieves the in-memory access token", () => {
     setAccessToken("test-access-token");
     expect(getAccessToken()).toBe("test-access-token");
+  });
+
+  it("restores an access token through the HttpOnly refresh cookie", async () => {
+    responseData = { accessToken: "restored-access-token" };
+    await expect(restoreAuthSession()).resolves.toBe(true);
+    expect(getAccessToken()).toBe("restored-access-token");
+    expect(requestConfig?.url).toBe("/auth/refresh");
+    expect(requestConfig?.withCredentials).toBe(true);
   });
 
   it("rejects authenticated requests when no access token exists", async () => {
