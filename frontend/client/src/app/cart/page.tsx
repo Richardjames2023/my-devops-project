@@ -2,6 +2,7 @@
 
 import ShippingForm from "@/components/ShippingForm";
 import useCartStore from "@/stores/cartStore";
+import { beginCheckout } from "@/lib/api/checkout";
 import { ShippingFormInputs } from "@/types";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, ChevronUp, Clock3, CreditCard, Minus, PackageCheck, Plus, ShieldCheck, Trash2, Truck } from "lucide-react";
 import Image from "next/image";
@@ -18,12 +19,32 @@ const CartPageContent = () => {
   const [shippingForm, setShippingForm] = useState<ShippingFormInputs>();
   const [showPaymentItems, setShowPaymentItems] = useState(false);
   const [promoCode, setPromoCode] = useState("");
+  const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const activeStep = Number(searchParams.get("step") || "1");
   const mockStatus = searchParams.get("mockStatus");
   const isMockResult = activeStep === 4 && (mockStatus === "success" || mockStatus === "failed");
   const { cart, hasHydrated, loadCart, updateQuantity, removeFromCart } = useCartStore();
 
   useEffect(() => { void loadCart(); }, [loadCart]);
+
+  const handlePaystackCheckout = async () => {
+    if (!shippingForm || isSubmittingPayment) return;
+    setCheckoutError(null);
+    setIsSubmittingPayment(true);
+    try {
+      const result = await beginCheckout(shippingForm, promoCode);
+      if (!result.authorizationUrl) {
+        setCheckoutError(result.message ?? "Payment initialization is being reconciled. Please do not try again yet.");
+        return;
+      }
+      window.location.assign(result.authorizationUrl);
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : "Checkout could not be completed. Please try again.");
+    } finally {
+      setIsSubmittingPayment(false);
+    }
+  };
 
   useEffect(() => {
     if (!hasHydrated) return;
@@ -185,7 +206,7 @@ const CartPageContent = () => {
         <div className="checkout-flow-payment-wrap">
           <section className="checkout-flow-card checkout-payment-card">
             <div className="checkout-payment-heading">
-              <div><span className="checkout-payment-hold"><Clock3 size={14}/> Ready for payment</span><h2>Choose how to pay</h2><p>Your basket total, before any confirmed delivery fee.</p></div>
+              <div><span className="checkout-payment-hold"><Clock3 size={14}/> Ready for payment</span><h2>Choose how to pay</h2><p>Your final total is calculated and validated by ClickClickBuy before Paystack opens.</p></div>
               <div className="checkout-payment-amount"><span>{itemCount} {itemCount === 1 ? "item" : "items"}, VAT included</span><strong>{formatNaira(subtotal)}</strong></div>
             </div>
             <button type="button" className="checkout-show-items" onClick={() => setShowPaymentItems(!showPaymentItems)}><span>{showPaymentItems ? <ChevronUp size={16}/> : <ChevronDown size={16}/>} {showPaymentItems ? "Hide" : "Show"} the items in this order</span><span>{itemCount}</span></button>
@@ -196,11 +217,11 @@ const CartPageContent = () => {
               <CheckCircle2 size={18}/>
             </div>
             <div className="checkout-payment-notice"><ShieldCheck size={18}/><p>You&apos;ll complete payment on Paystack. ClickClickBuy does not collect or store your card details.</p></div>
-            <div className="checkout-payment-unavailable"><CreditCard size={17}/><p>Demo mode: this opens a simulated Paystack-hosted checkout so we can review the complete customer journey. No real charge will be made.</p></div>
-            <Link
-              href={`/mock-paystack?amount=${encodeURIComponent(String(subtotal))}&reference=CCB-DEMO-${Date.now()}`}
-              className="checkout-paystack-continue"
-            >Continue to Paystack <ArrowRight size={17}/></Link>
+            <div className="checkout-payment-notice"><ShieldCheck size={18}/><p>ClickContinue uses your server-calculated order total. You will complete payment on Paystack; card details are handled by Paystack, not stored by ClickClickBuy.</p></div>
+            {checkoutError && <p className="checkout-field-error" role="alert">{checkoutError}</p>}
+            <button type="button" className="checkout-paystack-continue" onClick={() => void handlePaystackCheckout()} disabled={isSubmittingPayment || !shippingForm}>
+              {isSubmittingPayment ? "Preparing secure payment…" : "Continue to Paystack"} <ArrowRight size={17}/>
+            </button>
             <button type="button" className="checkout-cancel-payment" onClick={() => router.push("/cart?step=2")}>Back to delivery details</button>
           </section>
           <aside className="checkout-flow-card checkout-payment-summary"><h2>Order summary</h2><div className="checkout-flow-totals"><div><span>Items (VAT included)</span><strong>{formatNaira(itemTotalBeforeOffers)}</strong></div>{itemOffers > 0 && <div className="checkout-offer-row"><span>Offers on items</span><strong>− {formatNaira(itemOffers)}</strong></div>}<div><span>Delivery</span><span className="checkout-flow-muted">Calculated from your address</span></div><div className="checkout-flow-total"><strong>Total to pay</strong><strong>{formatNaira(subtotal)}</strong></div></div><div className="checkout-payment-summary-address"><strong>Delivering to</strong>{shippingForm ? <><span>{shippingForm.name}</span><span>{shippingForm.address}{shippingForm.flatSuite ? `, ${shippingForm.flatSuite}` : ""}</span><span>{shippingForm.area}, {shippingForm.city}, {shippingForm.state}</span><button type="button" onClick={() => router.push("/cart?step=2")}>Edit delivery details</button></> : <span>Delivery details have not been saved in this session.</span>}</div></aside>
