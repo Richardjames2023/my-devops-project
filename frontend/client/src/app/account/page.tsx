@@ -152,7 +152,7 @@ export default function AccountPage(){
   const variant=product.variants.find(item=>item.isAvailable);
   if(!variant){setNotice("This product has no available variant to add to your cart.");return;}
   try{
-   await apiRequest("/wishlist/"+product.id+"/move-to-cart",{method:"POST",authenticated:true,body:{productVariantId:variant.id,quantity:1}});
+   await apiRequest(`/wishlist/${product.id}/move-to-cart`,{method:"POST",authenticated:true,body:{productVariantId:variant.id,quantity:1}});
    await loadCart();
    const response=await apiRequest<CustomerWishlistResponse>("/wishlist",{authenticated:true});
    const items=response.wishlist?.items??[];
