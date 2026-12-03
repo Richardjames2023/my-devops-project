@@ -58,8 +58,8 @@ const sections=[
 ];
 const tabs=[{id:"all",label:"All Orders"},{id:"processing",label:"In progress"},{id:"shipped",label:"Shipped"},{id:"delivered",label:"Delivered"},{id:"cancelled",label:"Cancelled"}] as const;
 type Tab=typeof tabs[number]["id"];
-const group=(s:string):Tab=>s==="CANCELLED"?"cancelled":s==="COMPLETED"?"delivered":s==="FULFILLED"?"shipped":"processing";
-const statusLabel=(s:string)=>s==="COMPLETED"?"Delivered":s==="FULFILLED"?"Shipped":s==="CANCELLED"?"Cancelled":"Processing";
+const group=(s:string):Tab=>s==="CANCELLED"?"cancelled":s==="COMPLETED"||s==="FULFILLED"?"delivered":s==="PARTIALLY_FULFILLED"?"shipped":"processing";
+const statusLabel=(s:string)=>s==="COMPLETED"||s==="FULFILLED"?"Delivered":s==="PARTIALLY_FULFILLED"?"Partially delivered":s==="CANCELLED"?"Cancelled":"Processing";
 const money=(n:number|string,currency="NGN")=>new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:0}).format(Number(n));
 const date=(s:string)=>new Intl.DateTimeFormat("en-NG",{day:"numeric",month:"short",year:"numeric"}).format(new Date(s));
 
