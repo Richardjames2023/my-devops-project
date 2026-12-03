@@ -34,7 +34,11 @@ type LiveOrder = {
   fulfillment: null | { status: string; startedAt: string | null; completedAt: string | null; packages: Array<{ id: string; trackingNumber: string | null; status: string; delivery: null | { status: string; shippedAt: string | null; deliveredAt: string | null } }> };
 };
 type CustomerOrdersResponse = { orders: LiveOrder[]; pagination: { page: number; limit: number; total: number; totalPages: number } };
-type CustomerWishlistResponse = { wishlist: { items: Array<{ id: string; product: { id: string; name: string } }>; itemCount: number } };
+type WishlistProduct = { id:string; name:string; slug:string; basePrice:string; image:{url:string;altText:string|null}|null; isAvailable:boolean; variants:Array<{id:string;name:string;price:string;isAvailable:boolean}> };
+type CustomerWishlistResponse = { wishlist: { items: Array<{ id:string; addedAt:string; product:WishlistProduct }>; itemCount:number } };
+type CustomerWarrantyResponse = { claims:Array<{id:string;claimNumber:string;status:string;issue:string;description:string|null;quantity:number;submittedAt:string;resolvedAt:string|null;orderItem:{productName:string;variantName:string|null;sku:string|null;order:{id:string;orderNumber:string}}}>; pagination:{total:number;page:number;limit:number;totalPages:number} };
+type CustomerNotificationsResponse = { notifications:Array<{id:string;category:string;title:string;body:string;actionUrl:string|null;readAt:string|null;createdAt:string}>; unreadCount:number; pagination:{total:number;page:number;pageSize:number;totalPages:number} };
+type CustomerNotificationPreferencesResponse = { preferences:Array<{category:string;inAppEnabled:boolean;emailEnabled:boolean;mandatory:{inApp:boolean;email:boolean}}> };
 
 const sections=[
  {id:"overview",label:"Overview",icon:CircleUserRound},
@@ -60,6 +64,7 @@ const date=(s:string)=>new Intl.DateTimeFormat("en-NG",{day:"numeric",month:"sho
 export default function AccountPage(){
  const [customer,setCustomer]=useState<DemoCustomer|null>(null),[section,setSection]=useState("overview"),[tab,setTab]=useState<Tab>("all"),[ready,setReady]=useState(false),[accountMenuOpen,setAccountMenuOpen]=useState(false);
  const [liveOrders,setLiveOrders]=useState<LiveOrder[]>([]),[ordersTotal,setOrdersTotal]=useState(0),[wishlistCount,setWishlistCount]=useState(0),[accountError,setAccountError]=useState("");
+ const [liveWishlist,setLiveWishlist]=useState<WishlistProduct[]>([]),[warrantyClaims,setWarrantyClaims]=useState<CustomerWarrantyResponse["claims"]>([]),[notifications,setNotifications]=useState<CustomerNotificationsResponse["notifications"]>([]),[unreadCount,setUnreadCount]=useState(0),[notificationPreferences,setNotificationPreferences]=useState<CustomerNotificationPreferencesResponse["preferences"]>([]);
  const [addresses,setAddresses]=useState<DemoAddress[]>([]),[tickets,setTickets]=useState<DemoTicket[]>([]),[wishlist,setWishlist]=useState<string[]>([]),[alerts,setAlerts]=useState({priceDrops:true,backInStock:true}),[reviewOrder,setReviewOrder]=useState(""),[rating,setRating]=useState(5),[review,setReview]=useState(""),[notice,setNotice]=useState("");
  const [ticketForm,setTicketForm]=useState({subject:"",orderNumber:"",category:"Order enquiry",message:""});
  const [addressForm,setAddressForm]=useState({label:"",recipient:"",phone:"",street:"",area:"",city:"",state:"FCT",default:false});
@@ -80,9 +85,12 @@ export default function AccountPage(){
         const liveCustomer:DemoCustomer={id:user.id,firstName:user.firstName,lastName:user.lastName,email:user.email,phone:user.phone??"",createdAt:user.createdAt};
         setCustomer(liveCustomer);
         setProfileForm({firstName:liveCustomer.firstName,lastName:liveCustomer.lastName,email:liveCustomer.email,phone:liveCustomer.phone});
-        const [orderResult,wishlistResult]=await Promise.allSettled([
+        const [orderResult,wishlistResult,warrantyResult,notificationResult,preferenceResult]=await Promise.allSettled([
           apiRequest<CustomerOrdersResponse>("/orders?page=1&limit=50",{authenticated:true}),
           apiRequest<CustomerWishlistResponse>("/wishlist",{authenticated:true}),
+          apiRequest<CustomerWarrantyResponse>("/warranty-claims?page=1&limit=50",{authenticated:true}),
+          apiRequest<CustomerNotificationsResponse>("/notifications?page=1&pageSize=50",{authenticated:true}),
+          apiRequest<CustomerNotificationPreferencesResponse>("/notifications/preferences",{authenticated:true}),
         ]);
         if(!active)return;
         if(orderResult.status==="fulfilled"){
@@ -92,8 +100,16 @@ export default function AccountPage(){
           setNotice("Your profile loaded, but order history is temporarily unavailable. Please refresh to try again.");
         }
         if(wishlistResult.status==="fulfilled"){
-          setWishlistCount(wishlistResult.value.wishlist?.itemCount??wishlistResult.value.wishlist?.items?.length??0);
+          const items=wishlistResult.value.wishlist?.items??[];
+          setLiveWishlist(items.map(item=>item.product));
+          setWishlistCount(wishlistResult.value.wishlist?.itemCount??items.length);
+        }else setNotice("Your saved items are temporarily unavailable.");
+        if(warrantyResult.status==="fulfilled")setWarrantyClaims(warrantyResult.value.claims??[]);
+        if(notificationResult.status==="fulfilled"){
+          setNotifications(notificationResult.value.notifications??[]);
+          setUnreadCount(notificationResult.value.unreadCount??0);
         }
+        if(preferenceResult.status==="fulfilled")setNotificationPreferences(preferenceResult.value.preferences??[]);
       }catch(error){
         if(!active)return;
         if(error instanceof ApiError && (error.status===401 || error.status===403)) clearAuthTokens();
@@ -108,10 +124,10 @@ export default function AccountPage(){
   void initializeAccount();
   return()=>{active=false};
 },[]);
- const orders=liveOrders,transactions=getDemoTransactions(),rewards=getDemoRewards(),reviews=getDemoReviews();
+ const orders=liveOrders,transactions=orders.flatMap(order=>order.payments.map(payment=>({...payment,orderNumber:order.orderNumber}))).sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()),rewards=getDemoRewards(),reviews=getDemoReviews();
  const filtered=useMemo(()=>tab==="all"?orders:orders.filter(o=>group(o.status)===tab),[tab,orders]);
  const activeOrder=orders.find(o=>["PENDING","CONFIRMED","PROCESSING","PARTIALLY_FULFILLED","FULFILLED"].includes(o.status));
- const unread=getDemoUnreadCount(),totalSaved=wishlistCount;
+ const unread=unreadCount,totalSaved=wishlistCount;
  const signOut=()=>{clearAuthTokens();logoutDemoCustomer();window.location.assign("/login")};
  const go=(s:string)=>{setSection(s);setNotice("");setAccountMenuOpen(false);};
  function submitTicket(e:FormEvent){e.preventDefault();if(!ticketForm.subject.trim()||!ticketForm.message.trim())return;createDemoTicket(ticketForm);setTickets(getDemoTickets());setTicketForm({subject:"",orderNumber:"",category:"Order enquiry",message:""});setNotice("Your demo support request has been created. Reference details are shown below.");}
