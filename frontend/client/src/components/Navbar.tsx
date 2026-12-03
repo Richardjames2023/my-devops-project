@@ -115,7 +115,7 @@ const Navbar = () => {
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
+    const syncCustomer = async () => {
       const restored = await restoreAuthSession();
       if (!restored || cancelled) {
         if (!cancelled) setDemoCustomer(null);
@@ -127,8 +127,13 @@ const Navbar = () => {
       } catch {
         if (!cancelled) setDemoCustomer(null);
       }
-    })();
-    return () => { cancelled = true; };
+    };
+    void syncCustomer();
+    window.addEventListener("customer-auth-changed", syncCustomer);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("customer-auth-changed", syncCustomer);
+    };
   }, []);
 
   useEffect(() => {
