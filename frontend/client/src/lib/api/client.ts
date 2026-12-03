@@ -48,10 +48,12 @@ export function setAccessToken(token: string | null): void {
 
 export function setAuthTokens(tokens: { accessToken: string }): void {
   accessToken = tokens.accessToken;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("customer-auth-changed"));
 }
 
 export function clearAuthTokens(): void {
   accessToken = null;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("customer-auth-changed"));
 }
 
 export function hasAuthSession(): boolean {
