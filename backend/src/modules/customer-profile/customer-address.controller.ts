@@ -1,5 +1,6 @@
 import type { Response } from "express";
 import { z } from "zod";
+import { AppError } from "../../common/errors/AppError";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { createCustomerAddress, deleteCustomerAddress, listCustomerAddresses, updateCustomerAddress } from "./customer-address.service";
 
@@ -16,7 +17,7 @@ const addressSchema = z.object({
 });
 
 function customerId(req: AuthenticatedRequest): string {
-  if (!req.user) throw new Error("Authenticated customer missing");
+  if (!req.user) throw new AppError("Authentication required", 401);
   return req.user.id;
 }
 
