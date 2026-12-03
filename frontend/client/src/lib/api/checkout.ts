@@ -111,12 +111,13 @@ export async function verifyCheckoutReturn(reference: string) {
   const cachedRaw = window.sessionStorage.getItem("ccb_checkout_confirmation");
   if (cachedRaw) {
     try {
-      const cached = JSON.parse(cachedRaw) as { reference: string; orderNumber: string; paymentStatus: string; reconciliationRequired: boolean };
+      const cached = JSON.parse(cachedRaw) as { reference: string; orderNumber: string; paymentStatus: string; reconciliationRequired: boolean; isGuest?: boolean };
       if (cached.reference === reference) {
         return {
           order: { orderNumber: cached.orderNumber },
           payment: { status: cached.paymentStatus },
           reconciliationRequired: cached.reconciliationRequired,
+          isGuest: Boolean(cached.isGuest),
         };
       }
     } catch {
@@ -154,7 +155,8 @@ export async function verifyCheckoutReturn(reference: string) {
     orderNumber: String(response.order.orderNumber ?? state.orderNumber),
     paymentStatus: response.payment.status ?? "UNKNOWN",
     reconciliationRequired: Boolean(response.reconciliationRequired),
+    isGuest: Boolean(state.guestAccessToken),
   }));
   window.sessionStorage.removeItem("ccb_checkout_pending");
-  return response;
+  return { ...response, isGuest: Boolean(state.guestAccessToken) };
 }
