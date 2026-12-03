@@ -3,9 +3,8 @@
 import ProductDetailsClient from "@/components/ProductDetailsClient";
 import { apiRequest } from "@/lib/api/client";
 import { mapCatalogProduct, type CatalogApiProduct } from "@/lib/catalogue-api";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { notFound } from "next/navigation";
 
 export default function ProductPage() {
   const params = useParams<{ id: string }>();
@@ -24,7 +23,7 @@ export default function ProductPage() {
   }, [params.id]);
 
   if (loading) return <main className="mx-auto max-w-7xl px-4 py-20 text-center">Loading product…</main>;
-  if (failed || !product) return notFound();
+  if (failed || !product) return <main className="mx-auto max-w-7xl px-4 py-20 text-center"><h1 className="text-xl font-semibold">Product not found</h1><p className="mt-2">This product may no longer be available.</p><a className="mt-5 inline-block font-semibold text-[var(--shop-orange)]" href="/products">Back to products</a></main>;
 
   const selectedSize = "";
   const selectedColor = "default";
