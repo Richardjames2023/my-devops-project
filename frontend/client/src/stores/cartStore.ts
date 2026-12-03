@@ -14,29 +14,32 @@ import {
 type Store = CartStoreStateType & CartStoreActionsType;
 
 function mapServerCart(cart: ServerCart): CartItemType[] {
-  return cart.items.map((item) => ({
-    id: item.productId,
-    slug: item.productSlug,
-    cartItemId: item.id,
-    productVariantId: item.productVariantId,
-    sku: item.sku,
-    name: item.productName,
-    brand: "",
-    categoryName: "",
-    categorySlug: "",
-    shortDescription: item.variantName,
-    description: item.variantName,
-    price: item.unitPrice,
-    sizes: [],
-    colors: [],
-    tags: [],
-    stockStatus: item.availableStock <= 0 ? "out-of-stock" : item.availableStock <= 5 ? "low-stock" : "in-stock",
-    availableQuantity: item.availableStock,
-    images: item.image ? { default: item.image } : {},
-    quantity: item.quantity,
-    selectedSize: "",
-    selectedColor: "default",
-  }));
+  return cart.items.map((item) => {
+    const images: Record<string, string> = item.image ? { default: item.image } : {};
+    return {
+      id: item.productId,
+      slug: item.productSlug,
+      cartItemId: item.id,
+      productVariantId: item.productVariantId,
+      sku: item.sku,
+      name: item.productName,
+      brand: "",
+      categoryName: "",
+      categorySlug: "",
+      shortDescription: item.variantName,
+      description: item.variantName,
+      price: item.unitPrice,
+      sizes: [],
+      colors: [],
+      tags: [],
+      stockStatus: item.availableStock <= 0 ? "out-of-stock" : item.availableStock <= 5 ? "low-stock" : "in-stock",
+      availableQuantity: item.availableStock,
+      images,
+      quantity: item.quantity,
+      selectedSize: "",
+      selectedColor: "default",
+    };
+  });
 }
 
 let loadPromise: Promise<void> | null = null;
