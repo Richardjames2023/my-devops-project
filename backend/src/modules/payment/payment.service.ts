@@ -15,6 +15,7 @@ import { AppError } from "../../common/errors/AppError";
 import { hashGuestOrderAccessToken } from "../orders/guest-order-access";
 import type { CreatePaymentInput } from "./payment.validation";
 import { publishNotificationEvent } from "../notifications/notification-outbox.publisher";
+import { env } from "../../config/env";
 
 const MAX_TRANSACTION_RETRIES = 3;
 const RETRY_DELAY_MS = 100;
@@ -326,8 +327,10 @@ async function createPaymentWithAccess(
       amountKobo,
       currency: paymentContext.payment.currency,
       reference: paymentContext.payment.reference,
-      ...(process.env.PAYSTACK_CALLBACK_URL
-        ? { callbackUrl: process.env.PAYSTACK_CALLBACK_URL }
+      ...((env.PAYSTACK_CALLBACK_URL ?? (env.APP_BASE_URL
+        ? `${env.APP_BASE_URL.replace(/\\/+$/, "")}/payment/callback`
+        : undefined))
+        ? { callbackUrl: env.PAYSTACK_CALLBACK_URL ?? `${env.APP_BASE_URL!.replace(/\\/+$/, "")}/payment/callback` }
         : {}),
     });
   } catch (error) {
