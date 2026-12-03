@@ -73,6 +73,7 @@ export async function updateCustomerAddress(userId: string, addressId: string, i
 
 export async function deleteCustomerAddress(userId: string, addressId: string) {
   return prisma.$transaction(async (tx) => {
+    await lockCustomerAddressBook(tx, userId);
     const existing = await tx.customerAddress.findFirst({ where: { id: addressId, userId }, select: { id: true, isDefault: true } });
     if (!existing) throw new AppError("Address not found", 404);
     await tx.customerAddress.delete({ where: { id: addressId } });
