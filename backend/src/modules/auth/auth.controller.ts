@@ -27,6 +27,19 @@ import prisma from "../../infrastructure/prisma/client";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { verifyCustomerRegistrationTurnstile } from "../security/turnstile.service";
 
+function maskPhoneNumber(phone: string | null): string | null {
+  if (!phone) {
+    return phone;
+  }
+
+  // Keep the international prefix and final four digits visible for recognition.
+  if (phone.length <= 8) {
+    return "*".repeat(phone.length);
+  }
+
+  return `${phone.slice(0, 4)}${"*".repeat(phone.length - 8)}${phone.slice(-4)}`;
+}
+
 async function mergeGuestCartIfPresent(
   req: Request,
   res: Response,
@@ -194,6 +207,6 @@ export async function getMe(
   const { isActive: _isActive, ...profile } = user;
   res.status(200).json({
     message: "Profile retrieved successfully",
-    user: profile,
+    user: { ...profile, phone: maskPhoneNumber(profile.phone) },
   });
 }
