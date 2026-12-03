@@ -25,6 +25,9 @@ const CartPageContent = () => {
   const { cart, hasHydrated, loadCart, updateQuantity, removeFromCart } = useCartStore();
 
   useEffect(() => { void loadCart(); }, [loadCart]);
+  useEffect(() => {
+    if (activeStep >= 3 && !shippingForm) router.replace("/cart?step=2");
+  }, [activeStep, router, shippingForm]);
 
   const handlePaystackCheckout = async () => {
     if (!shippingForm || isSubmittingPayment) return;
@@ -57,8 +60,6 @@ const CartPageContent = () => {
   }, [cart, hasHydrated, updateQuantity]);
   const subtotal = useMemo(() => cart.reduce((total, item) => total + item.price * item.quantity, 0), [cart]);
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
-  const itemOffers = cart.reduce((total, item) => total + Math.max(0, (item.compareAtPrice ?? item.price) - item.price) * item.quantity, 0);
-  const itemTotalBeforeOffers = subtotal + itemOffers;
   const isCheckout = activeStep >= 2;
   const step = activeStep >= 3 ? 2 : 1;
 
@@ -166,8 +167,8 @@ const CartPageContent = () => {
             <h2>Your basket</h2>
             <div className="checkout-basket-list">{renderBasketItems(true)}</div>
             <div className="checkout-flow-totals">
-              <div><span>Items (VAT included)</span><strong>{formatNaira(itemTotalBeforeOffers)}</strong></div>
-              {itemOffers > 0 && <div className="checkout-offer-row"><span>Offers on items</span><strong>− {formatNaira(itemOffers)}</strong></div>}
+              <div><span>Items (VAT included)</span><strong>{formatNaira(subtotal)}</strong></div>
+              
               <div><span>Delivery</span><span className="checkout-flow-muted">Calculated by your delivery zone</span></div>
               <div className="checkout-flow-total"><strong>Final total</strong><span className="checkout-flow-muted">Confirmed by the server before payment</span></div>
             </div>
@@ -181,7 +182,7 @@ const CartPageContent = () => {
           <section className="checkout-flow-card checkout-payment-card">
             <div className="checkout-payment-heading">
               <div><span className="checkout-payment-hold"><Clock3 size={14}/> Ready for payment</span><h2>Choose how to pay</h2><p>Your final total is calculated and validated by ClickClickBuy before Paystack opens.</p></div>
-              <div className="checkout-payment-amount"><span>{itemCount} {itemCount === 1 ? "item" : "items"}, VAT included</span><strong>{formatNaira(subtotal)}</strong></div>
+              <div className="checkout-payment-amount"><span>Items subtotal</span><strong>{formatNaira(subtotal)}</strong></div>
             </div>
             <button type="button" className="checkout-show-items" onClick={() => setShowPaymentItems(!showPaymentItems)}><span>{showPaymentItems ? <ChevronUp size={16}/> : <ChevronDown size={16}/>} {showPaymentItems ? "Hide" : "Show"} the items in this order</span><span>{itemCount}</span></button>
             {showPaymentItems && <div className="checkout-payment-items">{renderBasketItems(true)}</div>}
@@ -190,8 +191,7 @@ const CartPageContent = () => {
               <span><strong>Pay with Paystack</strong><small>Debit or credit card and other payment methods enabled by Paystack</small></span>
               <CheckCircle2 size={18}/>
             </div>
-            <div className="checkout-payment-notice"><ShieldCheck size={18}/><p>You&apos;ll complete payment on Paystack. ClickClickBuy does not collect or store your card details.</p></div>
-            <div className="checkout-payment-notice"><ShieldCheck size={18}/><p>Your server-calculated order total is sent to Paystack. You will complete payment on Paystack; card details are handled by Paystack, not stored by ClickClickBuy.</p></div>
+            <div className="checkout-payment-notice"><ShieldCheck size={18}/><p>Your server-calculated order total is sent to Paystack. Card details are handled by Paystack and are not stored by ClickClickBuy.</p></div>
             {checkoutError && <p className="checkout-field-error" role="alert">{checkoutError}</p>}
             <button type="button" className="checkout-paystack-continue" onClick={() => void handlePaystackCheckout()} disabled={isSubmittingPayment || !shippingForm}>
               {isSubmittingPayment ? "Preparing secure payment…" : "Continue to Paystack"} <ArrowRight size={17}/>
