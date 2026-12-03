@@ -12,9 +12,8 @@ import {
 } from "lucide-react";
 import {
   DemoAddress, DemoCustomer, DemoTicket, createDemoTicket, deleteDemoAddress,
-  demoProducts, getDemoAddresses, getDemoRewards, getDemoRecentlyViewed, saveDemoWishlistAlerts,
-  getDemoTickets, getDemoTransactions, getDemoUnreadCount, getDemoReviews,
-  logoutDemoCustomer, saveDemoAddress, saveDemoReview, toggleDemoWishlist, 
+  demoProducts, getDemoAddresses, getDemoRewards, getDemoRecentlyViewed,
+  getDemoTickets, getDemoReviews, logoutDemoCustomer, saveDemoAddress, saveDemoReview,
 } from "@/lib/demo-account";
 import { ApiError, apiRequest, clearAuthTokens, hasAuthSession } from "@/lib/api/client";
 import ReturnsPanel from "@/components/ReturnsPanel";
@@ -65,14 +64,13 @@ export default function AccountPage(){
  const [customer,setCustomer]=useState<DemoCustomer|null>(null),[section,setSection]=useState("overview"),[tab,setTab]=useState<Tab>("all"),[ready,setReady]=useState(false),[accountMenuOpen,setAccountMenuOpen]=useState(false);
  const [liveOrders,setLiveOrders]=useState<LiveOrder[]>([]),[ordersTotal,setOrdersTotal]=useState(0),[wishlistCount,setWishlistCount]=useState(0),[accountError,setAccountError]=useState("");
  const [liveWishlist,setLiveWishlist]=useState<WishlistProduct[]>([]),[warrantyClaims,setWarrantyClaims]=useState<CustomerWarrantyResponse["claims"]>([]),[notifications,setNotifications]=useState<CustomerNotificationsResponse["notifications"]>([]),[unreadCount,setUnreadCount]=useState(0),[notificationPreferences,setNotificationPreferences]=useState<CustomerNotificationPreferencesResponse["preferences"]>([]);
- const [addresses,setAddresses]=useState<DemoAddress[]>([]),[tickets,setTickets]=useState<DemoTicket[]>([]),[wishlist,setWishlist]=useState<string[]>([]),[alerts,setAlerts]=useState({priceDrops:true,backInStock:true}),[reviewOrder,setReviewOrder]=useState(""),[rating,setRating]=useState(5),[review,setReview]=useState(""),[notice,setNotice]=useState("");
+ const [addresses,setAddresses]=useState<DemoAddress[]>([]),[tickets,setTickets]=useState<DemoTicket[]>([]),[reviewOrder,setReviewOrder]=useState(""),[rating,setRating]=useState(5),[review,setReview]=useState(""),[notice,setNotice]=useState("");
  const [ticketForm,setTicketForm]=useState({subject:"",orderNumber:"",category:"Order enquiry",message:""});
  const [addressForm,setAddressForm]=useState({label:"",recipient:"",phone:"",street:"",area:"",city:"",state:"FCT",default:false});
  const [showAddressForm,setShowAddressForm]=useState(false);
  const [profileForm,setProfileForm]=useState({firstName:"",lastName:"",email:"",phone:""});
  useEffect(()=>{
   let active=true;
-  setWishlist([]);
   const requestedSection=new URLSearchParams(window.location.search).get("section");
   if(requestedSection&&sections.some(x=>x.id===requestedSection))setSection(requestedSection);
 
