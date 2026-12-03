@@ -329,3 +329,41 @@ export async function moderateProductReview(
     });
   });
 }
+
+
+export async function listOwnProductReviews(
+  userId: string,
+  query: ProductReviewListQuery,
+) {
+  const where = { userId };
+  const [reviews, total] = await prisma.$transaction([
+    prisma.productReview.findMany({
+      where,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+      select: {
+        id: true,
+        productId: true,
+        rating: true,
+        title: true,
+        comment: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        product: { select: { name: true, slug: true } },
+      },
+    }),
+    prisma.productReview.count({ where }),
+  ]);
+
+  return {
+    reviews,
+    pagination: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.ceil(total / query.limit),
+    },
+  };
+}
