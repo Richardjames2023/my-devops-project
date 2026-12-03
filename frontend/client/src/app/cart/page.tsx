@@ -22,8 +22,6 @@ const CartPageContent = () => {
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const activeStep = Number(searchParams.get("step") || "1");
-  const mockStatus = searchParams.get("mockStatus");
-  const isMockResult = activeStep === 4 && (mockStatus === "success" || mockStatus === "failed");
   const { cart, hasHydrated, loadCart, updateQuantity, removeFromCart } = useCartStore();
 
   useEffect(() => { void loadCart(); }, [loadCart]);
@@ -137,30 +135,6 @@ const CartPageContent = () => {
     );
   }
 
-  if (isMockResult) {
-    const successful = mockStatus === "success";
-    return (
-      <main className="checkout-flow">
-        <div className={successful ? "checkout-result-card is-success" : "checkout-result-card is-failed"}>
-          <div className="checkout-result-icon">{successful ? <CheckCircle2 size={34}/> : <CreditCard size={34}/>}</div>
-          <span className="checkout-result-demo-label">DEMO PAYMENT FLOW · SIMULATED GATEWAY RESULT</span>
-          <h1>{successful ? "Payment confirmed" : "Payment was not completed"}</h1>
-          <p>{successful ? "The mock gateway is showing the successful outcome that would follow a verified Paystack webhook. This is a demonstration only; no real payment, webhook or order was created." : "The mock gateway is showing a failed or cancelled outcome as if confirmed by the backend after a Paystack notification. No real payment or webhook was attempted."}</p>
-          <div className="checkout-result-reference"><span>Demo payment reference</span><strong>{searchParams.get("reference") || "CCB-DEMO"}</strong></div>
-          {successful ? (
-            <div className="checkout-result-next"><CheckCircle2 size={18}/><span>Payment status: SUCCESS (mock confirmation)</span></div>
-          ) : (
-            <div className="checkout-result-next is-error"><CreditCard size={18}/><span>Payment status: FAILED (mock confirmation)</span></div>
-          )}
-          <div className="checkout-result-actions">
-            {successful ? <Link href="/products">Continue shopping <ArrowRight size={16}/></Link> : <Link href="/cart?step=3">Try payment again <ArrowRight size={16}/></Link>}
-            <Link href="/cart">Return to basket</Link>
-          </div>
-        </div>
-      </main>
-    );
-  }
-
   if (!hasHydrated) return <main className="checkout-flow"><div className="checkout-empty-state"><PackageCheck size={36}/><h1>Loading your basket</h1><p>Checking your latest cart items.</p></div></main>;
 
   if (!cart.length) {
@@ -217,7 +191,7 @@ const CartPageContent = () => {
               <CheckCircle2 size={18}/>
             </div>
             <div className="checkout-payment-notice"><ShieldCheck size={18}/><p>You&apos;ll complete payment on Paystack. ClickClickBuy does not collect or store your card details.</p></div>
-            <div className="checkout-payment-notice"><ShieldCheck size={18}/><p>ClickContinue uses your server-calculated order total. You will complete payment on Paystack; card details are handled by Paystack, not stored by ClickClickBuy.</p></div>
+            <div className="checkout-payment-notice"><ShieldCheck size={18}/><p>Your server-calculated order total is sent to Paystack. You will complete payment on Paystack; card details are handled by Paystack, not stored by ClickClickBuy.</p></div>
             {checkoutError && <p className="checkout-field-error" role="alert">{checkoutError}</p>}
             <button type="button" className="checkout-paystack-continue" onClick={() => void handlePaystackCheckout()} disabled={isSubmittingPayment || !shippingForm}>
               {isSubmittingPayment ? "Preparing secure payment…" : "Continue to Paystack"} <ArrowRight size={17}/>
