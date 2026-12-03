@@ -37,7 +37,7 @@ export async function createAddress(req: AuthenticatedRequest, res: Response): P
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
   }
-  const address = await createCustomerAddress(customerId(req), parsed.data);
+  const address = await createCustomerAddress(customerId(req), { ...parsed.data, nearestLandmark: parsed.data.nearestLandmark ?? undefined, isDefault: parsed.data.isDefault ?? undefined });
   res.status(201).json({ message: "Address created successfully", address });
 }
 
@@ -49,7 +49,7 @@ export async function updateAddress(req: AuthenticatedRequest, res: Response): P
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
   }
-  const address = await updateCustomerAddress(customerId(req), id, parsed.data);
+  const address = await updateCustomerAddress(customerId(req), id, { ...parsed.data, nearestLandmark: parsed.data.nearestLandmark ?? undefined, isDefault: parsed.data.isDefault ?? undefined });
   res.status(200).json({ message: "Address updated successfully", address });
 }
 
