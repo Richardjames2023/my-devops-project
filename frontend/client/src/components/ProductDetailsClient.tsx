@@ -32,7 +32,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
 
   useEffect(() => {
     let active = true;
-    void apiRequest<{reviews:Array<{id:string;rating:number;title:string|null;comment:string;customerName:string;createdAt:string;verifiedPurchase:boolean}>;summary:{averageRating:number;totalReviews:number}}>("/reviews/products/" + product.id + "?page=1&limit=50")
+    void apiRequest<{reviews:Array<{id:string;rating:number;title:string|null;comment:string;customerName:string;createdAt:string;verifiedPurchase:boolean}>;summary:{averageRating:number;totalReviews:number}}>(`/reviews/products/${product.id}?page=1&limit=50`)
       .then((result) => { if (active) { setReviewsData(result.reviews ?? []); setReviewSummary(result.summary ?? {averageRating:0,totalReviews:0}); } })
       .catch(() => { if (active) setReviewMessage("Reviews are temporarily unavailable."); });
     void (async () => {
