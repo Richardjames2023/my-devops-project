@@ -40,24 +40,18 @@ export const apiClient = axios.create({
 });
 
 let accessToken: string | null = null;
-let refreshToken: string | null = null;
+let refreshPromise: Promise<boolean> | null = null;
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
 }
 
-export function setAuthTokens(tokens: { accessToken: string; refreshToken: string }): void {
+export function setAuthTokens(tokens: { accessToken: string }): void {
   accessToken = tokens.accessToken;
-  refreshToken = tokens.refreshToken;
-}
-
-export function getRefreshToken(): string | null {
-  return refreshToken;
 }
 
 export function clearAuthTokens(): void {
   accessToken = null;
-  refreshToken = null;
 }
 
 export function hasAuthSession(): boolean {
@@ -75,6 +69,7 @@ type ApiRequestOptions = {
   authenticated?: boolean;
   credentials?: RequestCredentials;
   signal?: AbortSignal;
+  _retry?: boolean;
 };
 
 function toHeaderRecord(input?: HeadersInit): Record<string, string> {
