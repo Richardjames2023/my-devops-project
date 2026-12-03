@@ -10,7 +10,7 @@ import {
   resetPasswordSchema,
 } from "./auth.validation";
 
-import { registerUser, loginUser, refreshAccessToken, verifyCustomerEmail, resendCustomerEmailVerification, requestCustomerPasswordReset, resetCustomerPassword } from "./auth.service";
+import { registerUser, loginUser, refreshAccessToken, revokeCustomerRefreshToken, verifyCustomerEmail, resendCustomerEmailVerification, requestCustomerPasswordReset, resetCustomerPassword } from "./auth.service";
 
 import { mergeGuestCartIntoUserCart } from "../cart/cart.service";
 
@@ -175,6 +175,15 @@ export async function refresh(req: Request, res: Response): Promise<void> {
 
   const resultData = await refreshAccessToken(result.data);
   res.status(200).json(resultData);
+}
+
+export async function logout(req: Request, res: Response): Promise<void> {
+  const token = req.cookies?.[CUSTOMER_REFRESH_COOKIE];
+  if (typeof token === "string" && token.length > 0) {
+    await revokeCustomerRefreshToken(token);
+  }
+  clearCustomerRefreshCookie(res);
+  res.status(204).send();
 }
 
 export async function getMe(
