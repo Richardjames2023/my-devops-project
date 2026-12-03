@@ -108,6 +108,21 @@ export async function beginCheckout(
 }
 
 export async function verifyCheckoutReturn(reference: string) {
+  const cachedRaw = window.sessionStorage.getItem("ccb_checkout_confirmation");
+  if (cachedRaw) {
+    try {
+      const cached = JSON.parse(cachedRaw) as { reference: string; orderNumber: string; paymentStatus: string; reconciliationRequired: boolean };
+      if (cached.reference === reference) {
+        return {
+          order: { orderNumber: cached.orderNumber },
+          payment: { status: cached.paymentStatus },
+          reconciliationRequired: cached.reconciliationRequired,
+        };
+      }
+    } catch {
+      window.sessionStorage.removeItem("ccb_checkout_confirmation");
+    }
+  }
   const raw = window.sessionStorage.getItem("ccb_checkout_pending");
   if (!raw) throw new Error("We could not find this checkout session. Please contact support with your Paystack reference.");
   let state: CheckoutRedirectState;
@@ -121,7 +136,7 @@ export async function verifyCheckoutReturn(reference: string) {
   }
 
   const response = state.guestAccessToken
-    ? await apiRequest<{ payment: unknown; order: Record<string, unknown>; reconciliationRequired?: boolean }>(
+    ? await apiRequest<{ payment: { status?: string }; order: Record<string, unknown>; reconciliationRequired?: boolean }>(
         `/payments/guest/${state.paymentId}/success`,
         {
           method: "POST",
@@ -129,11 +144,17 @@ export async function verifyCheckoutReturn(reference: string) {
           body: { guestAccessToken: state.guestAccessToken },
         },
       )
-    : await apiRequest<{ payment: unknown; order: Record<string, unknown>; reconciliationRequired?: boolean }>(
+    : await apiRequest<{ payment: { status?: string }; order: Record<string, unknown>; reconciliationRequired?: boolean }>(
         `/payments/${state.paymentId}/success`,
         { method: "POST", authenticated: true },
       );
 
+  window.sessionStorage.setItem("ccb_checkout_confirmation", JSON.stringify({
+    reference,
+    orderNumber: String(response.order.orderNumber ?? state.orderNumber),
+    paymentStatus: response.payment.status ?? "UNKNOWN",
+    reconciliationRequired: Boolean(response.reconciliationRequired),
+  }));
   window.sessionStorage.removeItem("ccb_checkout_pending");
   return response;
 }
