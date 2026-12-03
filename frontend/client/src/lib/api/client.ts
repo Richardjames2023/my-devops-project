@@ -84,6 +84,33 @@ function getErrorPayload(error: AxiosError): unknown {
   return error.response?.data;
 }
 
+async function refreshCustomerSession(): Promise<boolean> {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    try {
+      const response = await apiClient.post<{ accessToken: string }>(
+        "/auth/refresh",
+        undefined,
+        { withCredentials: true, headers: { Accept: "application/json" } },
+      );
+      if (!response.data?.accessToken) return false;
+      setAccessToken(response.data.accessToken);
+      return true;
+    } catch {
+      clearAuthTokens();
+      return false;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
+}
+
+export async function restoreAuthSession(): Promise<boolean> {
+  if (accessToken) return true;
+  return refreshCustomerSession();
+}
+
 export async function apiRequest<T>(
   path: `/${string}`,
   options: ApiRequestOptions = {},
