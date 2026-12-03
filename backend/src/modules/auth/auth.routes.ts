@@ -3,6 +3,7 @@ import {
   register,
   login,
   refresh,
+  logout,
   getMe,
   verifyEmail,
   resendVerificationEmail,
@@ -33,7 +34,8 @@ router.post("/verify-email/resend", registrationLimiter, resendVerificationEmail
 router.post("/forgot-password", forgotPasswordLimiter, forgotPassword);
 router.post("/reset-password", resetPasswordLimiter, resetPassword);
 router.post("/login", loginLimiter, login);
-router.post("/refresh", refreshLimiter, refresh);\nrouter.post("/logout", logout);
+router.post("/refresh", refreshLimiter, refresh);
+router.post("/logout", logout);
 router.post("/google", loginLimiter, googleSignIn);
 router.post("/facebook", loginLimiter, facebookSignIn);
 
