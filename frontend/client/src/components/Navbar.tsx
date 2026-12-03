@@ -27,8 +27,8 @@ import SearchBar from "./SearchBar";
 import ShoppingCartIcon from "./ShoppingCartIcon";
 import AnnouncementBar from "./AnnouncementBar";
 import { products as demoProducts } from "@/lib/catalogue";
-import { apiRequest } from "@/lib/api/client";
-import { getDemoOrders, getDemoWishlistCount, getDemoCustomer, type DemoCustomer } from "@/lib/demo-account";
+import { apiRequest, restoreAuthSession } from "@/lib/api/client";
+import type { DemoCustomer } from "@/lib/demo-account";
 
 const navigation = [
   { label: "Shop", href: "/products" },
@@ -114,14 +114,38 @@ const Navbar = () => {
   }, [activeMenu]);
 
   useEffect(() => {
-    if (activeMenu !== "account") return;
-    const customer = getDemoCustomer();
-    setDemoCustomer(customer);
-    setAccountCounts({
-      orders: customer ? getDemoOrders().length : 0,
-      wishlist: customer ? getDemoWishlistCount() : 0,
+    let cancelled = false;
+    void (async () => {
+      const restored = await restoreAuthSession();
+      if (!restored || cancelled) {
+        if (!cancelled) setDemoCustomer(null);
+        return;
+      }
+      try {
+        const response = await apiRequest<{ user: { id: string; firstName: string; lastName: string; email: string; phone: string | null; createdAt: string } }>("/auth/me", { authenticated: true });
+        if (!cancelled) setDemoCustomer({ ...response.user, phone: response.user.phone ?? "" });
+      } catch {
+        if (!cancelled) setDemoCustomer(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (activeMenu !== "account" || !demoCustomer) return;
+    let cancelled = false;
+    void Promise.allSettled([
+      apiRequest<{ pagination: { total: number } }>("/orders?page=1&limit=1", { authenticated: true }),
+      apiRequest<{ wishlist: { itemCount: number } }>("/wishlist", { authenticated: true }),
+    ]).then(([orders, wishlist]) => {
+      if (cancelled) return;
+      setAccountCounts({
+        orders: orders.status === "fulfilled" ? orders.value.pagination.total : 0,
+        wishlist: wishlist.status === "fulfilled" ? wishlist.value.wishlist.itemCount : 0,
+      });
     });
-  }, [activeMenu]);
+    return () => { cancelled = true; };
+  }, [activeMenu, demoCustomer]);
 
   useEffect(() => {
     let cancelled = false;
