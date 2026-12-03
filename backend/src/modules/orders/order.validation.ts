@@ -27,15 +27,13 @@ const shippingAddressSchema = z.object({
     .trim()
     .min(1, "State is required"),
 
-  postalCode: z
-    .string()
-    .trim()
-    .min(1, "Postal code is required"),
+  postalCode: z.string().trim().min(1, "Postal code is required"),
 
-  nearestLandmark: z
-    .string()
-    .trim()
-    .optional(),
+  nearestLandmark: z.string().trim().optional(),
+  flatSuite: z.string().trim().optional(),
+  area: z.string().trim().optional(),
+  deliveryNote: z.string().trim().optional(),
+  deliverySpeed: z.enum(["standard", "express"]).optional(),
 });
 
 // Existing authenticated checkout validation
