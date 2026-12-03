@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, Package, RefreshCw } from "lucide-react";
 import { apiRequest, restoreAuthSession } from "@/lib/api/client";
 
@@ -11,12 +11,17 @@ type OrdersResponse = { orders: OrderSummary[] };
 
 export default function TrackOrderPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const orderNumber = searchParams.get("order")?.trim() ?? "";
+  const [orderNumber, setOrderNumber] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setOrderNumber(params.get("order")?.trim() ?? "");
+  }, []);
+
   const findOrder = useCallback(async () => {
+    if (orderNumber === null) return;
     if (!orderNumber) {
       setError("The order number is missing from this link.");
       setLoading(false);
@@ -49,8 +54,8 @@ export default function TrackOrderPage() {
   }, [orderNumber, router]);
 
   useEffect(() => {
-    void findOrder();
-  }, [findOrder]);
+    if (orderNumber !== null) void findOrder();
+  }, [findOrder, orderNumber]);
 
   return (
     <main style={{ minHeight: "55vh", background: "#f8f9fb", padding: "48px 20px" }}>
