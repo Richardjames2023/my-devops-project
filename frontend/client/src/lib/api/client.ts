@@ -52,8 +52,9 @@ export function setAuthTokens(tokens: { accessToken: string }): void {
 }
 
 export function clearAuthTokens(): void {
+  const hadSession = accessToken !== null;
   accessToken = null;
-  if (typeof window !== "undefined") window.dispatchEvent(new Event("customer-auth-changed"));
+  if (hadSession && typeof window !== "undefined") window.dispatchEvent(new Event("customer-auth-changed"));
 }
 
 export function hasAuthSession(): boolean {
