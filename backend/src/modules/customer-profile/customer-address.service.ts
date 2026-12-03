@@ -1,6 +1,10 @@
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 
+async function lockCustomerAddressBook(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], userId: string) {
+  await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+}
+
 export interface CustomerAddressInput {
   label: string;
   fullName: string;
@@ -22,6 +26,7 @@ export async function listCustomerAddresses(userId: string) {
 
 export async function createCustomerAddress(userId: string, input: CustomerAddressInput) {
   return prisma.$transaction(async (tx) => {
+    await lockCustomerAddressBook(tx, userId);
     const count = await tx.customerAddress.count({ where: { userId } });
     const makeDefault = input.isDefault === true || count === 0;
     if (makeDefault) await tx.customerAddress.updateMany({ where: { userId }, data: { isDefault: false } });
@@ -44,6 +49,7 @@ export async function createCustomerAddress(userId: string, input: CustomerAddre
 
 export async function updateCustomerAddress(userId: string, addressId: string, input: CustomerAddressInput) {
   return prisma.$transaction(async (tx) => {
+    await lockCustomerAddressBook(tx, userId);
     const existing = await tx.customerAddress.findFirst({ where: { id: addressId, userId }, select: { id: true } });
     if (!existing) throw new AppError("Address not found", 404);
     if (input.isDefault === true) await tx.customerAddress.updateMany({ where: { userId }, data: { isDefault: false } });
