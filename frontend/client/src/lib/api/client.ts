@@ -122,6 +122,7 @@ export async function apiRequest<T>(
     headers: suppliedHeaders,
     method = "GET",
     signal,
+    _retry = false,
   } = options;
 
   if (!API_BASE_URL) {
@@ -132,7 +133,8 @@ export async function apiRequest<T>(
   }
 
   if (authenticated && !accessToken) {
-    throw new ApiError("Your session has expired. Please sign in again.", 401);
+    const restored = await refreshCustomerSession();
+    if (!restored) throw new ApiError("Your session has expired. Please sign in again.", 401);
   }
 
   const headers = toHeaderRecord(suppliedHeaders);
@@ -164,6 +166,12 @@ export async function apiRequest<T>(
     } satisfies AxiosRequestConfig);
   } catch (error) {
     if (!axios.isAxiosError(error)) throw error;
+
+    if (authenticated && error.response?.status === 401 && !_retry) {
+      const restored = await refreshCustomerSession();
+      if (restored) return apiRequest<T>(path, { ...options, _retry: true });
+      clearAuthTokens();
+    }
 
     // Preserve network/cancellation errors instead of disguising them as HTTP errors.
     if (!error.response) throw error;
