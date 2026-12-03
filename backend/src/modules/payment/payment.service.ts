@@ -328,9 +328,9 @@ async function createPaymentWithAccess(
       currency: paymentContext.payment.currency,
       reference: paymentContext.payment.reference,
       ...((env.PAYSTACK_CALLBACK_URL ?? (env.APP_BASE_URL
-        ? `${env.APP_BASE_URL.replace(/\\/+$/, "")}/payment/callback`
+        ? `${env.APP_BASE_URL.replace(/\/+$/, "")}/payment/callback`
         : undefined))
-        ? { callbackUrl: env.PAYSTACK_CALLBACK_URL ?? `${env.APP_BASE_URL!.replace(/\\/+$/, "")}/payment/callback` }
+        ? { callbackUrl: env.PAYSTACK_CALLBACK_URL ?? `${env.APP_BASE_URL!.replace(/\/+$/, "")}/payment/callback` }
         : {}),
     });
   } catch (error) {
