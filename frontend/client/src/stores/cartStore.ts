@@ -16,6 +16,7 @@ type Store = CartStoreStateType & CartStoreActionsType;
 function mapServerCart(cart: ServerCart): CartItemType[] {
   return cart.items.map((item) => ({
     id: item.productId,
+    slug: item.productSlug,
     cartItemId: item.id,
     productVariantId: item.productVariantId,
     sku: item.sku,
