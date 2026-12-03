@@ -561,7 +561,8 @@ export async function revokeCustomerRefreshToken(token: string): Promise<void> {
     });
   });
 }
-\nexport async function refreshAccessToken(input: RefreshTokenInput) {
+
+export async function refreshAccessToken(input: RefreshTokenInput) {
   const refreshTokenHash = hashRefreshToken(input.refreshToken);
 
   const storedToken = await prisma.refreshToken.findUnique({
