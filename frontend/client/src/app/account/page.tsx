@@ -143,7 +143,7 @@ export default function AccountPage(){
  const filtered=useMemo(()=>tab==="all"?orders:orders.filter(o=>group(o.status)===tab),[tab,orders]);
  const activeOrder=orders.find(o=>["PENDING","CONFIRMED","PROCESSING","PARTIALLY_FULFILLED","FULFILLED"].includes(o.status));
  const unread=unreadCount,totalSaved=wishlistCount;
- const signOut=()=>{clearAuthTokens();logoutDemoCustomer();window.location.assign("/login")};
+ const signOut=async()=>{try{await apiRequest("/auth/logout",{method:"POST",credentials:"include"});}catch{}finally{clearAuthTokens();logoutDemoCustomer();window.location.assign("/login")}};
  const go=(s:string)=>{setSection(s);setNotice("");setAccountMenuOpen(false);};
  async function removeSavedItem(productId:string){try{const response=await apiRequest<CustomerWishlistResponse>("/wishlist/"+productId,{method:"DELETE",authenticated:true});const items=response.wishlist?.items??[];setLiveWishlist(items.map(item=>item.product));setWishlistCount(response.wishlist?.itemCount??items.length);setNotice("Saved item removed.");}catch(error){setNotice(error instanceof Error?error.message:"Unable to remove this saved item.");}}
  async function markNotificationRead(id:string){try{const response=await apiRequest<{notification:CustomerNotificationsResponse["notifications"][number]}>("/notifications/"+id+"/read",{method:"PATCH",authenticated:true});setNotifications(items=>items.map(item=>item.id===id?response.notification:item));setUnreadCount(count=>Math.max(0,count-(notifications.find(item=>item.id===id&&!item.readAt)?1:0)));}catch(error){setNotice(error instanceof Error?error.message:"Unable to update notification.");}}
