@@ -6,6 +6,7 @@ export type ServerCartItem = {
   id: string;
   productVariantId: string;
   productId: string;
+  productSlug: string;
   productName: string;
   variantName: string;
   sku: string;
