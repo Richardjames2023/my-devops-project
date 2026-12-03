@@ -33,7 +33,7 @@ router.post("/verify-email/resend", registrationLimiter, resendVerificationEmail
 router.post("/forgot-password", forgotPasswordLimiter, forgotPassword);
 router.post("/reset-password", resetPasswordLimiter, resetPassword);
 router.post("/login", loginLimiter, login);
-router.post("/refresh", refreshLimiter, refresh);
+router.post("/refresh", refreshLimiter, refresh);\nrouter.post("/logout", logout);
 router.post("/google", loginLimiter, googleSignIn);
 router.post("/facebook", loginLimiter, facebookSignIn);
 
