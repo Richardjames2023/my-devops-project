@@ -56,6 +56,29 @@ describe("customer profile response", () => {
     expect(mocks.findUser).toHaveBeenCalledTimes(2);
   });
 
+  it("masks the customer's phone number while preserving the international prefix and last four digits", async () => {
+    mocks.findUser.mockResolvedValue({
+      id: customerId,
+      email: "customer@example.com",
+      firstName: "Test",
+      lastName: "Customer",
+      phone: "+2348108790093",
+      emailVerified: true,
+      isActive: true,
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      sessionVersion: 0,
+      userRoles: [{ role: { name: "CUSTOMER" } }],
+    });
+
+    const response = await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${customerToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.phone).toBe("+234******0093");
+    expect(response.body.user.phone).not.toBe("+2348108790093");
+  });
+
   it("requires authentication", async () => {
     const response = await request(app).get("/api/v1/auth/me");
     expect(response.status).toBe(401);
