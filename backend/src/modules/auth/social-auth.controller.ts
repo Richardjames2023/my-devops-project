@@ -5,6 +5,7 @@ import type { AuthenticatedRequest } from "../../common/middleware/authenticate"
 import { mergeGuestCartIntoUserCart } from "../cart/cart.service";
 import { GUEST_SESSION_COOKIE, clearGuestSessionCookie } from "../guest-session/guest-session.cookie";
 import { getValidGuestSession, revokeGuestSession } from "../guest-session/guest-session.service";
+import { setCustomerRefreshCookie } from "./customer-refresh-cookie";
 
 
 async function mergeGuestCart(req: Request, res: Response, userId: string) {
