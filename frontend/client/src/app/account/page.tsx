@@ -118,8 +118,12 @@ export default function AccountPage(){
         if(chatResult.status==="fulfilled"&&chatResult.value.data.items.length){
           const conversation=chatResult.value.data.items[0];
           setChatConversation(conversation);
-          const messages=await apiRequest<{data:{items:ChatMessage[];nextCursor:string|null}}>("/chat/conversations/"+conversation.id+"/messages?limit=50",{authenticated:true});
-          if(active)setChatMessages(messages.data.items??[]);
+          try{
+            const messages=await apiRequest<{data:{items:ChatMessage[];nextCursor:string|null}}>("/chat/conversations/"+conversation.id+"/messages?limit=50",{authenticated:true});
+            if(active)setChatMessages(messages.data.items??[]);
+          }catch{
+            if(active)setNotice("Your support conversation is temporarily unavailable. You can still use the rest of your account.");
+          }
         }
       }catch(error){
         if(!active)return;
