@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Heart, Minus, Plus, ShoppingCart, ShieldCheck, Truck, RotateCcw, PackageCheck, ImageIcon, CheckCircle2 } from "lucide-react";
 import { toast } from "react-toastify";
 import type { ProductType } from "@/types";
@@ -32,7 +32,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
   const [activeTab, setActiveTab] = useState<"overview" | "details" | "reviews">("overview");
   const { addToCart } = useCartStore();
 
-  const loadReviewEligibility = async () => {
+  const loadReviewEligibility = useCallback(async () => {
     setReviewEligibilityState("checking");
     try {
       const eligibility = await apiRequest<{canReview:boolean;hasVerifiedPurchase:boolean;existingReview:null|{id:string;rating:number;title:string|null;comment:string;status:string}}>(`/reviews/products/${product.id}/eligibility`, {authenticated:true});
@@ -46,7 +46,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
     } catch {
       setReviewEligibilityState("error");
     }
-  };
+  }, [product.id]);
 
   useEffect(() => {
     const openReviewsFromHash = () => {
@@ -80,7 +80,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
       } catch { if (active && !hasAuthSession()) { setReviewAuthState("guest"); setReviewEligibilityState("checking"); } }
     })();
     return () => { active = false; };
-  }, [product.id]);
+  }, [loadReviewEligibility, product.id]);
 
   const toggleWishlist = async () => {
     if (savingWishlist) return;
