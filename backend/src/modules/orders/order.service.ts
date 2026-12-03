@@ -789,6 +789,11 @@ export async function listCustomerOrders(
             discountAmount: true,
             totalPrice: true,
             hasWarranty: true,
+            productVariant: {
+              select: {
+                product: { select: { id: true, slug: true } },
+              },
+            },
             warrantyStartedAt: true,
             warrantyExpiresAt: true,
           },
