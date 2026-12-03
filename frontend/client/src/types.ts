@@ -2,6 +2,10 @@ import { z } from "zod";
 
 export type ProductType = {
   id: string | number;
+  /** Real backend variant UUID required by the cart API. */
+  productVariantId?: string;
+  variants?: Array<{ id: string; name: string; price: string; availableQuantity: number; inStock: boolean }>;
+  slug?: string;
   sku: string;
   name: string;
   brand: string;
@@ -29,6 +33,8 @@ export type ProductType = {
 export type ProductsType = ProductType[];
 
 export type CartItemType = ProductType & {
+  cartItemId?: string;
+  productVariantId: string;
   quantity: number;
   selectedSize: string;
   selectedColor: string;
@@ -77,8 +83,10 @@ export type CartStoreStateType = {
 };
 
 export type CartStoreActionsType = {
-  addToCart: (product: CartItemType) => void;
-  removeFromCart: (product: CartItemType) => void;
-  updateQuantity: (product: CartItemType, quantity: number) => void;
-  clearCart: () => void;
+  addToCart: (product: CartItemType) => Promise<void>;
+  removeFromCart: (product: CartItemType) => Promise<void>;
+  updateQuantity: (product: CartItemType, quantity: number) => Promise<void>;
+  clearCart: () => Promise<void>;
+  loadCart: () => Promise<void>;
+  isLoading: boolean;
 };
