@@ -544,7 +544,24 @@ export async function loginUser(input: LoginInput) {
   };
 }
 
-export async function refreshAccessToken(input: RefreshTokenInput) {
+
+export async function revokeCustomerRefreshToken(token: string): Promise<void> {
+  const tokenHash = hashRefreshToken(token);
+  const stored = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+    select: { userId: true, familyId: true },
+  });
+  if (!stored) return;
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${stored.userId}::text, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${stored.familyId}::text, 0))`;
+    await tx.refreshToken.updateMany({
+      where: { userId: stored.userId, familyId: stored.familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  });
+}
+\nexport async function refreshAccessToken(input: RefreshTokenInput) {
   const refreshTokenHash = hashRefreshToken(input.refreshToken);
 
   const storedToken = await prisma.refreshToken.findUnique({
