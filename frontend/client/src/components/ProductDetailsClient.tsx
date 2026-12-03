@@ -40,7 +40,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
         if (!(await restoreAuthSession())) return;
         const [wishlist, eligibility] = await Promise.all([
           apiRequest<{wishlist:{items:Array<{product:{id:string}}>}}>("/wishlist", {authenticated:true}),
-          apiRequest<{canReview:boolean;hasVerifiedPurchase:boolean;existingReview:null|{id:string;rating:number;title:string|null;comment:string;status:string}}>("/reviews/products/" + product.id + "/eligibility", {authenticated:true})
+          apiRequest<{canReview:boolean;hasVerifiedPurchase:boolean;existingReview:null|{id:string;rating:number;title:string|null;comment:string;status:string}}>(`/reviews/products/${product.id}/eligibility`, {authenticated:true})
         ]);
         if (!active) return;
         setSaved(wishlist.wishlist.items.some((item) => item.product.id === product.id));
