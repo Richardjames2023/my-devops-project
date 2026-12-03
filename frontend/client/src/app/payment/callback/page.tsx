@@ -27,7 +27,7 @@ function PaymentCallbackContent() {
       .then((result) => {
         const data = result as Confirmation;
         setConfirmation(data);
-        setState(data.reconciliationRequired ? "review" : "success");
+        setState(data.reconciliationRequired || data.payment?.status !== "SUCCESS" ? "review" : "success");
       })
       .catch((reason: unknown) => {
         setError(reason instanceof Error ? reason.message : "We could not verify this payment yet.");
