@@ -155,7 +155,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
           <div className="product-recommendations__heading">
             <div>
               <h2 id="product-recommendations-title">You might also like</h2>
-              <p>{hasOnlySameDepartmentRecommendations ? `More from ${product.categoryName}.` : "More products selected for you."}</p>
+              <p>More products selected for you.</p>
             </div>
             <Link href={`/products?category=${product.categorySlug}`}>View all <span aria-hidden="true">→</span></Link>
           </div>
