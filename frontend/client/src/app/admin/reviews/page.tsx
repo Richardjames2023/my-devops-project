@@ -32,7 +32,7 @@ export default function AdminReviewsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loadReviews = useCallback(async (targetPage = page) => {
+  const loadReviews = useCallback(async (targetPage: number) => {
     setLoading(true);
     setError("");
     try {
@@ -58,7 +58,7 @@ export default function AdminReviewsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, []);
 
   useEffect(() => { void loadReviews(1); }, [loadReviews]);
 
