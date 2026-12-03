@@ -7402,3 +7402,25 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .admin-reviews-login-card form button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; border: 0; border-radius: 8px; background: var(--shop-navy); color: #fff; font-size: 12px; font-weight: 850; cursor: pointer; }
 .admin-reviews-login-card form button:disabled { opacity: .55; cursor: not-allowed; }
 .admin-reviews-login-card > small { display: block; margin-top: 17px; color: #77869a; font-size: 10px; line-height: 1.6; }
+
+
+.account-order-card__review-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  grid-column: 1 / -1;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, #e7e5e4);
+}
+.account-order-card__review-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand, #a54d1c);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.account-order-card__review-links a:hover {
+  text-decoration: underline;
+}
