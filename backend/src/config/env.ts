@@ -35,6 +35,10 @@ const envSchema = z.object({
     (value) => value === "" ? undefined : value,
     z.string().min(1, "PAYSTACK_SECRET_KEY cannot be empty").optional(),
   ),
+  PAYSTACK_CALLBACK_URL: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.string().url("PAYSTACK_CALLBACK_URL must be a valid URL").optional(),
+  ),
 
   CHAT_AI_ENABLED: z
     .enum(["true", "false"])
