@@ -55,7 +55,7 @@ describe("central Axios API client", () => {
       name: "ApiError",
       status: 401,
     });
-    expect(requestConfig).toBeUndefined();
+    expect(requestConfig?.url).toBe("/auth/refresh");
   });
 
   it("adds a bearer token to authenticated requests", async () => {
