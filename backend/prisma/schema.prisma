@@ -58,8 +58,29 @@ model User {
   notificationPreferences                 NotificationPreference[]
   chatConversations                       ChatConversation[]
   socialAccounts                          SocialAccount[]
+  customerAddresses                       CustomerAddress[]
 
   @@index([email])
+
+model CustomerAddress {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @db.Uuid
+  label            String   @db.VarChar(80)
+  fullName         String   @db.VarChar(160)
+  phone            String   @db.VarChar(40)
+  address          String   @db.VarChar(500)
+  city             String   @db.VarChar(120)
+  state            String   @db.VarChar(120)
+  postalCode       String   @db.VarChar(24)
+  nearestLandmark  String?  @db.VarChar(200)
+  isDefault        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isDefault, createdAt])
+  @@map("customer_addresses")
+}
   @@index([phone])
   @@index([isActive])
   @@map("users")
