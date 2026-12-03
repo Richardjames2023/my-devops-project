@@ -2,11 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Heart, Minus, Plus, ShoppingCart, ShieldCheck, Truck, RotateCcw, PackageCheck, ImageIcon, CheckCircle2 } from "lucide-react";
 import { toast } from "react-toastify";
 import type { ProductType } from "@/types";
 import useCartStore from "@/stores/cartStore";
+import { apiRequest, restoreAuthSession } from "@/lib/api/client";
 import ProductCard from "@/components/ProductCard";
 
 
@@ -17,8 +18,72 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [saved, setSaved] = useState(false);
+  const [savingWishlist, setSavingWishlist] = useState(false);
+  const [reviewsData, setReviewsData] = useState<Array<{id:string;rating:number;title:string|null;comment:string;customerName:string;createdAt:string;verifiedPurchase:boolean}>>([]);
+  const [reviewSummary, setReviewSummary] = useState({averageRating:0,totalReviews:0});
+  const [reviewEligibility, setReviewEligibility] = useState<{canReview:boolean;hasVerifiedPurchase:boolean;existingReview:null|{id:string;rating:number;title:string|null;comment:string;status:string}}>({canReview:false,hasVerifiedPurchase:false,existingReview:null});
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState("");
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState("");
   const [activeTab, setActiveTab] = useState<"overview" | "details" | "reviews">("overview");
   const { addToCart } = useCartStore();
+
+  useEffect(() => {
+    let active = true;
+    void apiRequest<{reviews:Array<{id:string;rating:number;title:string|null;comment:string;customerName:string;createdAt:string;verifiedPurchase:boolean}>;summary:{averageRating:number;totalReviews:number}}>("/reviews/products/" + product.id + "?page=1&limit=50")
+      .then((result) => { if (active) { setReviewsData(result.reviews ?? []); setReviewSummary(result.summary ?? {averageRating:0,totalReviews:0}); } })
+      .catch(() => { if (active) setReviewMessage("Reviews are temporarily unavailable."); });
+    void (async () => {
+      try {
+        if (!(await restoreAuthSession())) return;
+        const [wishlist, eligibility] = await Promise.all([
+          apiRequest<{wishlist:{items:Array<{product:{id:string}}>}}>("/wishlist", {authenticated:true}),
+          apiRequest<{canReview:boolean;hasVerifiedPurchase:boolean;existingReview:null|{id:string;rating:number;title:string|null;comment:string;status:string}}>("/reviews/products/" + product.id + "/eligibility", {authenticated:true})
+        ]);
+        if (!active) return;
+        setSaved(wishlist.wishlist.items.some((item) => item.product.id === product.id));
+        setReviewEligibility(eligibility);
+        if (eligibility.existingReview) { setReviewRating(eligibility.existingReview.rating); setReviewTitle(eligibility.existingReview.title ?? ""); setReviewComment(eligibility.existingReview.comment); }
+      } catch { /* Guests can still read approved reviews. */ }
+    })();
+    return () => { active = false; };
+  }, [product.id]);
+
+  const toggleWishlist = async () => {
+    if (savingWishlist) return;
+    setSavingWishlist(true);
+    try {
+      if (!(await restoreAuthSession())) { window.location.assign("/login?redirect=" + encodeURIComponent(window.location.pathname)); return; }
+      const result = saved
+        ? await apiRequest<{wishlist:{items:Array<{product:{id:string}}>}}>("/wishlist/" + product.id, {method:"DELETE",authenticated:true})
+        : await apiRequest<{wishlist:{items:Array<{product:{id:string}}>}}>("/wishlist", {method:"POST",authenticated:true,body:{productId:product.id}});
+      setSaved(result.wishlist.items.some((item) => item.product.id === product.id));
+      toast.success(saved ? "Removed from saved items" : "Added to saved items");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not update your saved items"); }
+    finally { setSavingWishlist(false); }
+  };
+
+  const submitReview = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (reviewSubmitting) return;
+    setReviewSubmitting(true);
+    setReviewMessage("");
+    try {
+      if (!(await restoreAuthSession())) { window.location.assign("/login?redirect=" + encodeURIComponent(window.location.pathname)); return; }
+      const body = {rating:reviewRating,title:reviewTitle.trim() || null,comment:reviewComment.trim()};
+      if (reviewEligibility.existingReview) {
+        await apiRequest("/reviews/products/" + product.id + "/mine", {method:"PATCH",authenticated:true,body});
+      } else {
+        await apiRequest("/reviews/products/" + product.id, {method:"POST",authenticated:true,body});
+      }
+      setReviewMessage("Your review has been submitted and is awaiting moderation.");
+      const eligibility = await apiRequest<typeof reviewEligibility>("/reviews/products/" + product.id + "/eligibility", {authenticated:true});
+      setReviewEligibility(eligibility);
+    } catch (error) { setReviewMessage(error instanceof Error ? error.message : "Unable to submit your review."); }
+    finally { setReviewSubmitting(false); }
+  };
 
   const gallery = useMemo(() => {
     const unique = [...new Set(Object.values(product.images).filter(Boolean))];
@@ -34,8 +99,8 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
     ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
     : product.discountPercent ?? null;
   const recommendations: ProductType[] = [];
-  const rating = product.reviewSummary?.averageRating;
-  const reviews = product.reviewSummary?.totalReviews ?? 0;
+  const rating = reviewSummary.totalReviews ? reviewSummary.averageRating : product.reviewSummary?.averageRating;
+  const reviews = reviewSummary.totalReviews;
   const stockLabel = product.stockStatus === "out-of-stock"
     ? "Out of stock"
     : product.stockStatus === "low-stock"
@@ -127,7 +192,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
           </div>
           <div className="product-detail__actions">
             <button type="button" className="product-detail__add" onClick={addProduct} disabled={product.stockStatus === "out-of-stock"}><ShoppingCart size={19}/>Add to Cart</button>
-            <button type="button" className={`product-detail__wishlist ${saved ? "is-saved" : ""}`} onClick={() => setSaved((value) => !value)} aria-label={saved ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={saved}><Heart size={21} fill={saved ? "currentColor" : "none"}/></button>
+            <button type="button" className={`product-detail__wishlist ${saved ? "is-saved" : ""}`} onClick={() => void toggleWishlist()} disabled={savingWishlist} aria-label={saved ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={saved}><Heart size={21} fill={saved ? "currentColor" : "none"}/></button>
           </div>
           <div className="product-detail__assurances">
             <div><ShieldCheck/><span>Secure checkout</span></div>
@@ -146,7 +211,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
         <div className="product-detail__tab-panel" role="tabpanel">
           {activeTab === "overview" && <><h2>Overview</h2><p>{product.description}</p></>}
           {activeTab === "details" && <><h2>Product details</h2><dl><div><dt>Brand</dt><dd>{product.brand}</dd></div><div><dt>Category</dt><dd>{product.categoryName}</dd></div><div><dt>SKU</dt><dd>{product.sku}</dd></div><div><dt>Availability</dt><dd>{stockLabel}</dd></div></dl></>}
-          {activeTab === "reviews" && <><h2>Customer reviews</h2>{rating != null ? <div className="product-detail__review-summary"><strong>★ {rating.toFixed(1)} / 5</strong><span>Based on {reviews.toLocaleString("en-NG")} review records in this demonstration catalogue.</span></div> : <p>Customer reviews will appear here when available.</p>}<p className="product-detail__demo-note">Individual review comments are not yet available for this demonstration product.</p></>}
+          {activeTab === "reviews" && <><h2>Customer reviews</h2>{reviewSummary.totalReviews > 0 ? <div className="product-detail__review-summary"><strong>★ {reviewSummary.averageRating.toFixed(1)} / 5</strong><span>Based on {reviewSummary.totalReviews.toLocaleString("en-NG")} approved reviews.</span></div> : <p>No approved reviews yet.</p>}{reviewsData.map((review) => <article key={review.id} className="product-detail__review"><strong>{review.customerName} · {"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</strong>{review.title && <h3>{review.title}</h3>}<p>{review.comment}</p><small>{new Intl.DateTimeFormat("en-NG",{day:"numeric",month:"short",year:"numeric"}).format(new Date(review.createdAt))} · Verified purchase</small></article>)}{reviewMessage && <p role="status">{reviewMessage}</p>}{reviewEligibility.canReview || reviewEligibility.existingReview ? <form onSubmit={submitReview} className="product-detail__review-form"><h3>{reviewEligibility.existingReview ? "Update your review" : "Write a review"}</h3><label>Rating<select value={reviewRating} onChange={(event) => setReviewRating(Number(event.target.value))}>{[5,4,3,2,1].map((value)=><option key={value} value={value}>{value} out of 5</option>)}</select></label><label>Title (optional)<input maxLength={120} value={reviewTitle} onChange={(event)=>setReviewTitle(event.target.value)}/></label><label>Your review<textarea required minLength={3} maxLength={5000} value={reviewComment} onChange={(event)=>setReviewComment(event.target.value)}/></label><button type="submit" disabled={reviewSubmitting || reviewComment.trim().length<3}>{reviewSubmitting ? "Submitting..." : reviewEligibility.existingReview ? "Update review" : "Submit review"}</button></form> : <p>Review submission is available after a successfully paid order has been fully delivered. Sign in with the account used for your purchase.</p>}</>}
         </div>
       </div>
 
