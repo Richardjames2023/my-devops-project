@@ -21,7 +21,7 @@ const CartPageContent = () => {
   const activeStep = Number(searchParams.get("step") || "1");
   const mockStatus = searchParams.get("mockStatus");
   const isMockResult = activeStep === 4 && (mockStatus === "success" || mockStatus === "failed");
-  const { cart, hasHydrated, isLoading, loadCart, updateQuantity, removeFromCart } = useCartStore();
+  const { cart, hasHydrated, loadCart, updateQuantity, removeFromCart } = useCartStore();
 
   useEffect(() => { void loadCart(); }, [loadCart]);
 
