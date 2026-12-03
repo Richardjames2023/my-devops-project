@@ -42,7 +42,7 @@ const ProductCard = ({ product, variant = "default" }: { product: ProductType; v
       <article className="catalogue-card">
         <Link href={`/products/${product.slug ?? product.id}`} className="catalogue-card__image-link">
           <div className="catalogue-card__image">
-            <Image src={imageSrc} alt={product.name} fill loading="lazy" sizes="(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 25vw" className="object-contain transition-transform duration-300 hover:scale-105"/>
+            {imageSrc ? <Image src={imageSrc} alt={product.name} fill loading="lazy" sizes="(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 25vw" className="object-contain transition-transform duration-300 hover:scale-105"/> : <span className="text-xs text-[var(--shop-muted)]">Image coming soon</span>}
           </div>
         </Link>
         {discount !== null && discount > 0 && <span className="catalogue-card__discount">{discount}% off</span>}
@@ -68,7 +68,7 @@ const ProductCard = ({ product, variant = "default" }: { product: ProductType; v
   return (
     <article className="overflow-hidden rounded-xl border border-[var(--shop-border)] bg-white shadow-sm transition-shadow hover:shadow-lg">
       <Link href={`/products/${product.id}`} className="block">
-        <div className="relative aspect-[1.4/1] bg-[var(--shop-search)]"><Image src={imageSrc} alt={product.name} fill sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw" className="object-cover transition-transform duration-300 hover:scale-105"/></div>
+        <div className="relative aspect-[1.4/1] bg-[var(--shop-search)]">{imageSrc ? <Image src={imageSrc} alt={product.name} fill sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw" className="object-cover transition-transform duration-300 hover:scale-105"/> : <span className="flex h-full items-center justify-center text-xs text-[var(--shop-muted)]">Image coming soon</span>}</div>
       </Link>
       <div className="flex flex-col gap-2 p-3">
         <div className="flex flex-col gap-1"><p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--shop-orange-dark)]">{product.categoryName}</p><h2 className="line-clamp-2 font-semibold leading-snug text-[var(--shop-navy)]">{product.name}</h2><p className="line-clamp-1 text-xs text-[var(--shop-muted)]">{product.shortDescription}</p></div>
