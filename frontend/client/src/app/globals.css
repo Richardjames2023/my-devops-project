@@ -7389,3 +7389,16 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   .admin-review-card__top { flex-direction: column; }
   .admin-reviews-pagination { align-items: flex-start; flex-direction: column; }
 }
+
+.admin-reviews-header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-reviews-login { display: grid; min-height: 70vh; place-items: center; }
+.admin-reviews-login-card { width: min(440px, 100%); padding: 30px; border: 1px solid var(--shop-border); border-radius: 16px; background: #fff; box-shadow: 0 18px 55px rgba(20, 40, 70, .08); }
+.admin-reviews-login-icon { display: grid; width: 46px; height: 46px; place-items: center; margin: 18px 0 12px; border-radius: 12px; background: #eef3fa; color: var(--shop-navy); }
+.admin-reviews-login-card h1 { margin: 0; color: var(--shop-navy); font-size: 25px; font-weight: 900; }
+.admin-reviews-login-card > p { margin: 8px 0 20px; color: #77869a; font-size: 12px; line-height: 1.6; }
+.admin-reviews-login-card form { display: grid; gap: 14px; }
+.admin-reviews-login-card label { display: grid; gap: 7px; color: var(--shop-navy); font-size: 11px; font-weight: 800; }
+.admin-reviews-login-card input { width: 100%; min-height: 42px; border: 1px solid var(--shop-border); border-radius: 8px; padding: 10px 12px; color: var(--shop-navy); background: #fff; font: inherit; }
+.admin-reviews-login-card form button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; border: 0; border-radius: 8px; background: var(--shop-navy); color: #fff; font-size: 12px; font-weight: 850; cursor: pointer; }
+.admin-reviews-login-card form button:disabled { opacity: .55; cursor: not-allowed; }
+.admin-reviews-login-card > small { display: block; margin-top: 17px; color: #77869a; font-size: 10px; line-height: 1.6; }
