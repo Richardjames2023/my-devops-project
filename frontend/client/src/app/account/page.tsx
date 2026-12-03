@@ -77,7 +77,7 @@ export default function AccountPage(){
   if(requestedSection&&sections.some(x=>x.id===requestedSection))setSection(requestedSection);
 
   const initializeAccount=async()=>{
-    if(hasAuthSession()){
+    if(await restoreAuthSession()){
       try{
         const response=await apiRequest<CustomerProfileResponse>("/auth/me",{authenticated:true});
         if(!active)return;
@@ -119,7 +119,7 @@ export default function AccountPage(){
           const conversation=chatResult.value.data.items[0];
           setChatConversation(conversation);
           try{
-            const messages=await apiRequest<{data:{items:ChatMessage[];nextCursor:string|null}}>("/chat/conversations/"+conversation.id+"/messages?limit=50",{authenticated:true});
+            const messages=await apiRequest<{data:{items:ChatMessage[];nextCursor:string|null}}>(`/chat/conversations/${conversation.id}/messages?limit=50`,{authenticated:true});
             if(active)setChatMessages(messages.data.items??[]);
           }catch{
             if(active)setNotice("Your support conversation is temporarily unavailable. You can still use the rest of your account.");
