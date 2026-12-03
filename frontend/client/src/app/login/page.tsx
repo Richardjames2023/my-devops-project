@@ -51,7 +51,7 @@ export default function LoginPage() {
         method: "POST",
         body: { email: email.trim(), password },
       });
-      setAuthTokens({ accessToken: result.accessToken, refreshToken: result.refreshToken });
+      setAuthTokens({ accessToken: result.accessToken });
       router.replace("/account");
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "We could not sign you in. Please try again.";
