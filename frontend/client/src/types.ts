@@ -48,6 +48,7 @@ export const shippingFormSchema = z.object({
   phone: z.string().trim().min(7, "Enter a valid phone number.").max(18, "Phone number is too long.").regex(/^[+\d\s()-]+$/, "Enter a valid phone number."),
   flatSuite: z.string().optional(),
   address: z.string().min(5, "Enter the house number and street."),
+  postalCode: z.string().trim().min(3, "Enter your postal code."),
   landmark: z.string().optional(),
   area: z.string().min(2, "Choose or enter your area."),
   city: z.string().min(2, "Town or city is required."),
