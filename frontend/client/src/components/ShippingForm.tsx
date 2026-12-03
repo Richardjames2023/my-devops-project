@@ -51,10 +51,7 @@ const ShippingForm = ({ setShippingForm, initialValues }: { setShippingForm: (da
         {errors.state && <p className="checkout-field-error">{errors.state.message}</p>}
       </div>
 
-      <div className="checkout-save-address">
-        <label className="checkout-checkbox"><input type="checkbox" {...register("saveAddress")}/><span>Save this address for next time</span></label>
-        {saveAddress && field("addressLabel", "Give it a name", "Home, Office, Mum's place…")}
-      </div>
+
 
       <fieldset className="checkout-delivery-speed">
         <legend>How fast do you need it?</legend>
