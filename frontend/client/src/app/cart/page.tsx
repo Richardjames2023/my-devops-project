@@ -21,7 +21,9 @@ const CartPageContent = () => {
   const activeStep = Number(searchParams.get("step") || "1");
   const mockStatus = searchParams.get("mockStatus");
   const isMockResult = activeStep === 4 && (mockStatus === "success" || mockStatus === "failed");
-  const { cart, hasHydrated, updateQuantity, removeFromCart } = useCartStore();
+  const { cart, hasHydrated, isLoading, loadCart, updateQuantity, removeFromCart } = useCartStore();
+
+  useEffect(() => { void loadCart(); }, [loadCart]);
 
   useEffect(() => {
     if (!hasHydrated) return;
@@ -61,7 +63,7 @@ const CartPageContent = () => {
         <div className="cart-content-grid cart-content-grid--items">
           <section className="cart-items-section" aria-labelledby="cart-heading">
             <div className="cart-section-heading"><h1 id="cart-heading">Your Shopping Bag</h1><span>({itemCount} {itemCount === 1 ? "item" : "items"})</span></div>
-            {cart.length ? (
+            {!hasHydrated ? <div className="cart-empty"><p>Loading your basket…</p></div> : cart.length ? (
               <div className="cart-items-list">
                 {cart.map((item) => {
                   const image = item.images[item.selectedColor] ?? item.images.default ?? Object.values(item.images)[0];
@@ -137,6 +139,8 @@ const CartPageContent = () => {
       </main>
     );
   }
+
+  if (!hasHydrated) return <main className="checkout-flow"><div className="checkout-empty-state"><PackageCheck size={36}/><h1>Loading your basket</h1><p>Checking your latest cart items.</p></div></main>;
 
   if (!cart.length) {
     return <main className="checkout-flow"><div className="checkout-empty-state"><PackageCheck size={36}/><h1>Your basket is empty</h1><p>Add something useful before continuing to checkout.</p><Link href="/products">Explore products <ArrowRight size={16}/></Link></div></main>;
