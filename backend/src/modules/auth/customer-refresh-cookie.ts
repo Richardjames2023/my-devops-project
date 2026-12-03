@@ -6,7 +6,7 @@ export const CUSTOMER_REFRESH_COOKIE = "cc_customer_refresh";
 
 const cookieOptions: CookieOptions = {
   httpOnly: true,
-  secure: env.NODE_ENV === "production",
+  secure: env.NODE_ENV === "production" || env.COOKIE_SAME_SITE === "none",
   sameSite: env.COOKIE_SAME_SITE,
   path: "/api/v1/auth",
   maxAge: REFRESH_TOKEN_EXPIRES_IN_DAYS * 24 * 60 * 60 * 1000,
