@@ -28,7 +28,9 @@ export async function googleSignIn(req: Request, res: Response): Promise<void> {
   }
 
   await mergeGuestCart(req, res, result.user.id);
-  res.status(200).json(result);
+  setCustomerRefreshCookie(res, result.refreshToken);
+  const { refreshToken: _refreshToken, ...session } = result;
+  res.status(200).json(session);
 }
 
 export async function facebookSignIn(req: Request, res: Response): Promise<void> {
@@ -41,7 +43,9 @@ export async function facebookSignIn(req: Request, res: Response): Promise<void>
   }
 
   await mergeGuestCart(req, res, result.user.id);
-  res.status(200).json(result);
+  setCustomerRefreshCookie(res, result.refreshToken);
+  const { refreshToken: _refreshToken, ...session } = result;
+  res.status(200).json(session);
 }
 
 export async function linkGoogle(req: AuthenticatedRequest, res: Response): Promise<void> {
