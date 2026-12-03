@@ -36,7 +36,7 @@ const ProductCard = ({ product, variant = "default" }: { product: ProductType; v
         return;
       }
       const result = saved
-        ? await apiRequest<{ wishlist: { items: Array<{ product: { id: string } }> } }>("/wishlist/" + product.id, { method: "DELETE", authenticated: true })
+        ? await apiRequest<{ wishlist: { items: Array<{ product: { id: string } }> } }>(`/wishlist/${product.id}`, { method: "DELETE", authenticated: true })
         : await apiRequest<{ wishlist: { items: Array<{ product: { id: string } }> } }>("/wishlist", { method: "POST", authenticated: true, body: { productId: product.id } });
       setSaved(result.wishlist.items.some((item) => item.product.id === product.id));
       toast.success(saved ? "Removed from saved items" : "Added to saved items");
