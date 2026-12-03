@@ -163,18 +163,24 @@ export async function login(req: Request, res: Response): Promise<void> {
 }
 
 export async function refresh(req: Request, res: Response): Promise<void> {
-  const result = refreshTokenSchema.safeParse(req.body);
+  const refreshToken = req.cookies?.[CUSTOMER_REFRESH_COOKIE] ??
+    (typeof req.body?.refreshToken === "string" ? req.body.refreshToken : undefined);
+  const result = refreshTokenSchema.safeParse({ refreshToken });
 
   if (!result.success) {
-    res.status(400).json({
-      message: "Validation failed",
-      errors: result.error.flatten().fieldErrors,
-    });
+    clearCustomerRefreshCookie(res);
+    res.status(401).json({ message: "Your session has expired. Please sign in again." });
     return;
   }
 
-  const resultData = await refreshAccessToken(result.data);
-  res.status(200).json(resultData);
+  try {
+    const resultData = await refreshAccessToken(result.data);
+    setCustomerRefreshCookie(res, resultData.refreshToken);
+    res.status(200).json({ accessToken: resultData.accessToken });
+  } catch (error) {
+    clearCustomerRefreshCookie(res);
+    throw error;
+  }
 }
 
 export async function logout(req: Request, res: Response): Promise<void> {
