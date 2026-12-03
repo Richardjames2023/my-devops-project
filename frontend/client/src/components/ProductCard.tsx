@@ -5,7 +5,8 @@ import { ProductType } from "@/types";
 import { ShoppingCart, Heart } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { apiRequest, restoreAuthSession } from "@/lib/api/client";
 import { toast } from "react-toastify";
 
 const ProductCard = ({ product, variant = "default" }: { product: ProductType; variant?: "default" | "catalogue" }) => {
@@ -14,6 +15,34 @@ const ProductCard = ({ product, variant = "default" }: { product: ProductType; v
     color: product.colors[0] ?? "default",
   });
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        if (!(await restoreAuthSession())) return;
+        const result = await apiRequest<{ wishlist: { items: Array<{ product: { id: string } }> } }>("/wishlist", { authenticated: true });
+        if (active) setSaved(result.wishlist.items.some((item) => item.product.id === product.id));
+      } catch { /* Private wishlist state will be retried on interaction. */ }
+    })();
+    return () => { active = false; };
+  }, [product.id]);
+  const toggleWishlist = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (!(await restoreAuthSession())) {
+        window.location.assign("/login?redirect=" + encodeURIComponent(window.location.pathname));
+        return;
+      }
+      const result = saved
+        ? await apiRequest<{ wishlist: { items: Array<{ product: { id: string } }> } }>("/wishlist/" + product.id, { method: "DELETE", authenticated: true })
+        : await apiRequest<{ wishlist: { items: Array<{ product: { id: string } }> } }>("/wishlist", { method: "POST", authenticated: true, body: { productId: product.id } });
+      setSaved(result.wishlist.items.some((item) => item.product.id === product.id));
+      toast.success(saved ? "Removed from saved items" : "Added to saved items");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not update your saved items"); }
+    finally { setSaving(false); }
+  };
   const { addToCart } = useCartStore();
   const imageSrc = product.images[productTypes.color] ?? product.images.default ?? Object.values(product.images)[0];
   const discount = product.compareAtPrice && product.compareAtPrice > product.price
@@ -46,7 +75,7 @@ const ProductCard = ({ product, variant = "default" }: { product: ProductType; v
           </div>
         </Link>
         {discount !== null && discount > 0 && <span className="catalogue-card__discount">{discount}% off</span>}
-        <button type="button" className={`catalogue-card__save ${saved ? "is-saved" : ""}`} aria-label={saved ? `Remove ${product.name} from saved items` : `Save ${product.name}`} aria-pressed={saved} onClick={() => setSaved((value) => !value)}><Heart size={15} fill={saved ? "currentColor" : "none"}/></button>
+        <button type="button" className={`catalogue-card__save ${saved ? "is-saved" : ""}`} aria-label={saved ? `Remove ${product.name} from saved items` : `Save ${product.name}`} aria-pressed={saved} onClick={() => void toggleWishlist()} disabled={saving}><Heart size={15} fill={saved ? "currentColor" : "none"}/></button>
         <div className="catalogue-card__body">
           <Link href={`/products/${product.id}`} className="catalogue-card__details">
             <span className="catalogue-card__category">{product.categoryName}</span>
