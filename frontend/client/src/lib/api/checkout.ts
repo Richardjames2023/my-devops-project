@@ -66,6 +66,16 @@ export async function beginCheckout(
     throw new Error("The guest order access token was not returned. Contact support before retrying.");
   }
 
+  // Keep the guest order credential in this tab before payment initialization;
+  // order creation clears the server cart, so it must survive a gateway error.
+  window.sessionStorage.setItem("ccb_checkout_pending", JSON.stringify({
+    orderId: orderResponse.order.id,
+    orderNumber: orderResponse.order.orderNumber,
+    paymentId: "",
+    paymentReference: "",
+    guestAccessToken,
+  } satisfies CheckoutRedirectState));
+
   const paymentResponse = authenticated
     ? await apiRequest<PaymentResponse>("/payments", {
         method: "POST",
