@@ -14,8 +14,8 @@ export interface CustomerAddressInput {
   city: string;
   state: string;
   postalCode: string;
-  nearestLandmark?: string;
-  isDefault?: boolean;
+  nearestLandmark?: string | undefined;
+  isDefault?: boolean | undefined;
 }
 
 export async function listCustomerAddresses(userId: string) {
@@ -41,7 +41,7 @@ export async function createCustomerAddress(userId: string, input: CustomerAddre
         city: input.city,
         state: input.state,
         postalCode: input.postalCode,
-        nearestLandmark: input.nearestLandmark,
+        nearestLandmark: input.nearestLandmark ?? null,
         isDefault: makeDefault,
       },
     });
