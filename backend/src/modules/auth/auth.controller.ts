@@ -26,6 +26,7 @@ import {
 import prisma from "../../infrastructure/prisma/client";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { verifyCustomerRegistrationTurnstile } from "../security/turnstile.service";
+import { CUSTOMER_REFRESH_COOKIE, setCustomerRefreshCookie, clearCustomerRefreshCookie } from "./customer-refresh-cookie";
 
 function maskPhoneNumber(phone: string | null): string | null {
   if (!phone) {
@@ -156,7 +157,9 @@ export async function login(req: Request, res: Response): Promise<void> {
 
   const resultData = await loginUser(result.data);
   await mergeGuestCartIfPresent(req, res, resultData.user.id);
-  res.status(200).json(resultData);
+  setCustomerRefreshCookie(res, resultData.refreshToken);
+  const { refreshToken: _refreshToken, ...session } = resultData;
+  res.status(200).json(session);
 }
 
 export async function refresh(req: Request, res: Response): Promise<void> {
