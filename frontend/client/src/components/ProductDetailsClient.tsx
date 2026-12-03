@@ -8,7 +8,7 @@ import { toast } from "react-toastify";
 import type { ProductType } from "@/types";
 import useCartStore from "@/stores/cartStore";
 import ProductCard from "@/components/ProductCard";
-import { products } from "@/lib/catalogue";
+
 
 type Props = { product: ProductType; selectedColor: string; selectedSize: string };
 
@@ -33,19 +33,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
   const discount = product.compareAtPrice && product.compareAtPrice > product.price
     ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
     : product.discountPercent ?? null;
-  const recommendations = products
-    .filter((item) => item.id !== product.id)
-    .map((item) => {
-      const sharedTags = item.tags.filter((tag) => product.tags.includes(tag)).length;
-      const sameDepartment = item.categorySlug === product.categorySlug;
-      return { item, score: (sameDepartment ? 100 : 0) + sharedTags * 10 };
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 4)
-    .map(({ item }) => item);
-  const hasOnlySameDepartmentRecommendations = recommendations.every(
-    (item) => item.categorySlug === product.categorySlug,
-  );
+  const recommendations: ProductType[] = [];
   const rating = product.reviewSummary?.averageRating;
   const reviews = product.reviewSummary?.totalReviews ?? 0;
   const stockLabel = product.stockStatus === "out-of-stock"
@@ -54,7 +42,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
       ? "Low stock"
       : "In stock";
 
-  const addProduct = () => {
+  const addProduct = async () => {
     if (product.stockStatus === "out-of-stock") {
       toast.error("This item is currently out of stock");
       return;
@@ -63,8 +51,13 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
       toast.error(`Only ${product.availableQuantity} available`);
       return;
     }
-    addToCart({ ...product, quantity, selectedColor, selectedSize });
-    toast.success("Product added to cart");
+    if (!product.productVariantId) { toast.error("This product is not available for purchase yet"); return; }
+    try {
+      await addToCart({ ...product, productVariantId: product.productVariantId, quantity, selectedColor, selectedSize });
+      toast.success("Product added to cart");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not add this product to your cart");
+    }
   };
 
   return (
@@ -140,7 +133,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
             <div><ShieldCheck/><span>Secure checkout</span></div>
             <span>Payment options are shown securely at checkout.</span>
           </div>
-          <p className="product-detail__demo-note">Demonstration catalogue item. Product availability, pricing and checkout are sample storefront content until the catalogue is connected to the backend.</p>
+    
         </div>
       </div>
 
