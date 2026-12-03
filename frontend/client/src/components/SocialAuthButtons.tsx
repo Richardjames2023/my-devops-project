@@ -28,7 +28,7 @@ declare global {
   }
 }
 
-type SocialSession = { accessToken: string; refreshToken: string };
+type SocialSession = { accessToken: string };
 type VerificationPending = { verificationRequired: true; email: string; message: string };
 type SocialAuthResult = SocialSession | VerificationPending;
 
@@ -51,7 +51,7 @@ export default function SocialAuthButtons() {
       setBusy(null);
       return;
     }
-    setAuthTokens(result);
+    setAuthTokens({ accessToken: result.accessToken });
     router.replace("/account");
   }, [router]);
 
@@ -82,7 +82,7 @@ export default function SocialAuthButtons() {
             setBusy("google");
             setError("");
             try {
-              const result = await apiRequest<SocialAuthResult>("/auth/google", { method: "POST", body: { credential } });
+              const result = await apiRequest<SocialAuthResult>("/auth/google", { method: "POST", body: { credential }, credentials: "include" });
               completeSocialAuthentication(result);
             } catch (cause) {
               setError(cause instanceof ApiError ? cause.message : "Google sign-in could not be completed.");
@@ -148,7 +148,7 @@ export default function SocialAuthButtons() {
         return;
       }
       try {
-        const result = await apiRequest<SocialAuthResult>("/auth/facebook", { method: "POST", body: { accessToken: token } });
+        const result = await apiRequest<SocialAuthResult>("/auth/facebook", { method: "POST", body: { accessToken: token }, credentials: "include" });
         completeSocialAuthentication(result);
       } catch (cause) {
         setError(cause instanceof ApiError ? cause.message : "Facebook sign-in could not be completed.");
