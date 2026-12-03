@@ -13,7 +13,7 @@ import {
 import {
   DemoCustomer, logoutDemoCustomer,
 } from "@/lib/demo-account";
-import { ApiError, apiRequest, clearAuthTokens, hasAuthSession } from "@/lib/api/client";
+import { ApiError, apiRequest, clearAuthTokens, hasAuthSession, restoreAuthSession } from "@/lib/api/client";
 import ReturnsPanel from "@/components/ReturnsPanel";
 
 type CustomerProfileResponse = {
