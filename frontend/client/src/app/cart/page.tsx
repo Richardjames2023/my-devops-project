@@ -69,9 +69,9 @@ const CartPageContent = () => {
                   const image = item.images[item.selectedColor] ?? item.images.default ?? Object.values(item.images)[0];
                   return (
                     <article className="cart-item" key={`${item.id}-${item.selectedSize}-${item.selectedColor}`}>
-                      <Link className="cart-item-image" href={`/products/${item.id}`} aria-label={`View ${item.name}`}>{image ? <Image src={image} alt={item.name} fill sizes="92px"/> : null}</Link>
+                      <Link className="cart-item-image" href={`/products/${item.slug ?? item.id}`} aria-label={`View ${item.name}`}>{image ? <Image src={image} alt={item.name} fill sizes="92px"/> : null}</Link>
                       <div className="cart-item-info">
-                        <Link href={`/products/${item.id}`} className="cart-item-name">{item.name}</Link>
+                        <Link href={`/products/${item.slug ?? item.id}`} className="cart-item-name">{item.name}</Link>
                         {(item.selectedColor !== "default" || item.selectedSize) && <p className="cart-item-variant">{[item.selectedColor !== "default" ? item.selectedColor : "", item.selectedSize].filter(Boolean).join(" · ")}</p>}
                         <strong className="cart-item-unit-price">{formatNaira(item.price)}</strong>
                         {typeof item.availableQuantity === "number" && item.availableQuantity > 0 ? (
