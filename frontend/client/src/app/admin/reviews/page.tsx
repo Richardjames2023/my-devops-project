@@ -78,7 +78,7 @@ export default function AdminReviewsPage() {
     }
   }, [session, staffRequest]);
 
-  useEffect(() => { if (session) void loadReviews(1); }, [session?.accessToken]); // load once after staff sign-in
+  useEffect(() => { if (session) void loadReviews(1); }, [session, loadReviews]);
 
   const signIn = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
