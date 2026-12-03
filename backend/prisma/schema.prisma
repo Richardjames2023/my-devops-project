@@ -61,6 +61,10 @@ model User {
   customerAddresses                       CustomerAddress[]
 
   @@index([email])
+  @@index([phone])
+  @@index([isActive])
+  @@map("users")
+}
 
 model CustomerAddress {
   id               String   @id @default(uuid()) @db.Uuid
@@ -80,10 +84,6 @@ model CustomerAddress {
 
   @@index([userId, isDefault, createdAt])
   @@map("customer_addresses")
-}
-  @@index([phone])
-  @@index([isActive])
-  @@map("users")
 }
 
 model RefreshToken {
