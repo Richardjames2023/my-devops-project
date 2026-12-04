@@ -28,15 +28,6 @@ const Navbar = () => {
       {/* RIGHT */}
       <div className="flex items-center gap-4">
         <Link href="/">Dashboard</Link>
-        <a
-          href="http://localhost:3001"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 text-sm font-medium hover:text-primary transition-colors"
-        >
-          <ExternalLink className="h-4 w-4" />
-          View Storefront
-        </a>
         {/* THEME MENU */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -75,6 +66,12 @@ const Navbar = () => {
             <DropdownMenuItem>
               <Settings className="h-[1.2rem] w-[1.2rem] mr-2" />
               Settings
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href="http://localhost:3001" target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-[1.2rem] w-[1.2rem] mr-2" />
+                Storefront
+              </a>
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive">
               <LogOut className="h-[1.2rem] w-[1.2rem] mr-2" />
