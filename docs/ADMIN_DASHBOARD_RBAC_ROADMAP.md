@@ -2,7 +2,7 @@
 
 **Status:** Planning document — read-only assessment and proposed implementation sequence  
 **Scope:** The separate ClickClickBuy admin application in `frontend/admin`, plus the backend staff identity and authorization system  
-**Implementation status:** No implementation is authorized by this document. Complete the review and agree on the design before changing application code or database schema.
+**Implementation status:** The frontend-first dashboard expansion is approved. The current stage is limited to navigation and page-layout work in `frontend/admin`; backend integration, database changes, and RBAC implementation remain deferred until the frontend layouts are reviewed and approved.
 
 ## 1. Purpose
 
@@ -215,7 +215,34 @@ The frontend should consume backend contracts; it should not recreate authorizat
 
 ## 6. Proposed implementation roadmap
 
-The phases below are deliberately ordered to reduce security and migration risk. They are a roadmap, not authorization to begin implementation.
+The phases below are ordered so the complete frontend experience is designed and reviewed before backend integration or authorization implementation. The current approval covers Phase 0 only; later phases require a separate go-ahead.
+
+### Phase 0 — Frontend-first dashboard expansion (current priority)
+
+This phase comes before backend integration and before the RBAC implementation phases below. The admin application is not yet connected to the backend. Build and review the complete frontend experience first, using static presentation data only where a page needs sample content.
+
+**Scope and sequence:**
+
+1. Preserve the existing ClickClickBuy admin dashboard's overall design, layout, typography, spacing, colors, and component language.
+2. Expand the sidebar to include all navigation groups and entries from the agreed reference screenshots:
+   - Operations: Overview, Scan and receive, Orders and picking, Point of sale.
+   - Inventory: Low stock, Locations, Adjust and write off, Transfers, Stock Tick, Movement history, Labels.
+   - Purchasing: Purchase orders, Suppliers.
+   - Catalogue: Products and stock, Categories, Option groups, Filters, Images.
+   - Pricing: Promotions, Bulk prices.
+   - Shipping: Shipping readiness, Courier categories, Boxes.
+   - Customers: Customers, Cancellations and returns, Wholesale enquiries.
+   - Business: Reports, Import CSV, Export CSV, Activity history.
+   - Settings: Users and roles, Warehouses, Sample data.
+3. Build the navigation links and route structure so every entry has a clear destination. Do not invent backend behavior or connect APIs in this phase.
+4. Implement each page layout incrementally from the user's supplied reference for that page. Translate the reference into the existing ClickClickBuy design rather than copying another product's visual design.
+5. Use clearly temporary static presentation data only when needed to make a layout reviewable. Keep it separate from real application data and future API integration.
+6. Review desktop, collapsed-sidebar, and mobile behavior; verify active navigation states, scrolling, spacing, and visual consistency.
+7. Preserve the existing overview dashboard layout. Do not redesign it to accommodate the new modules.
+
+**Explicit exclusions:** no backend API integration, Prisma/schema/database changes, permission enforcement, RBAC implementation, or production data wiring during this phase.
+
+**Exit criteria:** every agreed navigation entry is present and navigable; the sidebar fits the existing design; each requested page layout has been reviewed against its reference; the existing overview layout remains intact; and the user approves the completed frontend before backend integration begins.
 
 ### Phase 0 — Complete the read-only audit and agree on design
 
@@ -370,4 +397,4 @@ No assumptions on these points should be silently converted into implementation 
 
 ## 10. Immediate next step
 
-Complete Phase 0 as a read-only review, then present the findings and proposed permission matrix/API/schema changes for approval. Implementation begins only after that review and the open decisions above are confirmed.
+Complete Phase 0 by expanding the sidebar and building the individual admin page layouts from the user's references, preserving the existing dashboard design. Do not connect backend APIs or begin RBAC during this stage. After the frontend layouts are reviewed and approved, proceed to the read-only backend authorization audit and confirm the remaining RBAC decisions before implementation.
