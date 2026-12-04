@@ -6,11 +6,16 @@ import {
   ArrowLeftRight,
   BadgePercent,
   Boxes,
+  CalendarDays,
   ChartNoAxesCombined,
   ClipboardList,
+  CreditCard,
   FileDown,
   FileUp,
+  Handshake,
+  History,
   Image as ImageIcon,
+  Inbox,
   LayoutDashboard,
   MapPin,
   Package,
@@ -19,22 +24,23 @@ import {
   PackageSearch,
   PanelsTopLeft,
   Percent,
+  Plus,
   ScanLine,
+  Search,
+  Settings,
+  Shapes,
   Store,
   Truck,
   User,
+  UserPlus,
   Users,
+  User2,
   Warehouse,
   Wrench,
-  History,
-  SlidersHorizontal,
-  Shapes,
-  RotateCcw,
-  Handshake,
   Barcode,
   ChevronUp,
-  User2,
-  CreditCard,
+  SlidersHorizontal,
+  RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -58,15 +64,22 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
+import { Sheet, SheetTrigger } from "./ui/sheet";
+import AddOrder from "./AddOrder";
+import AddUser from "./AddUser";
+import AddCategory from "./AddCategory";
+import AddProduct from "./AddProduct";
 
 const navigationGroups = [
   {
     title: "Operations",
     items: [
       { title: "Overview", url: "/", icon: LayoutDashboard },
+      { title: "Calendar", url: "#", icon: CalendarDays },
       { title: "Scan and receive", url: "/scan-and-receive", icon: ScanLine },
       { title: "Orders and picking", url: "/orders-and-picking", icon: ClipboardList },
       { title: "Point of sale", url: "/point-of-sale", icon: Store },
+      { title: "Add Order", action: "add-order", icon: Plus },
     ],
   },
   {
@@ -91,8 +104,11 @@ const navigationGroups = [
   {
     title: "Catalogue",
     items: [
+      { title: "Search", url: "#", icon: Search },
       { title: "Products and stock", url: "/products", icon: Package },
+      { title: "Add Product", action: "add-product", icon: Plus },
       { title: "Categories", url: "/categories", icon: PanelsTopLeft },
+      { title: "Add Category", action: "add-category", icon: Plus },
       { title: "Option groups", url: "/catalogue/option-groups", icon: Shapes },
       { title: "Filters", url: "/catalogue/filters", icon: SlidersHorizontal },
       { title: "Images", url: "/catalogue/images", icon: ImageIcon },
@@ -116,6 +132,7 @@ const navigationGroups = [
   {
     title: "Customers",
     items: [
+      { title: "Inbox", url: "#", icon: Inbox },
       { title: "Customers", url: "/customers", icon: Users },
       { title: "Cancellations and returns", url: "/customers/cancellations-returns", icon: RotateCcw },
       { title: "Wholesale enquiries", url: "/customers/wholesale-enquiries", icon: Handshake },
@@ -125,7 +142,7 @@ const navigationGroups = [
     title: "Business",
     items: [
       { title: "Reports", url: "/reports", icon: ChartNoAxesCombined },
-      { title: "Payments", url: "/payments", icon: CreditCard },
+      { title: "Payments and transactions", url: "/payments", icon: CreditCard },
       { title: "Import CSV", url: "/business/import", icon: FileUp },
       { title: "Export CSV", url: "/business/export", icon: FileDown },
       { title: "Activity history", url: "/activity", icon: Activity },
@@ -134,7 +151,9 @@ const navigationGroups = [
   {
     title: "Settings",
     items: [
+      { title: "Settings", url: "#", icon: Settings },
       { title: "Users and roles", url: "/users", icon: User },
+      { title: "Add User", action: "add-user", icon: UserPlus },
       { title: "Warehouses", url: "/warehouses", icon: Warehouse },
       { title: "Sample data", url: "/settings/sample-data", icon: ArrowDownUp },
     ],
@@ -145,9 +164,10 @@ const AppSidebar = () => {
   const pathname = usePathname();
 
   const isItemActive = (url: string) =>
-    url === "/"
+    url !== "#" &&
+    (url === "/"
       ? pathname === "/"
-      : pathname === url || pathname.startsWith(`${url}/`);
+      : pathname === url || pathname.startsWith(`${url}/`));
 
   return (
     <Sidebar collapsible="icon">
@@ -173,17 +193,59 @@ const AppSidebar = () => {
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map((item) => (
-                  <SidebarMenuItem key={item.url}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={isItemActive(item.url)}
-                      tooltip={item.title}
-                    >
-                      <Link href={item.url}>
-                        <item.icon />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
+                  <SidebarMenuItem key={item.title}>
+                    {item.action === "add-product" ? (
+                      <Sheet>
+                        <SheetTrigger asChild>
+                          <SidebarMenuButton tooltip={item.title}>
+                            <item.icon />
+                            <span>{item.title}</span>
+                          </SidebarMenuButton>
+                        </SheetTrigger>
+                        <AddProduct />
+                      </Sheet>
+                    ) : item.action === "add-category" ? (
+                      <Sheet>
+                        <SheetTrigger asChild>
+                          <SidebarMenuButton tooltip={item.title}>
+                            <item.icon />
+                            <span>{item.title}</span>
+                          </SidebarMenuButton>
+                        </SheetTrigger>
+                        <AddCategory />
+                      </Sheet>
+                    ) : item.action === "add-user" ? (
+                      <Sheet>
+                        <SheetTrigger asChild>
+                          <SidebarMenuButton tooltip={item.title}>
+                            <item.icon />
+                            <span>{item.title}</span>
+                          </SidebarMenuButton>
+                        </SheetTrigger>
+                        <AddUser />
+                      </Sheet>
+                    ) : item.action === "add-order" ? (
+                      <Sheet>
+                        <SheetTrigger asChild>
+                          <SidebarMenuButton tooltip={item.title}>
+                            <item.icon />
+                            <span>{item.title}</span>
+                          </SidebarMenuButton>
+                        </SheetTrigger>
+                        <AddOrder />
+                      </Sheet>
+                    ) : (
+                      <SidebarMenuButton
+                        asChild
+                        isActive={item.url ? isItemActive(item.url) : false}
+                        tooltip={item.title}
+                      >
+                        <Link href={item.url ?? "#"}>
+                          <item.icon />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    )}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>
