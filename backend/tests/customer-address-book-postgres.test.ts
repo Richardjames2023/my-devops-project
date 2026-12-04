@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
@@ -41,6 +41,13 @@ describe("PostgreSQL customer address book", () => {
       );
     }
   });
+
+  afterEach(async () => {
+  await pool.query(
+    'DELETE FROM customer_addresses WHERE "userId" = ANY($1::uuid[])',
+    [customerIds],
+  );
+});
 
   afterAll(async () => {
     await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [customerIds]);
