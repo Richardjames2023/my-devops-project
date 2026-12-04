@@ -1,5 +1,6 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   ArrowDownUp,
@@ -70,7 +71,14 @@ import AddUser from "./AddUser";
 import AddCategory from "./AddCategory";
 import AddProduct from "./AddProduct";
 
-const navigationGroups = [
+type NavigationItem = {
+  title: string;
+  url?: string;
+  action?: "add-product" | "add-category" | "add-user" | "add-order";
+  icon: LucideIcon;
+};
+
+const navigationGroups: { title: string; items: NavigationItem[] }[] = [
   {
     title: "Operations",
     items: [
