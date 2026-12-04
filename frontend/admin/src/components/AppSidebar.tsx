@@ -40,6 +40,7 @@ import {
   Wrench,
   Barcode,
   ChevronUp,
+  ExternalLink,
   SlidersHorizontal,
   RotateCcw,
 } from "lucide-react";
@@ -275,6 +276,12 @@ const AppSidebar = () => {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem>Account</DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href="http://localhost:3001" target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    View Storefront
+                  </a>
+                </DropdownMenuItem>
                 <DropdownMenuItem>Settings</DropdownMenuItem>
                 <DropdownMenuItem>Sign out</DropdownMenuItem>
               </DropdownMenuContent>
