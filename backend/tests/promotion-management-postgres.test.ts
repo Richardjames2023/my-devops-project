@@ -1,24 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  createPromotion,
-  getPromotion,
-  listPromotions,
-  updatePromotion,
-} from "../src/modules/promotions/promotion.service";
-import {
-  createPromotionSchema,
-  updatePromotionSchema,
-} from "../src/modules/promotions/promotion.validation";
-import { disconnectDatabase } from "../src/infrastructure/prisma/client";
-
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
 if (new URL(databaseUrl).pathname !== "/shop_db_test") {
   throw new Error("Safety check failed: promotion management tests may only use shop_db_test");
 }
 process.env.DATABASE_URL = databaseUrl;
+
+const [
+  { createPromotion, getPromotion, listPromotions, updatePromotion },
+  { createPromotionSchema, updatePromotionSchema },
+  { disconnectDatabase },
+] = await Promise.all([
+  import("../src/modules/promotions/promotion.service"),
+  import("../src/modules/promotions/promotion.validation"),
+  import("../src/infrastructure/prisma/client"),
+]);
 
 const pool = new Pool({ connectionString: databaseUrl, max: 3 });
 const staffId = randomUUID();
@@ -208,7 +206,7 @@ describe("PostgreSQL promotion management", () => {
     });
   });
 
-  it("rejects invalid date ranges and usage limits below active redemptions", async () => {
+  it("rejects invalid date ranges during partial updates", async () => {
     const promotion = await create();
     const invalidDates = updatePromotionSchema.parse({
       startsAt: new Date(Date.now() + 86_400_000).toISOString(),
