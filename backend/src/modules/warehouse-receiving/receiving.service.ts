@@ -437,9 +437,16 @@ export async function inspectGoods(
         where: { goodsReceiptLineId: receiptLine.id },
         _sum: { rejectedQuantity: true },
       });
-      const status = total >= receiptLine.acceptedQuantity
-        ? ((rejectedTotal._sum.rejectedQuantity ?? 0) > 0 ? "PARTIALLY_ACCEPTED" : "PASSED")
-        : "PARTIAL";
+      const rejectedQuantity = rejectedTotal._sum.rejectedQuantity ?? 0;
+      const acceptedTotal = await tx.goodsInspectionLine.aggregate({
+        where: { goodsReceiptLineId: receiptLine.id },
+        _sum: { acceptedQuantity: true },
+      });
+      const status = total < receiptLine.acceptedQuantity
+        ? "PARTIAL"
+        : (acceptedTotal._sum.acceptedQuantity ?? 0) === 0
+          ? "FAILED"
+          : rejectedQuantity > 0 ? "PARTIALLY_ACCEPTED" : "PASSED";
       await tx.goodsReceiptLine.update({ where: { id: receiptLine.id }, data: { inspectionStatus: status } });
     }
 
