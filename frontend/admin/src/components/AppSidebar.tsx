@@ -85,6 +85,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
     items: [
       { title: "Overview", url: "/", icon: LayoutDashboard },
       { title: "Calendar", url: "#", icon: CalendarDays },
+      { title: "Warehouse workflow", url: "/warehouse-workflow", icon: Warehouse },
       { title: "Scan and receive", url: "/scan-and-receive", icon: ScanLine },
       { title: "Orders and picking", url: "/orders-and-picking", icon: ClipboardList },
       { title: "Point of sale", url: "/point-of-sale", icon: Store },
