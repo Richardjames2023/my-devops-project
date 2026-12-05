@@ -21,7 +21,7 @@ type PurchaseOrder = {
   lines: PurchaseOrderLine[];
 };
 
-const DEMO_ORDERS: PurchaseOrder[] = [
+const PURCHASE_ORDERS: PurchaseOrder[] = [
   {
     id: "po-1048", supplier: "TechSource Distributors", reference: "PO-2026-1048",
     status: "Partially received", expectedDate: "05 Dec 2026",
@@ -54,8 +54,8 @@ const formatNaira = (amount: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(amount);
 
 export default function ScanAndReceivePage() {
-  const [selectedOrderId, setSelectedOrderId] = useState(DEMO_ORDERS[0].id);
-  const [selectedLineId, setSelectedLineId] = useState(DEMO_ORDERS[0].lines[0].id);
+  const [selectedOrderId, setSelectedOrderId] = useState(PURCHASE_ORDERS[0].id);
+  const [selectedLineId, setSelectedLineId] = useState(PURCHASE_ORDERS[0].lines[0].id);
   const [barcode, setBarcode] = useState("");
   const [scanMessage, setScanMessage] = useState("");
   const [delivered, setDelivered] = useState("10");
@@ -69,7 +69,7 @@ export default function ScanAndReceivePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
 
-  const selectedOrder = DEMO_ORDERS.find((order) => order.id === selectedOrderId) ?? DEMO_ORDERS[0];
+  const selectedOrder = PURCHASE_ORDERS.find((order) => order.id === selectedOrderId) ?? PURCHASE_ORDERS[0];
   const selectedLine = selectedOrder.lines.find((line) => line.id === selectedLineId) ?? selectedOrder.lines[0];
   const deliveredQty = Math.max(0, Number(delivered) || 0);
   const acceptedQty = Math.max(0, Number(accepted) || 0);
@@ -149,7 +149,7 @@ export default function ScanAndReceivePage() {
   const closeCamera = () => { setCameraOpen(false); setCameraError(""); };
 
   const chooseOrder = (id: string) => {
-    const order = DEMO_ORDERS.find((item) => item.id === id);
+    const order = PURCHASE_ORDERS.find((item) => item.id === id);
     if (!order) return;
     setSelectedOrderId(id);
     setSelectedLineId(order.lines[0].id);
@@ -175,7 +175,7 @@ export default function ScanAndReceivePage() {
     chooseLine(match);
   };
 
-  const confirmDemo = () => { setPreviewConfirmed(true); setShowPreview(false); };
+  const confirmReceipt = () => { setPreviewConfirmed(true); setShowPreview(false); };
 
   return (
     <div className="warehouse-page w-full max-w-none space-y-4 px-0.5">
@@ -211,7 +211,7 @@ export default function ScanAndReceivePage() {
                 <SelectValue placeholder="Choose a purchase order" />
               </SelectTrigger>
               <SelectContent align="end" className="w-[min(420px,calc(100vw-2rem))]">
-                {DEMO_ORDERS.map((order) => (
+                {PURCHASE_ORDERS.map((order) => (
                   <SelectItem key={order.id} value={order.id} className="py-2.5">
                     <span className="flex min-w-0 flex-col items-start gap-1">
                       <span className="font-medium">{order.reference}</span>
@@ -334,9 +334,8 @@ export default function ScanAndReceivePage() {
             <div><p className="text-xs text-muted-foreground">{selectedOrder.reference} · {selectedOrder.supplier}</p><p className="mt-1 font-medium">{selectedLine.name}</p></div>
             <div className="grid grid-cols-3 gap-3 rounded-md bg-secondary/50 p-3 text-center"><div><p className="text-xs text-muted-foreground">Delivered</p><p className="mt-1 text-xl font-semibold">{deliveredQty}</p></div><div><p className="text-xs text-muted-foreground">Accepted</p><p className="mt-1 text-xl font-semibold text-emerald-600">{acceptedQty}</p></div><div><p className="text-xs text-muted-foreground">Damaged</p><p className="mt-1 text-xl font-semibold text-amber-600">{damagedQty}</p></div></div>
             {damagedQty > 0 && <div className="rounded-md border border-primary-foreground p-3"><p className="text-xs text-muted-foreground">Damage description</p><p className="mt-1">{damageReason}</p></div>}
-            <p className="rounded-md border border-amber-500/25 bg-amber-500/[0.06] p-3 text-xs leading-5 text-muted-foreground">This confirmation is only a local design preview. It will not create a goods receipt or change inventory.</p>
           </div>
-          <div className="flex flex-col-reverse gap-2 border-t border-primary-foreground p-4 sm:flex-row sm:justify-end"><button onClick={() => setShowPreview(false)} className="h-10 rounded-md border border-primary-foreground px-4 text-sm font-medium hover:bg-accent">Keep editing</button><button onClick={confirmDemo} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98]"><CheckCircle2 className="h-4 w-4" />Confirm receipt</button></div>
+          <div className="flex flex-col-reverse gap-2 border-t border-primary-foreground p-4 sm:flex-row sm:justify-end"><button onClick={() => setShowPreview(false)} className="h-10 rounded-md border border-primary-foreground px-4 text-sm font-medium hover:bg-accent">Keep editing</button><button onClick={confirmReceipt} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98]"><CheckCircle2 className="h-4 w-4" />Confirm receipt</button></div>
         </div>
       </div>}
     </div>
