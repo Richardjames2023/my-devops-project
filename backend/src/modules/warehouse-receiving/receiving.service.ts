@@ -36,6 +36,63 @@ export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staff
   });
 }
 
+export async function amendPurchaseOrderTolerance(
+  purchaseOrderId: string,
+  input: { overReceiptTolerancePct: number; reason: string },
+  staffAccountId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM purchase_orders WHERE id = ${purchaseOrderId}::uuid FOR UPDATE
+    `;
+    if (locked.length === 0) throw new AppError("Purchase order not found", 404);
+
+    const order = await tx.purchaseOrder.findUnique({
+      where: { id: purchaseOrderId },
+      include: { lines: true },
+    });
+    if (!order || !["OPEN", "PARTIALLY_RECEIVED"].includes(order.status)) {
+      throw new AppError("Only open or partially received purchase orders can be amended", 409);
+    }
+
+    for (const line of order.lines) {
+      const received = await tx.goodsReceiptLine.aggregate({
+        where: { purchaseOrderLineId: line.id },
+        _sum: { deliveredQuantity: true },
+      });
+      const alreadyReceived = received._sum.deliveredQuantity ?? 0;
+      const revisedMaximum = Math.floor(line.orderedQuantity * (1 + input.overReceiptTolerancePct / 100));
+      if (alreadyReceived > revisedMaximum) {
+        throw new AppError(
+          "The amended tolerance cannot be lower than quantities already received",
+          409,
+          true,
+          "TOLERANCE_BELOW_RECEIVED_QUANTITY",
+        );
+      }
+    }
+
+    const updated = await tx.purchaseOrder.update({
+      where: { id: purchaseOrderId },
+      data: { overReceiptTolerancePct: new Prisma.Decimal(input.overReceiptTolerancePct) },
+    });
+
+    await createAuditLog(tx, {
+      staffAccountId,
+      action: "PURCHASE_ORDER_RECEIPT_TOLERANCE_AMENDED",
+      entity: "PurchaseOrder",
+      entityId: purchaseOrderId,
+      oldValues: { overReceiptTolerancePct: order.overReceiptTolerancePct.toString() },
+      newValues: {
+        overReceiptTolerancePct: input.overReceiptTolerancePct,
+        reason: input.reason,
+      },
+    });
+
+    return updated;
+  }, { timeout: 30_000 });
+}
+
 export async function listPurchaseOrders(status?: "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED") {
   return prisma.purchaseOrder.findMany({
     where: status ? { status } : { status: { in: ["OPEN", "PARTIALLY_RECEIVED"] } },
