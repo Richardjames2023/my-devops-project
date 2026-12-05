@@ -1,8 +1,8 @@
 import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import { createPurchaseOrderSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
-import { createPurchaseOrder, listPurchaseOrders, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
+import { amendPurchaseOrderToleranceSchema, createPurchaseOrderSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
+import { amendPurchaseOrderTolerance, createPurchaseOrder, listPurchaseOrders, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -24,6 +24,20 @@ export async function listOrders(req: AuthenticatedRequest, res: Response): Prom
   }
   const orders = await listPurchaseOrders(status as "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | undefined);
   res.status(200).json({ purchaseOrders: orders });
+}
+
+export async function amendOrderTolerance(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const order = idSchema.safeParse(req.params.purchaseOrderId);
+  const body = amendPurchaseOrderToleranceSchema.safeParse(req.body);
+  if (!order.success || !body.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: body.success ? {} : z.flattenError(body.error).fieldErrors,
+    });
+    return;
+  }
+  const purchaseOrder = await amendPurchaseOrderTolerance(order.data, body.data, req.user!.id);
+  res.status(200).json({ purchaseOrder });
 }
 
 export async function scanBarcode(req: AuthenticatedRequest, res: Response): Promise<void> {
