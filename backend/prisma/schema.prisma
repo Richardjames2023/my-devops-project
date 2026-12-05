@@ -163,6 +163,7 @@ model StaffAccount {
   refreshTokens                           StaffRefreshToken[]
   auditLogs                               AuditLog[]
   createdPromotionBanners                 PromotionBanner[]                @relation("PromotionBannerCreator")
+  createdPromotions                        Promotion[]                       @relation("PromotionCreator")
   updatedPromotionDefaults                PromotionBannerDefault[]         @relation("PromotionBannerDefaultUpdater")
   createdInvitations                      StaffInvitation[]                @relation("StaffInvitationCreator")
   assignedRoleRecords                     StaffAccountRole[]               @relation("StaffRoleAssigner")
@@ -365,6 +366,7 @@ model Category {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   products    Product[]
+  promotionTargets PromotionCategory[]
 
   @@index([isActive])
   @@map("categories")
@@ -383,6 +385,7 @@ model Product {
   isActive         Boolean          @default(true)
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
+  promotionTargets PromotionProduct[]
   images           ProductImage[]
   variants         ProductVariant[]
   reviews          ProductReview[]
@@ -814,6 +817,84 @@ model CartItem {
   @@map("cart_items")
 }
 
+model Promotion {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  name               String
+  description        String?
+  applicationMethod  PromotionApplicationMethod @default(AUTOMATIC)
+  code               String?                   @unique
+  discountType       PromotionDiscountType
+  discountValue      Decimal?                  @db.Decimal(12, 2)
+  maxDiscountAmount  Decimal?                  @db.Decimal(12, 2)
+  minimumSubtotal    Decimal                   @default(0) @db.Decimal(12, 2)
+  minimumQuantity    Int?
+  usageLimit         Int?
+  perCustomerLimit   Int?
+  priority           Int                       @default(0)
+  isStackable        Boolean                   @default(false)
+  startsAt           DateTime
+  endsAt             DateTime
+  status             PromotionStatus           @default(DRAFT)
+  createdByStaffAccountId String               @db.Uuid
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+  createdBy          StaffAccount              @relation("PromotionCreator", fields: [createdByStaffAccountId], references: [id], onDelete: Restrict)
+  productTargets     PromotionProduct[]
+  categoryTargets    PromotionCategory[]
+  redemptions        PromotionRedemption[]
+
+  @@index([status, applicationMethod, startsAt, endsAt, priority])
+  @@index([createdByStaffAccountId, createdAt])
+  @@map("promotions")
+}
+
+model PromotionProduct {
+  promotionId String    @db.Uuid
+  productId   String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, productId])
+  @@index([productId])
+  @@map("promotion_products")
+}
+
+model PromotionCategory {
+  promotionId String    @db.Uuid
+  categoryId  String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, categoryId])
+  @@index([categoryId])
+  @@map("promotion_categories")
+}
+
+model PromotionRedemption {
+  id                    String                    @id @default(uuid()) @db.Uuid
+  promotionId           String                    @db.Uuid
+  orderId               String                    @db.Uuid
+  customerKeyHash       String
+  discountAmount        Decimal                   @default(0) @db.Decimal(12, 2)
+  deliveryDiscountAmount Decimal                  @default(0) @db.Decimal(12, 2)
+  status                PromotionRedemptionStatus @default(RESERVED)
+  expiresAt             DateTime?
+  redeemedAt            DateTime?
+  releasedAt            DateTime?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  promotion             Promotion                 @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  order                 Order                     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([promotionId, orderId])
+  @@index([promotionId, status])
+  @@index([promotionId, customerKeyHash, status])
+  @@index([status, expiresAt])
+  @@map("promotion_redemptions")
+}
+
 model Coupon {
   id                String             @id @default(uuid()) @db.Uuid
   code              String             @unique
@@ -893,6 +974,7 @@ model Order {
   deliveryZone              DeliveryZone?                    @relation(fields: [deliveryZoneId], references: [id], onDelete: SetNull)
   coupon                    Coupon?                          @relation(fields: [couponId], references: [id], onDelete: SetNull)
   couponRedemption          CouponRedemption?
+  promotionRedemptions       PromotionRedemption[]
 
   @@index([userId])
   @@index([status])
@@ -1646,6 +1728,31 @@ enum StockMovementType {
   DAMAGED
   LOST
   ADJUSTMENT
+}
+
+enum PromotionStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum PromotionApplicationMethod {
+  AUTOMATIC
+  CODE
+}
+
+enum PromotionDiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  FREE_DELIVERY
+}
+
+enum PromotionRedemptionStatus {
+  RESERVED
+  REDEEMED
+  RELEASED
 }
 
 enum CouponDiscountType {
