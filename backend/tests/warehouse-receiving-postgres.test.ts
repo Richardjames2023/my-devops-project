@@ -11,7 +11,7 @@ process.env.DATABASE_URL = databaseUrl;
 
 const pool = new Pool({ connectionString: databaseUrl, max: 6 });
 const [
-  { amendPurchaseOrderTolerance, createPurchaseOrder, issuePurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode },
+  { amendPurchaseOrderTolerance, completePutaway, createPurchaseOrder, inspectGoods, issuePurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode },
   { disconnectDatabase },
 ] = await Promise.all([
   import("../src/modules/warehouse-receiving/receiving.service"),
@@ -106,6 +106,10 @@ async function createFixture(options: { orderedQuantity?: number; tolerance?: nu
 
 async function cleanupFixture(f: Fixture) {
   if (f.purchaseOrderId) {
+    await pool.query(`DELETE FROM putaway_movements WHERE "putawayTaskId" IN (SELECT id FROM putaway_tasks WHERE "goodsReceiptLineId" IN (SELECT id FROM goods_receipt_lines WHERE "goodsReceiptId" IN (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1)))`, [f.purchaseOrderId]);
+    await pool.query(`DELETE FROM putaway_tasks WHERE "goodsReceiptLineId" IN (SELECT id FROM goods_receipt_lines WHERE "goodsReceiptId" IN (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1))`, [f.purchaseOrderId]);
+    await pool.query(`DELETE FROM goods_inspection_lines WHERE "goodsInspectionId" IN (SELECT id FROM goods_inspections WHERE "goodsReceiptId" IN (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1))`, [f.purchaseOrderId]);
+    await pool.query(`DELETE FROM goods_inspections WHERE "goodsReceiptId" IN (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1)`, [f.purchaseOrderId]);
     await pool.query(
       `DELETE FROM audit_logs WHERE "entity" = 'GoodsReceipt' AND "entityId" IN
        (SELECT id::text FROM goods_receipts WHERE "purchaseOrderId" = $1)`,
@@ -434,6 +438,94 @@ describe("PostgreSQL warehouse goods receiving", () => {
     } finally {
       await cleanupFixture(f);
       await pool.query(`DELETE FROM product_variants WHERE id = $1`, [secondVariantId]);
+    }
+  });
+
+  it("keeps received goods unavailable until inspection and completed putaway", async () => {
+    const f = await createFixture({ orderedQuantity: 10 });
+    try {
+      const receipt = await receiveGoods(f.purchaseOrderId, receiptInput(f, {
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 5,
+          acceptedQuantity: 5,
+          damagedQuantity: 0,
+        }],
+      }), f.staffId);
+      let inventory = await pool.query(`SELECT quantity, "quarantineQuantity" FROM inventory WHERE "productVariantId" = $1`, [f.variantId]);
+      expect(inventory.rows[0]).toEqual({ quantity: 0, quarantineQuantity: 0 });
+
+      const inspection = await inspectGoods(receipt.receipt.id, {
+        reference: `INSP-${randomUUID()}`,
+        idempotencyKey: `inspect-${randomUUID()}`,
+        lines: [{
+          goodsReceiptLineId: receipt.receipt.lines[0].id,
+          inspectedQuantity: 5,
+          acceptedQuantity: 4,
+          rejectedQuantity: 1,
+          reason: "Failed visual inspection",
+        }],
+      }, f.staffId);
+      expect(inspection.replayed).toBe(false);
+
+      inventory = await pool.query(`SELECT quantity, "quarantineQuantity" FROM inventory WHERE "productVariantId" = $1`, [f.variantId]);
+      expect(inventory.rows[0]).toEqual({ quantity: 0, quarantineQuantity: 1 });
+
+      const tasks = await pool.query(`SELECT id, "eligibleQuantity", "movedQuantity", status FROM putaway_tasks WHERE "goodsReceiptLineId" = $1`, [receipt.receipt.lines[0].id]);
+      expect(tasks.rows).toHaveLength(1);
+      expect(tasks.rows[0]).toMatchObject({ eligibleQuantity: 4, movedQuantity: 0, status: "PENDING" });
+
+      const putaway = await completePutaway(tasks.rows[0].id, {
+        destinationLocationId: f.storageLocationId,
+        quantity: 3,
+        idempotencyKey: `putaway-${randomUUID()}`,
+      }, f.staffId);
+      expect(putaway.replayed).toBe(false);
+      inventory = await pool.query(`SELECT quantity, "quarantineQuantity" FROM inventory WHERE "productVariantId" = $1`, [f.variantId]);
+      expect(inventory.rows[0]).toEqual({ quantity: 3, quarantineQuantity: 1 });
+
+      await expect(completePutaway(tasks.rows[0].id, {
+        destinationLocationId: f.storageLocationId,
+        quantity: 2,
+        idempotencyKey: `putaway-over-${randomUUID()}`,
+      }, f.staffId)).rejects.toMatchObject({ statusCode: 409 });
+
+      const replay = await completePutaway(tasks.rows[0].id, {
+        destinationLocationId: f.storageLocationId,
+        quantity: 3,
+        idempotencyKey: (await pool.query(`SELECT "idempotencyKey" FROM putaway_movements WHERE "putawayTaskId" = $1`, [tasks.rows[0].id])).rows[0].idempotencyKey,
+      }, f.staffId);
+      expect(replay.replayed).toBe(true);
+      const balance = await pool.query(`SELECT quantity FROM inventory_location_balances WHERE "locationId" = $1 AND "productVariantId" = $2`, [f.storageLocationId, f.variantId]);
+      expect(balance.rows[0].quantity).toBe(3);
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
+  it("rejects inspection totals beyond the accepted quantity and requires a rejection reason", async () => {
+    const f = await createFixture();
+    try {
+      const receipt = await receiveGoods(f.purchaseOrderId, receiptInput(f, {
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 4,
+          acceptedQuantity: 4,
+          damagedQuantity: 0,
+        }],
+      }), f.staffId);
+      await expect(inspectGoods(receipt.receipt.id, {
+        reference: `INSP-${randomUUID()}`,
+        idempotencyKey: `inspect-over-${randomUUID()}`,
+        lines: [{
+          goodsReceiptLineId: receipt.receipt.lines[0].id,
+          inspectedQuantity: 5,
+          acceptedQuantity: 5,
+          rejectedQuantity: 0,
+        }],
+      }, f.staffId)).rejects.toMatchObject({ statusCode: 409 });
+    } finally {
+      await cleanupFixture(f);
     }
   });
 
