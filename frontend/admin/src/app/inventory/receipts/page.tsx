@@ -3,10 +3,13 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Activity, ArrowRight, ClipboardList, Download, Filter,
+  Activity, ArrowRight, CalendarDays, ClipboardList, Download, Filter,
   Package, Search, Truck, TriangleAlert, X,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { format, parseISO, isValid } from "date-fns";
 
 type ReceiptStatus = "CONFIRMED" | "IN_PROGRESS" | "PENDING" | "EXCEPTION";
 type Receipt = {
@@ -167,7 +170,32 @@ export default function GoodsReceiptHistoryPage() {
             </SelectContent>
           </Select>
         </div>
-        {period==="custom"&&<div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 p-3"><label className="flex items-center gap-2 text-xs text-muted-foreground">From<input aria-label="Report start date" type="date" value={customStart} max={customEnd||undefined} onChange={e=>setCustomStart(e.target.value)} className="h-9 rounded-md border border-border bg-background px-2 text-xs text-foreground"/></label><label className="flex items-center gap-2 text-xs text-muted-foreground">To<input aria-label="Report end date" type="date" value={customEnd} min={customStart||undefined} onChange={e=>setCustomEnd(e.target.value)} className="h-9 rounded-md border border-border bg-background px-2 text-xs text-foreground"/></label></div>}
+        {period==="custom"&&<div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 p-3">
+          <span className="text-xs text-muted-foreground">Date range</span>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" aria-label="Choose report start date" className="inline-flex h-9 min-w-[154px] items-center justify-between gap-3 rounded-lg bg-background px-3 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/40">
+                <span className="flex items-center gap-2"><CalendarDays size={14} className="text-[#0D62F1]"/>{customStart&&isValid(parseISO(customStart))?format(parseISO(customStart),"dd MMM yyyy"):"Start date"}</span>
+                <span className="text-muted-foreground">From</span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto rounded-xl border-0 bg-card p-2 shadow-xl">
+              <Calendar mode="single" selected={customStart?parseISO(customStart):undefined} onSelect={date=>{if(date)setCustomStart(format(date,"yyyy-MM-dd"));}} disabled={date=>!!customEnd&&date>parseISO(customEnd)} initialFocus/>
+            </PopoverContent>
+          </Popover>
+          <span className="text-xs text-muted-foreground">to</span>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" aria-label="Choose report end date" className="inline-flex h-9 min-w-[154px] items-center justify-between gap-3 rounded-lg bg-background px-3 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/40">
+                <span className="flex items-center gap-2"><CalendarDays size={14} className="text-[#FD6800]"/>{customEnd&&isValid(parseISO(customEnd))?format(parseISO(customEnd),"dd MMM yyyy"):"End date"}</span>
+                <span className="text-muted-foreground">To</span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto rounded-xl border-0 bg-card p-2 shadow-xl">
+              <Calendar mode="single" selected={customEnd?parseISO(customEnd):undefined} onSelect={date=>{if(date)setCustomEnd(format(date,"yyyy-MM-dd"));}} disabled={date=>!!customStart&&date<parseISO(customStart)} initialFocus/>
+            </PopoverContent>
+          </Popover>
+        </div>}
         <div className="overflow-x-auto border-b border-border/40 px-1 pb-2"><div className="flex h-44 min-w-[420px] items-end gap-2 sm:gap-3">
           {chart.map((d,i)=>{const max=Math.max(1,...chart.flatMap(x=>[x.received,x.accepted,x.damaged]))*1.15;return <div key={i} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-2"><div className="flex h-[145px] items-end justify-center gap-[3px]">{[["#0D62F1",d.received],["#269B78",d.accepted],["#FD6800",d.damaged]].map(([color,val],j)=><div key={j} title={String(val)} className="w-full max-w-5 rounded-t-sm transition-all duration-500" style={{height:`${Number(val)/max*100}%`,minHeight:Number(val)>0?2:0,backgroundColor:String(color)}}/>)}</div><span className="truncate text-center text-[9px] text-muted-foreground">{d.label}</span></div>})}
           {chart.length===0&&<p className="w-full py-12 text-center text-xs text-muted-foreground">Choose a valid date range to view receiving activity.</p>}
