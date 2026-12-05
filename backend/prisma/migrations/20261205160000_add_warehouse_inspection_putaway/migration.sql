@@ -131,3 +131,5 @@ ALTER TABLE "putaway_movements" ADD CONSTRAINT "putaway_movements_putawayTaskId_
 ALTER TABLE "putaway_movements" ADD CONSTRAINT "putaway_movements_sourceLocationId_fkey" FOREIGN KEY ("sourceLocationId") REFERENCES "warehouse_locations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "putaway_movements" ADD CONSTRAINT "putaway_movements_destinationLocationId_fkey" FOREIGN KEY ("destinationLocationId") REFERENCES "warehouse_locations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "putaway_movements" ADD CONSTRAINT "putaway_movements_movedByStaffAccountId_fkey" FOREIGN KEY ("movedByStaffAccountId") REFERENCES "staff_accounts"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "goods_receipt_lines" ADD COLUMN "inspectionStatus" "GoodsInspectionStatus" NOT NULL DEFAULT 'PENDING';
