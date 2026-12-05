@@ -1,8 +1,8 @@
 import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import { amendPurchaseOrderToleranceSchema, createPurchaseOrderSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
-import { amendPurchaseOrderTolerance, createPurchaseOrder, issuePurchaseOrder, listPurchaseOrders, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
+import { amendPurchaseOrderToleranceSchema, completePutawaySchema, createPurchaseOrderSchema, inspectGoodsSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
+import { amendPurchaseOrderTolerance, completePutaway, createPurchaseOrder, inspectGoods, issuePurchaseOrder, listPurchaseOrders, listPutawayTasks, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -90,4 +90,37 @@ export async function registerBarcode(req: AuthenticatedRequest, res: Response):
   }
   const barcode = await registerVariantBarcode(variantId.data, body.data);
   res.status(201).json({ barcode });
+}
+
+
+export async function postInspection(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const receipt = idSchema.safeParse(req.params.goodsReceiptId);
+  const body = inspectGoodsSchema.safeParse(req.body);
+  if (!receipt.success || !body.success) {
+    res.status(400).json({ message: "Validation failed", errors: body.success ? {} : z.flattenError(body.error).fieldErrors });
+    return;
+  }
+  const result = await inspectGoods(receipt.data, body.data, req.user!.id);
+  res.status(result.replayed ? 200 : 201).json(result);
+}
+
+export async function getPutawayTasks(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const status = req.query.status;
+  if (status !== undefined && !["PENDING", "IN_PROGRESS", "PARTIALLY_COMPLETED", "COMPLETED", "CANCELLED"].includes(String(status))) {
+    res.status(400).json({ message: "Invalid putaway status" });
+    return;
+  }
+  const tasks = await listPutawayTasks(status as "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED" | undefined);
+  res.status(200).json({ putawayTasks: tasks });
+}
+
+export async function postPutaway(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const task = idSchema.safeParse(req.params.taskId);
+  const body = completePutawaySchema.safeParse(req.body);
+  if (!task.success || !body.success) {
+    res.status(400).json({ message: "Validation failed", errors: body.success ? {} : z.flattenError(body.error).fieldErrors });
+    return;
+  }
+  const result = await completePutaway(task.data, body.data, req.user!.id);
+  res.status(result.replayed ? 200 : 201).json(result);
 }
