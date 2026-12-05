@@ -1,10 +1,13 @@
 import { Router } from "express";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
-import { amendOrderTolerance, createOrder, getPutawayTasks, issueOrder, listOrders, postInspection, postPutaway, postReceipt, scanBarcode, registerBarcode } from "./receiving.controller";
+import { amendOrderTolerance, createOrder, getPutawayTasks, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
 
 const router = Router();
 router.use(authenticate);
+router.get("/warehouses", authorize("inventory.receive"), getWarehouses);
+router.post("/warehouses", authorize("inventory.manage"), postWarehouse);
+router.post("/warehouses/:warehouseId/locations", authorize("inventory.manage"), postWarehouseLocation);
 router.post("/product-variants/:variantId/barcodes", authorize("products.manage"), registerBarcode);
 router.get("/purchase-orders", authorize("inventory.receive"), listOrders);
 router.post("/purchase-orders", authorize("purchasing.manage"), createOrder);
