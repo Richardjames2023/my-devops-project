@@ -33,15 +33,73 @@ const STATUS: Record<ReceiptStatus, {label:string;className:string}> = {
   EXCEPTION:{label:"Exception",className:"bg-[#FD6800]/10 text-[#FD6800]"},
 };
 
-const chart = [
-  {day:"Mon",received:680,putaway:520,transfer:170},
-  {day:"Tue",received:920,putaway:760,transfer:210},
-  {day:"Wed",received:840,putaway:700,transfer:190},
-  {day:"Thu",received:1040,putaway:850,transfer:260},
-  {day:"Fri",received:1320,putaway:1120,transfer:310},
-  {day:"Sat",received:980,putaway:810,transfer:230},
-  {day:"Sun",received:760,putaway:620,transfer:180},
-];
+type ReportingPeriod = "7" | "30" | "month" | "lastMonth" | "90" | "year" | "custom";
+
+function parseReceiptDate(value: string) {
+  const [day, month, year] = value.split(" ");
+  const monthIndex = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].indexOf(month);
+  return new Date(Number(year), monthIndex, Number(day));
+}
+
+function dateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+}
+
+function startOfWeek(date: Date) {
+  const value = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  value.setDate(value.getDate() - ((value.getDay()+6)%7));
+  return value;
+}
+
+function buildReceivingChart(receipts: Receipt[], period: ReportingPeriod, customStart: string, customEnd: string) {
+  const now = new Date(2026, 11, 5);
+  let start: Date;
+  let end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let mode: "day" | "week" | "month" = "day";
+
+  if (period === "custom") {
+    start = customStart ? new Date(`${customStart}T00:00:00`) : new Date(end);
+    end = customEnd ? new Date(`${customEnd}T00:00:00`) : new Date(end);
+    if (start > end) return [];
+    const span = Math.ceil((end.getTime()-start.getTime())/86400000)+1;
+    mode = span <= 14 ? "day" : span <= 100 ? "week" : "month";
+  } else if (period === "7") {
+    start = new Date(end); start.setDate(start.getDate()-6);
+  } else if (period === "30") {
+    start = new Date(end); start.setDate(start.getDate()-29); mode = "week";
+  } else if (period === "month") {
+    start = new Date(end.getFullYear(),end.getMonth(),1);
+  } else if (period === "lastMonth") {
+    start = new Date(end.getFullYear(),end.getMonth()-1,1);
+    end = new Date(end.getFullYear(),end.getMonth(),0); mode = "week";
+  } else if (period === "90") {
+    start = new Date(end); start.setDate(start.getDate()-89); mode = "week";
+  } else {
+    start = new Date(end.getFullYear(),0,1); mode = "month";
+  }
+
+  const buckets = new Map<string,{label:string;received:number;accepted:number;damaged:number}>();
+  const cursor = new Date(start);
+  while (cursor <= end) {
+    const bucketDate = mode === "day" ? new Date(cursor) : mode === "week" ? startOfWeek(cursor) : new Date(cursor.getFullYear(),cursor.getMonth(),1);
+    const key = dateKey(bucketDate);
+    const label = mode === "day" ? bucketDate.toLocaleDateString("en",{weekday:"short"}) : mode === "week" ? `Wk ${bucketDate.toLocaleDateString("en",{day:"numeric",month:"short"})}` : bucketDate.toLocaleDateString("en",{month:"short"});
+    if (!buckets.has(key)) buckets.set(key,{label,received:0,accepted:0,damaged:0});
+    cursor.setDate(cursor.getDate()+1);
+  }
+
+  for (const receipt of receipts) {
+    const date = parseReceiptDate(receipt.date);
+    if (date < start || date > end) continue;
+    const bucketDate = mode === "day" ? date : mode === "week" ? startOfWeek(date) : new Date(date.getFullYear(),date.getMonth(),1);
+    const bucket = buckets.get(dateKey(bucketDate));
+    if (!bucket) continue;
+    bucket.received += receipt.units;
+    bucket.accepted += receipt.accepted;
+    bucket.damaged += receipt.damaged;
+  }
+  return Array.from(buckets.values());
+}
 
 function Metric({label,value,detail,icon:Icon,tone="blue"}:{label:string;value:string;detail:string;icon:typeof Package;tone?:string}) {
   return <div className="rounded-xl bg-card p-4 shadow-sm">
