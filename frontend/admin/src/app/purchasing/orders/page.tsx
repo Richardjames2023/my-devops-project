@@ -1,15 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { format } from "date-fns";
 import {
   ArrowDownUp, ArrowRight, CalendarDays, Check, CheckCircle2,
   ClipboardCheck, FilePlus2, Filter, LayoutGrid, List, MapPin,
   MoreHorizontal, Package, Plus, Search, SlidersHorizontal,
-  Truck, X,
+  Truck, X, CalendarDays,
 } from "lucide-react";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type PurchaseOrderStatus = "DRAFT" | "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
 type PurchaseOrder = {
@@ -66,10 +70,13 @@ export default function PurchaseOrdersPage() {
   const [location, setLocation] = useState("all");
   const [view, setView] = useState<"list" | "grid">("list");
   const [newOrderOpen, setNewOrderOpen] = useState(false);
+  const [portalReady, setPortalReady] = useState(false);
   const [newSupplier, setNewSupplier] = useState("");
   const [newExpectedDate, setNewExpectedDate] = useState("");
   const [newLocation, setNewLocation] = useState("Lagos Main Warehouse");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => setPortalReady(true), []);
 
   const suppliers = useMemo(() => Array.from(new Set(orders.map((order) => order.supplier))), [orders]);
   const locations = useMemo(() => Array.from(new Set(orders.map((order) => order.location))), [orders]);
@@ -260,14 +267,14 @@ export default function PurchaseOrdersPage() {
 
       {newOrderOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="new-po-title">
-          <div className="w-full max-w-lg rounded-xl bg-background shadow-2xl">
+          <div className="my-auto w-full max-w-lg rounded-xl bg-background shadow-2xl ring-1 ring-white/10">
             <div className="flex items-start justify-between p-5">
               <div><p className="text-[11px] font-semibold uppercase tracking-wider text-[#0D62F1]">Purchasing</p><h2 id="new-po-title" className="mt-1 text-lg font-semibold">New purchase order</h2><p className="mt-1 text-sm text-muted-foreground">Start a purchase order by selecting a supplier and delivery details.</p></div>
               <button onClick={() => setNewOrderOpen(false)} aria-label="Close" className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent"><X className="h-4 w-4" /></button>
             </div>
             <div className="space-y-4 px-5 pb-5">
               <div className="space-y-1.5"><label className="text-xs font-medium" htmlFor="po-supplier">Supplier name</label><input id="po-supplier" value={newSupplier} onChange={(event) => setNewSupplier(event.target.value)} placeholder="Enter supplier name" className="h-10 w-full rounded-md bg-primary-foreground px-3 text-sm outline-none focus:ring-2 focus:ring-[#0D62F1]/50" /></div>
-              <div className="space-y-1.5"><label className="text-xs font-medium" htmlFor="po-date">Expected delivery date</label><input id="po-date" type="date" value={newExpectedDate} onChange={(event) => setNewExpectedDate(event.target.value)} className="h-10 w-full rounded-md bg-primary-foreground px-3 text-sm outline-none focus:ring-2 focus:ring-[#0D62F1]/50" /></div>
+              <div className="space-y-1.5"><label className="text-xs font-medium">Expected delivery date</label><Popover><PopoverTrigger asChild><button type="button" className="flex h-10 w-full items-center justify-between rounded-md bg-primary-foreground px-3 text-left text-sm outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-[#0D62F1]/50"><span className={newExpectedDate ? "text-foreground" : "text-muted-foreground"}>{newExpectedDate ? format(new Date(`${newExpectedDate}T12:00:00`), "dd MMM yyyy") : "Choose expected delivery date"}</span><CalendarDays className="h-4 w-4 text-muted-foreground" /></button></PopoverTrigger><PopoverContent align="start" className="w-auto border-0 bg-primary-foreground p-2 shadow-xl"><Calendar mode="single" selected={newExpectedDate ? new Date(`${newExpectedDate}T12:00:00`) : undefined} onSelect={(date) => setNewExpectedDate(date ? format(date, "yyyy-MM-dd") : "")} disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))} initialFocus /></PopoverContent></Popover></div>
               <div className="space-y-1.5"><label className="text-xs font-medium">Receiving location</label><Select value={newLocation} onValueChange={setNewLocation}><SelectTrigger className="h-10 border-0 bg-primary-foreground shadow-none"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Lagos Main Warehouse">Lagos Main Warehouse</SelectItem><SelectItem value="Abuja Distribution Centre">Abuja Distribution Centre</SelectItem></SelectContent></Select></div>
               <p className="rounded-md bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">The next step will let you add products, quantities and unit costs. Supplier and delivery details are kept with this draft.</p>
             </div>
