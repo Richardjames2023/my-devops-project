@@ -79,6 +79,13 @@ export default function ScanAndReceivePage() {
   const damageIsValid = damagedQty === 0 || damageReason.trim().length >= 5;
   const overReceipt = deliveredQty > remaining;
   const canPreview = quantityIsValid && damageIsValid && !overReceipt;
+  const receivingNote = overReceipt
+    ? "This delivery exceeds the remaining purchase order quantity. Review the order before continuing."
+    : damagedQty > 0
+      ? "Damaged units must be quarantined and kept out of available stock until they are assessed."
+      : previewConfirmed
+        ? "Receipt details are confirmed. Continue with inspection and putaway according to warehouse procedure."
+        : "Accepted goods enter staging for inspection and putaway before becoming available stock.";
   const receivedTotal = selectedOrder.lines.reduce((sum, line) => sum + line.previouslyReceived, 0);
   const orderedTotal = selectedOrder.lines.reduce((sum, line) => sum + line.ordered, 0);
   const orderProgress = orderedTotal ? receivedTotal / orderedTotal : 0;
@@ -320,7 +327,7 @@ export default function ScanAndReceivePage() {
           </section>
           <section className="rounded-lg bg-primary-foreground p-4">
             <div className="flex items-center gap-2"><Truck className="h-4 w-4 text-muted-foreground" /><h3 className="text-sm font-semibold">A note on receiving</h3></div>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">Accepted goods enter staging for inspection and putaway. Damaged units are recorded separately and must not be treated as available stock.</p>
+            <p className="mt-2 h-10 overflow-hidden text-xs leading-5 text-muted-foreground line-clamp-2">{receivingNote}</p>
           </section>
           <section className="rounded-lg bg-primary-foreground p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
