@@ -391,11 +391,12 @@ export async function inspectGoods(
           data: { quantity: { decrement: item.rejectedQuantity } },
         });
         if (moved.count !== 1) throw new AppError("Receiving location balance is inconsistent", 409);
-        const quarantine = await tx.warehouseLocation.findFirst({
-          where: { warehouseId: receipt.warehouseId, type: "QUARANTINE", isActive: true },
-          orderBy: { code: "asc" },
-        });
-        if (!quarantine) throw new AppError("No active quarantine location is configured for this warehouse", 409);
+        const quarantine = receipt.quarantineLocationId
+          ? await tx.warehouseLocation.findUnique({ where: { id: receipt.quarantineLocationId } })
+          : null;
+        if (!quarantine?.isActive || quarantine.type !== "QUARANTINE" || quarantine.warehouseId !== receipt.warehouseId) {
+          throw new AppError("The receipt quarantine location is no longer eligible", 409);
+        }
         await tx.inventoryLocationBalance.upsert({
           where: { locationId_productVariantId: { locationId: quarantine.id, productVariantId: variantId } },
           create: { locationId: quarantine.id, productVariantId: variantId, quantity: item.rejectedQuantity },
@@ -424,8 +425,12 @@ export async function inspectGoods(
         _sum: { inspectedQuantity: true },
       });
       const total = receiptLineInspectionTotal._sum.inspectedQuantity ?? inspectedTotal;
+      const rejectedTotal = await tx.goodsInspectionLine.aggregate({
+        where: { goodsReceiptLineId: receiptLine.id },
+        _sum: { rejectedQuantity: true },
+      });
       const status = total >= receiptLine.acceptedQuantity
-        ? (item.rejectedQuantity > 0 ? "PARTIALLY_ACCEPTED" : "PASSED")
+        ? ((rejectedTotal._sum.rejectedQuantity ?? 0) > 0 ? "PARTIALLY_ACCEPTED" : "PASSED")
         : "PARTIAL";
       await tx.goodsReceiptLine.update({ where: { id: receiptLine.id }, data: { inspectionStatus: status } });
     }
