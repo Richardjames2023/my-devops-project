@@ -7,7 +7,7 @@ import {
   ArrowDownUp, ArrowRight, CalendarDays, Check, CheckCircle2,
   ClipboardCheck, FilePlus2, Filter, LayoutGrid, List, MapPin,
   MoreHorizontal, Package, Plus, Search, SlidersHorizontal,
-  Truck, X, CalendarDays,
+  Truck, X,
 } from "lucide-react";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -71,10 +71,13 @@ export default function PurchaseOrdersPage() {
   const [view, setView] = useState<"list" | "grid">("list");
   const [newOrderOpen, setNewOrderOpen] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
+  const [portalReady, setPortalReady] = useState(false);
   const [newSupplier, setNewSupplier] = useState("");
   const [newExpectedDate, setNewExpectedDate] = useState("");
   const [newLocation, setNewLocation] = useState("Lagos Main Warehouse");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => setPortalReady(true), []);
 
   useEffect(() => setPortalReady(true), []);
 
@@ -265,8 +268,8 @@ export default function PurchaseOrdersPage() {
         </section>
       </div>
 
-      {newOrderOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="new-po-title">
+      {newOrderOpen && portalReady && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/65 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="new-po-title">
           <div className="my-auto w-full max-w-lg rounded-xl bg-background shadow-2xl ring-1 ring-white/10">
             <div className="flex items-start justify-between p-5">
               <div><p className="text-[11px] font-semibold uppercase tracking-wider text-[#0D62F1]">Purchasing</p><h2 id="new-po-title" className="mt-1 text-lg font-semibold">New purchase order</h2><p className="mt-1 text-sm text-muted-foreground">Start a purchase order by selecting a supplier and delivery details.</p></div>
@@ -280,7 +283,7 @@ export default function PurchaseOrdersPage() {
             </div>
             <div className="flex flex-col-reverse gap-2 border-t border-border/40 p-4 sm:flex-row sm:justify-end"><button onClick={() => setNewOrderOpen(false)} className="h-10 rounded-md px-4 text-sm transition-colors hover:bg-accent">Cancel</button><button disabled={!newSupplier.trim() || !newExpectedDate} onClick={createOrderDraft} className="h-10 rounded-md bg-[#0D62F1] px-4 text-sm font-semibold text-white transition-all hover:bg-[#0953D0] disabled:cursor-not-allowed disabled:opacity-50">Create draft</button></div>
           </div>
-        </div>
+        </div>, document.body
       )}
     </main>
   );
