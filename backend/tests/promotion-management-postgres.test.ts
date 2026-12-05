@@ -11,10 +11,12 @@ process.env.DATABASE_URL = databaseUrl;
 const [
   { createPromotion, getPromotion, listPromotions, updatePromotion },
   { createPromotionSchema, updatePromotionSchema },
-  { disconnectDatabase },
+  { calculatePromotionsForCheckout },
+  { default: prisma, disconnectDatabase },
 ] = await Promise.all([
   import("../src/modules/promotions/promotion.service"),
   import("../src/modules/promotions/promotion.validation"),
+  import("../src/modules/promotions/promotion-checkout.service"),
   import("../src/infrastructure/prisma/client"),
 ]);
 
@@ -257,6 +259,68 @@ describe("PostgreSQL promotion management", () => {
       statusCode: 409,
       message: expect.stringContaining("existing reservations and redemptions"),
     });
+  });
+
+  it("applies automatic discounts only to targeted cart lines", async () => {
+    await create({ productIds: [productId], discountValue: "15" });
+    const result = await prisma.$transaction(tx => calculatePromotionsForCheckout(tx, {
+      subtotal: new Decimal(1500),
+      deliveryFee: new Decimal(100),
+      customerKey: "user:promotion-checkout-target-test",
+      items: [
+        { productId, categoryId, quantity: 1, totalPrice: new Decimal(1000), discountAmount: new Decimal(0) },
+        { productId: randomUUID(), categoryId: randomUUID(), quantity: 1, totalPrice: new Decimal(500), discountAmount: new Decimal(0) },
+      ],
+    }));
+    expect(result.discountAmount.toString()).toBe("150");
+    expect(result.items[0]?.totalPrice.toString()).toBe("850");
+    expect(result.items[1]?.totalPrice.toString()).toBe("500");
+    expect(result.appliedPromotions).toHaveLength(1);
+  });
+
+  it("applies a supplied promotion code and calculates free delivery separately", async () => {
+    const code = `SHIP-${randomUUID().slice(0, 8)}`;
+    await create({
+      applicationMethod: "CODE",
+      code,
+      discountType: "FREE_DELIVERY",
+      discountValue: null,
+      maxDiscountAmount: null,
+    });
+    const Decimal = (await import("@prisma/client")).Prisma.Decimal;
+    const result = await prisma.$transaction(tx => calculatePromotionsForCheckout(tx, {
+      promotionCode: code.toLowerCase(),
+      subtotal: new Decimal(1200),
+      deliveryFee: new Decimal(750),
+      customerKey: "guest:promotion-checkout-delivery@example.test",
+      items: [
+        { productId, categoryId, quantity: 1, totalPrice: new Decimal(1200), discountAmount: new Decimal(0) },
+      ],
+    }));
+    expect(result.discountAmount.toString()).toBe("0");
+    expect(result.deliveryDiscountAmount.toString()).toBe("750");
+    expect(result.appliedPromotions[0]?.promotion.code).toBe(code);
+  });
+
+  it("rejects a supplied promotion code when the cart does not meet its minimum subtotal", async () => {
+    const code = `MIN-${randomUUID().slice(0, 8)}`;
+    await create({
+      applicationMethod: "CODE",
+      code,
+      minimumSubtotal: "2000",
+      discountType: "FIXED_AMOUNT",
+      discountValue: "100",
+    });
+    const Decimal = (await import("@prisma/client")).Prisma.Decimal;
+    await expect(prisma.$transaction(tx => calculatePromotionsForCheckout(tx, {
+      promotionCode: code,
+      subtotal: new Decimal(1000),
+      deliveryFee: new Decimal(100),
+      customerKey: "user:promotion-checkout-minimum-test",
+      items: [
+        { productId, categoryId, quantity: 1, totalPrice: new Decimal(1000), discountAmount: new Decimal(0) },
+      ],
+    }))).rejects.toMatchObject({ statusCode: 422 });
   });
 
   it("records old and new values when a campaign is updated", async () => {
