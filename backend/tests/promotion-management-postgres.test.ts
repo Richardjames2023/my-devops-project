@@ -11,7 +11,7 @@ process.env.DATABASE_URL = databaseUrl;
 const [
   { createPromotion, getPromotion, listPromotions, updatePromotion },
   { createPromotionSchema, updatePromotionSchema },
-  { calculatePromotionsForCheckout },
+  { calculatePromotionsForCheckout, reservePromotionRedemptions },
   { default: prisma, disconnectDatabase },
 ] = await Promise.all([
   import("../src/modules/promotions/promotion.service"),
@@ -322,6 +322,37 @@ describe("PostgreSQL promotion management", () => {
         { productId, categoryId, quantity: 1, totalPrice: new Decimal(1000), discountAmount: new Decimal(0) },
       ],
     }))).rejects.toMatchObject({ statusCode: 422 });
+  });
+
+  it("reserves applied campaigns against the created order", async () => {
+    const promotion = await create({ productIds: [productId], discountValue: "10" });
+    const orderId = randomUUID();
+    createdOrderIds.push(orderId);
+    await pool.query(
+      `INSERT INTO orders (id, "orderNumber", subtotal, "totalAmount", "shippingAddress", "createdAt", "updatedAt")
+       VALUES ($1, $2, 1000, 900, '{}'::jsonb, NOW(), NOW())`,
+      [orderId, `PROMOTION-RESERVE-${orderId}`],
+    );
+    const Decimal = (await import("@prisma/client")).Prisma.Decimal;
+    await prisma.$transaction(async tx => {
+      const result = await calculatePromotionsForCheckout(tx, {
+        subtotal: new Decimal(1000),
+        deliveryFee: new Decimal(100),
+        customerKey: "user:promotion-redemption-reservation-test",
+        items: [
+          { productId, categoryId, quantity: 1, totalPrice: new Decimal(1000), discountAmount: new Decimal(0) },
+        ],
+      });
+      await reservePromotionRedemptions(tx, orderId, result);
+    });
+    const redemption = await pool.query(
+      `SELECT status, "discountAmount", "expiresAt" FROM promotion_redemptions
+       WHERE "promotionId" = $1 AND "orderId" = $2`,
+      [promotion.id, orderId],
+    );
+    expect(redemption.rows).toHaveLength(1);
+    expect(redemption.rows[0]).toMatchObject({ status: "RESERVED", discountAmount: "100.00" });
+    expect(redemption.rows[0].expiresAt).not.toBeNull();
   });
 
   it("records old and new values when a campaign is updated", async () => {
