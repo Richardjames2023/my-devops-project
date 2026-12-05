@@ -28,7 +28,12 @@ export async function list(req: AuthenticatedRequest, res: Response): Promise<vo
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
   }
-  res.status(200).json({ message: "Promotions retrieved successfully", ...await listPromotions(parsed.data) });
+  res.status(200).json({ message: "Promotions retrieved successfully", ...await listPromotions({
+    page: parsed.data.page,
+    limit: parsed.data.limit,
+    ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+    ...(parsed.data.applicationMethod !== undefined ? { applicationMethod: parsed.data.applicationMethod } : {}),
+  }) });
 }
 export async function getById(req: AuthenticatedRequest, res: Response): Promise<void> {
   const parsed = z.object({ promotionId: z.uuid() }).safeParse(req.params);
