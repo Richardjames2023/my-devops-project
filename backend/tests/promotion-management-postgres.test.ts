@@ -220,20 +220,36 @@ describe("PostgreSQL promotion management", () => {
 
   it("does not lower a global usage limit below active reservations and redemptions", async () => {
     const promotion = await create({ usageLimit: 5 });
-    const orderId = randomUUID();
-    createdOrderIds.push(orderId);
+    const reservedOrderId = randomUUID();
+    const redeemedOrderId = randomUUID();
+    createdOrderIds.push(reservedOrderId, redeemedOrderId);
     await pool.query(
       `INSERT INTO orders (id, "orderNumber", subtotal, "totalAmount", "shippingAddress", "createdAt", "updatedAt")
-       VALUES ($1, $2, 1000, 1000, '{}'::jsonb, NOW(), NOW())`,
-      [orderId, `PROMOTION-TEST-${orderId}`],
+       VALUES
+         ($1, $2, 1000, 1000, '{}'::jsonb, NOW(), NOW()),
+         ($3, $4, 1000, 1000, '{}'::jsonb, NOW(), NOW())`,
+      [
+        reservedOrderId,
+        `PROMOTION-TEST-${reservedOrderId}`,
+        redeemedOrderId,
+        `PROMOTION-TEST-${redeemedOrderId}`,
+      ],
     );
     await pool.query(
       `INSERT INTO promotion_redemptions
        (id, "promotionId", "orderId", "customerKeyHash", "discountAmount", status, "expiresAt", "createdAt", "updatedAt")
        VALUES
          ($1, $2, $3, $4, 100, 'RESERVED', NOW() + INTERVAL '15 minutes', NOW(), NOW()),
-         ($5, $2, $3, $6, 100, 'REDEEMED', NULL, NOW(), NOW())`,
-      [randomUUID(), promotion.id, orderId, `customer-a-${randomUUID()}`, randomUUID(), `customer-b-${randomUUID()}`],
+         ($5, $2, $6, $7, 100, 'REDEEMED', NULL, NOW(), NOW())`,
+      [
+        randomUUID(),
+        promotion.id,
+        reservedOrderId,
+        `customer-a-${randomUUID()}`,
+        randomUUID(),
+        redeemedOrderId,
+        `customer-b-${randomUUID()}`,
+      ],
     );
 
     const lowerLimit = updatePromotionSchema.parse({ usageLimit: 1 });
