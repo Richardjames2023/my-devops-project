@@ -168,7 +168,8 @@ export default function ScanAndReceivePage() {
   const confirmDemo = () => { setPreviewConfirmed(true); setShowPreview(false); };
 
   return (
-    <div className="warehouse-page w-full max-w-none space-y-4 px-0.5">\n      <style>{`@keyframes warehouse-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } } .warehouse-page { animation: warehouse-enter 360ms ease-out both; } @media (prefers-reduced-motion: reduce) { .warehouse-page { animation: none; } }`}</style>
+    <div className="warehouse-page w-full max-w-none space-y-4 px-0.5">
+      <style>{`@keyframes warehouse-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } } .warehouse-page { animation: warehouse-enter 360ms ease-out both; } @media (prefers-reduced-motion: reduce) { .warehouse-page { animation: none; } }`}</style>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
