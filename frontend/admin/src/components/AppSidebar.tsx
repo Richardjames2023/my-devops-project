@@ -85,7 +85,6 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
     items: [
       { title: "Overview", url: "/", icon: LayoutDashboard },
       { title: "Calendar", url: "#", icon: CalendarDays },
-      { title: "Warehouse workflow", url: "/warehouse-workflow", icon: Warehouse },
       { title: "Scan and receive", url: "/scan-and-receive", icon: ScanLine },
       { title: "Orders and picking", url: "/orders-and-picking", icon: ClipboardList },
       { title: "Point of sale", url: "/point-of-sale", icon: Store },
@@ -95,6 +94,8 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
   {
     title: "Inventory",
     items: [
+      { title: "Warehouses", url: "/warehouses", icon: Warehouse },
+      { title: "Warehouse workflow", url: "/warehouse-workflow", icon: Warehouse },
       { title: "Low stock", url: "/inventory/low-stock", icon: PackageSearch },
       { title: "Locations", url: "/inventory/locations", icon: MapPin },
       { title: "Adjust and write off", url: "/inventory/adjustments", icon: Wrench },
@@ -166,7 +167,6 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
       { title: "Settings", url: "#", icon: Settings },
       { title: "Users and roles", url: "/users", icon: User },
       { title: "Add User", action: "add-user", icon: UserPlus },
-      { title: "Warehouses", url: "/warehouses", icon: Warehouse },
       { title: "Sample data", url: "/settings/sample-data", icon: ArrowDownUp },
     ],
   },
