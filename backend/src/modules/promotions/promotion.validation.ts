@@ -57,10 +57,10 @@ function refinePromotion(value: {
   }
 }
 
-export const createPromotionSchema = z.object(fields).superRefine(refinePromotion);
-export const updatePromotionSchema = z.object({
-  ...Object.fromEntries(Object.entries(fields).map(([key, schema]) => [key, schema.optional()])),
-}).refine(value => Object.keys(value).length > 0, "At least one field must be provided")
+const promotionObjectSchema = z.object(fields);
+export const createPromotionSchema = promotionObjectSchema.superRefine(refinePromotion);
+export const updatePromotionSchema = promotionObjectSchema.partial()
+  .refine(value => Object.keys(value).length > 0, "At least one field must be provided")
   .superRefine(refinePromotion);
 
 export const listPromotionsQuerySchema = z.object({
