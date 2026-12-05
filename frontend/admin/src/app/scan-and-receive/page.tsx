@@ -327,7 +327,7 @@ export default function ScanAndReceivePage() {
           </section>
           <section className="rounded-lg bg-primary-foreground p-4">
             <div className="flex items-center gap-2"><Truck className="h-4 w-4 text-muted-foreground" /><h3 className="text-sm font-semibold">A note on receiving</h3></div>
-            <p className="mt-2 h-10 overflow-hidden text-xs leading-5 text-muted-foreground line-clamp-2">{receivingNote}</p>
+            <p className="mt-2 h-[3.75rem] overflow-hidden text-xs leading-5 text-muted-foreground line-clamp-3">{receivingNote}</p>
           </section>
           <section className="rounded-lg bg-primary-foreground p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
