@@ -11,7 +11,7 @@ process.env.DATABASE_URL = databaseUrl;
 
 const pool = new Pool({ connectionString: databaseUrl, max: 6 });
 const [
-  { amendPurchaseOrderTolerance, createPurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode },
+  { amendPurchaseOrderTolerance, createPurchaseOrder, issuePurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode },
   { disconnectDatabase },
 ] = await Promise.all([
   import("../src/modules/warehouse-receiving/receiving.service"),
@@ -28,7 +28,7 @@ type Fixture = {
   inventoryId: string;
 };
 
-async function createFixture(options: { orderedQuantity?: number; tolerance?: number; initialStock?: number } = {}): Promise<Fixture> {
+async function createFixture(options: { orderedQuantity?: number; tolerance?: number; initialStock?: number; issue?: boolean } = {}): Promise<Fixture> {
   const suffix = randomUUID();
   const fixture: Fixture = {
     staffId: randomUUID(),
@@ -79,6 +79,7 @@ async function createFixture(options: { orderedQuantity?: number; tolerance?: nu
 
   fixture.purchaseOrderId = order.id;
   fixture.purchaseOrderLineId = order.lines[0].id;
+  if (options.issue !== false) await issuePurchaseOrder(order.id, fixture.staffId);
   return fixture;
 }
 
@@ -129,6 +130,30 @@ describe("PostgreSQL warehouse goods receiving", () => {
   afterAll(async () => {
     await disconnectDatabase();
     await pool.end();
+  });
+
+  it("creates purchase orders as drafts and issues them through an audited transition", async () => {
+    const f = await createFixture({ orderedQuantity: 10, issue: false });
+    try {
+      const before = await pool.query(`SELECT status FROM purchase_orders WHERE id = $1`, [f.purchaseOrderId]);
+      expect(before.rows[0].status).toBe("DRAFT");
+
+      const issued = await issuePurchaseOrder(f.purchaseOrderId, f.staffId);
+      expect(issued.status).toBe("OPEN");
+
+      const audit = await pool.query(
+        `SELECT action, "oldValues", "newValues" FROM audit_logs
+         WHERE "entity" = 'PurchaseOrder' AND "entityId" = $1 AND action = 'PURCHASE_ORDER_ISSUED'`,
+        [f.purchaseOrderId],
+      );
+      expect(audit.rows).toHaveLength(1);
+      expect(audit.rows[0].oldValues).toMatchObject({ status: "DRAFT" });
+      expect(audit.rows[0].newValues).toMatchObject({ status: "OPEN" });
+
+      await expect(issuePurchaseOrder(f.purchaseOrderId, f.staffId)).rejects.toMatchObject({ statusCode: 409 });
+    } finally {
+      await cleanupFixture(f);
+    }
   });
 
   it("records partial delivery, adds delivered units, quarantines damaged units, and snapshots PO cost", async () => {
