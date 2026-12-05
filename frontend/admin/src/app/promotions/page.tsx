@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, Archive, BadgePercent, CalendarClock, CheckCircle2, ChevronDown,
-  CircleDollarSign, Clock3, Code2, Loader2, Plus, RefreshCw, Search,
+  Activity, Archive, BadgePercent, CheckCircle2, CircleDollarSign, Loader2,
+  Plus, RefreshCw, Search,
   ShoppingBag, Tag, TicketPercent, Truck, X,
 } from "lucide-react";
 import {
@@ -390,7 +390,7 @@ export default function PromotionsPage() {
             <section className="space-y-3 border-t border-border/50 pt-5"><h3 className="text-xs font-semibold">Usage controls</h3><Field label="Global usage limit"><input type="number" min="1" step="1" value={form.usageLimit} onChange={event=>setForm({...form,usageLimit:event.target.value})} className={inputClass} placeholder="Unlimited"/></Field><Field label="Per-customer limit"><input type="number" min="1" step="1" value={form.perCustomerLimit} onChange={event=>setForm({...form,perCustomerLimit:event.target.value})} className={inputClass} placeholder="Unlimited"/></Field><Field label="Priority" hint="Higher priority campaigns are considered first at checkout."><input type="number" min="-1000" max="1000" step="1" value={form.priority} onChange={event=>setForm({...form,priority:event.target.value})} className={inputClass}/></Field><label className="flex items-start gap-3 rounded-lg border border-border/60 p-3"><input type="checkbox" checked={form.isStackable} onChange={event=>setForm({...form,isStackable:event.target.checked})} className="mt-0.5 h-4 w-4 accent-[#0D62F1]"/><span><span className="block text-xs font-medium">Allow stacking</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">Checkout may continue to consider lower-priority campaigns after applying this one.</span></span></label></section>
           </div>
         </div>
-        <div className="flex flex-col-reverse gap-2 border-t border-border/60 bg-muted/20 p-4 sm:flex-row sm:justify-end"><button type="button" onClick={()=>setFormOpen(false)} className="h-10 rounded-lg px-4 text-xs font-medium hover:bg-muted">Cancel</button><button disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-5 text-xs font-semibold text-white hover:bg-[#0b55d2] disabled:opacity-60">{saving&&<Loader2 size={14} className="animate-spin"/ >}{editing?"Save changes":"Create campaign"}</button></div>
+        <div className="flex flex-col-reverse gap-2 border-t border-border/60 bg-muted/20 p-4 sm:flex-row sm:justify-end"><button type="button" onClick={()=>setFormOpen(false)} className="h-10 rounded-lg px-4 text-xs font-medium hover:bg-muted">Cancel</button><button disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-5 text-xs font-semibold text-white hover:bg-[#0b55d2] disabled:opacity-60">{saving&&<Loader2 size={14} className="animate-spin" />}{editing?"Save changes":"Create campaign"}</button></div>
       </form>
     </div>}
   </main>;
