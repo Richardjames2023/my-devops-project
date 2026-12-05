@@ -10,6 +10,7 @@ import { createAuditLog } from "../../common/utils/audit-log";
 import { publishNotificationEvent } from "../notifications/notification-outbox.publisher";
 import { findDeliveryZoneForLocation } from "../delivery-zones/delivery-zone.service";
 import { calculateCouponForOrder } from "../coupons/coupon.service";
+import { calculatePromotionsForCheckout, reservePromotionRedemptions } from "../promotions/promotion-checkout.service";
 import { hashGuestOrderAccessToken } from "./guest-order-access";
 
 const MAX_TRANSACTION_RETRIES = 3;
@@ -187,6 +188,8 @@ async function createOrderFromCart(
 
       return {
         productVariantId: variant.id,
+        productId: product.id,
+        categoryId: product.categoryId,
         productName: product.name,
         variantName: variant.name,
         sku: variant.sku,
@@ -211,8 +214,10 @@ async function createOrderFromCart(
           customerKey: userId ? `user:${userId}` : `guest:${("customerEmail" in input ? input.customerEmail : "").trim().toLowerCase()}`,
         })
       : null;
-    const finalOrderItems = couponResult ? couponResult.items : orderItems;
-    const discountAmount = couponResult?.discountAmount ?? new Prisma.Decimal(0);
+    if (input.couponCode && input.promotionCode) {
+      throw new AppError("A coupon code and promotion code cannot be combined on the same order", 422);
+    }
+
     const deliveryZone = await findDeliveryZoneForLocation(
       tx,
       input.shippingAddress.state,
@@ -226,7 +231,28 @@ async function createOrderFromCart(
       );
     }
 
-    const deliveryFee = deliveryZone.deliveryFee;
+    // Preserve the existing coupon calculation unchanged. When a coupon is
+    // supplied, automatic campaigns are not layered on top of it.
+    const promotionResult = couponResult
+      ? null
+      : await calculatePromotionsForCheckout(tx, {
+          ...(input.promotionCode ? { promotionCode: input.promotionCode } : {}),
+          subtotal,
+          deliveryFee: deliveryZone.deliveryFee,
+          items: orderItems,
+          customerKey: userId
+            ? `user:${userId}`
+            : `guest:${("customerEmail" in input ? input.customerEmail : "").trim().toLowerCase()}`,
+        });
+
+    const finalOrderItems = couponResult
+      ? couponResult.items
+      : promotionResult?.items ?? orderItems;
+    const discountAmount = (couponResult?.discountAmount ?? new Prisma.Decimal(0))
+      .plus(promotionResult?.discountAmount ?? new Prisma.Decimal(0));
+    const deliveryFee = deliveryZone.deliveryFee.minus(
+      promotionResult?.deliveryDiscountAmount ?? new Prisma.Decimal(0),
+    );
     const totalAmount = subtotal.minus(discountAmount).plus(deliveryFee);
 
     const isGuestOrder = Boolean(guestAccessToken);
@@ -279,10 +305,15 @@ async function createOrderFromCart(
         currency: "NGN",
         shippingAddress: input.shippingAddress,
         items: {
-          create: finalOrderItems,
+          create: finalOrderItems.map(({ productId: _productId, categoryId: _categoryId, ...item }) => item),
         },
       },
       include: {
+        promotionRedemptions: {
+          include: {
+            promotion: { select: { id: true, name: true, code: true, discountType: true } },
+          },
+        },
         items: {
           select: {
             id: true,
@@ -304,6 +335,10 @@ async function createOrderFromCart(
         },
       },
     });
+    if (promotionResult?.appliedPromotions.length) {
+      await reservePromotionRedemptions(tx, order.id, promotionResult);
+    }
+
     if (couponResult) {
       await tx.couponRedemption.create({
         data: {
