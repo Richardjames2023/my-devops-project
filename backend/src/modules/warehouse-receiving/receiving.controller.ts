@@ -2,7 +2,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { amendPurchaseOrderToleranceSchema, createPurchaseOrderSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
-import { amendPurchaseOrderTolerance, createPurchaseOrder, listPurchaseOrders, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
+import { amendPurchaseOrderTolerance, createPurchaseOrder, issuePurchaseOrder, listPurchaseOrders, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -18,12 +18,22 @@ export async function createOrder(req: AuthenticatedRequest, res: Response): Pro
 
 export async function listOrders(req: AuthenticatedRequest, res: Response): Promise<void> {
   const status = req.query.status;
-  if (status !== undefined && !["OPEN", "PARTIALLY_RECEIVED", "RECEIVED"].includes(String(status))) {
+  if (status !== undefined && !["DRAFT", "OPEN", "PARTIALLY_RECEIVED", "RECEIVED", "CANCELLED"].includes(String(status))) {
     res.status(400).json({ message: "Invalid purchase order status" });
     return;
   }
-  const orders = await listPurchaseOrders(status as "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | undefined);
+  const orders = await listPurchaseOrders(status as "DRAFT" | "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED" | undefined);
   res.status(200).json({ purchaseOrders: orders });
+}
+
+export async function issueOrder(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const order = idSchema.safeParse(req.params.purchaseOrderId);
+  if (!order.success) {
+    res.status(400).json({ message: "A valid purchase order ID is required" });
+    return;
+  }
+  const purchaseOrder = await issuePurchaseOrder(order.data, req.user!.id);
+  res.status(200).json({ purchaseOrder });
 }
 
 export async function amendOrderTolerance(req: AuthenticatedRequest, res: Response): Promise<void> {
