@@ -52,8 +52,17 @@ export default function PurchaseOrdersPage() {
   const [newExpectedDate, setNewExpectedDate] = useState("");
   const [newLocation, setNewLocation] = useState("Lagos Main Warehouse");
   const [notice, setNotice] = useState("");
+  const [noticeVisible, setNoticeVisible] = useState(true);
 
   useEffect(() => setPortalReady(true), []);
+
+  useEffect(() => {
+    if (!notice) return;
+    setNoticeVisible(true);
+    const fadeTimer = setTimeout(() => setNoticeVisible(false), 60_000);
+    const clearTimer = setTimeout(() => setNotice(""), 60_350);
+    return () => { clearTimeout(fadeTimer); clearTimeout(clearTimer); };
+  }, [notice]);
 
   const suppliers = useMemo(() => Array.from(new Set(orders.map((order) => order.supplier))), [orders]);
   const locations = useMemo(() => Array.from(new Set(orders.map((order) => order.location))), [orders]);
@@ -117,7 +126,7 @@ export default function PurchaseOrdersPage() {
         </button>
       </div>
 
-      {notice && <div className="flex items-center justify-between gap-3 rounded-md bg-[#0D62F1]/10 px-4 py-3 text-sm text-[#0953D0]"><span className="flex items-center gap-2"><Check className="h-4 w-4" />{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss notice"><X className="h-4 w-4" /></button></div>}
+      {notice && <div className={`flex items-center justify-between gap-3 rounded-md bg-[#0D62F1]/10 px-4 py-3 text-sm text-[#0953D0] transition-opacity duration-300 ${noticeVisible ? "opacity-100" : "opacity-0"}`}><span className="flex items-center gap-2"><Check className="h-4 w-4" />{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss notice"><X className="h-4 w-4" /></button></div>}
 
       <div className="grid items-start gap-5 xl:grid-cols-[250px_minmax(0,1fr)]">
         <aside className="space-y-5 rounded-lg bg-primary-foreground p-4">
