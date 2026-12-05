@@ -41,7 +41,16 @@ const DEMO_ORDERS: PurchaseOrder[] = [
   },
 ];
 
-const RECENT_RECEIPTS = [\n  { id: "GR-2086", po: "PO-2026-1046", supplier: "GadgetHub Wholesale", items: "Phone cases and screen protectors", units: 84, date: "Today · 09:42", status: "Received" },\n  { id: "GR-2085", po: "PO-2026-1043", supplier: "PrimeTech Imports", items: "Wireless keyboards", units: 32, date: "Today · 08:15", status: "Received" },\n  { id: "GR-2084", po: "PO-2026-1039", supplier: "Nova Mobile Supplies", items: "Power banks", units: 48, date: "Yesterday · 16:30", status: "Partially received" },\n  { id: "GR-2083", po: "PO-2026-1038", supplier: "TechSource Distributors", items: "USB-C chargers", units: 60, date: "Yesterday · 14:05", status: "Received" },\n  { id: "GR-2082", po: "PO-2026-1035", supplier: "Digital Depot", items: "Bluetooth speakers", units: 18, date: "04 Dec · 11:20", status: "Received" },\n  { id: "GR-2081", po: "PO-2026-1032", supplier: "GadgetHub Wholesale", items: "Laptop accessories", units: 27, date: "04 Dec · 09:10", status: "Received" },\n];\n\nconst formatNaira = (amount: number) =>
+const RECENT_RECEIPTS = [
+  { id: "GR-2086", po: "PO-2026-1046", supplier: "GadgetHub Wholesale", items: "Phone cases and screen protectors", units: 84, date: "Today · 09:42", status: "Received" },
+  { id: "GR-2085", po: "PO-2026-1043", supplier: "PrimeTech Imports", items: "Wireless keyboards", units: 32, date: "Today · 08:15", status: "Received" },
+  { id: "GR-2084", po: "PO-2026-1039", supplier: "Nova Mobile Supplies", items: "Power banks", units: 48, date: "Yesterday · 16:30", status: "Partially received" },
+  { id: "GR-2083", po: "PO-2026-1038", supplier: "TechSource Distributors", items: "USB-C chargers", units: 60, date: "Yesterday · 14:05", status: "Received" },
+  { id: "GR-2082", po: "PO-2026-1035", supplier: "Digital Depot", items: "Bluetooth speakers", units: 18, date: "04 Dec · 11:20", status: "Received" },
+  { id: "GR-2081", po: "PO-2026-1032", supplier: "GadgetHub Wholesale", items: "Laptop accessories", units: 27, date: "04 Dec · 09:10", status: "Received" },
+];
+
+const formatNaira = (amount: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(amount);
 
 export default function ScanAndReceivePage() {
