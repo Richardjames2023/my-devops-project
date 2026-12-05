@@ -3,8 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Activity, ArrowDownToLine, ArrowRight, CalendarDays, CheckCircle2,
-  ChevronDown, ClipboardList, Clock3, Download, FileText, Filter,
+  Activity, ArrowRight, ClipboardList, Download, Filter,
   Package, Search, Truck, TriangleAlert, X,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -63,6 +62,9 @@ export default function GoodsReceiptHistoryPage() {
   const visible=filtered.slice((page-1)*pageSize,page*pageSize);
   const totalUnits=RECEIPTS.reduce((n,r)=>n+r.units,0);
   const damaged=RECEIPTS.reduce((n,r)=>n+r.damaged,0);
+  const todayCount=RECEIPTS.filter(r=>r.date==="05 Dec 2026").length;
+  const stagingUnits=RECEIPTS.filter(r=>r.status==="IN_PROGRESS"||r.status==="PENDING").reduce((n,r)=>n+r.accepted,0);
+  const exceptionCount=RECEIPTS.filter(r=>r.status==="EXCEPTION").length;
   const exportCsv=()=>{
     const rows=[["Receipt reference","Purchase order","Supplier","Date","Location","Received by","Items","Delivered units","Accepted units","Damaged units","Status"],...filtered.map(r=>[r.reference,r.purchaseOrder,r.supplier,r.date,r.location,r.receivedBy,String(r.items),String(r.units),String(r.accepted),String(r.damaged),STATUS[r.status].label])];
     const csv=rows.map(row=>row.map(v=>`"${v.replace(/"/g,'""')}"`).join(",")).join("\n");
@@ -75,10 +77,10 @@ export default function GoodsReceiptHistoryPage() {
     </div>
 
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric label="Receipts today" value="12" detail="Across 2 warehouse locations" icon={ClipboardList}/>
+      <Metric label="Receipts today" value={String(todayCount)} detail="Across 2 warehouse locations" icon={ClipboardList}/>
       <Metric label="Units received" value={totalUnits.toLocaleString()} detail="Recorded in the current period" icon={Package}/>
-      <Metric label="Awaiting putaway" value="184" detail="Accepted units in staging" icon={Truck} tone="green"/>
-      <Metric label="Exceptions" value={String(damaged)} detail="Damaged units recorded" icon={TriangleAlert} tone="orange"/>
+      <Metric label="Awaiting putaway" value={stagingUnits.toLocaleString()} detail="Accepted units in staging" icon={Truck} tone="green"/>
+      <Metric label="Exceptions" value={String(exceptionCount)} detail={`${damaged} damaged units recorded`} icon={TriangleAlert} tone="orange"/>
     </section>
 
     <section className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
@@ -132,7 +134,7 @@ export default function GoodsReceiptHistoryPage() {
       <div className="flex items-start justify-between border-b border-border/50 p-5"><div><p className="text-[10px] font-semibold uppercase tracking-widest text-[#4D91FF]">Goods receipt</p><h2 id="receipt-detail-title" className="mt-1 text-lg font-semibold">{selected.reference}</h2><p className="mt-1 text-xs text-muted-foreground">{selected.date} · {selected.time}</p></div><button onClick={()=>setSelected(null)} className="rounded-lg p-2 text-muted-foreground hover:bg-muted" aria-label="Close details"><X size={17}/></button></div>
       <div className="space-y-5 p-5"><div className="grid grid-cols-2 gap-4"><div><p className="text-[10px] text-muted-foreground">Supplier</p><p className="mt-1 text-sm font-medium">{selected.supplier}</p></div><div><p className="text-[10px] text-muted-foreground">Purchase order</p><p className="mt-1 text-sm font-medium">{selected.purchaseOrder}</p></div><div><p className="text-[10px] text-muted-foreground">Receiving location</p><p className="mt-1 text-sm font-medium">{selected.location}</p></div><div><p className="text-[10px] text-muted-foreground">Received by</p><p className="mt-1 text-sm font-medium">{selected.receivedBy}</p></div></div>
         <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/60 p-3"><div><p className="text-[10px] text-muted-foreground">Delivered</p><p className="mt-1 text-xl font-semibold">{selected.units}</p></div><div><p className="text-[10px] text-muted-foreground">Accepted</p><p className="mt-1 text-xl font-semibold text-emerald-400">{selected.accepted}</p></div><div><p className="text-[10px] text-muted-foreground">Damaged</p><p className="mt-1 text-xl font-semibold text-[#FD6800]">{selected.damaged}</p></div></div>
-        <div><p className="text-xs font-semibold">Receipt note</p><p className="mt-2 rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">{selected.note}</p></div>
+        <div><p className="text-xs font-semibold">Receipt note</p><p className="mt-2 rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">{selected.note}</p></div>\n        <div><p className="text-xs font-semibold">Activity history</p><div className="mt-3 space-y-3 border-l border-border/60 pl-4"><div className="relative"><span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-[#0D62F1] ring-4 ring-background"/><p className="text-xs font-medium">Goods receipt recorded</p><p className="mt-1 text-[10px] text-muted-foreground">{selected.date} at {selected.time} · {selected.receivedBy}</p></div><div className="relative"><span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-muted-foreground ring-4 ring-background"/><p className="text-xs font-medium">Receipt status: {STATUS[selected.status].label}</p><p className="mt-1 text-[10px] text-muted-foreground">Latest recorded status</p></div></div></div>
         <div className="flex items-center justify-between border-t border-border/40 pt-4"><span className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${STATUS[selected.status].className}`}>{STATUS[selected.status].label}</span><button onClick={()=>setSelected(null)} className="rounded-lg bg-[#0D62F1] px-4 py-2 text-xs font-medium text-white hover:bg-[#0b55d2]">Close details</button></div>
       </div>
     </div></div>}
