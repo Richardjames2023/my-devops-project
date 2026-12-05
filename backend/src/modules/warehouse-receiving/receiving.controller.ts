@@ -48,8 +48,8 @@ export async function postReceipt(req: AuthenticatedRequest, res: Response): Pro
     return;
   }
   const result = await receiveGoods(order.data, body.data, req.user!.id, {
-    ipAddress: req.ip,
-    userAgent: req.get("user-agent"),
+    ...(req.ip ? { ipAddress: req.ip } : {}),
+    ...(req.get("user-agent") ? { userAgent: req.get("user-agent")! } : {}),
   });
   res.status(result.replayed ? 200 : 201).json(result);
 }
