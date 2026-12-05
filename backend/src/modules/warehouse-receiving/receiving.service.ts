@@ -45,6 +45,25 @@ export async function listPurchaseOrders(status?: "OPEN" | "PARTIALLY_RECEIVED" 
   });
 }
 
+export async function registerVariantBarcode(
+  productVariantId: string,
+  input: { barcode: string; symbology: string; packagingLevel: string; isPrimary: boolean },
+) {
+  const variant = await prisma.productVariant.findUnique({ where: { id: productVariantId }, select: { id: true } });
+  if (!variant) throw new AppError("Product variant not found", 404);
+  return prisma.$transaction(async (tx) => {
+    if (input.isPrimary) {
+      await tx.productVariantBarcode.updateMany({
+        where: { productVariantId },
+        data: { isPrimary: false },
+      });
+    }
+    return tx.productVariantBarcode.create({
+      data: { productVariantId, ...input },
+    });
+  });
+}
+
 export async function lookupReceivingBarcode(purchaseOrderId: string, barcode: string) {
   const match = await prisma.productVariantBarcode.findUnique({
     where: { barcode },
@@ -96,6 +115,17 @@ export async function receiveGoods(
       SELECT id FROM purchase_orders WHERE id = ${purchaseOrderId}::uuid FOR UPDATE
     `;
     if (locked.length === 0) throw new AppError("Purchase order not found", 404);
+
+    // Recheck after acquiring the purchase-order lock: a concurrent retry with
+    // the same idempotency key may have completed while this request waited.
+    const replay = await tx.goodsReceipt.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+      include: { lines: true },
+    });
+    if (replay) {
+      if (replay.purchaseOrderId !== purchaseOrderId) throw new AppError("Idempotency key was already used for another purchase order", 409);
+      return { receipt: replay, replayed: true };
+    }
 
     const order = await tx.purchaseOrder.findUnique({
       where: { id: purchaseOrderId },
