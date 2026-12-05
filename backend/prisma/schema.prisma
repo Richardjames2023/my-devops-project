@@ -625,6 +625,7 @@ model GoodsReceipt {
   purchaseOrder            PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
   receivedBy               StaffAccount        @relation("GoodsReceiptReceiver", fields: [receivedByStaffAccountId], references: [id], onDelete: Restrict)
   lines                    GoodsReceiptLine[]
+  inspections              GoodsInspection[]
 
   @@index([purchaseOrderId, receivedAt])
   @@index([receivedByStaffAccountId, receivedAt])
