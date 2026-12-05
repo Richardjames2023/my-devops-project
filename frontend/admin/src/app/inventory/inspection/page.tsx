@@ -70,7 +70,7 @@ export default function GoodsInspectionPage(){
     (period==="all"||(period==="pending"?r.status==="PENDING":period==="exceptions"&&(r.status==="FAILED"||r.status==="PARTIAL")))&&
     (!fromDate||parseDate(r.date)>=new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()))&&
     (!toDate||parseDate(r.date)<=new Date(toDate.getFullYear(),toDate.getMonth(),toDate.getDate(),23,59,59))
-  ),[records,status,warehouse,type,search,period]);
+  ),[records,status,warehouse,type,search,period,fromDate,toDate]);
 
   const pending=records.filter(r=>r.status==="PENDING").length;
   const passed=records.filter(r=>r.status==="PASSED").length;
