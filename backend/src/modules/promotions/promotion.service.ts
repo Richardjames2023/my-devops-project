@@ -146,9 +146,61 @@ export async function updatePromotion(
       if (input.usageLimit !== undefined && input.usageLimit !== null && input.usageLimit < activeUsage) {
         throw new AppError("Usage limit cannot be lower than existing reservations and redemptions", 409);
       }
+      await tx.$executeRaw`
+        UPDATE promotion_redemptions
+        SET status = 'RELEASED', "releasedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "promotionId" = ${id}::uuid
+          AND status = 'RESERVED'
+          AND "expiresAt" IS NOT NULL
+          AND "expiresAt" <= CURRENT_TIMESTAMP
+      `;
+
       const nextStart = input.startsAt === undefined ? existing.startsAt : new Date(input.startsAt);
       const nextEnd = input.endsAt === undefined ? existing.endsAt : new Date(input.endsAt);
       if (nextEnd <= nextStart) throw new AppError("End date must be later than start date", 400);
+
+      // Validate the effective campaign state, not only fields present in a PATCH.
+      // This prevents partial updates from creating invalid method/code/discount combinations.
+      const nextMethod = input.applicationMethod ?? existing.applicationMethod;
+      const nextCode = input.code !== undefined ? input.code?.trim().toUpperCase() ?? null : existing.code;
+      const nextDiscountType = input.discountType ?? existing.discountType;
+      const nextDiscountValue = input.discountValue !== undefined
+        ? input.discountValue === null ? null : decimal(input.discountValue)
+        : existing.discountValue;
+      const nextMaxDiscount = input.maxDiscountAmount !== undefined
+        ? input.maxDiscountAmount === null ? null : decimal(input.maxDiscountAmount)
+        : existing.maxDiscountAmount;
+
+      if (nextMethod === "CODE" && !nextCode) {
+        throw new AppError("A code is required for code-based promotions", 400);
+      }
+      if (nextMethod === "AUTOMATIC" && nextCode) {
+        throw new AppError("Automatic promotions cannot have a code; clear the code when changing the method", 400);
+      }
+      if (nextDiscountType === "FREE_DELIVERY") {
+        if (nextDiscountValue !== null) {
+          throw new AppError("Free delivery promotions must not have a discount value; set discountValue to null", 400);
+        }
+        if (nextMaxDiscount !== null) {
+          throw new AppError("Free delivery promotions cannot use a maximum discount amount", 400);
+        }
+      } else if (
+        nextDiscountValue === null ||
+        nextDiscountValue.lessThanOrEqualTo(0) ||
+        (nextDiscountType === "PERCENTAGE" && nextDiscountValue.greaterThan(100))
+      ) {
+        throw new AppError("The discount value is invalid for the selected discount type", 400);
+      }
+
+      if (input.usageLimit !== undefined && input.usageLimit !== null) {
+        const activeUsage = await tx.promotionRedemption.count({
+          where: { promotionId: id, status: { in: ["RESERVED", "REDEEMED"] } },
+        });
+        if (input.usageLimit < activeUsage) {
+          throw new AppError("Usage limit cannot be lower than existing reservations and redemptions", 409);
+        }
+      }
+
       const productIds = input.productIds;
       const categoryIds = input.categoryIds;
       if (productIds !== undefined || categoryIds !== undefined) {
