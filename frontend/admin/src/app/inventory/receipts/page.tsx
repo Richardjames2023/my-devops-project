@@ -127,6 +127,15 @@ export default function GoodsReceiptHistoryPage() {
   const todayCount=RECEIPTS.filter(r=>r.date==="05 Dec 2026").length;
   const stagingUnits=reportReceipts.filter(r=>r.status==="IN_PROGRESS"||r.status==="PENDING").reduce((n,r)=>n+r.accepted,0);
   const exceptionCount=reportReceipts.filter(r=>r.status==="EXCEPTION").length;
+  const statusCounts=[
+    {c:"#269B78",l:"Confirmed",v:reportReceipts.filter(r=>r.status==="CONFIRMED").length},
+    {c:"#0D62F1",l:"In progress",v:reportReceipts.filter(r=>r.status==="IN_PROGRESS").length},
+    {c:"#FD6800",l:"Exceptions",v:reportReceipts.filter(r=>r.status==="EXCEPTION").length},
+    {c:"#64748b",l:"Pending",v:reportReceipts.filter(r=>r.status==="PENDING").length},
+  ];
+  const statusTotal=statusCounts.reduce((n,item)=>n+item.v,0);
+  let statusOffset=0;
+  const statusGradient=statusCounts.map(item=>{const from=statusOffset;statusOffset+=statusTotal?item.v/statusTotal*100:0;return `${item.c} ${from}% ${statusOffset}%`;}).join(", ");
   const filtered=useMemo(()=>RECEIPTS.filter(r=>(status==="all"||r.status===status)&&(location==="all"||r.location===location)&&(!search.trim()||[r.reference,r.purchaseOrder,r.supplier,r.receivedBy].some(v=>v.toLowerCase().includes(search.trim().toLowerCase())))),[search,status,location]);
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const visible=filtered.slice((page-1)*pageSize,page*pageSize);
@@ -142,8 +151,8 @@ export default function GoodsReceiptHistoryPage() {
     </div>
 
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric label="Receipts today" value={String(todayCount)} detail="Across 2 warehouse locations" icon={ClipboardList}/>
-      <Metric label="Units received" value={totalUnits.toLocaleString()} detail="Recorded in the current period" icon={Package}/>
+      <Metric label="Receipts in period" value={String(reportReceipts.length)} detail="Based on selected reporting dates" icon={ClipboardList}/>
+      <Metric label="Units received" value={totalUnits.toLocaleString()} detail="Delivered during selected period" icon={Package}/>
       <Metric label="Awaiting putaway" value={stagingUnits.toLocaleString()} detail="Accepted units in staging" icon={Truck} tone="green"/>
       <Metric label="Exceptions" value={String(exceptionCount)} detail={`${damaged} damaged units recorded`} icon={TriangleAlert} tone="orange"/>
     </section>
@@ -167,10 +176,10 @@ export default function GoodsReceiptHistoryPage() {
         <div className="mt-3 flex flex-wrap gap-4 text-[10px] text-muted-foreground"><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#0D62F1]"/>Received</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#269B78]"/>Accepted</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#FD6800]"/>Damaged</span></div>
       </div>
       <div className="rounded-xl bg-card p-4 shadow-sm">
-        <div className="flex items-start justify-between"><div><h2 className="text-sm font-semibold">Receipt status</h2><p className="mt-1 text-xs text-muted-foreground">Current receipt breakdown</p></div><Activity size={16} className="text-muted-foreground"/></div>
+        <div className="flex items-start justify-between"><div><h2 className="text-sm font-semibold">Receipt status</h2><p className="mt-1 text-xs text-muted-foreground">Receipt status within selected period</p></div><Activity size={16} className="text-muted-foreground"/></div>
         <div className="mt-5 flex items-center gap-5">
-          <div className="relative h-32 w-32 shrink-0 rounded-full" style={{background:"conic-gradient(#269B78 0 58%, #0D62F1 58% 78%, #FD6800 78% 90%, #64748b 90% 100%)"}}><div className="absolute inset-[13px] flex flex-col items-center justify-center rounded-full bg-card"><strong className="text-2xl">7</strong><span className="text-[10px] text-muted-foreground">Receipts</span></div></div>
-          <div className="min-w-0 flex-1 space-y-3">{[{c:"#269B78",l:"Confirmed",v:"4"},{c:"#0D62F1",l:"In progress",v:"1"},{c:"#FD6800",l:"Exceptions",v:"1"},{c:"#64748b",l:"Pending",v:"1"}].map(x=><div key={x.l} className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-2 text-muted-foreground"><i className="h-2 w-2 rounded-full" style={{background:x.c}}/>{x.l}</span><strong>{x.v}</strong></div>)}</div>
+          <div className="relative h-32 w-32 shrink-0 rounded-full" style={{background:statusTotal?`conic-gradient(${statusGradient})`:"conic-gradient(#64748b 0 100%)"}}><div className="absolute inset-[13px] flex flex-col items-center justify-center rounded-full bg-card"><strong className="text-2xl">{statusTotal}</strong><span className="text-[10px] text-muted-foreground">Receipts</span></div></div>
+          <div className="min-w-0 flex-1 space-y-3">{statusCounts.map(x=><div key={x.l} className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-2 text-muted-foreground"><i className="h-2 w-2 rounded-full" style={{background:x.c}}/>{x.l}</span><strong>{x.v}</strong></div>)}</div>
         </div>
         <div className="mt-5 rounded-lg bg-muted/60 p-3"><div className="flex items-center justify-between text-xs"><span className="text-muted-foreground">Damaged on arrival</span><strong className="text-[#FD6800]">{damaged} units</strong></div><p className="mt-1 text-[10px] text-muted-foreground">Kept separate from available stock.</p></div>
       </div>
