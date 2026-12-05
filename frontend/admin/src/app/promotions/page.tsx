@@ -210,8 +210,18 @@ export default function PromotionsPage() {
     setEditing(null); setForm(emptyForm()); setError(""); setNotice(""); setFormOpen(true);
   }
 
-  function openEdit(promotion: Promotion) {
-    setEditing(promotion); setForm(toForm(promotion)); setError(""); setNotice(""); setFormOpen(true);
+  async function openEdit(promotion: Promotion) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await apiRequest<{ promotion: Promotion }>(`/api/v1/promotions/${promotion.id}`);
+      setEditing(result.promotion);
+      setForm(toForm(result.promotion));
+      setFormOpen(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load this campaign.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function toggleTarget(field: "productIds" | "categoryIds", id: string) {
@@ -343,7 +353,7 @@ export default function PromotionsPage() {
               <div><p className="text-[10px] text-muted-foreground">Redemptions</p><p className="mt-1 text-xs font-semibold">{promotion._count?.redemptions ?? 0}{promotion.usageLimit? ` / ${promotion.usageLimit}`:""}</p></div>
               <div><p className="text-[10px] text-muted-foreground">Schedule</p><p className="mt-1 text-xs font-semibold">{new Date(promotion.startsAt).toLocaleDateString("en-NG",{day:"2-digit",month:"short"})} – {new Date(promotion.endsAt).toLocaleDateString("en-NG",{day:"2-digit",month:"short"})}</p></div>
             </div>
-            {(promotion.productTargets?.length || promotion.categoryTargets?.length) ? <p className="mt-3 text-[10px] text-muted-foreground">Targeted to {(promotion.productTargets?.length??0)} product(s) and {(promotion.categoryTargets?.length??0)} categor(ies)</p> : <p className="mt-3 text-[10px] text-muted-foreground">Applies to all eligible products</p>}
+            {(promotion._count?.productTargets || promotion._count?.categoryTargets) ? <p className="mt-3 text-[10px] text-muted-foreground">Targets {(promotion._count?.productTargets ?? 0)} product(s) and {(promotion._count?.categoryTargets ?? 0)} categor(ies)</p> : <p className="mt-3 text-[10px] text-muted-foreground">Applies to all eligible products</p>}
           </article>)}</div>}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 px-4 py-3"><span className="text-[10px] text-muted-foreground">Showing {filteredPromotions.length} of {promotions.length} campaigns</span><span className="text-[10px] text-muted-foreground">Sorted by priority on checkout</span></div>
       </div>
