@@ -306,18 +306,12 @@ async function createOrderFromCart(
         shippingAddress: input.shippingAddress,
         items: {
           create: finalOrderItems.map((item) => {
-            const {
-              productId,
-              categoryId,
-              productVariantId,
-              ...persistableItem
-            } = item;
+            const { productId, categoryId, ...persistableItem } = item;
             void productId;
             void categoryId;
-            return {
-              ...persistableItem,
-              productVariant: { connect: { id: productVariantId } },
-            };
+            // Keep productVariantId as a scalar FK; this selects Prisma's
+            // unchecked nested create input and preserves the order snapshot.
+            return persistableItem;
           }),
         },
       },
