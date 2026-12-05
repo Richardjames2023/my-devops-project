@@ -1,0 +1,12 @@
+import { Router } from "express";
+import { authenticate } from "../../common/middleware/authenticate";
+import { authorize } from "../../common/middleware/authorize";
+import { createOrder, listOrders, postReceipt, scanBarcode } from "./receiving.controller";
+
+const router = Router();
+router.use(authenticate);
+router.get("/purchase-orders", authorize("inventory.receive"), listOrders);
+router.post("/purchase-orders", authorize("purchasing.manage"), createOrder);
+router.get("/purchase-orders/:purchaseOrderId/scan", authorize("inventory.receive"), scanBarcode);
+router.post("/purchase-orders/:purchaseOrderId/receipts", authorize("inventory.receive"), postReceipt);
+export default router;
