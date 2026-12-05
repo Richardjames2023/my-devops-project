@@ -260,7 +260,7 @@ export default function ScanAndReceivePage() {
 
             <div className="mt-5">
               <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-medium">Items on this order</h3><span className="text-xs text-muted-foreground">{selectedOrder.lines.length} products</span></div>
-              <div className="max-h-[216px] overflow-y-auto divide-y divide-primary-foreground rounded-md border border-primary-foreground">
+              <div className="order-items-scroll max-h-[216px] overflow-y-scroll divide-y divide-primary-foreground rounded-md border border-primary-foreground">
                 {selectedOrder.lines.map((line) => {
                   const active = line.id === selectedLine.id;
                   const left = line.ordered - line.previouslyReceived;
@@ -365,6 +365,30 @@ export default function ScanAndReceivePage() {
           <div className="flex flex-col-reverse gap-2 border-t border-primary-foreground p-4 sm:flex-row sm:justify-end"><button onClick={() => setShowPreview(false)} className="h-10 rounded-md border border-primary-foreground px-4 text-sm font-medium hover:bg-accent">Keep editing</button><button onClick={confirmReceipt} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98]"><CheckCircle2 className="h-4 w-4" />Confirm receipt</button></div>
         </div>
       </div>}
+      <style jsx global>{`
+        .order-items-scroll {
+          scrollbar-width: thin;
+          scrollbar-color: rgba(160, 160, 160, 0.72) rgba(255, 255, 255, 0.055);
+          scrollbar-gutter: stable;
+        }
+        .order-items-scroll::-webkit-scrollbar {
+          width: 9px;
+        }
+        .order-items-scroll::-webkit-scrollbar-track {
+          background: rgba(255, 255, 255, 0.055);
+          border-radius: 999px;
+        }
+        .order-items-scroll::-webkit-scrollbar-thumb {
+          background: rgba(160, 160, 160, 0.72);
+          border: 2px solid transparent;
+          border-radius: 999px;
+          background-clip: padding-box;
+        }
+        .order-items-scroll::-webkit-scrollbar-thumb:hover {
+          background: rgba(190, 190, 190, 0.9);
+          background-clip: padding-box;
+        }
+      `}</style>
     </div>
   );
 }
