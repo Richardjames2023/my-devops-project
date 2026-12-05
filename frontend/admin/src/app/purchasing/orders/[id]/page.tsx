@@ -77,7 +77,7 @@ export default async function PurchaseOrderDetailsPage({
           <div className="h-full rounded-full bg-[#0D62F1] transition-all" style={{ width: `${progress}%` }} />
         </div>
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {steps.map((step, index) => {
+          {steps.map((step) => {
             const Icon = step.icon;
             return <div key={step.label} className="flex items-center gap-2">
               <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${step.active ? "bg-[#0D62F1]/10 text-[#0D62F1]" : "bg-muted text-muted-foreground"}`}>
