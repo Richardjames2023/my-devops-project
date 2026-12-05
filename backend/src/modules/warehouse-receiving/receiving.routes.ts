@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
-import { createOrder, listOrders, postReceipt, scanBarcode } from "./receiving.controller";
+import { createOrder, listOrders, postReceipt, scanBarcode, registerBarcode } from "./receiving.controller";
 
 const router = Router();
 router.use(authenticate);
+router.post("/product-variants/:variantId/barcodes", authorize("products.manage"), registerBarcode);
 router.get("/purchase-orders", authorize("inventory.receive"), listOrders);
 router.post("/purchase-orders", authorize("purchasing.manage"), createOrder);
 router.get("/purchase-orders/:purchaseOrderId/scan", authorize("inventory.receive"), scanBarcode);
