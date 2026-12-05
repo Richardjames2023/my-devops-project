@@ -111,7 +111,7 @@ export default function ScanAndReceivePage() {
             const value = results[0].rawValue;
             setBarcode(value);
             const match = selectedOrder.lines.find((line) => line.barcode === value);
-            if (match) chooseLine(match);
+            if (match) {\n              setSelectedLineId(match.id);\n              setDelivered("1");\n              setAccepted("1");\n              setDamaged("0");\n              setDamageReason("");\n              setScanMessage(`Item found · ${match.sku}`);\n            }
             else setScanMessage("Barcode captured. It is not listed on this purchase order.");
             setCameraOpen(false);
             return;
