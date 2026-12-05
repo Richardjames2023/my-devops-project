@@ -163,7 +163,7 @@ export async function receiveGoods(
         purchaseOrderId,
         receivedByStaffAccountId: staffAccountId,
         idempotencyKey: input.idempotencyKey,
-        notes: input.notes,
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
         lines: {
           create: input.lines.map((line) => {
             const poLine = orderLines.find((item) => item.id === line.purchaseOrderLineId)!;
