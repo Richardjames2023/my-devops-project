@@ -514,6 +514,7 @@ model ProductVariant {
   cartItems        CartItem[]
   inventory        Inventory?
   barcodes         ProductVariantBarcode[]
+  purchaseOrderLines PurchaseOrderLine[]
   orderItems       OrderItem[]
   product          Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
 
