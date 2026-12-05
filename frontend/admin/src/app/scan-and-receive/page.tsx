@@ -168,7 +168,7 @@ export default function ScanAndReceivePage() {
   const confirmDemo = () => { setPreviewConfirmed(true); setShowPreview(false); };
 
   return (
-    <div className="mx-auto w-full max-w-[1080px] space-y-4">
+    <div className="warehouse-page w-full max-w-none space-y-4 px-0.5">\n      <style>{`@keyframes warehouse-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } } .warehouse-page { animation: warehouse-enter 360ms ease-out both; } @media (prefers-reduced-motion: reduce) { .warehouse-page { animation: none; } }`}</style>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
@@ -183,7 +183,7 @@ export default function ScanAndReceivePage() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-lg border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 rounded-lg border border-amber-500/15 bg-amber-500/[0.06] px-4 py-3 sm:flex-row sm:items-center">
         <Info className="h-4 w-4 shrink-0 text-amber-600" />
         <p className="text-xs leading-5 text-muted-foreground">You’re viewing sample purchase orders. Scans and receipt confirmations stay in this preview and do not update live inventory.</p>
       </div>
@@ -201,14 +201,14 @@ export default function ScanAndReceivePage() {
           <div className="w-full sm:w-[290px]">
             <label htmlFor="purchase-order" className="mb-1.5 block text-xs text-muted-foreground">Change purchase order</label>
             <div className="relative">
-              <select id="purchase-order" value={selectedOrderId} onChange={(event) => chooseOrder(event.target.value)} className="h-10 w-full appearance-none rounded-md border border-border/40 bg-background px-3 pr-9 text-sm outline-none transition focus:ring-2 focus:ring-ring">
+              <select id="purchase-order" value={selectedOrderId} onChange={(event) => chooseOrder(event.target.value)} className="h-10 w-full appearance-none rounded-md border border-primary-foreground bg-background px-3 pr-9 text-sm outline-none transition focus:ring-2 focus:ring-ring">
                 {DEMO_ORDERS.map((order) => <option key={order.id} value={order.id}>{order.reference} · {order.supplier}</option>)}
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" />
             </div>
           </div>
         </div>
-        <div className="border-t px-4 py-3">
+        <div className="border-t border-primary-foreground px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-muted-foreground">Order received so far</span>
             <span className="font-medium tabular-nums">{receivedTotal} of {orderedTotal} units <span className="ml-1 text-muted-foreground">({Math.round(orderProgress * 100)}%)</span></span>
@@ -219,7 +219,7 @@ export default function ScanAndReceivePage() {
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-5">
-          <section className="rounded-lg border bg-primary-foreground p-4 sm:p-5">
+          <section className="rounded-lg bg-primary-foreground p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div><h2 className="font-semibold">Find an item</h2><p className="mt-1 text-xs text-muted-foreground">Use a handheld scanner, your camera, or enter the barcode.</p></div>
               <ScanLine className="h-5 w-5 text-muted-foreground" />
@@ -227,21 +227,21 @@ export default function ScanAndReceivePage() {
             <div className="flex flex-col gap-2 sm:flex-row">
               <div className="relative flex-1">
                 <Barcode className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                <input value={barcode} onChange={(event) => setBarcode(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleScan(); }} placeholder="Scan or type barcode" className="h-10 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" aria-label="Product barcode" />
+                <input value={barcode} onChange={(event) => setBarcode(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleScan(); }} placeholder="Scan or type barcode" className="h-10 w-full rounded-md border border-primary-foreground bg-background pl-9 pr-3 text-sm outline-none transition-all duration-200 ease-out focus:ring-2 focus:ring-ring" aria-label="Product barcode" />
               </div>
-              <button onClick={handleScan} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"><ScanLine className="h-4 w-4" />Find item</button>
+              <button onClick={handleScan} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98]"><ScanLine className="h-4 w-4" />Find item</button>
               <button onClick={openCamera} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border/40 px-3 text-sm font-medium transition hover:bg-accent"><ScanLine className="h-4 w-4" />Use camera</button>
             </div>
             {scanMessage && <p className={`mt-3 flex items-center gap-2 text-xs ${scanMessage.startsWith("This barcode") || scanMessage.startsWith("Enter") ? "text-destructive" : "text-emerald-600"}`}><Info className="h-3.5 w-3.5 shrink-0" />{scanMessage}</p>}
 
             <div className="mt-5">
               <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-medium">Items on this order</h3><span className="text-xs text-muted-foreground">{selectedOrder.lines.length} products</span></div>
-              <div className="divide-y rounded-md border border-border/40">
+              <div className="divide-y divide-primary-foreground rounded-md border border-primary-foreground">
                 {selectedOrder.lines.map((line) => {
                   const active = line.id === selectedLine.id;
                   const left = line.ordered - line.previouslyReceived;
                   return (
-                    <button key={line.id} onClick={() => chooseLine(line)} className={`flex w-full items-center gap-3 px-3 py-3 text-left transition hover:bg-accent/50 ${active ? "bg-accent/40" : "bg-background"}`}>
+                    <button key={line.id} onClick={() => chooseLine(line)} className={`flex w-full items-center gap-3 px-3 py-3 text-left transition-colors duration-200 ease-out hover:bg-accent/50 ${active ? "bg-accent/40" : "bg-background"}`}>
                       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${active ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}><Package className="h-4 w-4" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{line.name}</span>
@@ -257,7 +257,7 @@ export default function ScanAndReceivePage() {
           </section>
 
           <section className="rounded-lg border bg-primary-foreground">
-            <div className="border-b px-4 py-4 sm:px-5">
+            <div className="border-b border-primary-foreground px-4 py-4 sm:px-5">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Currently selected</p>
               <h2 className="mt-1 text-base font-semibold">{selectedLine.name}</h2>
               <p className="mt-1 text-xs text-muted-foreground">{selectedLine.sku} <span className="mx-1.5">·</span> Barcode {selectedLine.barcode}</p>
@@ -271,22 +271,22 @@ export default function ScanAndReceivePage() {
 
               <div className="mb-4 flex items-center justify-between"><h3 className="text-sm font-semibold">What arrived today?</h3><span className="text-xs text-muted-foreground">Enter whole units</span></div>
               <div className="grid gap-3 sm:grid-cols-3">
-                <label className="space-y-1.5"><span className="text-xs font-medium">Delivered</span><input type="number" min="0" step="1" value={delivered} onChange={(event) => setDelivered(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" /></label>
+                <label className="space-y-1.5"><span className="text-xs font-medium">Delivered</span><input type="number" min="0" step="1" value={delivered} onChange={(event) => setDelivered(event.target.value)} className="h-10 w-full rounded-md border border-primary-foreground bg-background px-3 text-sm outline-none transition-all duration-200 ease-out focus:ring-2 focus:ring-ring" /></label>
                 <label className="space-y-1.5"><span className="text-xs font-medium">Accepted</span><input type="number" min="0" step="1" value={accepted} onChange={(event) => setAccepted(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" /></label>
                 <label className="space-y-1.5"><span className="text-xs font-medium">Damaged</span><input type="number" min="0" step="1" value={damaged} onChange={(event) => setDamaged(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" /></label>
               </div>
 
-              <div className="mt-4 flex items-center justify-between rounded-md border px-3 py-2.5">
+              <div className="mt-4 flex items-center justify-between rounded-md border border-primary-foreground px-3 py-2.5">
                 <div><p className="text-xs font-medium">Quantity reconciliation</p><p className="mt-0.5 text-[11px] text-muted-foreground">Delivered = accepted + damaged</p></div>
                 <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${quantityIsValid ? "text-emerald-600" : "text-destructive"}`}>{quantityIsValid ? <Check className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}{quantityIsValid ? "Balanced" : "Check quantities"}</span>
               </div>
-              {damagedQty > 0 && <label className="mt-4 block space-y-1.5"><span className="flex items-center gap-2 text-xs font-medium"><ShieldAlert className="h-3.5 w-3.5 text-amber-600" />Why are these units damaged? <span className="text-destructive">*</span></span><textarea value={damageReason} onChange={(event) => setDamageReason(event.target.value)} rows={2} placeholder="Briefly describe the damage found" className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" /><span className="text-[11px] text-muted-foreground">Damaged units are kept out of available stock.</span></label>}
+              {damagedQty > 0 && <label className="mt-4 block space-y-1.5"><span className="flex items-center gap-2 text-xs font-medium"><ShieldAlert className="h-3.5 w-3.5 text-amber-600" />Why are these units damaged? <span className="text-destructive">*</span></span><textarea value={damageReason} onChange={(event) => setDamageReason(event.target.value)} rows={2} placeholder="Briefly describe the damage found" className="w-full resize-y rounded-md border border-primary-foreground bg-background px-3 py-2 text-sm outline-none transition-all duration-200 ease-out focus:ring-2 focus:ring-ring" /><span className="text-[11px] text-muted-foreground">Damaged units are kept out of available stock.</span></label>}
               {overReceipt && <p className="mt-3 flex items-start gap-2 text-xs text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />This exceeds the {remaining} units remaining on the order. The current demo does not allow over-receiving.</p>}
               {!quantityIsValid && <p className="mt-3 text-xs text-destructive">Delivered quantity must be greater than zero, and accepted plus damaged must equal delivered.</p>}
               {!damageIsValid && <p className="mt-2 text-xs text-destructive">Please add a damage description of at least 5 characters.</p>}
-              <div className="mt-5 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-5 flex flex-col gap-3 border-t border-primary-foreground pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-muted-foreground">PO unit cost: <span className="font-medium text-foreground">{formatNaira(selectedLine.unitCost)}</span></p>
-                <button disabled={!canPreview} onClick={() => { setPreviewConfirmed(false); setShowPreview(true); }} className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">Review receipt</button>
+                <button disabled={!canPreview} onClick={() => { setPreviewConfirmed(false); setShowPreview(true); }} className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40">Review receipt</button>
               </div>
             </div>
           </section>
@@ -294,12 +294,12 @@ export default function ScanAndReceivePage() {
 
         <aside className="space-y-4 xl:sticky xl:top-20">
           <section className="rounded-lg border bg-primary-foreground">
-            <div className="border-b p-4"><h2 className="font-semibold">Receipt at a glance</h2><p className="mt-1 text-xs text-muted-foreground">For the selected item</p></div>
+            <div className="border-b border-primary-foreground p-4"><h2 className="font-semibold">Receipt at a glance</h2><p className="mt-1 text-xs text-muted-foreground">For the selected item</p></div>
             <div className="space-y-3 p-4">
               <div className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">Delivered</span><span className="font-medium tabular-nums">{deliveredQty}</span></div>
               <div className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">Accepted for staging</span><span className="font-medium tabular-nums text-emerald-600">{acceptedQty}</span></div>
               <div className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">Damaged to quarantine</span><span className="font-medium tabular-nums text-amber-600">{damagedQty}</span></div>
-              <div className="border-t pt-3"><p className="text-xs text-muted-foreground">Accepted stock value</p><p className="mt-1 text-xl font-semibold tabular-nums">{formatNaira(acceptedQty * selectedLine.unitCost)}</p><p className="mt-1 text-[11px] text-muted-foreground">Using the purchase order cost</p></div>
+              <div className="border-t border-primary-foreground pt-3"><p className="text-xs text-muted-foreground">Accepted stock value</p><p className="mt-1 text-xl font-semibold tabular-nums">{formatNaira(acceptedQty * selectedLine.unitCost)}</p><p className="mt-1 text-[11px] text-muted-foreground">Using the purchase order cost</p></div>
               {previewConfirmed && <div className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/[0.06] p-3 text-xs text-emerald-600"><CheckCircle2 className="h-4 w-4 shrink-0" />Demo receipt confirmed locally. No stock records were changed.</div>}
             </div>
           </section>
@@ -310,18 +310,18 @@ export default function ScanAndReceivePage() {
         </aside>
       </div>
 
-      {cameraOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="camera-title"><div className="w-full max-w-xl rounded-xl bg-background p-4 shadow-xl"><div className="mb-3 flex items-center justify-between"><div><h2 id="camera-title" className="font-semibold">Scan product barcode</h2><p className="mt-1 text-xs text-muted-foreground">Hold the barcode steady inside the camera frame.</p></div><button onClick={closeCamera} className="rounded-md p-2 text-muted-foreground hover:bg-accent" aria-label="Close camera"><X className="h-5 w-5" /></button></div>{cameraError ? <p className="rounded-md bg-secondary p-4 text-sm text-muted-foreground">{cameraError}</p> : <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full rounded-lg bg-black object-cover" />}<div className="mt-3 flex justify-end"><button onClick={closeCamera} className="rounded-md border border-border/40 px-4 py-2 text-sm hover:bg-accent">Close scanner</button></div></div></div>}
+      {cameraOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="camera-title"><div className="w-full max-w-xl rounded-xl bg-background p-4 shadow-xl"><div className="mb-3 flex items-center justify-between"><div><h2 id="camera-title" className="font-semibold">Scan product barcode</h2><p className="mt-1 text-xs text-muted-foreground">Hold the barcode steady inside the camera frame.</p></div><button onClick={closeCamera} className="rounded-md p-2 text-muted-foreground transition-colors duration-200 hover:bg-accent" aria-label="Close camera"><X className="h-5 w-5" /></button></div>{cameraError ? <p className="rounded-md bg-secondary p-4 text-sm text-muted-foreground">{cameraError}</p> : <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full rounded-lg bg-black object-cover" />}<div className="mt-3 flex justify-end"><button onClick={closeCamera} className="rounded-md border border-border/40 px-4 py-2 text-sm hover:bg-accent">Close scanner</button></div></div></div>}
 
       {showPreview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title">
-        <div className="w-full max-w-lg rounded-xl border bg-background shadow-xl">
-          <div className="flex items-start justify-between border-b p-5"><div><span className="text-xs font-medium text-amber-600">LOCAL DEMO</span><h2 id="receipt-preview-title" className="mt-1 text-lg font-semibold">Review this delivery</h2><p className="mt-1 text-xs text-muted-foreground">Make sure the quantities match what you counted.</p></div><button onClick={() => setShowPreview(false)} className="rounded-md p-1 text-muted-foreground hover:bg-accent" aria-label="Close preview"><X className="h-5 w-5" /></button></div>
+        <div className="w-full max-w-lg rounded-xl bg-background shadow-xl">
+          <div className="flex items-start justify-between border-b border-primary-foreground p-5"><div><span className="text-xs font-medium text-amber-600">LOCAL DEMO</span><h2 id="receipt-preview-title" className="mt-1 text-lg font-semibold">Review this delivery</h2><p className="mt-1 text-xs text-muted-foreground">Make sure the quantities match what you counted.</p></div><button onClick={() => setShowPreview(false)} className="rounded-md p-1 text-muted-foreground hover:bg-accent" aria-label="Close preview"><X className="h-5 w-5" /></button></div>
           <div className="space-y-4 p-5 text-sm">
             <div><p className="text-xs text-muted-foreground">{selectedOrder.reference} · {selectedOrder.supplier}</p><p className="mt-1 font-medium">{selectedLine.name}</p></div>
             <div className="grid grid-cols-3 gap-3 rounded-md bg-secondary/50 p-3 text-center"><div><p className="text-xs text-muted-foreground">Delivered</p><p className="mt-1 text-xl font-semibold">{deliveredQty}</p></div><div><p className="text-xs text-muted-foreground">Accepted</p><p className="mt-1 text-xl font-semibold text-emerald-600">{acceptedQty}</p></div><div><p className="text-xs text-muted-foreground">Damaged</p><p className="mt-1 text-xl font-semibold text-amber-600">{damagedQty}</p></div></div>
-            {damagedQty > 0 && <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Damage description</p><p className="mt-1">{damageReason}</p></div>}
+            {damagedQty > 0 && <div className="rounded-md border border-primary-foreground p-3"><p className="text-xs text-muted-foreground">Damage description</p><p className="mt-1">{damageReason}</p></div>}
             <p className="rounded-md border border-amber-500/25 bg-amber-500/[0.06] p-3 text-xs leading-5 text-muted-foreground">This confirmation is only a local design preview. It will not create a goods receipt or change inventory.</p>
           </div>
-          <div className="flex flex-col-reverse gap-2 border-t p-4 sm:flex-row sm:justify-end"><button onClick={() => setShowPreview(false)} className="h-10 rounded-md border px-4 text-sm font-medium hover:bg-accent">Keep editing</button><button onClick={confirmDemo} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"><CheckCircle2 className="h-4 w-4" />Confirm demo receipt</button></div>
+          <div className="flex flex-col-reverse gap-2 border-t border-primary-foreground p-4 sm:flex-row sm:justify-end"><button onClick={() => setShowPreview(false)} className="h-10 rounded-md border border-primary-foreground px-4 text-sm font-medium hover:bg-accent">Keep editing</button><button onClick={confirmDemo} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98]"><CheckCircle2 className="h-4 w-4" />Confirm demo receipt</button></div>
         </div>
       </div>}
     </div>
