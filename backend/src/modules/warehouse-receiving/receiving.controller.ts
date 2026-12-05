@@ -1,0 +1,55 @@
+import type { Response } from "express";
+import { z } from "zod";
+import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
+import { createPurchaseOrderSchema, receiveGoodsSchema } from "./receiving.validation";
+import { createPurchaseOrder, listPurchaseOrders, lookupReceivingBarcode, receiveGoods } from "./receiving.service";
+
+const idSchema = z.string().uuid();
+
+export async function createOrder(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const parsed = createPurchaseOrderSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const order = await createPurchaseOrder(parsed.data, req.user!.id);
+  res.status(201).json({ purchaseOrder: order });
+}
+
+export async function listOrders(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const status = req.query.status;
+  if (status !== undefined && !["OPEN", "PARTIALLY_RECEIVED", "RECEIVED"].includes(String(status))) {
+    res.status(400).json({ message: "Invalid purchase order status" });
+    return;
+  }
+  const orders = await listPurchaseOrders(status as "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | undefined);
+  res.status(200).json({ purchaseOrders: orders });
+}
+
+export async function scanBarcode(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const order = idSchema.safeParse(req.params.purchaseOrderId);
+  const barcode = z.string().trim().min(1).max(64).safeParse(req.query.barcode);
+  if (!order.success || !barcode.success) {
+    res.status(400).json({ message: "A valid purchase order ID and barcode are required" });
+    return;
+  }
+  const product = await lookupReceivingBarcode(order.data, barcode.data);
+  res.status(200).json({ product });
+}
+
+export async function postReceipt(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const order = idSchema.safeParse(req.params.purchaseOrderId);
+  const body = receiveGoodsSchema.safeParse(req.body);
+  if (!order.success || !body.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: body.success ? {} : z.flattenError(body.error).fieldErrors,
+    });
+    return;
+  }
+  const result = await receiveGoods(order.data, body.data, req.user!.id, {
+    ipAddress: req.ip,
+    userAgent: req.get("user-agent"),
+  });
+  res.status(result.replayed ? 200 : 201).json(result);
+}
