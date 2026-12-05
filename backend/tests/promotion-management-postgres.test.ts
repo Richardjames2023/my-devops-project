@@ -289,6 +289,12 @@ describe("PostgreSQL promotion management", () => {
       maxDiscountAmount: null,
       priority: 1000,
     });
+    // Keep this test isolated from automatic campaigns created by earlier
+    // tests; those campaigns may intentionally be non-stackable.
+    await pool.query(
+      `UPDATE promotions SET status = 'PAUSED'
+       WHERE "applicationMethod" = 'AUTOMATIC' AND status = 'ACTIVE'`,
+    );
     const Decimal = (await import("@prisma/client")).Prisma.Decimal;
     const result = await prisma.$transaction(tx => calculatePromotionsForCheckout(tx, {
       promotionCode: code.toLowerCase(),
@@ -334,6 +340,13 @@ describe("PostgreSQL promotion management", () => {
       `INSERT INTO orders (id, "orderNumber", subtotal, "totalAmount", "shippingAddress", "createdAt", "updatedAt")
        VALUES ($1, $2, 1000, 900, '{}'::jsonb, NOW(), NOW())`,
       [orderId, `PROMOTION-RESERVE-${orderId}`],
+    );
+    // Other active campaigns from preceding tests must not shadow this
+    // campaign through the non-stackable priority rule.
+    await pool.query(
+      `UPDATE promotions SET status = 'PAUSED'
+       WHERE id <> $1 AND status = 'ACTIVE'`,
+      [promotion.id],
     );
     const Decimal = (await import("@prisma/client")).Prisma.Decimal;
     await prisma.$transaction(async tx => {
