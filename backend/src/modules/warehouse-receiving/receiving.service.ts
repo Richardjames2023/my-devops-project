@@ -16,10 +16,10 @@ export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staff
       data: {
         reference: input.reference,
         supplierName: input.supplierName,
-        supplierReference: input.supplierReference,
+        ...(input.supplierReference !== undefined ? { supplierReference: input.supplierReference } : {}),
         currency: input.currency.toUpperCase(),
         overReceiptTolerancePct: input.overReceiptTolerancePct,
-        notes: input.notes,
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
         status: "OPEN",
         createdByStaffAccountId: staffAccountId,
         lines: {
@@ -168,12 +168,12 @@ export async function receiveGoods(
           create: input.lines.map((line) => {
             const poLine = orderLines.find((item) => item.id === line.purchaseOrderLineId)!;
             return {
-              purchaseOrderLineId: poLine.id,
+              purchaseOrderLine: { connect: { id: poLine.id } },
               deliveredQuantity: line.deliveredQuantity,
               acceptedQuantity: line.acceptedQuantity,
               damagedQuantity: line.damagedQuantity,
               unitCost: poLine.unitCost,
-              damageReason: line.damageReason,
+              ...(line.damageReason !== undefined ? { damageReason: line.damageReason } : {}),
             };
           }),
         },
