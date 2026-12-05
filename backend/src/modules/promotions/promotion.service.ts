@@ -71,6 +71,15 @@ export async function createPromotion(
       const promotion = await tx.promotion.create({
         data: {
           ...promotionData(input),
+          name: input.name,
+          applicationMethod: input.applicationMethod,
+          discountType: input.discountType,
+          minimumSubtotal: decimal(input.minimumSubtotal),
+          priority: input.priority,
+          isStackable: input.isStackable,
+          startsAt: new Date(input.startsAt),
+          endsAt: new Date(input.endsAt),
+          status: input.status,
           createdByStaffAccountId: staffId,
           productTargets: { create: productIds.map(productId => ({ productId })) },
           categoryTargets: { create: categoryIds.map(categoryId => ({ categoryId })) },
