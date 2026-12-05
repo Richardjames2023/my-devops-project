@@ -135,3 +135,6 @@ ALTER TABLE "putaway_movements" ADD CONSTRAINT "putaway_movements_movedByStaffAc
 ALTER TABLE "goods_receipt_lines" ADD COLUMN "inspectionStatus" "GoodsInspectionStatus" NOT NULL DEFAULT 'PENDING';
 
 ALTER TYPE "StockMovementType" ADD VALUE 'STAGED';
+
+ALTER TABLE "goods_receipts" ADD COLUMN "quarantineLocationId" UUID;
+ALTER TABLE "goods_receipts" ADD CONSTRAINT "goods_receipts_quarantineLocationId_fkey" FOREIGN KEY ("quarantineLocationId") REFERENCES "warehouse_locations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
