@@ -20,7 +20,7 @@ export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staff
         currency: input.currency.toUpperCase(),
         overReceiptTolerancePct: input.overReceiptTolerancePct,
         ...(input.notes !== undefined ? { notes: input.notes } : {}),
-        status: "OPEN",
+        status: "DRAFT",
         createdByStaffAccountId: staffAccountId,
         lines: {
           create: input.lines.map((line) => ({
@@ -34,6 +34,43 @@ export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staff
       include: { lines: { include: { productVariant: { include: { product: { select: { name: true } } } } } } },
     });
   });
+}
+
+export async function issuePurchaseOrder(purchaseOrderId: string, staffAccountId: string) {
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM purchase_orders WHERE id = ${purchaseOrderId}::uuid FOR UPDATE
+    `;
+    if (locked.length === 0) throw new AppError("Purchase order not found", 404);
+
+    const order = await tx.purchaseOrder.findUnique({
+      where: { id: purchaseOrderId },
+      include: { lines: true },
+    });
+    if (!order) throw new AppError("Purchase order not found", 404);
+    if (order.status !== "DRAFT") {
+      throw new AppError("Only draft purchase orders can be issued", 409);
+    }
+    if (order.lines.length === 0) {
+      throw new AppError("A purchase order must contain at least one product before it can be issued", 409);
+    }
+
+    const updated = await tx.purchaseOrder.update({
+      where: { id: purchaseOrderId },
+      data: { status: "OPEN" },
+    });
+
+    await createAuditLog(tx, {
+      staffAccountId,
+      action: "PURCHASE_ORDER_ISSUED",
+      entity: "PurchaseOrder",
+      entityId: purchaseOrderId,
+      oldValues: { status: "DRAFT" },
+      newValues: { status: "OPEN", reference: order.reference },
+    });
+
+    return updated;
+  }, { timeout: 30_000 });
 }
 
 export async function amendPurchaseOrderTolerance(
@@ -93,9 +130,9 @@ export async function amendPurchaseOrderTolerance(
   }, { timeout: 30_000 });
 }
 
-export async function listPurchaseOrders(status?: "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED") {
+export async function listPurchaseOrders(status?: "DRAFT" | "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED") {
   return prisma.purchaseOrder.findMany({
-    where: status ? { status } : { status: { in: ["OPEN", "PARTIALLY_RECEIVED"] } },
+    where: status ? { status } : {},
     orderBy: { createdAt: "desc" },
     take: 100,
     include: { lines: { include: { productVariant: { include: { product: { select: { name: true } }, barcodes: true } } } } },
