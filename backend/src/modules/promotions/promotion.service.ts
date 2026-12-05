@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, PromotionStatus } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
@@ -94,10 +94,10 @@ export async function createPromotion(
 }
 
 export async function listPromotions(query: {
-  page: number; limit: number; status?: string; applicationMethod?: "AUTOMATIC" | "CODE";
+  page: number; limit: number; status?: PromotionStatus; applicationMethod?: "AUTOMATIC" | "CODE";
 }) {
   const where: Prisma.PromotionWhereInput = {
-    ...(query.status ? { status: query.status as Prisma.EnumPromotionStatusFilter["equals"] } : {}),
+    ...(query.status ? { status: query.status } : {}),
     ...(query.applicationMethod ? { applicationMethod: query.applicationMethod } : {}),
   };
   const [promotions, total] = await prisma.$transaction([
