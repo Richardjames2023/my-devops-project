@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const money = z.string().trim().regex(/^\\d+(?:\\.\\d{1,2})?$/, "Enter a valid amount with up to two decimal places");
+const money = z.string().trim().regex(/^\d+(?:\.\d{1,2})?$/, "Enter a valid amount with up to two decimal places");
 
 export const promotionPreviewSchema = z.object({
   items: z.array(z.object({
