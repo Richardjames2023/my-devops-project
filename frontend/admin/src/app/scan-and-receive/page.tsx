@@ -322,6 +322,24 @@ export default function ScanAndReceivePage() {
             <div className="flex items-center gap-2"><Truck className="h-4 w-4 text-muted-foreground" /><h3 className="text-sm font-semibold">A note on receiving</h3></div>
             <p className="mt-2 text-xs leading-5 text-muted-foreground">Accepted goods enter staging for inspection and putaway. Damaged units are recorded separately and must not be treated as available stock.</p>
           </section>
+          <section className="rounded-lg bg-primary-foreground p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div><h3 className="text-sm font-semibold">Recently received</h3><p className="mt-1 text-xs text-muted-foreground">Latest goods receipts</p></div>
+              <a href="/purchase-orders" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-primary/75">View all <ArrowRight className="h-3.5 w-3.5" /></a>
+            </div>
+            <div className="max-h-[390px] space-y-0 overflow-y-auto pr-1">
+              {RECENT_RECEIPTS.map((receipt) => (
+                <div key={receipt.id} className="flex items-start gap-3 border-t border-primary-foreground py-3 first:border-0 first:pt-0 last:pb-0">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-secondary text-muted-foreground"><Package className="h-4 w-4" /></span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><p className="truncate text-xs font-medium">{receipt.supplier}</p><span className="shrink-0 text-[10px] text-muted-foreground">{receipt.date}</span></div>
+                    <p className="mt-1 truncate text-[11px] text-muted-foreground">{receipt.items}</p>
+                    <div className="mt-1.5 flex items-center justify-between gap-2"><span className="text-[10px] text-muted-foreground">{receipt.id} · {receipt.po} · {receipt.units} units</span><span className={`shrink-0 text-[10px] font-medium ${receipt.status === "Received" ? "text-emerald-600" : "text-amber-600"}`}>{receipt.status}</span></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
         </aside>
       </div>
 
