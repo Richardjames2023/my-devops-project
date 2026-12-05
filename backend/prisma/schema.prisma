@@ -620,8 +620,10 @@ model GoodsReceipt {
   receivedAt               DateTime            @default(now())
   warehouseId              String?             @db.Uuid
   receivingLocationId      String?             @db.Uuid
+  quarantineLocationId      String?             @db.Uuid
   warehouse                Warehouse?          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   receivingLocation        WarehouseLocation?  @relation("GoodsReceiptReceivingLocation", fields: [receivingLocationId], references: [id], onDelete: Restrict)
+  quarantineLocation       WarehouseLocation?  @relation("GoodsReceiptQuarantineLocation", fields: [quarantineLocationId], references: [id], onDelete: Restrict)
   purchaseOrder            PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
   receivedBy               StaffAccount        @relation("GoodsReceiptReceiver", fields: [receivedByStaffAccountId], references: [id], onDelete: Restrict)
   lines                    GoodsReceiptLine[]
@@ -682,6 +684,7 @@ model WarehouseLocation {
   parent                WarehouseLocation?           @relation("WarehouseLocationHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
   children              WarehouseLocation[]          @relation("WarehouseLocationHierarchy")
   receivingReceipts     GoodsReceipt[]               @relation("GoodsReceiptReceivingLocation")
+  quarantinedReceipts    GoodsReceipt[]               @relation("GoodsReceiptQuarantineLocation")
   balances              InventoryLocationBalance[]
   sourcePutawayMoves    PutawayMovement[]            @relation("PutawayMovementSource")
   destinationPutawayMoves PutawayMovement[]          @relation("PutawayMovementDestination")
