@@ -142,10 +142,6 @@ export async function updatePromotion(
       await tx.$queryRaw`SELECT id FROM promotions WHERE id = ${id}::uuid FOR UPDATE`;
       const existing = await tx.promotion.findUnique({ where: { id }, include: { productTargets: true, categoryTargets: true } });
       if (!existing) throw new AppError("Promotion not found", 404);
-      const activeUsage = await tx.promotionRedemption.count({ where: { promotionId: id, status: { in: ["RESERVED", "REDEEMED"] } } });
-      if (input.usageLimit !== undefined && input.usageLimit !== null && input.usageLimit < activeUsage) {
-        throw new AppError("Usage limit cannot be lower than existing reservations and redemptions", 409);
-      }
       await tx.$executeRaw`
         UPDATE promotion_redemptions
         SET status = 'RELEASED', "releasedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
