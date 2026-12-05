@@ -53,7 +53,11 @@ export default function ScanAndReceivePage() {
   const [damaged, setDamaged] = useState("1");
   const [damageReason, setDamageReason] = useState("Packaging damaged on arrival");
   const [showPreview, setShowPreview] = useState(false);
-  const [previewConfirmed, setPreviewConfirmed] = useState(false);\n  const [cameraOpen, setCameraOpen] = useState(false);\n  const [cameraError, setCameraError] = useState("");\n  const videoRef = useRef<HTMLVideoElement>(null);\n  const cameraStreamRef = useRef<MediaStream | null>(null);
+  const [previewConfirmed, setPreviewConfirmed] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
 
   const selectedOrder = DEMO_ORDERS.find((order) => order.id === selectedOrderId) ?? DEMO_ORDERS[0];
   const selectedLine = selectedOrder.lines.find((line) => line.id === selectedLineId) ?? selectedOrder.lines[0];
@@ -67,7 +71,65 @@ export default function ScanAndReceivePage() {
   const canPreview = quantityIsValid && damageIsValid && !overReceipt;
   const receivedTotal = selectedOrder.lines.reduce((sum, line) => sum + line.previouslyReceived, 0);
   const orderedTotal = selectedOrder.lines.reduce((sum, line) => sum + line.ordered, 0);
-  const orderProgress = orderedTotal ? receivedTotal / orderedTotal : 0;\n\n  const openCamera = async () => {\n    setCameraError("");\n    if (!navigator.mediaDevices?.getUserMedia) {\n      setCameraError("Camera access is unavailable in this browser. Use a USB/Bluetooth scanner or type the barcode.");\n      setCameraOpen(true);\n      return;\n    }\n    try {\n      cameraStreamRef.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });\n      setCameraOpen(true);\n    } catch {\n      setCameraError("Camera permission was denied or no camera is available. You can still use a physical scanner or type the barcode.");\n      setCameraOpen(true);\n    }\n  };\n\n  useEffect(() => {\n    if (!cameraOpen || !cameraStreamRef.current || !videoRef.current) return;\n    let active = true;\n    let frame = 0;\n    const video = videoRef.current;\n    const stream = cameraStreamRef.current;\n    video.srcObject = stream;\n    const Detector = (window as Window & { BarcodeDetector?: NativeBarcodeDetectorConstructor }).BarcodeDetector;\n    if (!Detector) {\n      setCameraError("Live barcode detection is not supported by this browser yet. Use a physical scanner or type the barcode.");\n      return () => { stream.getTracks().forEach((track) => track.stop()); cameraStreamRef.current = null; };\n    }\n    const detector = new Detector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"] });\n    const scan = async () => {\n      if (!active) return;\n      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {\n        try {\n          const results = await detector.detect(video);\n          if (results[0]?.rawValue) {\n            const value = results[0].rawValue;\n            setBarcode(value);\n            const match = selectedOrder.lines.find((line) => line.barcode === value);\n            if (match) chooseLine(match);\n            else setScanMessage("Barcode captured. It is not listed on this purchase order.");\n            setCameraOpen(false);\n            return;\n          }\n        } catch { /* Keep scanning while the camera is settling. */ }\n      }\n      frame = window.requestAnimationFrame(scan);\n    };\n    video.play().then(() => { if (active) frame = window.requestAnimationFrame(scan); }).catch(() => setCameraError("The camera could not start. Check browser permissions and try again."));\n    return () => {\n      active = false;\n      window.cancelAnimationFrame(frame);\n      stream.getTracks().forEach((track) => track.stop());\n      cameraStreamRef.current = null;\n    };\n  }, [cameraOpen]);\n\n  const closeCamera = () => { setCameraOpen(false); setCameraError(""); };
+  const orderProgress = orderedTotal ? receivedTotal / orderedTotal : 0;
+
+  const openCamera = async () => {
+    setCameraError("");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Camera access is unavailable in this browser. Use a USB/Bluetooth scanner or type the barcode.");
+      setCameraOpen(true);
+      return;
+    }
+    try {
+      cameraStreamRef.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      setCameraOpen(true);
+    } catch {
+      setCameraError("Camera permission was denied or no camera is available. You can still use a physical scanner or type the barcode.");
+      setCameraOpen(true);
+    }
+  };
+
+  useEffect(() => {
+    if (!cameraOpen || !cameraStreamRef.current || !videoRef.current) return;
+    let active = true;
+    let frame = 0;
+    const video = videoRef.current;
+    const stream = cameraStreamRef.current;
+    video.srcObject = stream;
+    const Detector = (window as Window & { BarcodeDetector?: NativeBarcodeDetectorConstructor }).BarcodeDetector;
+    if (!Detector) {
+      setCameraError("Live barcode detection is not supported by this browser yet. Use a physical scanner or type the barcode.");
+      return () => { stream.getTracks().forEach((track) => track.stop()); cameraStreamRef.current = null; };
+    }
+    const detector = new Detector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"] });
+    const scan = async () => {
+      if (!active) return;
+      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        try {
+          const results = await detector.detect(video);
+          if (results[0]?.rawValue) {
+            const value = results[0].rawValue;
+            setBarcode(value);
+            const match = selectedOrder.lines.find((line) => line.barcode === value);
+            if (match) chooseLine(match);
+            else setScanMessage("Barcode captured. It is not listed on this purchase order.");
+            setCameraOpen(false);
+            return;
+          }
+        } catch { /* Keep scanning while the camera is settling. */ }
+      }
+      frame = window.requestAnimationFrame(scan);
+    };
+    video.play().then(() => { if (active) frame = window.requestAnimationFrame(scan); }).catch(() => setCameraError("The camera could not start. Check browser permissions and try again."));
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(frame);
+      stream.getTracks().forEach((track) => track.stop());
+      cameraStreamRef.current = null;
+    };
+  }, [cameraOpen]);
+
+  const closeCamera = () => { setCameraOpen(false); setCameraError(""); };
 
   const chooseOrder = (id: string) => {
     const order = DEMO_ORDERS.find((item) => item.id === id);
@@ -160,7 +222,8 @@ export default function ScanAndReceivePage() {
                 <Barcode className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <input value={barcode} onChange={(event) => setBarcode(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleScan(); }} placeholder="Scan or type barcode" className="h-10 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" aria-label="Product barcode" />
               </div>
-              <button onClick={handleScan} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"><ScanLine className="h-4 w-4" />Find item</button>\n              <button onClick={openCamera} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border/40 px-3 text-sm font-medium transition hover:bg-accent"><ScanLine className="h-4 w-4" />Use camera</button>
+              <button onClick={handleScan} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"><ScanLine className="h-4 w-4" />Find item</button>
+              <button onClick={openCamera} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border/40 px-3 text-sm font-medium transition hover:bg-accent"><ScanLine className="h-4 w-4" />Use camera</button>
             </div>
             {scanMessage && <p className={`mt-3 flex items-center gap-2 text-xs ${scanMessage.startsWith("This barcode") || scanMessage.startsWith("Enter") ? "text-destructive" : "text-emerald-600"}`}><Info className="h-3.5 w-3.5 shrink-0" />{scanMessage}</p>}
 
@@ -240,7 +303,9 @@ export default function ScanAndReceivePage() {
         </aside>
       </div>
 
-      {cameraOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="camera-title"><div className="w-full max-w-xl rounded-xl bg-background p-4 shadow-xl"><div className="mb-3 flex items-center justify-between"><div><h2 id="camera-title" className="font-semibold">Scan product barcode</h2><p className="mt-1 text-xs text-muted-foreground">Hold the barcode steady inside the camera frame.</p></div><button onClick={closeCamera} className="rounded-md p-2 text-muted-foreground hover:bg-accent" aria-label="Close camera"><X className="h-5 w-5" /></button></div>{cameraError ? <p className="rounded-md bg-secondary p-4 text-sm text-muted-foreground">{cameraError}</p> : <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full rounded-lg bg-black object-cover" />}<div className="mt-3 flex justify-end"><button onClick={closeCamera} className="rounded-md border border-border/40 px-4 py-2 text-sm hover:bg-accent">Close scanner</button></div></div></div>}\n\n      {showPreview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title">
+      {cameraOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="camera-title"><div className="w-full max-w-xl rounded-xl bg-background p-4 shadow-xl"><div className="mb-3 flex items-center justify-between"><div><h2 id="camera-title" className="font-semibold">Scan product barcode</h2><p className="mt-1 text-xs text-muted-foreground">Hold the barcode steady inside the camera frame.</p></div><button onClick={closeCamera} className="rounded-md p-2 text-muted-foreground hover:bg-accent" aria-label="Close camera"><X className="h-5 w-5" /></button></div>{cameraError ? <p className="rounded-md bg-secondary p-4 text-sm text-muted-foreground">{cameraError}</p> : <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full rounded-lg bg-black object-cover" />}<div className="mt-3 flex justify-end"><button onClick={closeCamera} className="rounded-md border border-border/40 px-4 py-2 text-sm hover:bg-accent">Close scanner</button></div></div></div>}
+
+      {showPreview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title">
         <div className="w-full max-w-lg rounded-xl border bg-background shadow-xl">
           <div className="flex items-start justify-between border-b p-5"><div><span className="text-xs font-medium text-amber-600">LOCAL DEMO</span><h2 id="receipt-preview-title" className="mt-1 text-lg font-semibold">Review this delivery</h2><p className="mt-1 text-xs text-muted-foreground">Make sure the quantities match what you counted.</p></div><button onClick={() => setShowPreview(false)} className="rounded-md p-1 text-muted-foreground hover:bg-accent" aria-label="Close preview"><X className="h-5 w-5" /></button></div>
           <div className="space-y-4 p-5 text-sm">
