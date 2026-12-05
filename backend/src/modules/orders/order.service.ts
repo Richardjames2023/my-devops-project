@@ -305,7 +305,12 @@ async function createOrderFromCart(
         currency: "NGN",
         shippingAddress: input.shippingAddress,
         items: {
-          create: finalOrderItems.map(({ productId: _productId, categoryId: _categoryId, ...item }) => item),
+          create: finalOrderItems.map((item) => {
+            const { productId, categoryId, ...persistableItem } = item;
+            void productId;
+            void categoryId;
+            return persistableItem;
+          }),
         },
       },
       include: {
@@ -376,7 +381,14 @@ async function createOrderFromCart(
       },
     });
 
-    return order;
+    const promotionRedemptions = await tx.promotionRedemption.findMany({
+      where: { orderId: order.id },
+      include: {
+        promotion: { select: { id: true, name: true, code: true, discountType: true } },
+      },
+    });
+
+    return { ...order, promotionRedemptions };
   });
 }
 
