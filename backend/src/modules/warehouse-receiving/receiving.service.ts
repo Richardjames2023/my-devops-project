@@ -247,6 +247,56 @@ export async function receiveGoods(
     const orderLines = order.lines.filter((line) => lineIds.includes(line.id));
     if (orderLines.length !== input.lines.length) throw new AppError("Receipt contains a line that does not belong to this purchase order", 400);
 
+    // Enforce the purchase order's approved over-receipt tolerance before
+    // creating any receipt, inventory balance, or stock movement.
+    for (const receivedLine of input.lines) {
+      const poLine = orderLines.find((line) => line.id === receivedLine.purchaseOrderLineId)!;
+      const previouslyReceived = await tx.goodsReceiptLine.aggregate({
+        where: { purchaseOrderLineId: poLine.id },
+        _sum: { deliveredQuantity: true },
+      });
+      const maximumAllowed = Math.floor(
+        poLine.orderedQuantity * (1 + Number(order.overReceiptTolerancePct) / 100),
+      );
+      if ((previouslyReceived._sum.deliveredQuantity ?? 0) + receivedLine.deliveredQuantity > maximumAllowed) {
+        throw new AppError(
+          "Received quantity exceeds the purchase order's approved tolerance",
+          409,
+          true,
+          "OVER_RECEIPT_NOT_ALLOWED",
+        );
+      }
+    }
+
+    // Persist the receipt and its PO-cost snapshots before recording movements.
+    // All writes remain inside this transaction and roll back together on failure.
+    const receipt = await tx.goodsReceipt.create({
+      data: {
+        receiptNumber: input.receiptNumber,
+        purchaseOrderId,
+        receivedByStaffAccountId: staffAccountId,
+        idempotencyKey: input.idempotencyKey,
+        warehouseId: warehouse.id,
+        receivingLocationId: receivingLocation.id,
+        quarantineLocationId: quarantineLocation.id,
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+        lines: {
+          create: input.lines.map((line) => {
+            const poLine = orderLines.find((item) => item.id === line.purchaseOrderLineId)!;
+            return {
+              purchaseOrderLineId: poLine.id,
+              deliveredQuantity: line.deliveredQuantity,
+              acceptedQuantity: line.acceptedQuantity,
+              damagedQuantity: line.damagedQuantity,
+              unitCost: poLine.unitCost,
+              ...(line.damageReason !== undefined ? { damageReason: line.damageReason } : {}),
+            };
+          }),
+        },
+      },
+      include: { lines: true },
+    });
+
     for (const receivedLine of input.lines) {
       const poLine = orderLines.find((line) => line.id === receivedLine.purchaseOrderLineId)!;
       const inventory = await tx.inventory.upsert({
