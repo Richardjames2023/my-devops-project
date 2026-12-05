@@ -953,16 +953,6 @@ async function markPaymentSuccessfulWithAccess(
             WHERE "orderId" = ${currentPayment.orderId}::uuid
               AND status = 'RESERVED'
           `;
-          await tx.$executeRaw`
-            UPDATE promotion_redemptions
-            SET
-              status = 'REDEEMED',
-              "redeemedAt" = CURRENT_TIMESTAMP,
-              "expiresAt" = NULL,
-              "updatedAt" = CURRENT_TIMESTAMP
-            WHERE "orderId" = ${currentPayment.orderId}::uuid
-              AND status = 'RESERVED'
-          `;
 
           await publishNotificationEvent(tx, {
             eventType: "payment.succeeded",
@@ -1136,6 +1126,16 @@ async function markPaymentSuccessfulWithAccess(
           // inventory needs separate manual reconciliation.
           await tx.$executeRaw`
             UPDATE coupon_redemptions
+            SET
+              status = 'REDEEMED',
+              "redeemedAt" = CURRENT_TIMESTAMP,
+              "expiresAt" = NULL,
+              "updatedAt" = CURRENT_TIMESTAMP
+            WHERE "orderId" = ${currentPayment.orderId}::uuid
+              AND status = 'RESERVED'
+          `;
+          await tx.$executeRaw`
+            UPDATE promotion_redemptions
             SET
               status = 'REDEEMED',
               "redeemedAt" = CURRENT_TIMESTAMP,
@@ -1381,6 +1381,14 @@ export async function reconcileUnknownPayment(paymentId: string) {
 
           await tx.$executeRaw`
             UPDATE coupon_redemptions
+            SET
+              "expiresAt" = CURRENT_TIMESTAMP + (${STALE_PENDING_PAYMENT_GRACE_PERIOD_MS} * INTERVAL '1 millisecond'),
+              "updatedAt" = CURRENT_TIMESTAMP
+            WHERE "orderId" = ${currentPayment.orderId}::uuid
+              AND status = 'RESERVED'
+          `;
+          await tx.$executeRaw`
+            UPDATE promotion_redemptions
             SET
               "expiresAt" = CURRENT_TIMESTAMP + (${STALE_PENDING_PAYMENT_GRACE_PERIOD_MS} * INTERVAL '1 millisecond'),
               "updatedAt" = CURRENT_TIMESTAMP
