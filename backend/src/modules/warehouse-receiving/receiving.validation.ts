@@ -97,3 +97,15 @@ export const completePutawaySchema = z.object({
 
 export type InspectGoodsInput = z.infer<typeof inspectGoodsSchema>;
 export type CompletePutawayInput = z.infer<typeof completePutawaySchema>;
+
+export const createWarehouseSchema = z.object({
+  code: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9-]+$/),
+  name: z.string().trim().min(2).max(160),
+});
+
+export const createWarehouseLocationSchema = z.object({
+  code: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(2).max(160),
+  type: z.enum(["RECEIVING", "STORAGE", "QUARANTINE"]),
+  parentId: z.uuid().optional(),
+});
