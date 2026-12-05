@@ -46,6 +46,11 @@ export const receiveGoodsSchema = z.object({
   }
 });
 
+export const amendPurchaseOrderToleranceSchema = z.object({
+  overReceiptTolerancePct: z.number().min(0).max(100),
+  reason: z.string().trim().min(5).max(500),
+});
+
 export type CreatePurchaseOrderInput = z.infer<typeof createPurchaseOrderSchema>;
 export type ReceiveGoodsInput = z.infer<typeof receiveGoodsSchema>;
 
