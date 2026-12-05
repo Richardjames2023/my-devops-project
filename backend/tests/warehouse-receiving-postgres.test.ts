@@ -1,0 +1,314 @@
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
+if (new URL(databaseUrl).pathname !== "/shop_db_test") {
+  throw new Error("Safety check failed: warehouse receiving tests may only use shop_db_test");
+}
+process.env.DATABASE_URL = databaseUrl;
+
+const pool = new Pool({ connectionString: databaseUrl, max: 6 });
+const [
+  { createPurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode },
+  { disconnectDatabase },
+] = await Promise.all([
+  import("../src/modules/warehouse-receiving/receiving.service"),
+  import("../src/infrastructure/prisma/client"),
+]);
+
+type Fixture = {
+  staffId: string;
+  categoryId: string;
+  productId: string;
+  variantId: string;
+  purchaseOrderId: string;
+  purchaseOrderLineId: string;
+  inventoryId: string;
+};
+
+async function createFixture(options: { orderedQuantity?: number; tolerance?: number; initialStock?: number } = {}): Promise<Fixture> {
+  const suffix = randomUUID();
+  const fixture: Fixture = {
+    staffId: randomUUID(),
+    categoryId: randomUUID(),
+    productId: randomUUID(),
+    variantId: randomUUID(),
+    purchaseOrderId: "",
+    purchaseOrderLineId: "",
+    inventoryId: randomUUID(),
+  };
+
+  await pool.query(
+    `INSERT INTO staff_accounts (id, email, "firstName", "lastName", status, "createdAt", "updatedAt")
+     VALUES ($1, $2, 'Warehouse', 'Tester', 'ACTIVE', NOW(), NOW())`,
+    [fixture.staffId, `${fixture.staffId}@warehouse-receiving.test`],
+  );
+  await pool.query(
+    `INSERT INTO categories (id, name, slug, "createdAt", "updatedAt")
+     VALUES ($1, $2, $3, NOW(), NOW())`,
+    [fixture.categoryId, `Warehouse Category ${suffix}`, `warehouse-category-${suffix}`],
+  );
+  await pool.query(
+    `INSERT INTO products (id, "categoryId", name, slug, "basePrice", "createdAt", "updatedAt")
+     VALUES ($1, $2, 'Warehouse Test Product', $3, 1000, NOW(), NOW())`,
+    [fixture.productId, fixture.categoryId, `warehouse-product-${suffix}`],
+  );
+  await pool.query(
+    `INSERT INTO product_variants (id, "productId", sku, name, price, "createdAt", "updatedAt")
+     VALUES ($1, $2, $3, 'Standard', 1000, NOW(), NOW())`,
+    [fixture.variantId, fixture.productId, `WAREHOUSE-${suffix}`],
+  );
+
+  if (options.initialStock !== undefined) {
+    await pool.query(
+      `INSERT INTO inventory (id, "productVariantId", quantity, "reservedQuantity", "quarantineQuantity", "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, 0, 0, NOW(), NOW())`,
+      [fixture.inventoryId, fixture.variantId, options.initialStock],
+    );
+  }
+
+  const order = await createPurchaseOrder({
+    reference: `PO-WH-${suffix}`,
+    supplierName: "Warehouse Receiving Test Supplier",
+    currency: "NGN",
+    overReceiptTolerancePct: options.tolerance ?? 0,
+    lines: [{ productVariantId: fixture.variantId, orderedQuantity: options.orderedQuantity ?? 10, unitCost: "425.50" }],
+  }, fixture.staffId);
+
+  fixture.purchaseOrderId = order.id;
+  fixture.purchaseOrderLineId = order.lines[0].id;
+  return fixture;
+}
+
+async function cleanupFixture(f: Fixture) {
+  if (f.purchaseOrderId) {
+    await pool.query(
+      `DELETE FROM audit_logs WHERE "entity" = 'GoodsReceipt' AND "entityId" IN
+       (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1)`,
+      [f.purchaseOrderId],
+    );
+    await pool.query(`DELETE FROM goods_receipts WHERE "purchaseOrderId" = $1`, [f.purchaseOrderId]);
+    await pool.query(`DELETE FROM purchase_orders WHERE id = $1`, [f.purchaseOrderId]);
+  }
+  await pool.query(`DELETE FROM audit_logs WHERE "staffAccountId" = $1`, [f.staffId]);
+  await pool.query(`DELETE FROM stock_movements WHERE "inventoryId" = $1`, [f.inventoryId]);
+  await pool.query(`DELETE FROM inventory WHERE "productVariantId" = $1`, [f.variantId]);
+  await pool.query(`DELETE FROM product_variant_barcodes WHERE "productVariantId" = $1`, [f.variantId]);
+  await pool.query(`DELETE FROM product_variants WHERE id = $1`, [f.variantId]);
+  await pool.query(`DELETE FROM products WHERE id = $1`, [f.productId]);
+  await pool.query(`DELETE FROM categories WHERE id = $1`, [f.categoryId]);
+  await pool.query(`DELETE FROM staff_accounts WHERE id = $1`, [f.staffId]);
+}
+
+function receiptInput(f: Fixture, overrides: Record<string, unknown> = {}) {
+  return {
+    idempotencyKey: `receive-${randomUUID()}`,
+    receiptNumber: `GR-WH-${randomUUID()}`,
+    lines: [{
+      purchaseOrderLineId: f.purchaseOrderLineId,
+      deliveredQuantity: 5,
+      acceptedQuantity: 4,
+      damagedQuantity: 1,
+      damageReason: "Crushed carton",
+    }],
+    ...overrides,
+  };
+}
+
+describe("PostgreSQL warehouse goods receiving", () => {
+  beforeAll(async () => {
+    const result = await pool.query("SELECT current_database() AS name");
+    if (result.rows[0]?.name !== "shop_db_test") {
+      throw new Error("Safety check failed: connected to the wrong database");
+    }
+  });
+
+  afterAll(async () => {
+    await disconnectDatabase();
+    await pool.end();
+  });
+
+  it("records partial delivery, adds delivered units, quarantines damaged units, and snapshots PO cost", async () => {
+    const f = await createFixture({ orderedQuantity: 10, initialStock: 3 });
+    try {
+      const input = receiptInput(f);
+      const result = await receiveGoods(f.purchaseOrderId, input, f.staffId);
+      expect(result.replayed).toBe(false);
+
+      const inventory = await pool.query(
+        `SELECT quantity, "reservedQuantity", "quarantineQuantity" FROM inventory WHERE "productVariantId" = $1`,
+        [f.variantId],
+      );
+      expect(inventory.rows[0]).toMatchObject({
+        quantity: 8,
+        reservedQuantity: 0,
+        quarantineQuantity: 1,
+      });
+
+      const receiptLine = await pool.query(
+        `SELECT "deliveredQuantity", "acceptedQuantity", "damagedQuantity", "unitCost", "damageReason"
+         FROM goods_receipt_lines WHERE "goodsReceiptId" = $1`,
+        [result.receipt.id],
+      );
+      expect(receiptLine.rows[0]).toMatchObject({
+        deliveredQuantity: 5,
+        acceptedQuantity: 4,
+        damagedQuantity: 1,
+        unitCost: "425.50",
+        damageReason: "Crushed carton",
+      });
+
+      const movement = await pool.query(
+        `SELECT type, quantity, reference, notes FROM stock_movements WHERE "inventoryId" = $1`,
+        [f.inventoryId],
+      );
+      expect(movement.rows).toHaveLength(1);
+      expect(movement.rows[0]).toMatchObject({
+        type: "RECEIVED",
+        quantity: 5,
+        reference: input.receiptNumber,
+      });
+      expect(movement.rows[0].notes).toContain("quarantined damaged: 1");
+
+      const po = await pool.query(`SELECT status FROM purchase_orders WHERE id = $1`, [f.purchaseOrderId]);
+      expect(po.rows[0].status).toBe("PARTIALLY_RECEIVED");
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
+  it("rejects over-receiving beyond the default zero tolerance without changing stock", async () => {
+    const f = await createFixture({ orderedQuantity: 5 });
+    try {
+      const input = receiptInput(f, {
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 6,
+          acceptedQuantity: 6,
+          damagedQuantity: 0,
+        }],
+      });
+      await expect(receiveGoods(f.purchaseOrderId, input, f.staffId)).rejects.toMatchObject({
+        code: "OVER_RECEIPT_NOT_ALLOWED",
+        statusCode: 409,
+      });
+
+      const counts = await pool.query(
+        `SELECT
+          (SELECT COUNT(*)::int FROM goods_receipts WHERE "purchaseOrderId" = $1) AS receipts,
+          (SELECT COUNT(*)::int FROM stock_movements WHERE "inventoryId" IN
+            (SELECT id FROM inventory WHERE "productVariantId" = $2)) AS movements`,
+        [f.purchaseOrderId, f.variantId],
+      );
+      expect(counts.rows[0]).toEqual({ receipts: 0, movements: 0 });
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
+  it("replays an idempotent receipt without adding inventory or stock movements twice", async () => {
+    const f = await createFixture({ orderedQuantity: 10 });
+    try {
+      const input = receiptInput(f, {
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 3,
+          acceptedQuantity: 3,
+          damagedQuantity: 0,
+        }],
+      });
+      const first = await receiveGoods(f.purchaseOrderId, input, f.staffId);
+      const replay = await receiveGoods(f.purchaseOrderId, input, f.staffId);
+
+      expect(first.replayed).toBe(false);
+      expect(replay.replayed).toBe(true);
+      expect(replay.receipt.id).toBe(first.receipt.id);
+
+      const counts = await pool.query(
+        `SELECT
+          (SELECT COUNT(*)::int FROM goods_receipts WHERE "purchaseOrderId" = $1) AS receipts,
+          (SELECT COUNT(*)::int FROM stock_movements WHERE "inventoryId" IN
+            (SELECT id FROM inventory WHERE "productVariantId" = $2)) AS movements,
+          (SELECT quantity FROM inventory WHERE "productVariantId" = $2) AS quantity`,
+        [f.purchaseOrderId, f.variantId],
+      );
+      expect(counts.rows[0]).toEqual({ receipts: 1, movements: 1, quantity: 3 });
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
+  it("resolves a registered barcode to its PO line and rejects an unknown barcode", async () => {
+    const f = await createFixture();
+    try {
+      await registerVariantBarcode(f.variantId, {
+        barcode: "0012345678905",
+        symbology: "EAN13",
+        packagingLevel: "UNIT",
+        isPrimary: true,
+      });
+      const match = await lookupReceivingBarcode(f.purchaseOrderId, "0012345678905");
+      expect(match).toMatchObject({
+        barcode: "0012345678905",
+        productVariantId: f.variantId,
+        purchaseOrderLineId: f.purchaseOrderLineId,
+        orderedQuantity: 10,
+        previouslyReceivedQuantity: 0,
+        unitCost: "425.5",
+      });
+      await expect(
+        lookupReceivingBarcode(f.purchaseOrderId, "0099999999999"),
+      ).rejects.toMatchObject({ statusCode: 404 });
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
+  it("serializes concurrent receipts so cumulative received quantity cannot exceed the PO line", async () => {
+    const f = await createFixture({ orderedQuantity: 10 });
+    try {
+      const first = receiptInput(f, {
+        idempotencyKey: `concurrent-a-${randomUUID()}`,
+        receiptNumber: `GR-CONCURRENT-A-${randomUUID()}`,
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 7,
+          acceptedQuantity: 7,
+          damagedQuantity: 0,
+        }],
+      });
+      const second = receiptInput(f, {
+        idempotencyKey: `concurrent-b-${randomUUID()}`,
+        receiptNumber: `GR-CONCURRENT-B-${randomUUID()}`,
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 7,
+          acceptedQuantity: 7,
+          damagedQuantity: 0,
+        }],
+      });
+
+      const results = await Promise.allSettled([
+        receiveGoods(f.purchaseOrderId, first, f.staffId),
+        receiveGoods(f.purchaseOrderId, second, f.staffId),
+      ]);
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
+
+      const totals = await pool.query(
+        `SELECT
+          (SELECT COALESCE(SUM("deliveredQuantity"), 0)::int FROM goods_receipt_lines
+           WHERE "purchaseOrderLineId" = $1) AS received,
+          (SELECT quantity FROM inventory WHERE "productVariantId" = $2) AS quantity,
+          (SELECT COUNT(*)::int FROM stock_movements
+           WHERE "inventoryId" IN (SELECT id FROM inventory WHERE "productVariantId" = $2)) AS movements`,
+        [f.purchaseOrderLineId, f.variantId],
+      );
+      expect(totals.rows[0]).toEqual({ received: 7, quantity: 7, movements: 1 });
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+});
