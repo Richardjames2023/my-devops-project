@@ -148,6 +148,10 @@ export async function postWarehouseLocation(req: AuthenticatedRequest, res: Resp
     res.status(400).json({ message: "Validation failed", errors: body.success ? {} : z.flattenError(body.error).fieldErrors });
     return;
   }
-  const location = await createWarehouseLocation(warehouse.data, body.data);
+  const { parentId, ...locationInput } = body.data;
+  const location = await createWarehouseLocation(warehouse.data, {
+    ...locationInput,
+    ...(parentId !== undefined ? { parentId } : {}),
+  });
   res.status(201).json({ location });
 }
