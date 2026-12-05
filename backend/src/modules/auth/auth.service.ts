@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 
@@ -20,7 +21,29 @@ export async function registerUser(input: RegisterInput) {
   const existingUser = await prisma.user.findUnique({
     where: { email: input.email },
   });
-  if (existingUser) throw new AppError("Unable to create account", 409);
+  if (existingUser) {
+    throw new AppError(
+      "Unable to create account",
+      409,
+      true,
+      "EMAIL_ALREADY_EXISTS",
+    );
+  }
+
+  if (input.phone) {
+    const existingPhone = await prisma.user.findUnique({
+      where: { phone: input.phone },
+      select: { id: true },
+    });
+    if (existingPhone) {
+      throw new AppError(
+        "This phone number is already registered.",
+        409,
+        true,
+        "PHONE_ALREADY_EXISTS",
+      );
+    }
+  }
 
   const customerRole = await prisma.role.findUnique({
     where: { name: "CUSTOMER" },
@@ -33,35 +56,74 @@ export async function registerUser(input: RegisterInput) {
   const tokenHash = hashRefreshToken(verificationToken);
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-  const user = await prisma.$transaction(async (tx) => {
-    const createdUser = await tx.user.create({
-      data: {
-        email: input.email,
-        passwordHash,
-        firstName: input.firstName,
-        lastName: input.lastName,
-        phone: input.phone ?? null,
-      },
-    });
-    await tx.userRole.create({
-      data: { userId: createdUser.id, roleId: customerRole.id },
-    });
-    await tx.customerEmailVerificationToken.create({
-      data: { userId: createdUser.id, tokenHash, expiresAt },
-    });
-    await tx.notificationEmailDelivery.create({
-      data: {
-        recipientEmail: createdUser.email,
-        templateKey: "customer.email-verification",
-        templateData: {
-          firstName: createdUser.firstName,
-          actionUrl:
-            "/verify-email?token=" + encodeURIComponent(verificationToken),
+  let user: Awaited<ReturnType<typeof prisma.user.create>>;
+  try {
+    user = await prisma.$transaction(async (tx) => {
+      const createdUser = await tx.user.create({
+        data: {
+          email: input.email,
+          passwordHash,
+          firstName: input.firstName,
+          lastName: input.lastName,
+          phone: input.phone ?? null,
         },
-      },
+      });
+      await tx.userRole.create({
+        data: { userId: createdUser.id, roleId: customerRole.id },
+      });
+      await tx.customerEmailVerificationToken.create({
+        data: { userId: createdUser.id, tokenHash, expiresAt },
+      });
+      await tx.notificationEmailDelivery.create({
+        data: {
+          recipientEmail: createdUser.email,
+          templateKey: "customer.email-verification",
+          templateData: {
+            firstName: createdUser.firstName,
+            actionUrl:
+              "/verify-email#token=" + encodeURIComponent(verificationToken),
+          },
+        },
+      });
+      return createdUser;
     });
-    return createdUser;
-  });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      // Recheck after the failed transaction has rolled back. This also
+      // handles concurrent registrations where both requests passed prechecks.
+      const emailConflict = await prisma.user.findUnique({
+        where: { email: input.email },
+        select: { id: true },
+      });
+      if (emailConflict) {
+        throw new AppError(
+          "Unable to create account",
+          409,
+          true,
+          "EMAIL_ALREADY_EXISTS",
+        );
+      }
+
+      if (input.phone) {
+        const phoneConflict = await prisma.user.findUnique({
+          where: { phone: input.phone },
+          select: { id: true },
+        });
+        if (phoneConflict) {
+          throw new AppError(
+            "This phone number is already registered.",
+            409,
+            true,
+            "PHONE_ALREADY_EXISTS",
+          );
+        }
+      }
+    }
+    throw error;
+  }
 
   return {
     id: user.id,
@@ -108,7 +170,7 @@ export async function ensureCustomerEmailVerification(userId: string): Promise<v
         templateKey: "customer.email-verification",
         templateData: {
           firstName: user.firstName,
-          actionUrl: "/verify-email?token=" + encodeURIComponent(verificationToken),
+          actionUrl: "/verify-email#token=" + encodeURIComponent(verificationToken),
         },
       },
     });
@@ -157,7 +219,7 @@ export async function resendCustomerEmailVerification(
         templateData: {
           firstName: current.firstName,
           actionUrl:
-            "/verify-email?token=" + encodeURIComponent(verificationToken),
+            "/verify-email#token=" + encodeURIComponent(verificationToken),
         },
       },
     });
@@ -480,6 +542,24 @@ export async function loginUser(input: LoginInput) {
       permissions,
     },
   };
+}
+
+
+export async function revokeCustomerRefreshToken(token: string): Promise<void> {
+  const tokenHash = hashRefreshToken(token);
+  const stored = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+    select: { userId: true, familyId: true },
+  });
+  if (!stored) return;
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${stored.userId}::text, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${stored.familyId}::text, 0))`;
+    await tx.refreshToken.updateMany({
+      where: { userId: stored.userId, familyId: stored.familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  });
 }
 
 export async function refreshAccessToken(input: RefreshTokenInput) {

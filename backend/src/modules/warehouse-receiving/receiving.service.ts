@@ -1,0 +1,601 @@
+import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import prisma from "../../infrastructure/prisma/client";
+import { AppError } from "../../common/errors/AppError";
+import { createAuditLog } from "../../common/utils/audit-log";
+import type { CreatePurchaseOrderInput, ReceiveGoodsInput, InspectGoodsInput } from "./receiving.validation";
+
+export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staffAccountId: string) {
+  return prisma.$transaction(async (tx) => {
+    const variants = await tx.productVariant.findMany({
+      where: { id: { in: input.lines.map((line) => line.productVariantId) } },
+      select: { id: true },
+    });
+    if (variants.length !== input.lines.length) throw new AppError("One or more product variants were not found", 404);
+
+    return tx.purchaseOrder.create({
+      data: {
+        reference: input.reference,
+        supplierName: input.supplierName,
+        ...(input.supplierReference !== undefined ? { supplierReference: input.supplierReference } : {}),
+        currency: input.currency.toUpperCase(),
+        overReceiptTolerancePct: input.overReceiptTolerancePct,
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+        status: "DRAFT",
+        createdByStaffAccountId: staffAccountId,
+        lines: {
+          create: input.lines.map((line) => ({
+            productVariantId: line.productVariantId,
+            orderedQuantity: line.orderedQuantity,
+            unitCost: new Prisma.Decimal(line.unitCost),
+            currency: input.currency.toUpperCase(),
+          })),
+        },
+      },
+      include: { lines: { include: { productVariant: { include: { product: { select: { name: true } } } } } } },
+    });
+  });
+}
+
+export async function issuePurchaseOrder(purchaseOrderId: string, staffAccountId: string) {
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM purchase_orders WHERE id = ${purchaseOrderId}::uuid FOR UPDATE
+    `;
+    if (locked.length === 0) throw new AppError("Purchase order not found", 404);
+
+    const order = await tx.purchaseOrder.findUnique({
+      where: { id: purchaseOrderId },
+      include: { lines: true },
+    });
+    if (!order) throw new AppError("Purchase order not found", 404);
+    if (order.status !== "DRAFT") {
+      throw new AppError("Only draft purchase orders can be issued", 409);
+    }
+    if (order.lines.length === 0) {
+      throw new AppError("A purchase order must contain at least one product before it can be issued", 409);
+    }
+
+    const updated = await tx.purchaseOrder.update({
+      where: { id: purchaseOrderId },
+      data: { status: "OPEN" },
+    });
+
+    await createAuditLog(tx, {
+      staffAccountId,
+      action: "PURCHASE_ORDER_ISSUED",
+      entity: "PurchaseOrder",
+      entityId: purchaseOrderId,
+      oldValues: { status: "DRAFT" },
+      newValues: { status: "OPEN", reference: order.reference },
+    });
+
+    return updated;
+  }, { timeout: 30_000 });
+}
+
+export async function amendPurchaseOrderTolerance(
+  purchaseOrderId: string,
+  input: { overReceiptTolerancePct: number; reason: string },
+  staffAccountId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM purchase_orders WHERE id = ${purchaseOrderId}::uuid FOR UPDATE
+    `;
+    if (locked.length === 0) throw new AppError("Purchase order not found", 404);
+
+    const order = await tx.purchaseOrder.findUnique({
+      where: { id: purchaseOrderId },
+      include: { lines: true },
+    });
+    if (!order || !["OPEN", "PARTIALLY_RECEIVED"].includes(order.status)) {
+      throw new AppError("Only open or partially received purchase orders can be amended", 409);
+    }
+
+    for (const line of order.lines) {
+      const received = await tx.goodsReceiptLine.aggregate({
+        where: { purchaseOrderLineId: line.id },
+        _sum: { deliveredQuantity: true },
+      });
+      const alreadyReceived = received._sum.deliveredQuantity ?? 0;
+      const revisedMaximum = Math.floor(line.orderedQuantity * (1 + input.overReceiptTolerancePct / 100));
+      if (alreadyReceived > revisedMaximum) {
+        throw new AppError(
+          "The amended tolerance cannot be lower than quantities already received",
+          409,
+          true,
+          "TOLERANCE_BELOW_RECEIVED_QUANTITY",
+        );
+      }
+    }
+
+    const updated = await tx.purchaseOrder.update({
+      where: { id: purchaseOrderId },
+      data: { overReceiptTolerancePct: new Prisma.Decimal(input.overReceiptTolerancePct) },
+    });
+
+    await createAuditLog(tx, {
+      staffAccountId,
+      action: "PURCHASE_ORDER_RECEIPT_TOLERANCE_AMENDED",
+      entity: "PurchaseOrder",
+      entityId: purchaseOrderId,
+      oldValues: { overReceiptTolerancePct: order.overReceiptTolerancePct.toString() },
+      newValues: {
+        overReceiptTolerancePct: input.overReceiptTolerancePct,
+        reason: input.reason,
+      },
+    });
+
+    return updated;
+  }, { timeout: 30_000 });
+}
+
+export async function listPurchaseOrders(status?: "DRAFT" | "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED") {
+  return prisma.purchaseOrder.findMany({
+    where: status ? { status } : {},
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    include: { lines: { include: { productVariant: { include: { product: { select: { name: true } }, barcodes: true } } } } },
+  });
+}
+
+export async function registerVariantBarcode(
+  productVariantId: string,
+  input: { barcode: string; symbology: string; packagingLevel: string; isPrimary: boolean },
+) {
+  const variant = await prisma.productVariant.findUnique({ where: { id: productVariantId }, select: { id: true } });
+  if (!variant) throw new AppError("Product variant not found", 404);
+  return prisma.$transaction(async (tx) => {
+    if (input.isPrimary) {
+      await tx.productVariantBarcode.updateMany({
+        where: { productVariantId },
+        data: { isPrimary: false },
+      });
+    }
+    return tx.productVariantBarcode.create({
+      data: { productVariantId, ...input },
+    });
+  });
+}
+
+export async function lookupReceivingBarcode(purchaseOrderId: string, barcode: string) {
+  const match = await prisma.productVariantBarcode.findUnique({
+    where: { barcode },
+    include: { productVariant: { include: { product: { select: { name: true } } } } },
+  });
+  if (!match) throw new AppError("Barcode not recognised. Search for the product or add its barcode before receiving.", 404);
+  const line = await prisma.purchaseOrderLine.findUnique({
+    where: { purchaseOrderId_productVariantId: { purchaseOrderId, productVariantId: match.productVariantId } },
+    include: { purchaseOrder: { select: { status: true } } },
+  });
+  if (!line || !["OPEN", "PARTIALLY_RECEIVED"].includes(line.purchaseOrder.status)) {
+    throw new AppError("This product is not an open line on the selected purchase order", 409);
+  }
+  const received = await prisma.goodsReceiptLine.aggregate({
+    where: { purchaseOrderLineId: line.id },
+    _sum: { deliveredQuantity: true },
+  });
+  return {
+    barcode: match.barcode,
+    packagingLevel: match.packagingLevel,
+    productVariantId: match.productVariantId,
+    sku: match.productVariant.sku,
+    variantName: match.productVariant.name,
+    productName: match.productVariant.product.name,
+    purchaseOrderLineId: line.id,
+    orderedQuantity: line.orderedQuantity,
+    previouslyReceivedQuantity: received._sum.deliveredQuantity ?? 0,
+    unitCost: line.unitCost.toString(),
+  };
+}
+
+export async function receiveGoods(
+  purchaseOrderId: string,
+  input: ReceiveGoodsInput,
+  staffAccountId: string,
+  auditMeta?: { ipAddress?: string; userAgent?: string },
+) {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.goodsReceipt.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+      include: { lines: true },
+    });
+    if (existing) {
+      if (existing.purchaseOrderId !== purchaseOrderId) throw new AppError("Idempotency key was already used for another purchase order", 409);
+      return { receipt: existing, replayed: true };
+    }
+
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM purchase_orders WHERE id = ${purchaseOrderId}::uuid FOR UPDATE
+    `;
+    if (locked.length === 0) throw new AppError("Purchase order not found", 404);
+
+    // Recheck after acquiring the purchase-order lock: a concurrent retry with
+    // the same idempotency key may have completed while this request waited.
+    const replay = await tx.goodsReceipt.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+      include: { lines: true },
+    });
+    if (replay) {
+      if (replay.purchaseOrderId !== purchaseOrderId) throw new AppError("Idempotency key was already used for another purchase order", 409);
+      return { receipt: replay, replayed: true };
+    }
+
+    const order = await tx.purchaseOrder.findUnique({
+      where: { id: purchaseOrderId },
+      include: { lines: true },
+    });
+    if (!order || !["OPEN", "PARTIALLY_RECEIVED"].includes(order.status)) {
+      throw new AppError("This purchase order is not open for receiving", 409);
+    }
+
+    const [warehouse, receivingLocation, quarantineLocation] = await Promise.all([
+      tx.warehouse.findUnique({ where: { id: input.warehouseId } }),
+      tx.warehouseLocation.findUnique({ where: { id: input.receivingLocationId } }),
+      tx.warehouseLocation.findUnique({ where: { id: input.quarantineLocationId } }),
+    ]);
+    if (!warehouse?.isActive) throw new AppError("Warehouse is not active", 409);
+    if (!receivingLocation?.isActive || receivingLocation.type !== "RECEIVING" || receivingLocation.warehouseId !== warehouse.id) {
+      throw new AppError("Select an active receiving location in the selected warehouse", 400);
+    }
+    if (!quarantineLocation?.isActive || quarantineLocation.type !== "QUARANTINE" || quarantineLocation.warehouseId !== warehouse.id) {
+      throw new AppError("Select an active quarantine location in the selected warehouse", 400);
+    }
+
+    const lineIds = input.lines.map((line) => line.purchaseOrderLineId);
+    const orderLines = order.lines.filter((line) => lineIds.includes(line.id));
+    if (orderLines.length !== input.lines.length) throw new AppError("Receipt contains a line that does not belong to this purchase order", 400);
+
+    for (const receivedLine of input.lines) {
+      const poLine = orderLines.find((line) => line.id === receivedLine.purchaseOrderLineId)!;
+      const inventory = await tx.inventory.upsert({
+        where: { productVariantId: poLine.productVariantId },
+        create: {
+          productVariantId: poLine.productVariantId,
+          quantity: 0,
+          quarantineQuantity: receivedLine.damagedQuantity,
+        },
+        update: {
+          quarantineQuantity: { increment: receivedLine.damagedQuantity },
+        },
+      });
+
+      if (receivedLine.acceptedQuantity > 0) {
+        await tx.inventoryLocationBalance.upsert({
+          where: { locationId_productVariantId: { locationId: receivingLocation.id, productVariantId: poLine.productVariantId } },
+          create: { locationId: receivingLocation.id, productVariantId: poLine.productVariantId, quantity: receivedLine.acceptedQuantity },
+          update: { quantity: { increment: receivedLine.acceptedQuantity } },
+        });
+      }
+      if (receivedLine.damagedQuantity > 0) {
+        await tx.inventoryLocationBalance.upsert({
+          where: { locationId_productVariantId: { locationId: quarantineLocation.id, productVariantId: poLine.productVariantId } },
+          create: { locationId: quarantineLocation.id, productVariantId: poLine.productVariantId, quantity: receivedLine.damagedQuantity },
+          update: { quantity: { increment: receivedLine.damagedQuantity } },
+        });
+      }
+
+      await tx.stockMovement.create({
+        data: {
+          inventoryId: inventory.id,
+          type: "STAGED",
+          quantity: receivedLine.deliveredQuantity,
+          reference: receipt.receiptNumber,
+          reason: "Purchase order receipt recorded in receiving/quarantine locations; not yet sellable",
+          notes: `Receiving staged: ${receivedLine.acceptedQuantity}; quarantined damaged: ${receivedLine.damagedQuantity}; ${receivedLine.damageReason ?? "No damage reported"}`,
+        },
+      });
+    }
+
+    const totals = await Promise.all(order.lines.map(async (line) => {
+      const received = await tx.goodsReceiptLine.aggregate({
+        where: { purchaseOrderLineId: line.id },
+        _sum: { deliveredQuantity: true },
+      });
+      return (received._sum.deliveredQuantity ?? 0) >= line.orderedQuantity;
+    }));
+    const complete = totals.every(Boolean);
+    const anyReceived = input.lines.length > 0 || order.status === "PARTIALLY_RECEIVED";
+    await tx.purchaseOrder.update({
+      where: { id: purchaseOrderId },
+      data: { status: complete ? "RECEIVED" : anyReceived ? "PARTIALLY_RECEIVED" : "OPEN" },
+    });
+
+    await createAuditLog(tx, {
+      staffAccountId,
+      action: "WAREHOUSE_GOODS_RECEIVED",
+      entity: "GoodsReceipt",
+      entityId: receipt.id,
+      newValues: {
+        receiptNumber: receipt.receiptNumber,
+        purchaseOrderId,
+        lines: input.lines.map((line) => ({
+          purchaseOrderLineId: line.purchaseOrderLineId,
+          deliveredQuantity: line.deliveredQuantity,
+          acceptedQuantity: line.acceptedQuantity,
+          damagedQuantity: line.damagedQuantity,
+        })),
+      },
+      ...auditMeta,
+    });
+
+    return { receipt, replayed: false };
+  }, { timeout: 30_000 });
+}
+
+
+export async function inspectGoods(
+  goodsReceiptId: string,
+  input: InspectGoodsInput,
+  staffAccountId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const replay = await tx.goodsInspection.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+      include: { lines: true },
+    });
+    if (replay) {
+      if (replay.goodsReceiptId !== goodsReceiptId) throw new AppError("Idempotency key was used for another receipt", 409);
+      return { inspection: replay, replayed: true };
+    }
+
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM goods_receipts WHERE id = ${goodsReceiptId}::uuid FOR UPDATE
+    `;
+    if (!locked.length) throw new AppError("Goods receipt not found", 404);
+    const replayAfterLock = await tx.goodsInspection.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+      include: { lines: true },
+    });
+    if (replayAfterLock) {
+      if (replayAfterLock.goodsReceiptId !== goodsReceiptId) throw new AppError("Idempotency key was used for another receipt", 409);
+      return { inspection: replayAfterLock, replayed: true };
+    }
+
+    const receipt = await tx.goodsReceipt.findUnique({
+      where: { id: goodsReceiptId },
+      include: { lines: { include: { purchaseOrderLine: true } } },
+    });
+    if (!receipt?.warehouseId || !receipt.receivingLocationId) throw new AppError("Receipt has no assigned warehouse staging location", 409);
+
+    const inspection = await tx.goodsInspection.create({
+      data: {
+        reference: input.reference,
+        goodsReceiptId,
+        inspectedByStaffAccountId: staffAccountId,
+        idempotencyKey: input.idempotencyKey,
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      },
+    });
+
+    for (const item of input.lines) {
+      const receiptLine = receipt.lines.find((line) => line.id === item.goodsReceiptLineId);
+      if (!receiptLine) throw new AppError("Inspection line does not belong to this receipt", 400);
+      const previous = await tx.goodsInspectionLine.aggregate({
+        where: { goodsReceiptLineId: receiptLine.id },
+        _sum: { inspectedQuantity: true },
+      });
+      const alreadyInspected = previous._sum.inspectedQuantity ?? 0;
+      if (alreadyInspected + item.inspectedQuantity > receiptLine.acceptedQuantity) {
+        throw new AppError("Inspection quantity exceeds accepted units received for this line", 409, true, "INSPECTION_QUANTITY_EXCEEDED");
+      }
+
+      await tx.goodsInspectionLine.create({
+        data: {
+          goodsInspectionId: inspection.id,
+          goodsReceiptLineId: receiptLine.id,
+          inspectedQuantity: item.inspectedQuantity,
+          acceptedQuantity: item.acceptedQuantity,
+          rejectedQuantity: item.rejectedQuantity,
+          ...(item.reason !== undefined ? { reason: item.reason } : {}),
+        },
+      });
+
+      const variantId = receiptLine.purchaseOrderLine.productVariantId;
+      if (item.rejectedQuantity > 0) {
+        const moved = await tx.inventoryLocationBalance.updateMany({
+          where: { locationId: receipt.receivingLocationId, productVariantId: variantId, quantity: { gte: item.rejectedQuantity } },
+          data: { quantity: { decrement: item.rejectedQuantity } },
+        });
+        if (moved.count !== 1) throw new AppError("Receiving location balance is inconsistent", 409);
+        const quarantine = receipt.quarantineLocationId
+          ? await tx.warehouseLocation.findUnique({ where: { id: receipt.quarantineLocationId } })
+          : null;
+        if (!quarantine?.isActive || quarantine.type !== "QUARANTINE" || quarantine.warehouseId !== receipt.warehouseId) {
+          throw new AppError("The receipt quarantine location is no longer eligible", 409);
+        }
+        await tx.inventoryLocationBalance.upsert({
+          where: { locationId_productVariantId: { locationId: quarantine.id, productVariantId: variantId } },
+          create: { locationId: quarantine.id, productVariantId: variantId, quantity: item.rejectedQuantity },
+          update: { quantity: { increment: item.rejectedQuantity } },
+        });
+        await tx.inventory.update({
+          where: { productVariantId: variantId },
+          data: { quarantineQuantity: { increment: item.rejectedQuantity } },
+        });
+      }
+      if (item.acceptedQuantity > 0) {
+        await tx.putawayTask.create({
+          data: {
+            reference: `PUT-${randomUUID()}`,
+            goodsReceiptLineId: receiptLine.id,
+            warehouseId: receipt.warehouseId,
+            sourceLocationId: receipt.receivingLocationId,
+            eligibleQuantity: item.acceptedQuantity,
+          },
+        });
+      }
+
+      const inspectedTotal = alreadyInspected + item.inspectedQuantity;
+      const receiptLineInspectionTotal = await tx.goodsInspectionLine.aggregate({
+        where: { goodsReceiptLineId: receiptLine.id },
+        _sum: { inspectedQuantity: true },
+      });
+      const total = receiptLineInspectionTotal._sum.inspectedQuantity ?? inspectedTotal;
+      const rejectedTotal = await tx.goodsInspectionLine.aggregate({
+        where: { goodsReceiptLineId: receiptLine.id },
+        _sum: { rejectedQuantity: true },
+      });
+      const status = total >= receiptLine.acceptedQuantity
+        ? ((rejectedTotal._sum.rejectedQuantity ?? 0) > 0 ? "PARTIALLY_ACCEPTED" : "PASSED")
+        : "PARTIAL";
+      await tx.goodsReceiptLine.update({ where: { id: receiptLine.id }, data: { inspectionStatus: status } });
+    }
+
+    await createAuditLog(tx, {
+      staffAccountId,
+      action: "WAREHOUSE_GOODS_INSPECTED",
+      entity: "GoodsInspection",
+      entityId: inspection.id,
+      newValues: {
+        goodsReceiptId,
+        lines: input.lines.map((line) => ({
+          goodsReceiptLineId: line.goodsReceiptLineId,
+          inspectedQuantity: line.inspectedQuantity,
+          acceptedQuantity: line.acceptedQuantity,
+          rejectedQuantity: line.rejectedQuantity,
+        })),
+      },
+    });
+    return { inspection: await tx.goodsInspection.findUnique({ where: { id: inspection.id }, include: { lines: true } }), replayed: false };
+  }, { timeout: 30_000 });
+}
+
+export async function listPutawayTasks(status?: "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED") {
+  return prisma.putawayTask.findMany({
+    where: status ? { status } : { status: { in: ["PENDING", "IN_PROGRESS", "PARTIALLY_COMPLETED"] } },
+    orderBy: { createdAt: "asc" },
+    include: {
+      goodsReceiptLine: { include: { goodsReceipt: { select: { receiptNumber: true, warehouseId: true } }, purchaseOrderLine: { include: { productVariant: { include: { product: { select: { name: true } } } } } } } },
+      sourceLocation: true,
+      movements: { orderBy: { movedAt: "desc" }, include: { destinationLocation: true } },
+    },
+  });
+}
+
+export async function completePutaway(
+  taskId: string,
+  input: { destinationLocationId: string; quantity: number; idempotencyKey: string },
+  staffAccountId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const replay = await tx.putawayMovement.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+    if (replay) {
+      if (replay.putawayTaskId !== taskId) throw new AppError("Idempotency key was used for another putaway task", 409);
+      return { movement: replay, replayed: true };
+    }
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM putaway_tasks WHERE id = ${taskId}::uuid FOR UPDATE
+    `;
+    if (!locked.length) throw new AppError("Putaway task not found", 404);
+    const replayAfterLock = await tx.putawayMovement.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+    if (replayAfterLock) {
+      if (replayAfterLock.putawayTaskId !== taskId) throw new AppError("Idempotency key was used for another putaway task", 409);
+      return { movement: replayAfterLock, replayed: true };
+    }
+    const task = await tx.putawayTask.findUnique({
+      where: { id: taskId },
+      include: { goodsReceiptLine: { include: { purchaseOrderLine: true } } },
+    });
+    if (!task || task.status === "CANCELLED") throw new AppError("Putaway task is not active", 409);
+    const remaining = task.eligibleQuantity - task.movedQuantity;
+    if (input.quantity > remaining) throw new AppError("Putaway quantity exceeds the remaining eligible quantity", 409);
+    const destination = await tx.warehouseLocation.findUnique({ where: { id: input.destinationLocationId } });
+    if (!destination?.isActive || destination.type !== "STORAGE" || destination.warehouseId !== task.warehouseId) {
+      throw new AppError("Destination must be an active storage location in the task warehouse", 400);
+    }
+    const variantId = task.goodsReceiptLine.purchaseOrderLine.productVariantId;
+    const source = await tx.inventoryLocationBalance.updateMany({
+      where: { locationId: task.sourceLocationId, productVariantId: variantId, quantity: { gte: input.quantity } },
+      data: { quantity: { decrement: input.quantity } },
+    });
+    if (source.count !== 1) throw new AppError("Receiving location does not contain enough staged stock", 409);
+    await tx.inventoryLocationBalance.upsert({
+      where: { locationId_productVariantId: { locationId: destination.id, productVariantId: variantId } },
+      create: { locationId: destination.id, productVariantId: variantId, quantity: input.quantity },
+      update: { quantity: { increment: input.quantity } },
+    });
+    const inventory = await tx.inventory.update({
+      where: { productVariantId: variantId },
+      data: { quantity: { increment: input.quantity } },
+    });
+    const movement = await tx.putawayMovement.create({
+      data: {
+        putawayTaskId: task.id,
+        sourceLocationId: task.sourceLocationId,
+        destinationLocationId: destination.id,
+        movedByStaffAccountId: staffAccountId,
+        quantity: input.quantity,
+        idempotencyKey: input.idempotencyKey,
+      },
+    });
+    const movedQuantity = task.movedQuantity + input.quantity;
+    await tx.putawayTask.update({
+      where: { id: task.id },
+      data: { movedQuantity, status: movedQuantity === task.eligibleQuantity ? "COMPLETED" : "PARTIALLY_COMPLETED" },
+    });
+    await tx.stockMovement.create({
+      data: {
+        inventoryId: inventory.id,
+        type: "RECEIVED",
+        quantity: input.quantity,
+        reference: task.reference,
+        reason: "Inspection-cleared stock released to sellable inventory through putaway",
+        notes: `From ${task.sourceLocationId} to ${destination.code}; putaway movement ${movement.id}`,
+      },
+    });
+    await createAuditLog(tx, {
+      staffAccountId,
+      action: "WAREHOUSE_PUTAWAY_COMPLETED",
+      entity: "PutawayMovement",
+      entityId: movement.id,
+      newValues: {
+        taskId: task.id,
+        sourceLocationId: task.sourceLocationId,
+        destinationLocationId: destination.id,
+        quantity: input.quantity,
+        inventoryQuantity: inventory.quantity,
+      },
+    });
+    return { movement, replayed: false };
+  }, { timeout: 30_000 });
+}
+
+
+export async function listWarehouses() {
+  return prisma.warehouse.findMany({
+    where: { isActive: true },
+    orderBy: { name: "asc" },
+    include: { locations: { where: { isActive: true }, orderBy: [{ type: "asc" }, { code: "asc" }] } },
+  });
+}
+
+export async function createWarehouse(input: { code: string; name: string }) {
+  return prisma.warehouse.create({ data: { code: input.code.toUpperCase(), name: input.name } });
+}
+
+export async function createWarehouseLocation(
+  warehouseId: string,
+  input: { code: string; name: string; type: "RECEIVING" | "STORAGE" | "QUARANTINE"; parentId?: string },
+) {
+  return prisma.$transaction(async (tx) => {
+    const warehouse = await tx.warehouse.findUnique({ where: { id: warehouseId } });
+    if (!warehouse?.isActive) throw new AppError("Warehouse is not active", 404);
+    if (input.parentId) {
+      const parent = await tx.warehouseLocation.findUnique({ where: { id: input.parentId } });
+      if (!parent || parent.warehouseId !== warehouseId || !parent.isActive) {
+        throw new AppError("Parent location must be active and belong to the selected warehouse", 400);
+      }
+    }
+    return tx.warehouseLocation.create({
+      data: {
+        warehouseId,
+        code: input.code.toUpperCase(),
+        name: input.name,
+        type: input.type,
+        ...(input.parentId ? { parentId: input.parentId } : {}),
+      },
+    });
+  });
+}

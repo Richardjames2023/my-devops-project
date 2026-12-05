@@ -388,9 +388,7 @@ async function markFailed(
   const retryable =
     error instanceof EmailProviderError ? error.retryable : false;
   const terminal = !retryable || delivery.attemptCount >= MAX_ATTEMPTS;
-  const message = (
-    error instanceof Error ? error.message : String(error)
-  ).slice(0, 2000);
+  const message = JSON.stringify(safeEmailErrorContext(error)).slice(0, 2000);
 
   await prisma.notificationEmailDelivery.updateMany({
     where: {
