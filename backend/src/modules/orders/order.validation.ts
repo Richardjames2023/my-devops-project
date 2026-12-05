@@ -40,6 +40,7 @@ const shippingAddressSchema = z.object({
 export const createOrderSchema = z.object({
   shippingAddress: shippingAddressSchema,
   couponCode: z.string().trim().min(3).max(40).optional(),
+  promotionCode: z.string().trim().min(3).max(40).optional(),
 });
 
 // Guest checkout requires a valid customer email
