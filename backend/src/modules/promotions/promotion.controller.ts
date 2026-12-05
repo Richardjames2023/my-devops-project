@@ -53,3 +53,16 @@ export async function update(req: AuthenticatedRequest, res: Response): Promise<
   const promotion = await updatePromotion(params.data.promotionId, body.data, staffActor(req), metadata(req));
   res.status(200).json({ message: "Promotion updated successfully", promotion });
 }
+
+import { promotionPreviewSchema } from "./promotion-preview.validation";
+import { previewPromotion } from "./promotion-preview.service";
+
+export async function preview(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const parsed = promotionPreviewSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const result = await previewPromotion(parsed.data, staffActor(req));
+  res.status(200).json({ message: "Promotion preview calculated successfully", preview: result });
+}
