@@ -114,15 +114,22 @@ export default function GoodsReceiptHistoryPage() {
   const [location,setLocation]=useState("all");
   const [selected,setSelected]=useState<Receipt|null>(null);
   const [page,setPage]=useState(1);
+  const [period,setPeriod]=useState<ReportingPeriod>("7");
+  const [customStart,setCustomStart]=useState("2026-11-29");
+  const [customEnd,setCustomEnd]=useState("2026-12-05");
   const pageSize=6;
+  const chart=useMemo(()=>buildReceivingChart(RECEIPTS,period,customStart,customEnd),[period,customStart,customEnd]);
+  const reportStart=period==="custom"&&customStart?new Date(`${customStart}T00:00:00`):period==="7"?new Date(2026,11, -1):period==="30"?new Date(2026,10,5):period==="month"?new Date(2026,11,1):period==="lastMonth"?new Date(2026,10,1):period==="90"?new Date(2026,8,7):new Date(2026,0,1);
+  const reportEnd=period==="custom"&&customEnd?new Date(`${customEnd}T23:59:59`):period==="lastMonth"?new Date(2026,10,30,23,59,59):new Date(2026,11,5,23,59,59);
+  const reportReceipts=RECEIPTS.filter(r=>{const d=parseReceiptDate(r.date);return d>=reportStart&&d<=reportEnd;});
+  const totalUnits=reportReceipts.reduce((n,r)=>n+r.units,0);
+  const damaged=reportReceipts.reduce((n,r)=>n+r.damaged,0);
+  const todayCount=RECEIPTS.filter(r=>r.date==="05 Dec 2026").length;
+  const stagingUnits=reportReceipts.filter(r=>r.status==="IN_PROGRESS"||r.status==="PENDING").reduce((n,r)=>n+r.accepted,0);
+  const exceptionCount=reportReceipts.filter(r=>r.status==="EXCEPTION").length;
   const filtered=useMemo(()=>RECEIPTS.filter(r=>(status==="all"||r.status===status)&&(location==="all"||r.location===location)&&(!search.trim()||[r.reference,r.purchaseOrder,r.supplier,r.receivedBy].some(v=>v.toLowerCase().includes(search.trim().toLowerCase())))),[search,status,location]);
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const visible=filtered.slice((page-1)*pageSize,page*pageSize);
-  const totalUnits=RECEIPTS.reduce((n,r)=>n+r.units,0);
-  const damaged=RECEIPTS.reduce((n,r)=>n+r.damaged,0);
-  const todayCount=RECEIPTS.filter(r=>r.date==="05 Dec 2026").length;
-  const stagingUnits=RECEIPTS.filter(r=>r.status==="IN_PROGRESS"||r.status==="PENDING").reduce((n,r)=>n+r.accepted,0);
-  const exceptionCount=RECEIPTS.filter(r=>r.status==="EXCEPTION").length;
   const exportCsv=()=>{
     const rows=[["Receipt reference","Purchase order","Supplier","Date","Location","Received by","Items","Delivered units","Accepted units","Damaged units","Status"],...filtered.map(r=>[r.reference,r.purchaseOrder,r.supplier,r.date,r.location,r.receivedBy,String(r.items),String(r.units),String(r.accepted),String(r.damaged),STATUS[r.status].label])];
     const csv=rows.map(row=>row.map(v=>`"${v.replace(/"/g,'""')}"`).join(",")).join("\n");
@@ -143,11 +150,21 @@ export default function GoodsReceiptHistoryPage() {
 
     <section className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
       <div className="rounded-xl bg-card p-4 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-sm font-semibold">Daily receiving volume</h2><p className="mt-1 text-xs text-muted-foreground">Units received and accepted over the last seven days</p></div><span className="rounded-md bg-muted px-2 py-1 text-[10px] text-muted-foreground">Last 7 days</span></div>
-        <div className="flex h-44 items-end gap-3 border-b border-border/40 px-1 pb-2 sm:gap-5">
-          {chart.map((d)=>{const max=1400;return <div key={d.day} className="flex h-full flex-1 flex-col justify-end gap-2"><div className="flex h-[145px] items-end justify-center gap-[3px]">{[["#0D62F1",d.received],["#269B78",d.putaway],["#FD6800",d.transfer]].map(([color,val],i)=><div key={i} title={String(val)} className="w-full max-w-5 rounded-t-sm transition-all duration-500" style={{height:`${Number(val)/max*100}%`,backgroundColor:String(color)}}/>)}</div><span className="text-center text-[10px] text-muted-foreground">{d.day}</span></div>})}
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div><h2 className="text-sm font-semibold">Receiving volume</h2><p className="mt-1 text-xs text-muted-foreground">Delivered, accepted and damaged units for the selected period</p></div>
+          <Select value={period} onValueChange={v=>setPeriod(v as ReportingPeriod)}>
+            <SelectTrigger className="h-9 w-40 border-0 bg-muted text-xs"><SelectValue/></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7">Last 7 days</SelectItem><SelectItem value="30">Last 30 days</SelectItem><SelectItem value="month">This month</SelectItem><SelectItem value="lastMonth">Last month</SelectItem><SelectItem value="90">Last 3 months</SelectItem><SelectItem value="year">This year</SelectItem><SelectItem value="custom">Custom range</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <div className="mt-3 flex flex-wrap gap-4 text-[10px] text-muted-foreground"><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#0D62F1]"/>Received</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#269B78]"/>Accepted</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#FD6800]"/>Transferred</span></div>
+        {period==="custom"&&<div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 p-3"><label className="flex items-center gap-2 text-xs text-muted-foreground">From<input aria-label="Report start date" type="date" value={customStart} max={customEnd||undefined} onChange={e=>setCustomStart(e.target.value)} className="h-9 rounded-md border border-border bg-background px-2 text-xs text-foreground"/></label><label className="flex items-center gap-2 text-xs text-muted-foreground">To<input aria-label="Report end date" type="date" value={customEnd} min={customStart||undefined} onChange={e=>setCustomEnd(e.target.value)} className="h-9 rounded-md border border-border bg-background px-2 text-xs text-foreground"/></label></div>}
+        <div className="flex h-44 items-end gap-2 overflow-x-auto border-b border-border/40 px-1 pb-2 sm:gap-3">
+          {chart.map((d,i)=>{const max=Math.max(1,...chart.flatMap(x=>[x.received,x.accepted,x.damaged]))*1.15;return <div key={i} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-2"><div className="flex h-[145px] items-end justify-center gap-[3px]">{[["#0D62F1",d.received],["#269B78",d.accepted],["#FD6800",d.damaged]].map(([color,val],j)=><div key={j} title={String(val)} className="w-full max-w-5 rounded-t-sm transition-all duration-500" style={{height:`${Number(val)/max*100}%`,minHeight:Number(val)>0?2:0,backgroundColor:String(color)}}/>)}</div><span className="truncate text-center text-[9px] text-muted-foreground">{d.label}</span></div>})}
+          {chart.length===0&&<p className="w-full py-12 text-center text-xs text-muted-foreground">Choose a valid date range to view receiving activity.</p>}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-4 text-[10px] text-muted-foreground"><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#0D62F1]"/>Received</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#269B78]"/>Accepted</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#FD6800]"/>Damaged</span></div>
       </div>
       <div className="rounded-xl bg-card p-4 shadow-sm">
         <div className="flex items-start justify-between"><div><h2 className="text-sm font-semibold">Receipt status</h2><p className="mt-1 text-xs text-muted-foreground">Current receipt breakdown</p></div><Activity size={16} className="text-muted-foreground"/></div>
