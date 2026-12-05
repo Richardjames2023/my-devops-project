@@ -572,3 +572,134 @@ GS1 describes GTIN as a trade-item identifier and notes that EAN-13/UPC-A are wi
 - [GS1 — GTIN overview](https://support.gs1.org/support/solutions/articles/43000734404-what-is-the-global-trade-item-number-gtin-)
 - [GS1 — Barcode types for GTINs](https://support.gs1.org/support/solutions/articles/43000734104-which-barcodes-are-used-to-represent-gtins-)
 - [Putaway WMS — Receiving locations](https://putaway.eu/documentation/user-guides/warehouse/locations/receiving/)
+
+## 17. Part G — Goods inspection, putaway and inventory integration
+
+### 17.1 Required end-to-end lifecycle
+
+The operational workflow is one connected chain:
+
+1. Purchase order is issued.
+2. Goods receipt records the physical delivery against the PO.
+3. Received units remain in a non-sellable receiving/staging state until required inspection is complete.
+4. Goods inspection records inspected, accepted and rejected quantities, with reasons for rejected units.
+5. Only accepted, inspection-cleared quantities become eligible for putaway.
+6. Putaway moves eligible quantities from staging to one or more active storage locations.
+7. The existing aggregate Inventory record is updated exactly once when the quantity reaches the approved sellable-stock point.
+8. Every transition is linked to the source receipt/line, PO/line, inspection, putaway task/movement, actor and timestamp.
+
+Goods Receipt, Goods Inspection, Putaway and Inventory must not be separate, disconnected ledgers or screens. Each screen must read and update the same persisted business records through server-side APIs.
+
+### 17.2 Critical inventory compatibility rule
+
+The current implementation branch has one aggregate Inventory row per ProductVariant. Checkout and InventoryReservation use that row; it is the existing source of truth for sellable stock and must remain so during this release.
+
+The receiving implementation currently increments Inventory.quantity by deliveredQuantity and increments quarantineQuantity by damagedQuantity. This means non-damaged goods can become available to checkout before the separate Goods Inspection and Putaway workflow has cleared them. That lifecycle must be corrected before enabling production use of inspection/putaway.
+
+**Required target semantics:**
+- Inventory.quantity represents stock released into the sellable inventory pool; it must not include stock merely received or awaiting inspection/putaway.
+- Inventory.quarantineQuantity represents quarantined/rejected/damaged units only; do not overload it to represent ordinary staging stock.
+- Received-but-not-inspected units are tracked in receipt/staging workflow records, not exposed as sellable Inventory.quantity.
+- Inspection accepted quantity is the only quantity eligible to create normal putaway work.
+- Rejected quantity remains non-sellable and follows a separately authorised disposition process (quarantine, supplier return, repair or write-off).
+- Completing putaway updates the existing aggregate Inventory.quantity once, and creates the corresponding stock movement/audit record in the same database transaction.
+- A retry, duplicate confirmation or concurrent putaway cannot add the same units twice.
+- Existing reservations and checkout continue to read the aggregate Inventory row; no parallel checkout inventory ledger is introduced.
+
+Before changing receipt accounting, inspect and test all existing consumers of Inventory.quantity and quarantineQuantity, including checkout, reservation, stock adjustment, return/restock, payment finalisation and stock movement flows. Preserve their existing invariants.
+
+### 17.3 Warehouse location model
+
+Introduce warehouse and location records only where the current schema does not already provide equivalent structures.
+
+A location must be hierarchical or otherwise structured enough to represent warehouse, zone, rack, shelf and bin. It must have:
+- a stable identifier and human-readable code;
+- a location type such as RECEIVING, STORAGE or QUARANTINE;
+- an active/disabled state;
+- a parent/warehouse relationship that prevents cross-warehouse assignment;
+- explicit eligibility rules so rejected goods cannot be placed in ordinary pickable storage.
+
+The first release does not require capacity optimisation, directed putaway rules or a separate inventory ledger per bin. However, the movement records must support splitting one receipt line across multiple destination locations without rewriting receipt history.
+
+### 17.4 Inspection records and transitions
+
+Inspection is a persisted business operation, not a client-side preview.
+
+For each receipt line, record cumulative inspected, accepted and rejected quantities. Enforce:
+- inspected quantity is positive and cannot exceed the uninspected delivered quantity;
+- accepted + rejected equals the quantity inspected in that operation;
+- accepted/rejected totals cannot exceed delivered quantity across repeated partial inspections;
+- rejected quantity requires a reason;
+- inspection records identify the inspector, timestamp, receipt line and outcome;
+- only accepted, cleared quantity can be put away;
+- partial inspection is supported;
+- a receipt line can remain awaiting inspection while other lines progress.
+
+A frontend chart or status summary must be derived from persisted inspection records and selected date range, not fixture constants.
+
+### 17.5 Putaway tasks and movements
+
+Create putaway work from inspection-cleared accepted quantities. A task should identify the receipt line, product variant, warehouse, eligible source/staging location, quantity eligible, quantity already moved, remaining quantity and status.
+
+Putaway confirmation must:
+1. authenticate the staff actor and check the relevant permission and warehouse scope;
+2. lock the task/receipt line and relevant aggregate inventory row;
+3. validate the destination is active, belongs to the same warehouse and is an eligible storage location;
+4. validate the moved quantity is a positive integer and no greater than the task's remaining eligible quantity;
+5. create an immutable movement from staging to the destination;
+6. update task progress and status;
+7. increment existing aggregate Inventory.quantity only for newly completed, sellable putaway quantity;
+8. create a positive RECEIVED stock movement with a reference to the receipt/putaway operation;
+9. create an audit record;
+10. commit all changes atomically.
+
+Support partial completion and multiple destination locations. Idempotency keys must make repeated submissions safe. Never let UI-only disabling be the duplicate-prevention mechanism.
+
+### 17.6 Permissions and audit
+
+Use existing staff authentication and authorization middleware. Add narrowly scoped permissions for inspection and putaway only if equivalent permissions do not exist. Enforce permissions on every API route, not only by hiding UI actions.
+
+Record actor, timestamp, source and destination locations, quantities, receipt/PO references, inspection outcome and reason. Corrections after posting must use auditable compensating actions rather than editing immutable history.
+
+### 17.7 Frontend and reporting requirements
+
+The admin screens should present:
+- Goods Receipt History from persisted receipt data;
+- Goods Inspection queues and history from persisted inspection data;
+- Putaway queue, assignment and completion from persisted putaway tasks/movements;
+- inventory quantities from the existing inventory API/model;
+- trends and status breakdowns aggregated from persisted events within the selected date range.
+
+Do not ship demonstration fixtures as if they were operational records. A local-only preview may be used during design, but it must be clearly separated from production API data and removed or replaced when the API integration is delivered.
+
+The Putaway screen should show items cleared for putaway, outstanding quantities, destination assignment, partial movement progress, completed movements and movement history. It should preserve the existing ClickClickBuy admin shell and visual language.
+
+### 17.8 Required integration tests
+
+- Receiving a delivery does not increase sellable Inventory.quantity before inspection and putaway.
+- Damaged/rejected quantities never become sellable stock.
+- Partial inspection creates putaway eligibility only for accepted units.
+- Repeated inspections cannot exceed delivered quantity.
+- Putaway cannot exceed inspection-cleared accepted quantity.
+- Destination must be active, storage-eligible and in the correct warehouse.
+- Partial putaway across multiple locations reconciles to the source receipt line.
+- Aggregate Inventory.quantity increases exactly once for completed putaway quantity.
+- Stock movement, location movement, task progress and audit record commit or roll back together.
+- Duplicate idempotency key does not duplicate movement or stock.
+- Concurrent putaway confirmations cannot exceed remaining eligible quantity.
+- Existing checkout, reservations, stock adjustment, returns/restocking and payment inventory reconciliation remain correct.
+- Unauthorized staff and staff without warehouse access are denied.
+- Reporting totals and trend buckets are derived from persisted events and respect date filters.
+
+### 17.9 Implementation sequence
+
+1. Audit all existing inventory quantity/quarantine consumers and confirm the safe stock lifecycle transition.
+2. Add persisted inspection records and warehouse/location primitives, reusing existing equivalents if found.
+3. Change receiving so receipt posting records physical receipt/staging but does not expose uninspected units as sellable stock.
+4. Implement partial inspection and rejection/quarantine disposition accounting.
+5. Implement putaway tasks and atomic, idempotent movements into active storage locations.
+6. Update aggregate Inventory.quantity and stock movements only at the approved sellable-stock transition.
+7. Connect the Goods Receipt History, Goods Inspection and Putaway admin screens to these APIs.
+8. Add PostgreSQL regression and concurrency tests before rollout.
+
+This sequence is mandatory: do not implement putaway as a UI-only location selector or simply increment inventory on top of the current receiving behaviour, because that would risk double-counting and premature stock availability.
