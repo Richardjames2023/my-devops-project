@@ -26,6 +26,10 @@ type Fixture = {
   purchaseOrderId: string;
   purchaseOrderLineId: string;
   inventoryId: string;
+  warehouseId: string;
+  receivingLocationId: string;
+  quarantineLocationId: string;
+  storageLocationId: string;
 };
 
 async function createFixture(options: { orderedQuantity?: number; tolerance?: number; initialStock?: number; issue?: boolean } = {}): Promise<Fixture> {
@@ -38,12 +42,29 @@ async function createFixture(options: { orderedQuantity?: number; tolerance?: nu
     purchaseOrderId: "",
     purchaseOrderLineId: "",
     inventoryId: randomUUID(),
+    warehouseId: randomUUID(),
+    receivingLocationId: randomUUID(),
+    quarantineLocationId: randomUUID(),
+    storageLocationId: randomUUID(),
   };
 
   await pool.query(
     `INSERT INTO staff_accounts (id, email, "firstName", "lastName", status, "createdAt", "updatedAt")
      VALUES ($1, $2, 'Warehouse', 'Tester', 'ACTIVE', NOW(), NOW())`,
     [fixture.staffId, `${fixture.staffId}@warehouse-receiving.test`],
+  );
+  await pool.query(
+    `INSERT INTO warehouses (id, code, name, "createdAt", "updatedAt")
+     VALUES ($1, $2, 'Warehouse Test', NOW(), NOW())`,
+    [fixture.warehouseId, `WH-${suffix}`],
+  );
+  await pool.query(
+    `INSERT INTO warehouse_locations (id, "warehouseId", code, name, type, "createdAt", "updatedAt")
+     VALUES
+       ($1, $4, 'RECEIVING', 'Receiving bay', 'RECEIVING', NOW(), NOW()),
+       ($2, $4, 'QUARANTINE', 'Quarantine area', 'QUARANTINE', NOW(), NOW()),
+       ($3, $4, 'A-01', 'Storage A-01', 'STORAGE', NOW(), NOW())`,
+    [fixture.receivingLocationId, fixture.quarantineLocationId, fixture.storageLocationId, fixture.warehouseId],
   );
   await pool.query(
     `INSERT INTO categories (id, name, slug, "createdAt", "updatedAt")
@@ -94,6 +115,9 @@ async function cleanupFixture(f: Fixture) {
     await pool.query(`DELETE FROM purchase_orders WHERE id = $1`, [f.purchaseOrderId]);
   }
   await pool.query(`DELETE FROM audit_logs WHERE "staffAccountId" = $1`, [f.staffId]);
+  await pool.query(`DELETE FROM inventory_location_balances WHERE "productVariantId" = $1`, [f.variantId]);
+  await pool.query(`DELETE FROM warehouse_locations WHERE "warehouseId" = $1`, [f.warehouseId]);
+  await pool.query(`DELETE FROM warehouses WHERE id = $1`, [f.warehouseId]);
   await pool.query(`DELETE FROM stock_movements WHERE "inventoryId" IN
     (SELECT id FROM inventory WHERE "productVariantId" = $1)`, [f.inventoryId]);
   await pool.query(`DELETE FROM inventory WHERE "productVariantId" = $1`, [f.variantId]);
@@ -108,6 +132,9 @@ function receiptInput(f: Fixture, overrides: Record<string, unknown> = {}) {
   return {
     idempotencyKey: `receive-${randomUUID()}`,
     receiptNumber: `GR-WH-${randomUUID()}`,
+    warehouseId: f.warehouseId,
+    receivingLocationId: f.receivingLocationId,
+    quarantineLocationId: f.quarantineLocationId,
     lines: [{
       purchaseOrderLineId: f.purchaseOrderLineId,
       deliveredQuantity: 5,
@@ -156,7 +183,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
     }
   });
 
-  it("records partial delivery, adds delivered units, quarantines damaged units, and snapshots PO cost", async () => {
+  it("records partial delivery in staging, quarantines damaged units, and snapshots PO cost", async () => {
     const f = await createFixture({ orderedQuantity: 10, initialStock: 3 });
     try {
       const input = receiptInput(f);
@@ -168,7 +195,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
         [f.variantId],
       );
       expect(inventory.rows[0]).toMatchObject({
-        quantity: 8,
+        quantity: 3,
         reservedQuantity: 0,
         quarantineQuantity: 1,
       });
@@ -192,7 +219,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
       );
       expect(movement.rows).toHaveLength(1);
       expect(movement.rows[0]).toMatchObject({
-        type: "RECEIVED",
+        type: "STAGED",
         quantity: 5,
         reference: input.receiptNumber,
       });
@@ -260,7 +287,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
           (SELECT quantity FROM inventory WHERE "productVariantId" = $2) AS quantity`,
         [f.purchaseOrderId, f.variantId],
       );
-      expect(counts.rows[0]).toEqual({ receipts: 1, movements: 1, quantity: 3 });
+      expect(counts.rows[0]).toEqual({ receipts: 1, movements: 1, quantity: 0 });
     } finally {
       await cleanupFixture(f);
     }
@@ -317,7 +344,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
       expect(state.rows[0]).toMatchObject({
         status: "RECEIVED",
         overReceiptTolerancePct: "10.00",
-        quantity: 11,
+        quantity: 0,
       });
     } finally {
       await cleanupFixture(f);
@@ -450,7 +477,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
            WHERE "inventoryId" IN (SELECT id FROM inventory WHERE "productVariantId" = $2)) AS movements`,
         [f.purchaseOrderLineId, f.variantId],
       );
-      expect(totals.rows[0]).toEqual({ received: 7, quantity: 7, movements: 1 });
+      expect(totals.rows[0]).toEqual({ received: 7, quantity: 0, movements: 1 });
     } finally {
       await cleanupFixture(f);
     }
