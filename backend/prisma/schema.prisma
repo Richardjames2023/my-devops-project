@@ -175,6 +175,8 @@ model StaffAccount {
   chatEvents                              ChatEvent[]                      @relation("ChatEventActor")
   createdPurchaseOrders                   PurchaseOrder[]                   @relation("PurchaseOrderCreator")
   receivedGoodsReceipts                   GoodsReceipt[]                    @relation("GoodsReceiptReceiver")
+  performedGoodsInspections                GoodsInspection[]                 @relation("GoodsInspectionInspector")
+  performedPutawayMovements                 PutawayMovement[]                 @relation("PutawayMovementActor")
 
   @@index([status])
   @@map("staff_accounts")
@@ -515,6 +517,7 @@ model ProductVariant {
   inventory        Inventory?
   barcodes         ProductVariantBarcode[]
   purchaseOrderLines PurchaseOrderLine[]
+  locationBalances   InventoryLocationBalance[]
   orderItems       OrderItem[]
   product          Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
 
@@ -615,6 +618,10 @@ model GoodsReceipt {
   idempotencyKey           String              @unique @db.VarChar(120)
   notes                    String?             @db.VarChar(1000)
   receivedAt               DateTime            @default(now())
+  warehouseId              String?             @db.Uuid
+  receivingLocationId      String?             @db.Uuid
+  warehouse                Warehouse?          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  receivingLocation        WarehouseLocation?  @relation("GoodsReceiptReceivingLocation", fields: [receivingLocationId], references: [id], onDelete: Restrict)
   purchaseOrder            PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
   receivedBy               StaffAccount        @relation("GoodsReceiptReceiver", fields: [receivedByStaffAccountId], references: [id], onDelete: Restrict)
   lines                    GoodsReceiptLine[]
@@ -633,12 +640,144 @@ model GoodsReceiptLine {
   damagedQuantity    Int               @default(0)
   unitCost           Decimal           @db.Decimal(12, 2)
   damageReason       String?           @db.VarChar(500)
+  inspectionLines    GoodsInspectionLine[]
+  putawayTasks       PutawayTask[]
   goodsReceipt       GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
   purchaseOrderLine  PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
 
   @@unique([goodsReceiptId, purchaseOrderLineId])
   @@index([purchaseOrderLineId])
   @@map("goods_receipt_lines")
+}
+
+
+model Warehouse {
+  id          String              @id @default(uuid()) @db.Uuid
+  code        String              @unique @db.VarChar(40)
+  name        String              @db.VarChar(160)
+  isActive    Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  locations   WarehouseLocation[]
+  receipts    GoodsReceipt[]
+  putawayTasks PutawayTask[]
+
+  @@index([isActive, name])
+  @@map("warehouses")
+}
+
+model WarehouseLocation {
+  id                    String                       @id @default(uuid()) @db.Uuid
+  warehouseId           String                       @db.Uuid
+  parentId              String?                      @db.Uuid
+  code                  String                       @db.VarChar(80)
+  name                  String                       @db.VarChar(160)
+  type                  WarehouseLocationType
+  isActive              Boolean                      @default(true)
+  createdAt             DateTime                     @default(now())
+  updatedAt             DateTime                     @updatedAt
+  warehouse             Warehouse                    @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  parent                WarehouseLocation?           @relation("WarehouseLocationHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children              WarehouseLocation[]          @relation("WarehouseLocationHierarchy")
+  receivingReceipts     GoodsReceipt[]               @relation("GoodsReceiptReceivingLocation")
+  balances              InventoryLocationBalance[]
+  sourcePutawayMoves    PutawayMovement[]            @relation("PutawayMovementSource")
+  destinationPutawayMoves PutawayMovement[]          @relation("PutawayMovementDestination")
+  putawayTasks          PutawayTask[]
+
+  @@unique([warehouseId, code])
+  @@index([warehouseId, type, isActive])
+  @@index([parentId])
+  @@map("warehouse_locations")
+}
+
+model InventoryLocationBalance {
+  id               String           @id @default(uuid()) @db.Uuid
+  locationId       String           @db.Uuid
+  productVariantId String           @db.Uuid
+  quantity         Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  location         WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  productVariant   ProductVariant   @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+
+  @@unique([locationId, productVariantId])
+  @@index([productVariantId])
+  @@map("inventory_location_balances")
+}
+
+model GoodsInspection {
+  id                      String                    @id @default(uuid()) @db.Uuid
+  reference               String                    @unique @db.VarChar(80)
+  goodsReceiptId          String                    @db.Uuid
+  inspectedByStaffAccountId String                  @db.Uuid
+  idempotencyKey          String                    @unique @db.VarChar(120)
+  notes                   String?                   @db.VarChar(1000)
+  inspectedAt             DateTime                  @default(now())
+  goodsReceipt            GoodsReceipt              @relation(fields: [goodsReceiptId], references: [id], onDelete: Restrict)
+  inspectedBy             StaffAccount              @relation("GoodsInspectionInspector", fields: [inspectedByStaffAccountId], references: [id], onDelete: Restrict)
+  lines                   GoodsInspectionLine[]
+
+  @@index([goodsReceiptId, inspectedAt])
+  @@index([inspectedByStaffAccountId, inspectedAt])
+  @@map("goods_inspections")
+}
+
+model GoodsInspectionLine {
+  id                 String           @id @default(uuid()) @db.Uuid
+  goodsInspectionId  String           @db.Uuid
+  goodsReceiptLineId String           @db.Uuid
+  inspectedQuantity  Int
+  acceptedQuantity   Int
+  rejectedQuantity   Int
+  reason             String?          @db.VarChar(500)
+  goodsInspection    GoodsInspection  @relation(fields: [goodsInspectionId], references: [id], onDelete: Cascade)
+  goodsReceiptLine   GoodsReceiptLine @relation(fields: [goodsReceiptLineId], references: [id], onDelete: Restrict)
+
+  @@unique([goodsInspectionId, goodsReceiptLineId])
+  @@index([goodsReceiptLineId])
+  @@map("goods_inspection_lines")
+}
+
+model PutawayTask {
+  id                 String             @id @default(uuid()) @db.Uuid
+  reference          String             @unique @db.VarChar(80)
+  goodsReceiptLineId String             @db.Uuid
+  warehouseId        String             @db.Uuid
+  sourceLocationId   String             @db.Uuid
+  eligibleQuantity   Int
+  movedQuantity      Int                @default(0)
+  status             PutawayTaskStatus  @default(PENDING)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  goodsReceiptLine   GoodsReceiptLine   @relation(fields: [goodsReceiptLineId], references: [id], onDelete: Restrict)
+  warehouse          Warehouse          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  sourceLocation     WarehouseLocation  @relation(fields: [sourceLocationId], references: [id], onDelete: Restrict)
+  movements          PutawayMovement[]
+
+  @@index([status, createdAt])
+  @@index([warehouseId, status])
+  @@index([goodsReceiptLineId])
+  @@map("putaway_tasks")
+}
+
+model PutawayMovement {
+  id                  String            @id @default(uuid()) @db.Uuid
+  putawayTaskId       String            @db.Uuid
+  sourceLocationId    String            @db.Uuid
+  destinationLocationId String          @db.Uuid
+  movedByStaffAccountId String           @db.Uuid
+  quantity            Int
+  idempotencyKey      String            @unique @db.VarChar(120)
+  movedAt             DateTime          @default(now())
+  putawayTask         PutawayTask       @relation(fields: [putawayTaskId], references: [id], onDelete: Restrict)
+  sourceLocation      WarehouseLocation @relation("PutawayMovementSource", fields: [sourceLocationId], references: [id], onDelete: Restrict)
+  destinationLocation WarehouseLocation @relation("PutawayMovementDestination", fields: [destinationLocationId], references: [id], onDelete: Restrict)
+  movedBy             StaffAccount      @relation("PutawayMovementActor", fields: [movedByStaffAccountId], references: [id], onDelete: Restrict)
+
+  @@index([putawayTaskId, movedAt])
+  @@index([destinationLocationId, movedAt])
+  @@map("putaway_movements")
 }
 
 model Cart {
@@ -1469,6 +1608,28 @@ enum PurchaseOrderStatus {
   OPEN
   PARTIALLY_RECEIVED
   RECEIVED
+  CANCELLED
+}
+
+enum WarehouseLocationType {
+  RECEIVING
+  STORAGE
+  QUARANTINE
+}
+
+enum GoodsInspectionStatus {
+  PENDING
+  PARTIAL
+  PASSED
+  PARTIALLY_ACCEPTED
+  FAILED
+}
+
+enum PutawayTaskStatus {
+  PENDING
+  IN_PROGRESS
+  PARTIALLY_COMPLETED
+  COMPLETED
   CANCELLED
 }
 
