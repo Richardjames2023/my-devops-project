@@ -231,7 +231,7 @@ export default function ScanAndReceivePage() {
                 <input value={barcode} onChange={(event) => setBarcode(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleScan(); }} placeholder="Scan or type barcode" className="h-10 w-full rounded-md border border-primary-foreground bg-background pl-9 pr-3 text-sm outline-none transition-all duration-200 ease-out focus:ring-2 focus:ring-ring" aria-label="Product barcode" />
               </div>
               <button onClick={handleScan} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98]"><ScanLine className="h-4 w-4" />Find item</button>
-              <button onClick={openCamera} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border/40 px-3 text-sm font-medium transition hover:bg-accent"><ScanLine className="h-4 w-4" />Use camera</button>
+              <button onClick={openCamera} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-primary-foreground px-3 text-sm font-medium transition hover:bg-accent"><ScanLine className="h-4 w-4" />Use camera</button>
             </div>
             {scanMessage && <p className={`mt-3 flex items-center gap-2 text-xs ${scanMessage.startsWith("This barcode") || scanMessage.startsWith("Enter") ? "text-destructive" : "text-emerald-600"}`}><Info className="h-3.5 w-3.5 shrink-0" />{scanMessage}</p>}
 
@@ -257,7 +257,7 @@ export default function ScanAndReceivePage() {
             </div>
           </section>
 
-          <section className="rounded-lg border bg-primary-foreground">
+          <section className="rounded-lg bg-primary-foreground">
             <div className="border-b border-primary-foreground px-4 py-4 sm:px-5">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Currently selected</p>
               <h2 className="mt-1 text-base font-semibold">{selectedLine.name}</h2>
@@ -273,7 +273,7 @@ export default function ScanAndReceivePage() {
               <div className="mb-4 flex items-center justify-between"><h3 className="text-sm font-semibold">What arrived today?</h3><span className="text-xs text-muted-foreground">Enter whole units</span></div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="space-y-1.5"><span className="text-xs font-medium">Delivered</span><input type="number" min="0" step="1" value={delivered} onChange={(event) => setDelivered(event.target.value)} className="h-10 w-full rounded-md border border-primary-foreground bg-background px-3 text-sm outline-none transition-all duration-200 ease-out focus:ring-2 focus:ring-ring" /></label>
-                <label className="space-y-1.5"><span className="text-xs font-medium">Accepted</span><input type="number" min="0" step="1" value={accepted} onChange={(event) => setAccepted(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" /></label>
+                <label className="space-y-1.5"><span className="text-xs font-medium">Accepted</span><input type="number" min="0" step="1" value={accepted} onChange={(event) => setAccepted(event.target.value)} className="h-10 w-full rounded-md border border-primary-foreground bg-background px-3 text-sm outline-none transition-all duration-200 ease-out focus:ring-2 focus:ring-ring" /></label>
                 <label className="space-y-1.5"><span className="text-xs font-medium">Damaged</span><input type="number" min="0" step="1" value={damaged} onChange={(event) => setDamaged(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" /></label>
               </div>
 
@@ -294,7 +294,7 @@ export default function ScanAndReceivePage() {
         </div>
 
         <aside className="space-y-4 xl:sticky xl:top-20">
-          <section className="rounded-lg border bg-primary-foreground">
+          <section className="rounded-lg bg-primary-foreground">
             <div className="border-b border-primary-foreground p-4"><h2 className="font-semibold">Receipt at a glance</h2><p className="mt-1 text-xs text-muted-foreground">For the selected item</p></div>
             <div className="space-y-3 p-4">
               <div className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">Delivered</span><span className="font-medium tabular-nums">{deliveredQty}</span></div>
@@ -304,7 +304,7 @@ export default function ScanAndReceivePage() {
               {previewConfirmed && <div className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/[0.06] p-3 text-xs text-emerald-600"><CheckCircle2 className="h-4 w-4 shrink-0" />Demo receipt confirmed locally. No stock records were changed.</div>}
             </div>
           </section>
-          <section className="rounded-lg border bg-primary-foreground p-4">
+          <section className="rounded-lg bg-primary-foreground p-4">
             <div className="flex items-center gap-2"><Truck className="h-4 w-4 text-muted-foreground" /><h3 className="text-sm font-semibold">A note on receiving</h3></div>
             <p className="mt-2 text-xs leading-5 text-muted-foreground">Accepted goods enter staging for inspection and putaway. Damaged units are recorded separately and must not be treated as available stock.</p>
           </section>
@@ -315,7 +315,7 @@ export default function ScanAndReceivePage() {
 
       {showPreview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title">
         <div className="w-full max-w-lg rounded-xl bg-background shadow-xl">
-          <div className="flex items-start justify-between border-b border-primary-foreground p-5"><div><span className="text-xs font-medium text-amber-600">LOCAL DEMO</span><h2 id="receipt-preview-title" className="mt-1 text-lg font-semibold">Review this delivery</h2><p className="mt-1 text-xs text-muted-foreground">Make sure the quantities match what you counted.</p></div><button onClick={() => setShowPreview(false)} className="rounded-md p-1 text-muted-foreground hover:bg-accent" aria-label="Close preview"><X className="h-5 w-5" /></button></div>
+          <div className="flex items-start justify-between border-b border-primary-foreground p-5"><div><span className="text-xs font-medium text-amber-600">LOCAL DEMO</span><h2 id="receipt-preview-title" className="mt-1 text-lg font-semibold">Review this delivery</h2><p className="mt-1 text-xs text-muted-foreground">Make sure the quantities match what you counted.</p></div><button onClick={() => setShowPreview(false)} className="rounded-md p-1 text-muted-foreground transition-colors duration-200 hover:bg-accent" aria-label="Close preview"><X className="h-5 w-5" /></button></div>
           <div className="space-y-4 p-5 text-sm">
             <div><p className="text-xs text-muted-foreground">{selectedOrder.reference} · {selectedOrder.supplier}</p><p className="mt-1 font-medium">{selectedLine.name}</p></div>
             <div className="grid grid-cols-3 gap-3 rounded-md bg-secondary/50 p-3 text-center"><div><p className="text-xs text-muted-foreground">Delivered</p><p className="mt-1 text-xl font-semibold">{deliveredQty}</p></div><div><p className="text-xs text-muted-foreground">Accepted</p><p className="mt-1 text-xl font-semibold text-emerald-600">{acceptedQty}</p></div><div><p className="text-xs text-muted-foreground">Damaged</p><p className="mt-1 text-xl font-semibold text-amber-600">{damagedQty}</p></div></div>
