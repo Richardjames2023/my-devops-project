@@ -23,6 +23,7 @@ const staffId = randomUUID();
 const categoryId = randomUUID();
 const productId = randomUUID();
 const createdPromotionIds: string[] = [];
+const createdOrderIds: string[] = [];
 
 function input(overrides: Record<string, unknown> = {}) {
   return createPromotionSchema.parse({
@@ -69,6 +70,9 @@ describe("PostgreSQL promotion management", () => {
   });
 
   afterAll(async () => {
+    if (createdOrderIds.length) {
+      await pool.query("DELETE FROM orders WHERE id = ANY($1::uuid[])", [createdOrderIds]);
+    }
     if (createdPromotionIds.length) {
       await pool.query(
         `DELETE FROM audit_logs WHERE entity = 'Promotion' AND "entityId" = ANY($1::text[])`,
@@ -214,6 +218,29 @@ describe("PostgreSQL promotion management", () => {
     });
     await expect(updatePromotion(promotion.id, invalidDates, staffId)).rejects.toMatchObject({
       statusCode: 400,
+    });
+  });
+
+  it("does not lower a global usage limit below active reservations and redemptions", async () => {
+    const promotion = await create({ usageLimit: 5 });
+    const orderId = randomUUID();
+    createdOrderIds.push(orderId);
+    await pool.query(
+      `INSERT INTO orders (id, "orderNumber", subtotal, "totalAmount", "shippingAddress", "createdAt", "updatedAt")
+       VALUES ($1, $2, 1000, 1000, '{}'::jsonb, NOW(), NOW())`,
+      [orderId, `PROMOTION-TEST-${orderId}`],
+    );
+    await pool.query(
+      `INSERT INTO promotion_redemptions
+       (id, "promotionId", "orderId", "customerKeyHash", "discountAmount", status, "expiresAt", "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, 100, 'RESERVED', NOW() + INTERVAL '15 minutes', NOW(), NOW())`,
+      [randomUUID(), promotion.id, orderId, `customer-${randomUUID()}`],
+    );
+
+    const lowerLimit = updatePromotionSchema.parse({ usageLimit: 1 });
+    await expect(updatePromotion(promotion.id, lowerLimit, staffId)).rejects.toMatchObject({
+      statusCode: 409,
+      message: expect.stringContaining("existing reservations and redemptions"),
     });
   });
 
