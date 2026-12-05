@@ -263,6 +263,7 @@ describe("PostgreSQL promotion management", () => {
 
   it("applies automatic discounts only to targeted cart lines", async () => {
     await create({ productIds: [productId], discountValue: "15" });
+    const Decimal = (await import("@prisma/client")).Prisma.Decimal;
     const result = await prisma.$transaction(tx => calculatePromotionsForCheckout(tx, {
       subtotal: new Decimal(1500),
       deliveryFee: new Decimal(100),
