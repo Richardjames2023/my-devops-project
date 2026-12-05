@@ -1,10 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle, Barcode, Check, CheckCircle2, ChevronDown, Info,
   Package, ScanLine, ShieldAlert, Truck, X,
 } from "lucide-react";
+
+type DetectedBarcode = { rawValue: string };
+type NativeBarcodeDetector = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> };
+type NativeBarcodeDetectorConstructor = new (options?: { formats: string[] }) => NativeBarcodeDetector;
 
 type PurchaseOrderLine = {
   id: string; name: string; sku: string; barcode: string;
@@ -49,7 +53,7 @@ export default function ScanAndReceivePage() {
   const [damaged, setDamaged] = useState("1");
   const [damageReason, setDamageReason] = useState("Packaging damaged on arrival");
   const [showPreview, setShowPreview] = useState(false);
-  const [previewConfirmed, setPreviewConfirmed] = useState(false);
+  const [previewConfirmed, setPreviewConfirmed] = useState(false);\n  const [cameraOpen, setCameraOpen] = useState(false);\n  const [cameraError, setCameraError] = useState("");\n  const videoRef = useRef<HTMLVideoElement>(null);\n  const cameraStreamRef = useRef<MediaStream | null>(null);
 
   const selectedOrder = DEMO_ORDERS.find((order) => order.id === selectedOrderId) ?? DEMO_ORDERS[0];
   const selectedLine = selectedOrder.lines.find((line) => line.id === selectedLineId) ?? selectedOrder.lines[0];
@@ -63,7 +67,7 @@ export default function ScanAndReceivePage() {
   const canPreview = quantityIsValid && damageIsValid && !overReceipt;
   const receivedTotal = selectedOrder.lines.reduce((sum, line) => sum + line.previouslyReceived, 0);
   const orderedTotal = selectedOrder.lines.reduce((sum, line) => sum + line.ordered, 0);
-  const orderProgress = orderedTotal ? receivedTotal / orderedTotal : 0;
+  const orderProgress = orderedTotal ? receivedTotal / orderedTotal : 0;\n\n  const openCamera = async () => {\n    setCameraError("");\n    if (!navigator.mediaDevices?.getUserMedia) {\n      setCameraError("Camera access is unavailable in this browser. Use a USB/Bluetooth scanner or type the barcode.");\n      setCameraOpen(true);\n      return;\n    }\n    try {\n      cameraStreamRef.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });\n      setCameraOpen(true);\n    } catch {\n      setCameraError("Camera permission was denied or no camera is available. You can still use a physical scanner or type the barcode.");\n      setCameraOpen(true);\n    }\n  };\n\n  useEffect(() => {\n    if (!cameraOpen || !cameraStreamRef.current || !videoRef.current) return;\n    let active = true;\n    let frame = 0;\n    const video = videoRef.current;\n    const stream = cameraStreamRef.current;\n    video.srcObject = stream;\n    const Detector = (window as Window & { BarcodeDetector?: NativeBarcodeDetectorConstructor }).BarcodeDetector;\n    if (!Detector) {\n      setCameraError("Live barcode detection is not supported by this browser yet. Use a physical scanner or type the barcode.");\n      return () => { stream.getTracks().forEach((track) => track.stop()); cameraStreamRef.current = null; };\n    }\n    const detector = new Detector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"] });\n    const scan = async () => {\n      if (!active) return;\n      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {\n        try {\n          const results = await detector.detect(video);\n          if (results[0]?.rawValue) {\n            const value = results[0].rawValue;\n            setBarcode(value);\n            const match = selectedOrder.lines.find((line) => line.barcode === value);\n            if (match) chooseLine(match);\n            else setScanMessage("Barcode captured. It is not listed on this purchase order.");\n            setCameraOpen(false);\n            return;\n          }\n        } catch { /* Keep scanning while the camera is settling. */ }\n      }\n      frame = window.requestAnimationFrame(scan);\n    };\n    video.play().then(() => { if (active) frame = window.requestAnimationFrame(scan); }).catch(() => setCameraError("The camera could not start. Check browser permissions and try again."));\n    return () => {\n      active = false;\n      window.cancelAnimationFrame(frame);\n      stream.getTracks().forEach((track) => track.stop());\n      cameraStreamRef.current = null;\n    };\n  }, [cameraOpen]);\n\n  const closeCamera = () => { setCameraOpen(false); setCameraError(""); };
 
   const chooseOrder = (id: string) => {
     const order = DEMO_ORDERS.find((item) => item.id === id);
@@ -95,7 +99,7 @@ export default function ScanAndReceivePage() {
   const confirmDemo = () => { setPreviewConfirmed(true); setShowPreview(false); };
 
   return (
-    <div className="space-y-5">
+    <div className="mx-auto w-full max-w-[1080px] space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
@@ -110,12 +114,12 @@ export default function ScanAndReceivePage() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 rounded-lg border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 sm:flex-row sm:items-center">
         <Info className="h-4 w-4 shrink-0 text-amber-600" />
         <p className="text-xs leading-5 text-muted-foreground">You’re viewing sample purchase orders. Scans and receipt confirmations stay in this preview and do not update live inventory.</p>
       </div>
 
-      <section className="rounded-lg border bg-primary-foreground">
+      <section className="rounded-lg bg-primary-foreground">
         <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Receiving against</p>
@@ -128,7 +132,7 @@ export default function ScanAndReceivePage() {
           <div className="w-full sm:w-[290px]">
             <label htmlFor="purchase-order" className="mb-1.5 block text-xs text-muted-foreground">Change purchase order</label>
             <div className="relative">
-              <select id="purchase-order" value={selectedOrderId} onChange={(event) => chooseOrder(event.target.value)} className="h-10 w-full appearance-none rounded-md border bg-background px-3 pr-9 text-sm outline-none transition focus:ring-2 focus:ring-ring">
+              <select id="purchase-order" value={selectedOrderId} onChange={(event) => chooseOrder(event.target.value)} className="h-10 w-full appearance-none rounded-md border border-border/40 bg-background px-3 pr-9 text-sm outline-none transition focus:ring-2 focus:ring-ring">
                 {DEMO_ORDERS.map((order) => <option key={order.id} value={order.id}>{order.reference} · {order.supplier}</option>)}
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" />
@@ -148,7 +152,7 @@ export default function ScanAndReceivePage() {
         <div className="min-w-0 space-y-5">
           <section className="rounded-lg border bg-primary-foreground p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <div><h2 className="font-semibold">Find an item</h2><p className="mt-1 text-xs text-muted-foreground">Scan the product barcode or select it from the order below.</p></div>
+              <div><h2 className="font-semibold">Find an item</h2><p className="mt-1 text-xs text-muted-foreground">Use a handheld scanner, your camera, or enter the barcode.</p></div>
               <ScanLine className="h-5 w-5 text-muted-foreground" />
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -156,13 +160,13 @@ export default function ScanAndReceivePage() {
                 <Barcode className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <input value={barcode} onChange={(event) => setBarcode(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") handleScan(); }} placeholder="Scan or type barcode" className="h-10 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" aria-label="Product barcode" />
               </div>
-              <button onClick={handleScan} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"><ScanLine className="h-4 w-4" />Find item</button>
+              <button onClick={handleScan} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"><ScanLine className="h-4 w-4" />Find item</button>\n              <button onClick={openCamera} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border/40 px-3 text-sm font-medium transition hover:bg-accent"><ScanLine className="h-4 w-4" />Use camera</button>
             </div>
             {scanMessage && <p className={`mt-3 flex items-center gap-2 text-xs ${scanMessage.startsWith("This barcode") || scanMessage.startsWith("Enter") ? "text-destructive" : "text-emerald-600"}`}><Info className="h-3.5 w-3.5 shrink-0" />{scanMessage}</p>}
 
             <div className="mt-5">
               <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-medium">Items on this order</h3><span className="text-xs text-muted-foreground">{selectedOrder.lines.length} products</span></div>
-              <div className="divide-y rounded-md border">
+              <div className="divide-y rounded-md border border-border/40">
                 {selectedOrder.lines.map((line) => {
                   const active = line.id === selectedLine.id;
                   const left = line.ordered - line.previouslyReceived;
@@ -236,7 +240,7 @@ export default function ScanAndReceivePage() {
         </aside>
       </div>
 
-      {showPreview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title">
+      {cameraOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="camera-title"><div className="w-full max-w-xl rounded-xl bg-background p-4 shadow-xl"><div className="mb-3 flex items-center justify-between"><div><h2 id="camera-title" className="font-semibold">Scan product barcode</h2><p className="mt-1 text-xs text-muted-foreground">Hold the barcode steady inside the camera frame.</p></div><button onClick={closeCamera} className="rounded-md p-2 text-muted-foreground hover:bg-accent" aria-label="Close camera"><X className="h-5 w-5" /></button></div>{cameraError ? <p className="rounded-md bg-secondary p-4 text-sm text-muted-foreground">{cameraError}</p> : <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full rounded-lg bg-black object-cover" />}<div className="mt-3 flex justify-end"><button onClick={closeCamera} className="rounded-md border border-border/40 px-4 py-2 text-sm hover:bg-accent">Close scanner</button></div></div></div>}\n\n      {showPreview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title">
         <div className="w-full max-w-lg rounded-xl border bg-background shadow-xl">
           <div className="flex items-start justify-between border-b p-5"><div><span className="text-xs font-medium text-amber-600">LOCAL DEMO</span><h2 id="receipt-preview-title" className="mt-1 text-lg font-semibold">Review this delivery</h2><p className="mt-1 text-xs text-muted-foreground">Make sure the quantities match what you counted.</p></div><button onClick={() => setShowPreview(false)} className="rounded-md p-1 text-muted-foreground hover:bg-accent" aria-label="Close preview"><X className="h-5 w-5" /></button></div>
           <div className="space-y-4 p-5 text-sm">
