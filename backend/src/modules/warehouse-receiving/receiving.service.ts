@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
-import type { CreatePurchaseOrderInput, ReceiveGoodsInput } from "./receiving.validation";
+import type { CreatePurchaseOrderInput, ReceiveGoodsInput, InspectGoodsInput } from "./receiving.validation";
 
 export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staffAccountId: string) {
   return prisma.$transaction(async (tx) => {
@@ -229,51 +229,22 @@ export async function receiveGoods(
       throw new AppError("This purchase order is not open for receiving", 409);
     }
 
+    const [warehouse, receivingLocation, quarantineLocation] = await Promise.all([
+      tx.warehouse.findUnique({ where: { id: input.warehouseId } }),
+      tx.warehouseLocation.findUnique({ where: { id: input.receivingLocationId } }),
+      tx.warehouseLocation.findUnique({ where: { id: input.quarantineLocationId } }),
+    ]);
+    if (!warehouse?.isActive) throw new AppError("Warehouse is not active", 409);
+    if (!receivingLocation?.isActive || receivingLocation.type !== "RECEIVING" || receivingLocation.warehouseId !== warehouse.id) {
+      throw new AppError("Select an active receiving location in the selected warehouse", 400);
+    }
+    if (!quarantineLocation?.isActive || quarantineLocation.type !== "QUARANTINE" || quarantineLocation.warehouseId !== warehouse.id) {
+      throw new AppError("Select an active quarantine location in the selected warehouse", 400);
+    }
+
     const lineIds = input.lines.map((line) => line.purchaseOrderLineId);
     const orderLines = order.lines.filter((line) => lineIds.includes(line.id));
     if (orderLines.length !== input.lines.length) throw new AppError("Receipt contains a line that does not belong to this purchase order", 400);
-
-    for (const receivedLine of input.lines) {
-      const poLine = orderLines.find((line) => line.id === receivedLine.purchaseOrderLineId)!;
-      const previous = await tx.goodsReceiptLine.aggregate({
-        where: { purchaseOrderLineId: poLine.id },
-        _sum: { deliveredQuantity: true },
-      });
-      const cumulative = (previous._sum.deliveredQuantity ?? 0) + receivedLine.deliveredQuantity;
-      const maxAllowed = Math.floor(poLine.orderedQuantity * (1 + Number(order.overReceiptTolerancePct) / 100));
-      if (cumulative > maxAllowed) {
-        throw new AppError(
-          `Receiving this quantity exceeds the permitted amount for purchase order line ${poLine.id}. A manager must approve an amended quantity or tolerance.`,
-          409,
-          true,
-          "OVER_RECEIPT_NOT_ALLOWED",
-        );
-      }
-    }
-
-    const receipt = await tx.goodsReceipt.create({
-      data: {
-        receiptNumber: input.receiptNumber,
-        purchaseOrderId,
-        receivedByStaffAccountId: staffAccountId,
-        idempotencyKey: input.idempotencyKey,
-        ...(input.notes !== undefined ? { notes: input.notes } : {}),
-        lines: {
-          create: input.lines.map((line) => {
-            const poLine = orderLines.find((item) => item.id === line.purchaseOrderLineId)!;
-            return {
-              purchaseOrderLine: { connect: { id: poLine.id } },
-              deliveredQuantity: line.deliveredQuantity,
-              acceptedQuantity: line.acceptedQuantity,
-              damagedQuantity: line.damagedQuantity,
-              unitCost: poLine.unitCost,
-              ...(line.damageReason !== undefined ? { damageReason: line.damageReason } : {}),
-            };
-          }),
-        },
-      },
-      include: { lines: true },
-    });
 
     for (const receivedLine of input.lines) {
       const poLine = orderLines.find((line) => line.id === receivedLine.purchaseOrderLineId)!;
@@ -281,25 +252,37 @@ export async function receiveGoods(
         where: { productVariantId: poLine.productVariantId },
         create: {
           productVariantId: poLine.productVariantId,
-          quantity: receivedLine.deliveredQuantity,
+          quantity: 0,
           quarantineQuantity: receivedLine.damagedQuantity,
         },
         update: {
-          quantity: { increment: receivedLine.deliveredQuantity },
           quarantineQuantity: { increment: receivedLine.damagedQuantity },
         },
       });
 
+      if (receivedLine.acceptedQuantity > 0) {
+        await tx.inventoryLocationBalance.upsert({
+          where: { locationId_productVariantId: { locationId: receivingLocation.id, productVariantId: poLine.productVariantId } },
+          create: { locationId: receivingLocation.id, productVariantId: poLine.productVariantId, quantity: receivedLine.acceptedQuantity },
+          update: { quantity: { increment: receivedLine.acceptedQuantity } },
+        });
+      }
+      if (receivedLine.damagedQuantity > 0) {
+        await tx.inventoryLocationBalance.upsert({
+          where: { locationId_productVariantId: { locationId: quarantineLocation.id, productVariantId: poLine.productVariantId } },
+          create: { locationId: quarantineLocation.id, productVariantId: poLine.productVariantId, quantity: receivedLine.damagedQuantity },
+          update: { quantity: { increment: receivedLine.damagedQuantity } },
+        });
+      }
+
       await tx.stockMovement.create({
         data: {
           inventoryId: inventory.id,
-          type: "RECEIVED",
+          type: "STAGED",
           quantity: receivedLine.deliveredQuantity,
           reference: receipt.receiptNumber,
-          reason: receivedLine.damagedQuantity > 0 ? "Purchase order receipt; damaged units held in quarantine" : "Purchase order receipt",
-          notes: receivedLine.damagedQuantity > 0
-            ? `Accepted: ${receivedLine.acceptedQuantity}; quarantined damaged: ${receivedLine.damagedQuantity}; ${receivedLine.damageReason}`
-            : `Accepted: ${receivedLine.acceptedQuantity}; damaged: 0`,
+          reason: "Purchase order receipt recorded in receiving/quarantine locations; not yet sellable",
+          notes: `Receiving staged: ${receivedLine.acceptedQuantity}; quarantined damaged: ${receivedLine.damagedQuantity}; ${receivedLine.damageReason ?? "No damage reported"}`,
         },
       });
     }
@@ -337,5 +320,225 @@ export async function receiveGoods(
     });
 
     return { receipt, replayed: false };
+  }, { timeout: 30_000 });
+}
+
+
+export async function inspectGoods(
+  goodsReceiptId: string,
+  input: InspectGoodsInput,
+  staffAccountId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const replay = await tx.goodsInspection.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+      include: { lines: true },
+    });
+    if (replay) {
+      if (replay.goodsReceiptId !== goodsReceiptId) throw new AppError("Idempotency key was used for another receipt", 409);
+      return { inspection: replay, replayed: true };
+    }
+
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM goods_receipts WHERE id = ${goodsReceiptId}::uuid FOR UPDATE
+    `;
+    if (!locked.length) throw new AppError("Goods receipt not found", 404);
+
+    const receipt = await tx.goodsReceipt.findUnique({
+      where: { id: goodsReceiptId },
+      include: { lines: { include: { purchaseOrderLine: true } } },
+    });
+    if (!receipt?.warehouseId || !receipt.receivingLocationId) throw new AppError("Receipt has no assigned warehouse staging location", 409);
+
+    const inspection = await tx.goodsInspection.create({
+      data: {
+        reference: input.reference,
+        goodsReceiptId,
+        inspectedByStaffAccountId: staffAccountId,
+        idempotencyKey: input.idempotencyKey,
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      },
+    });
+
+    for (const item of input.lines) {
+      const receiptLine = receipt.lines.find((line) => line.id === item.goodsReceiptLineId);
+      if (!receiptLine) throw new AppError("Inspection line does not belong to this receipt", 400);
+      const previous = await tx.goodsInspectionLine.aggregate({
+        where: { goodsReceiptLineId: receiptLine.id },
+        _sum: { inspectedQuantity: true },
+      });
+      const alreadyInspected = previous._sum.inspectedQuantity ?? 0;
+      if (alreadyInspected + item.inspectedQuantity > receiptLine.acceptedQuantity) {
+        throw new AppError("Inspection quantity exceeds accepted units received for this line", 409, true, "INSPECTION_QUANTITY_EXCEEDED");
+      }
+
+      await tx.goodsInspectionLine.create({
+        data: {
+          goodsInspectionId: inspection.id,
+          goodsReceiptLineId: receiptLine.id,
+          inspectedQuantity: item.inspectedQuantity,
+          acceptedQuantity: item.acceptedQuantity,
+          rejectedQuantity: item.rejectedQuantity,
+          ...(item.reason !== undefined ? { reason: item.reason } : {}),
+        },
+      });
+
+      const variantId = receiptLine.purchaseOrderLine.productVariantId;
+      if (item.rejectedQuantity > 0) {
+        const moved = await tx.inventoryLocationBalance.updateMany({
+          where: { locationId: receipt.receivingLocationId, productVariantId: variantId, quantity: { gte: item.rejectedQuantity } },
+          data: { quantity: { decrement: item.rejectedQuantity } },
+        });
+        if (moved.count !== 1) throw new AppError("Receiving location balance is inconsistent", 409);
+        const quarantine = await tx.warehouseLocation.findFirst({
+          where: { warehouseId: receipt.warehouseId, type: "QUARANTINE", isActive: true },
+          orderBy: { code: "asc" },
+        });
+        if (!quarantine) throw new AppError("No active quarantine location is configured for this warehouse", 409);
+        await tx.inventoryLocationBalance.upsert({
+          where: { locationId_productVariantId: { locationId: quarantine.id, productVariantId: variantId } },
+          create: { locationId: quarantine.id, productVariantId: variantId, quantity: item.rejectedQuantity },
+          update: { quantity: { increment: item.rejectedQuantity } },
+        });
+        await tx.inventory.update({
+          where: { productVariantId: variantId },
+          data: { quarantineQuantity: { increment: item.rejectedQuantity } },
+        });
+      }
+      if (item.acceptedQuantity > 0) {
+        await tx.putawayTask.create({
+          data: {
+            reference: `PUT-${randomUUID()}`,
+            goodsReceiptLineId: receiptLine.id,
+            warehouseId: receipt.warehouseId,
+            sourceLocationId: receipt.receivingLocationId,
+            eligibleQuantity: item.acceptedQuantity,
+          },
+        });
+      }
+
+      const inspectedTotal = alreadyInspected + item.inspectedQuantity;
+      const receiptLineInspectionTotal = await tx.goodsInspectionLine.aggregate({
+        where: { goodsReceiptLineId: receiptLine.id },
+        _sum: { inspectedQuantity: true },
+      });
+      const total = receiptLineInspectionTotal._sum.inspectedQuantity ?? inspectedTotal;
+      const status = total >= receiptLine.acceptedQuantity
+        ? (item.rejectedQuantity > 0 ? "PARTIALLY_ACCEPTED" : "PASSED")
+        : "PARTIAL";
+      await tx.goodsReceiptLine.update({ where: { id: receiptLine.id }, data: { inspectionStatus: status } });
+    }
+
+    await createAuditLog(tx, {
+      staffAccountId,
+      action: "WAREHOUSE_GOODS_INSPECTED",
+      entity: "GoodsInspection",
+      entityId: inspection.id,
+      newValues: {
+        goodsReceiptId,
+        lines: input.lines.map((line) => ({
+          goodsReceiptLineId: line.goodsReceiptLineId,
+          inspectedQuantity: line.inspectedQuantity,
+          acceptedQuantity: line.acceptedQuantity,
+          rejectedQuantity: line.rejectedQuantity,
+        })),
+      },
+    });
+    return { inspection: await tx.goodsInspection.findUnique({ where: { id: inspection.id }, include: { lines: true } }), replayed: false };
+  }, { timeout: 30_000 });
+}
+
+export async function listPutawayTasks(status?: "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED") {
+  return prisma.putawayTask.findMany({
+    where: status ? { status } : { status: { in: ["PENDING", "IN_PROGRESS", "PARTIALLY_COMPLETED"] } },
+    orderBy: { createdAt: "asc" },
+    include: {
+      goodsReceiptLine: { include: { goodsReceipt: { select: { receiptNumber: true, warehouseId: true } }, purchaseOrderLine: { include: { productVariant: { include: { product: { select: { name: true } } } } } } } },
+      sourceLocation: true,
+      movements: { orderBy: { movedAt: "desc" }, include: { destinationLocation: true } },
+    },
+  });
+}
+
+export async function completePutaway(
+  taskId: string,
+  input: { destinationLocationId: string; quantity: number; idempotencyKey: string },
+  staffAccountId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const replay = await tx.putawayMovement.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+    if (replay) {
+      if (replay.putawayTaskId !== taskId) throw new AppError("Idempotency key was used for another putaway task", 409);
+      return { movement: replay, replayed: true };
+    }
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM putaway_tasks WHERE id = ${taskId}::uuid FOR UPDATE
+    `;
+    if (!locked.length) throw new AppError("Putaway task not found", 404);
+    const task = await tx.putawayTask.findUnique({
+      where: { id: taskId },
+      include: { goodsReceiptLine: { include: { purchaseOrderLine: true } } },
+    });
+    if (!task || task.status === "CANCELLED") throw new AppError("Putaway task is not active", 409);
+    const remaining = task.eligibleQuantity - task.movedQuantity;
+    if (input.quantity > remaining) throw new AppError("Putaway quantity exceeds the remaining eligible quantity", 409);
+    const destination = await tx.warehouseLocation.findUnique({ where: { id: input.destinationLocationId } });
+    if (!destination?.isActive || destination.type !== "STORAGE" || destination.warehouseId !== task.warehouseId) {
+      throw new AppError("Destination must be an active storage location in the task warehouse", 400);
+    }
+    const variantId = task.goodsReceiptLine.purchaseOrderLine.productVariantId;
+    const source = await tx.inventoryLocationBalance.updateMany({
+      where: { locationId: task.sourceLocationId, productVariantId: variantId, quantity: { gte: input.quantity } },
+      data: { quantity: { decrement: input.quantity } },
+    });
+    if (source.count !== 1) throw new AppError("Receiving location does not contain enough staged stock", 409);
+    await tx.inventoryLocationBalance.upsert({
+      where: { locationId_productVariantId: { locationId: destination.id, productVariantId: variantId } },
+      create: { locationId: destination.id, productVariantId: variantId, quantity: input.quantity },
+      update: { quantity: { increment: input.quantity } },
+    });
+    const inventory = await tx.inventory.update({
+      where: { productVariantId: variantId },
+      data: { quantity: { increment: input.quantity } },
+    });
+    const movement = await tx.putawayMovement.create({
+      data: {
+        putawayTaskId: task.id,
+        sourceLocationId: task.sourceLocationId,
+        destinationLocationId: destination.id,
+        movedByStaffAccountId: staffAccountId,
+        quantity: input.quantity,
+        idempotencyKey: input.idempotencyKey,
+      },
+    });
+    const movedQuantity = task.movedQuantity + input.quantity;
+    await tx.putawayTask.update({
+      where: { id: task.id },
+      data: { movedQuantity, status: movedQuantity === task.eligibleQuantity ? "COMPLETED" : "PARTIALLY_COMPLETED" },
+    });
+    await tx.stockMovement.create({
+      data: {
+        inventoryId: inventory.id,
+        type: "RECEIVED",
+        quantity: input.quantity,
+        reference: task.reference,
+        reason: "Inspection-cleared stock released to sellable inventory through putaway",
+        notes: `From ${task.sourceLocationId} to ${destination.code}; putaway movement ${movement.id}`,
+      },
+    });
+    await createAuditLog(tx, {
+      staffAccountId,
+      action: "WAREHOUSE_PUTAWAY_COMPLETED",
+      entity: "PutawayMovement",
+      entityId: movement.id,
+      newValues: {
+        taskId: task.id,
+        sourceLocationId: task.sourceLocationId,
+        destinationLocationId: destination.id,
+        quantity: input.quantity,
+        inventoryQuantity: inventory.quantity,
+      },
+    });
+    return { movement, replayed: false };
   }, { timeout: 30_000 });
 }
