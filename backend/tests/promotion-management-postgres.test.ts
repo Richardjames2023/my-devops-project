@@ -94,8 +94,8 @@ describe("PostgreSQL promotion management", () => {
       applicationMethod: "AUTOMATIC",
       code: null,
       discountType: "PERCENTAGE",
-      discountValue: "15",
     });
+    expect(promotion.discountValue?.toString()).toBe("15");
     expect(promotion.productTargets.map((target) => target.productId)).toEqual([productId]);
     expect(promotion.categoryTargets.map((target) => target.categoryId)).toEqual([categoryId]);
 
