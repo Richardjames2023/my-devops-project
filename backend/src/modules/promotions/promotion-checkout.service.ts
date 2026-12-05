@@ -7,6 +7,7 @@ type CheckoutPromotionItem = {
   productId: string;
   categoryId: string;
   quantity: number;
+  warrantyDuration?: number | null;
   totalPrice: Prisma.Decimal;
   discountAmount: Prisma.Decimal;
 };
