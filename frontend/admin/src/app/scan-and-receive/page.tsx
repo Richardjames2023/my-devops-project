@@ -232,7 +232,7 @@ export default function ScanAndReceivePage() {
         </div>
       </section>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-5">
           <section className="rounded-lg bg-primary-foreground p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
@@ -327,9 +327,9 @@ export default function ScanAndReceivePage() {
               <div><h3 className="text-sm font-semibold">Recently received</h3><p className="mt-1 text-xs text-muted-foreground">Latest goods receipts</p></div>
               <a href="/purchase-orders" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-primary/75">View all <ArrowRight className="h-3.5 w-3.5" /></a>
             </div>
-            <div className="max-h-[390px] space-y-0 overflow-y-auto pr-1">
+            <div className="max-h-[390px] space-y-2 overflow-y-auto pr-1">
               {RECENT_RECEIPTS.map((receipt) => (
-                <div key={receipt.id} className="flex items-start gap-3 border-t border-primary-foreground py-3 first:border-0 first:pt-0 last:pb-0">
+                <div key={receipt.id} className="flex items-start gap-3 rounded-lg bg-background/70 p-3 transition-colors duration-200 hover:bg-accent/40">
                   <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-secondary text-muted-foreground"><Package className="h-4 w-4" /></span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><p className="truncate text-xs font-medium">{receipt.supplier}</p><span className="shrink-0 text-[10px] text-muted-foreground">{receipt.date}</span></div>
