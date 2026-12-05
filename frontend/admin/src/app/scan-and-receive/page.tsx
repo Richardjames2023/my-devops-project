@@ -80,12 +80,14 @@ export default function ScanAndReceivePage() {
   const overReceipt = deliveredQty > remaining;
   const canPreview = quantityIsValid && damageIsValid && !overReceipt;
   const receivingNote = overReceipt
-    ? "This delivery exceeds the remaining purchase order quantity. Review the order before continuing."
+    ? `You entered ${deliveredQty} units, but only ${remaining} remain on this order. Reduce the delivery quantity before reviewing the receipt.`
     : damagedQty > 0
-      ? "Damaged units must be quarantined and kept out of available stock until they are assessed."
+      ? `${damagedQty} damaged ${damagedQty === 1 ? "unit" : "units"} of ${selectedLine.name} will be quarantined. They are excluded from available stock until inspection is complete.`
       : previewConfirmed
-        ? "Receipt details are confirmed. Continue with inspection and putaway according to warehouse procedure."
-        : "Accepted goods enter staging for inspection and putaway before becoming available stock.";
+        ? `The ${selectedLine.name} receipt details are confirmed. Move accepted units to inspection, then complete putaway when cleared.`
+        : deliveredQty > 0
+          ? `${acceptedQty} accepted ${acceptedQty === 1 ? "unit" : "units"} of ${selectedLine.name} will enter staging for inspection before becoming available stock.`
+          : `${selectedLine.name} is awaiting delivery. Scan the items, count the units received, and separate any damaged goods before confirming.`;
   const receivedTotal = selectedOrder.lines.reduce((sum, line) => sum + line.previouslyReceived, 0);
   const orderedTotal = selectedOrder.lines.reduce((sum, line) => sum + line.ordered, 0);
   const orderProgress = orderedTotal ? receivedTotal / orderedTotal : 0;
@@ -258,7 +260,7 @@ export default function ScanAndReceivePage() {
 
             <div className="mt-5">
               <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-medium">Items on this order</h3><span className="text-xs text-muted-foreground">{selectedOrder.lines.length} products</span></div>
-              <div className="divide-y divide-primary-foreground rounded-md border border-primary-foreground">
+              <div className="max-h-[216px] overflow-y-auto divide-y divide-primary-foreground rounded-md border border-primary-foreground">
                 {selectedOrder.lines.map((line) => {
                   const active = line.id === selectedLine.id;
                   const left = line.ordered - line.previouslyReceived;
@@ -327,7 +329,7 @@ export default function ScanAndReceivePage() {
           </section>
           <section className="rounded-lg bg-primary-foreground p-4">
             <div className="flex items-center gap-2"><Truck className="h-4 w-4 text-muted-foreground" /><h3 className="text-sm font-semibold">A note on receiving</h3></div>
-            <p className="mt-2 h-[3.75rem] overflow-hidden text-xs leading-5 text-muted-foreground line-clamp-3">{receivingNote}</p>
+            <p key={receivingNote} className="mt-2 h-[3.75rem] overflow-hidden text-xs leading-5 text-muted-foreground line-clamp-3 transition-opacity duration-200">{receivingNote}</p>
           </section>
           <section className="rounded-lg bg-primary-foreground p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
