@@ -1,0 +1,13 @@
+import { Router } from "express";
+import { authenticate } from "../../common/middleware/authenticate";
+import { authorize } from "../../common/middleware/authorize";
+import { create, getById, list, update } from "./promotion.controller";
+
+const router = Router();
+router.use(authenticate, authorize("promotions.manage"));
+router.get("/", list);
+router.post("/", create);
+router.get("/:promotionId", getById);
+router.patch("/:promotionId", update);
+
+export default router;
