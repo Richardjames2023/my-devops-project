@@ -48,9 +48,9 @@ export default async function RootLayout({
         >
           <SidebarProvider defaultOpen={defaultOpen}>
             <AppSidebar />
-            <main className="w-full">
+            <main className="min-w-0 w-0 flex-1">
               <Navbar />
-              <div className="px-4">{children}</div>
+              <div className="min-w-0 w-full px-4">{children}</div>
             </main>
           </SidebarProvider>
         </ThemeProvider>
