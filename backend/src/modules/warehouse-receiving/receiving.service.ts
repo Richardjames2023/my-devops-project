@@ -243,5 +243,5 @@ export async function receiveGoods(
     });
 
     return { receipt, replayed: false };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30_000 });
+  }, { timeout: 30_000 });
 }
