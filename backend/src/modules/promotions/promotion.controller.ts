@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { AppError } from "../../common/errors/AppError";
 import { createPromotionSchema, listPromotionsQuerySchema, updatePromotionSchema } from "./promotion.validation";
-import { createPromotion, getPromotion, listPromotions, updatePromotion } from "./promotion.service";
+import { createPromotion, getPromotion, listPromotions, retirePromotion, updatePromotion } from "./promotion.service";
 import { promotionPreviewSchema } from "./promotion-preview.validation";
 import { previewPromotion } from "./promotion-preview.service";
 
@@ -64,4 +64,12 @@ export async function preview(req: AuthenticatedRequest, res: Response): Promise
   }
   const result = await previewPromotion(parsed.data, staffActor(req));
   res.status(200).json({ message: "Promotion preview calculated successfully", preview: result });
+}
+
+
+export async function retire(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const parsed = z.object({ promotionId: z.uuid() }).safeParse(req.params);
+  if (!parsed.success) throw new AppError("Invalid promotion ID", 400);
+  const promotion = await retirePromotion(parsed.data.promotionId, staffActor(req), metadata(req));
+  res.status(200).json({ message: "Promotion retired successfully", promotion });
 }
