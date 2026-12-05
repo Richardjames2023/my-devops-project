@@ -60,16 +60,22 @@ function allocateDiscount<T extends { totalPrice: Prisma.Decimal; discountAmount
   });
 }
 
-export async function calculatePromotionsForCheckout(
+export async function calculatePromotionsForCheckout<T extends CheckoutPromotionItem>(
   tx: Prisma.TransactionClient,
   input: {
     promotionCode?: string;
     subtotal: Prisma.Decimal;
     deliveryFee: Prisma.Decimal;
-    items: CheckoutPromotionItem[];
+    items: T[];
     customerKey: string;
   },
-) {
+): Promise<{
+  items: T[];
+  discountAmount: Prisma.Decimal;
+  deliveryDiscountAmount: Prisma.Decimal;
+  appliedPromotions: AppliedPromotion[];
+  customerKeyHash: string;
+}> {
   const code = input.promotionCode?.trim().toUpperCase();
   const now = new Date();
   const candidates = await tx.promotion.findMany({
