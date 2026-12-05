@@ -25,13 +25,13 @@ const fields = {
 };
 
 function refinePromotion(value: {
-  applicationMethod?: "AUTOMATIC" | "CODE";
-  code?: string | null;
-  discountType?: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY";
-  discountValue?: string | null;
-  maxDiscountAmount?: string | null;
-  startsAt?: string;
-  endsAt?: string;
+  applicationMethod?: "AUTOMATIC" | "CODE" | undefined;
+  code?: string | null | undefined;
+  discountType?: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY" | undefined;
+  discountValue?: string | null | undefined;
+  maxDiscountAmount?: string | null | undefined;
+  startsAt?: string | undefined;
+  endsAt?: string | undefined;
 }, ctx: z.RefinementCtx) {
   if (value.applicationMethod === "CODE" && !value.code) {
     ctx.addIssue({ code: "custom", path: ["code"], message: "A code is required for code-based promotions" });
