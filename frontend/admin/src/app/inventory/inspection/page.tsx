@@ -52,8 +52,6 @@ export default function GoodsInspectionPage(){
   const [period,setPeriod]=useState("all");
   const [fromDate,setFromDate]=useState("");
   const [toDate,setToDate]=useState("");
-  const [fromDate,setFromDate]=useState("");
-  const [toDate,setToDate]=useState("");
   const [selected,setSelected]=useState<Inspection|null>(null);
   const [inspectTarget,setInspectTarget]=useState<Inspection|null>(null);
   const [inspected,setInspected]=useState("");
