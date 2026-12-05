@@ -432,6 +432,14 @@ export async function getGuestOrder(orderId: string, guestAccessToken: string) {
       couponCode: true,
       couponDiscountType: true,
       couponDiscountValue: true,
+      promotionRedemptions: {
+        select: {
+          discountAmount: true,
+          deliveryDiscountAmount: true,
+          status: true,
+          promotion: { select: { id: true, name: true, code: true, discountType: true } },
+        },
+      },
       deliveryFee: true,
       deliveryZoneName: true,
       totalAmount: true,
@@ -813,6 +821,14 @@ export async function listCustomerOrders(
         couponCode: true,
         couponDiscountType: true,
         couponDiscountValue: true,
+        promotionRedemptions: {
+          select: {
+            discountAmount: true,
+            deliveryDiscountAmount: true,
+            status: true,
+            promotion: { select: { id: true, name: true, code: true, discountType: true } },
+          },
+        },
         deliveryFee: true,
         deliveryZoneName: true,
         totalAmount: true,
