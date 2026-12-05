@@ -330,7 +330,19 @@ describe("PostgreSQL warehouse goods receiving", () => {
 
   it("records a manager tolerance amendment and prevents reducing it below received quantities", async () => {
     const f = await createFixture({ orderedQuantity: 10 });
+    const secondVariantId = randomUUID();
     try {
+      await pool.query(
+        `INSERT INTO product_variants (id, "productId", sku, name, price, "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, 'Second Standard', 1000, NOW(), NOW())`,
+        [secondVariantId, f.productId, `WAREHOUSE-SECOND-${randomUUID()}`],
+      );
+      await pool.query(
+        `INSERT INTO purchase_order_lines (id, "purchaseOrderId", "productVariantId", "orderedQuantity", "unitCost", currency)
+         VALUES ($1, $2, $3, 10, 425.50, 'NGN')`,
+        [randomUUID(), f.purchaseOrderId, secondVariantId],
+      );
+
       const amended = await amendPurchaseOrderTolerance(f.purchaseOrderId, {
         overReceiptTolerancePct: 20,
         reason: "Supplier contract authorises a 20 percent delivery variance",
@@ -369,6 +381,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
       });
     } finally {
       await cleanupFixture(f);
+      await pool.query(`DELETE FROM product_variants WHERE id = $1`, [secondVariantId]);
     }
   });
 
