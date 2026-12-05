@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle, ArrowRight, Barcode, Check, CheckCircle2, Info,
@@ -334,7 +336,7 @@ export default function ScanAndReceivePage() {
           <section className="rounded-lg bg-primary-foreground p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div><h3 className="text-sm font-semibold">Recently received</h3><p className="mt-1 text-xs text-muted-foreground">Latest goods receipts</p></div>
-              <a href="/purchase-orders" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-primary/75">View all <ArrowRight className="h-3.5 w-3.5" /></a>
+              <Link href="/inventory/receipts" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-primary/75">View all <ArrowRight className="h-3.5 w-3.5" /></Link>
             </div>
             <div className="max-h-[390px] space-y-2 overflow-y-auto pr-1">
               {RECENT_RECEIPTS.map((receipt) => (
