@@ -24,6 +24,9 @@ export const createPurchaseOrderSchema = z.object({
 export const receiveGoodsSchema = z.object({
   idempotencyKey: z.string().trim().min(8).max(120),
   receiptNumber: z.string().trim().min(2).max(80),
+  warehouseId: z.uuid(),
+  receivingLocationId: z.uuid(),
+  quarantineLocationId: z.uuid(),
   notes: z.string().trim().max(1000).optional(),
   lines: z.array(z.object({
     purchaseOrderLineId: z.uuid(),
@@ -60,3 +63,37 @@ export const registerBarcodeSchema = z.object({
   packagingLevel: z.enum(["UNIT", "INNER_PACK", "CARTON", "PALLET"]).default("UNIT"),
   isPrimary: z.boolean().default(false),
 });
+
+export const inspectGoodsSchema = z.object({
+  reference: z.string().trim().min(2).max(80),
+  idempotencyKey: z.string().trim().min(8).max(120),
+  notes: z.string().trim().max(1000).optional(),
+  lines: z.array(z.object({
+    goodsReceiptLineId: z.uuid(),
+    inspectedQuantity: z.number().int().positive().max(1_000_000),
+    acceptedQuantity: z.number().int().min(0).max(1_000_000),
+    rejectedQuantity: z.number().int().min(0).max(1_000_000),
+    reason: z.string().trim().max(500).optional(),
+  }).superRefine((line, ctx) => {
+    if (line.acceptedQuantity + line.rejectedQuantity !== line.inspectedQuantity) {
+      ctx.addIssue({ code: "custom", path: ["acceptedQuantity"], message: "Accepted plus rejected quantity must equal inspected quantity" });
+    }
+    if (line.rejectedQuantity > 0 && !line.reason?.trim()) {
+      ctx.addIssue({ code: "custom", path: ["reason"], message: "A reason is required for rejected units" });
+    }
+  })).min(1).max(200),
+}).superRefine((data, ctx) => {
+  const ids = data.lines.map((line) => line.goodsReceiptLineId);
+  if (new Set(ids).size !== ids.length) {
+    ctx.addIssue({ code: "custom", path: ["lines"], message: "A receipt line may appear only once per inspection" });
+  }
+});
+
+export const completePutawaySchema = z.object({
+  destinationLocationId: z.uuid(),
+  quantity: z.number().int().positive().max(1_000_000),
+  idempotencyKey: z.string().trim().min(8).max(120),
+});
+
+export type InspectGoodsInput = z.infer<typeof inspectGoodsSchema>;
+export type CompletePutawayInput = z.infer<typeof completePutawaySchema>;
