@@ -18,6 +18,7 @@ const [
   import("../src/modules/promotions/promotion.service"),
   import("../src/modules/promotions/promotion.validation"),
   import("../src/modules/promotions/promotion-checkout.service"),
+  import("../src/modules/promotions/promotion-preview.service"),
   import("../src/infrastructure/prisma/client"),
 ]);
 
