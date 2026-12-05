@@ -21,6 +21,8 @@ const permissions = [
   "categories.manage",
   "inventory.read",
   "inventory.manage",
+  "inventory.receive",
+  "purchasing.manage",
   "orders.create",
   "orders.read",
   "orders.manage",
@@ -64,6 +66,8 @@ const roles = {
     "categories.read",
     "inventory.read",
     "inventory.manage",
+    "inventory.receive",
+    "purchasing.manage",
     "orders.read",
   ],
   ORDER_OPERATOR: [
