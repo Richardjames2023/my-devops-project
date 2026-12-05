@@ -1,8 +1,8 @@
 import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import { createPurchaseOrderSchema, receiveGoodsSchema } from "./receiving.validation";
-import { createPurchaseOrder, listPurchaseOrders, lookupReceivingBarcode, receiveGoods } from "./receiving.service";
+import { createPurchaseOrderSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
+import { createPurchaseOrder, listPurchaseOrders, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -52,4 +52,18 @@ export async function postReceipt(req: AuthenticatedRequest, res: Response): Pro
     userAgent: req.get("user-agent"),
   });
   res.status(result.replayed ? 200 : 201).json(result);
+}
+
+export async function registerBarcode(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const variantId = idSchema.safeParse(req.params.variantId);
+  const body = registerBarcodeSchema.safeParse(req.body);
+  if (!variantId.success || !body.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: body.success ? {} : z.flattenError(body.error).fieldErrors,
+    });
+    return;
+  }
+  const barcode = await registerVariantBarcode(variantId.data, body.data);
+  res.status(201).json({ barcode });
 }
