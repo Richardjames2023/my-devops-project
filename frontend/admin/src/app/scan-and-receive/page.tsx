@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  AlertCircle, Barcode, Check, CheckCircle2, ChevronDown, Info,
+  AlertCircle, Barcode, Check, CheckCircle2, Info,
   Package, ScanLine, ShieldAlert, Truck, X,
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type DetectedBarcode = { rawValue: string };
 type NativeBarcodeDetector = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> };
@@ -184,11 +185,6 @@ export default function ScanAndReceivePage() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-lg border border-amber-500/15 bg-amber-500/[0.06] px-4 py-3 sm:flex-row sm:items-center">
-        <Info className="h-4 w-4 shrink-0 text-amber-600" />
-        <p className="text-xs leading-5 text-muted-foreground">You’re viewing sample purchase orders. Scans and receipt confirmations stay in this preview and do not update live inventory.</p>
-      </div>
-
       <section className="rounded-lg bg-primary-foreground">
         <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -201,12 +197,21 @@ export default function ScanAndReceivePage() {
           </div>
           <div className="w-full sm:w-[290px]">
             <label htmlFor="purchase-order" className="mb-1.5 block text-xs text-muted-foreground">Change purchase order</label>
-            <div className="relative">
-              <select id="purchase-order" value={selectedOrderId} onChange={(event) => chooseOrder(event.target.value)} className="h-10 w-full appearance-none rounded-md border border-primary-foreground bg-background px-3 pr-9 text-sm outline-none transition focus:ring-2 focus:ring-ring">
-                {DEMO_ORDERS.map((order) => <option key={order.id} value={order.id}>{order.reference} · {order.supplier}</option>)}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" />
-            </div>
+            <Select value={selectedOrderId} onValueChange={chooseOrder}>
+              <SelectTrigger id="purchase-order" className="h-11 w-full border-0 bg-background px-3 shadow-none transition-colors hover:bg-accent/60 focus:ring-2 focus:ring-ring">
+                <SelectValue placeholder="Choose a purchase order" />
+              </SelectTrigger>
+              <SelectContent align="end" className="w-[min(420px,calc(100vw-2rem))]">
+                {DEMO_ORDERS.map((order) => (
+                  <SelectItem key={order.id} value={order.id} className="py-2.5">
+                    <span className="flex min-w-0 flex-col items-start gap-1">
+                      <span className="font-medium">{order.reference}</span>
+                      <span className="max-w-full truncate text-xs text-muted-foreground">{order.supplier} · Expected {order.expectedDate}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <div className="border-t border-primary-foreground px-4 py-3">
