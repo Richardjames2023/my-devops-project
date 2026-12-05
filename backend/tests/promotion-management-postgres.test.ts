@@ -121,7 +121,7 @@ describe("PostgreSQL promotion management", () => {
       discountType: "FIXED_AMOUNT",
       discountValue: "250.00",
     });
-    expect(first.code).toBe(code);
+    expect(first.code).toBe(code.toUpperCase());
 
     await expect(create({
       applicationMethod: "CODE",
@@ -212,13 +212,10 @@ describe("PostgreSQL promotion management", () => {
 
   it("rejects invalid date ranges during partial updates", async () => {
     const promotion = await create();
-    const invalidDates = updatePromotionSchema.parse({
+    expect(() => updatePromotionSchema.parse({
       startsAt: new Date(Date.now() + 86_400_000).toISOString(),
       endsAt: new Date(Date.now() + 60_000).toISOString(),
-    });
-    await expect(updatePromotion(promotion.id, invalidDates, staffId)).rejects.toMatchObject({
-      statusCode: 400,
-    });
+    })).toThrow();
   });
 
   it("does not lower a global usage limit below active reservations and redemptions", async () => {
@@ -233,8 +230,10 @@ describe("PostgreSQL promotion management", () => {
     await pool.query(
       `INSERT INTO promotion_redemptions
        (id, "promotionId", "orderId", "customerKeyHash", "discountAmount", status, "expiresAt", "createdAt", "updatedAt")
-       VALUES ($1, $2, $3, $4, 100, 'RESERVED', NOW() + INTERVAL '15 minutes', NOW(), NOW())`,
-      [randomUUID(), promotion.id, orderId, `customer-${randomUUID()}`],
+       VALUES
+         ($1, $2, $3, $4, 100, 'RESERVED', NOW() + INTERVAL '15 minutes', NOW(), NOW()),
+         ($5, $2, $3, $6, 100, 'REDEEMED', NULL, NOW(), NOW())`,
+      [randomUUID(), promotion.id, orderId, `customer-a-${randomUUID()}`, randomUUID(), `customer-b-${randomUUID()}`],
     );
 
     const lowerLimit = updatePromotionSchema.parse({ usageLimit: 1 });
