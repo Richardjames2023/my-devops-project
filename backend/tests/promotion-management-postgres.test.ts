@@ -307,7 +307,7 @@ describe("PostgreSQL promotion management", () => {
     }));
     expect(result.discountAmount.toString()).toBe("0");
     expect(result.deliveryDiscountAmount.toString()).toBe("750");
-    expect(result.appliedPromotions[0]?.promotion.code).toBe(code);
+    expect(result.appliedPromotions[0]?.promotion.code).toBe(code.toUpperCase());
   });
 
   it("rejects a supplied promotion code when the cart does not meet its minimum subtotal", async () => {
