@@ -15,6 +15,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const STATUS_META: Record<PurchaseOrderStatus, { label: string; className: string; step: number }> = {
@@ -77,7 +78,7 @@ export default function PurchaseOrdersPage() {
     return dateValue(b.createdAt) - dateValue(a.createdAt);
   }), [orders, search, status, supplier, location]);
 
-  const resetFilters = () => { setStatus("ALL"); setSearch(""); setSupplier("all"); setLocation("all"); };
+  const resetFilters = () => { setStatus("ALL"); setSearch(""); setSupplier("all"); setLocation("all"); setNotice("Filters have been reset."); };
 
   const createOrderDraft = () => {
     if (!newSupplier.trim() || !newExpectedDate) return;
@@ -199,7 +200,7 @@ export default function PurchaseOrdersPage() {
                       </div>
                       <div className="flex items-center gap-3">
                         <div className="text-right"><p className="text-sm font-semibold tabular-nums">{money(order.total)}</p><p className="mt-0.5 text-[10px] text-muted-foreground">Order value</p></div>
-                        <button aria-label={`More actions for ${order.reference}`} className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"><MoreHorizontal className="h-4 w-4" /></button>
+                        <DropdownMenu><DropdownMenuTrigger asChild><button aria-label={`More actions for ${order.reference}`} className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"><MoreHorizontal className="h-4 w-4" /></button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem asChild><Link href={`/purchasing/orders/${order.id}`}>View order details</Link></DropdownMenuItem>{order.status !== "RECEIVED" && order.status !== "CANCELLED" && <DropdownMenuItem asChild><Link href="/scan-and-receive">Continue receiving</Link></DropdownMenuItem>}{order.status === "DRAFT" && <><DropdownMenuSeparator/><DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => { setOrders(current => current.map(item => item.id === order.id ? { ...item, status: "CANCELLED" } : item)); setNotice(`${order.reference} was cancelled in this workspace.`); }}>Cancel draft</DropdownMenuItem></>}</DropdownMenuContent></DropdownMenu>
                       </div>
                     </div>
 
