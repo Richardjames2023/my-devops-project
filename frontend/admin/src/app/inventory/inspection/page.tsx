@@ -8,6 +8,8 @@ import {
   X, XCircle,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type InspectionStatus = "PASSED" | "FAILED" | "PARTIAL" | "PENDING";
 type InspectionType = "INCOMING" | "QUALITY" | "DAMAGE";
@@ -50,8 +52,8 @@ export default function GoodsInspectionPage(){
   const [warehouse,setWarehouse]=useState("all");
   const [type,setType]=useState("all");
   const [period,setPeriod]=useState("all");
-  const [fromDate,setFromDate]=useState("");
-  const [toDate,setToDate]=useState("");
+  const [fromDate,setFromDate]=useState<Date|undefined>();
+  const [toDate,setToDate]=useState<Date|undefined>();
   const [selected,setSelected]=useState<Inspection|null>(null);
   const [inspectTarget,setInspectTarget]=useState<Inspection|null>(null);
   const [inspected,setInspected]=useState("");
@@ -66,8 +68,8 @@ export default function GoodsInspectionPage(){
     (type==="all"||r.type===type)&&
     (!search.trim()||[r.reference,r.receipt,r.purchaseOrder,r.supplier,r.item,r.sku,r.inspector].some(v=>v.toLowerCase().includes(search.trim().toLowerCase())))&&
     (period==="all"||(period==="pending"?r.status==="PENDING":period==="exceptions"&&(r.status==="FAILED"||r.status==="PARTIAL")))&&
-    (!fromDate||parseDate(r.date)>=new Date(`${fromDate}T00:00:00`))&&
-    (!toDate||parseDate(r.date)<=new Date(`${toDate}T23:59:59`))
+    (!fromDate||parseDate(r.date)>=new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()))&&
+    (!toDate||parseDate(r.date)<=new Date(toDate.getFullYear(),toDate.getMonth(),toDate.getDate(),23,59,59))
   ),[records,status,warehouse,type,search,period]);
 
   const pending=records.filter(r=>r.status==="PENDING").length;
@@ -103,8 +105,6 @@ export default function GoodsInspectionPage(){
       <div className="flex items-center gap-2"><button onClick={exportCsv} className="inline-flex h-10 items-center gap-2 rounded-lg bg-card px-3 text-sm transition-colors hover:bg-accent"><Download size={15}/> Export</button><button onClick={()=>{const next=records.find(r=>r.status==="PENDING");if(next)openInspection(next);}} disabled={!pending} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0D62F1] px-4 text-sm font-medium text-white transition-colors hover:bg-[#0b55d2] disabled:cursor-not-allowed disabled:opacity-50"><ClipboardCheck size={15}/> New inspection</button></div>
     </div>
 
-    <div className="rounded-lg border border-sky-500/20 bg-sky-500/5 px-4 py-2.5 text-xs text-sky-300"><strong className="font-semibold">Local preview.</strong> These are demonstration records and inspection actions are stored only in this page's local state. No inventory or receipt records are changed.</div>
-
     <section className="grid min-w-0 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
       <Metric label="Total inspections" value={String(records.length)} detail="Inspection records in this preview" icon={ClipboardList}/>
       <Metric label="Passed" value={String(passed)} detail="All inspected units accepted" icon={CheckCircle2} tone="green"/>
@@ -136,9 +136,9 @@ export default function GoodsInspectionPage(){
         <Select value={type} onValueChange={setType}><SelectTrigger className="h-10 w-full border-0 bg-muted/60 text-xs"><SelectValue placeholder="All inspection types"/></SelectTrigger><SelectContent><SelectItem value="all">All inspection types</SelectItem><SelectItem value="INCOMING">Incoming</SelectItem><SelectItem value="QUALITY">Quality check</SelectItem><SelectItem value="DAMAGE">Damage check</SelectItem></SelectContent></Select>
         <Select value={warehouse} onValueChange={setWarehouse}><SelectTrigger className="h-10 w-full border-0 bg-muted/60 text-xs"><SelectValue placeholder="All warehouses"/></SelectTrigger><SelectContent><SelectItem value="all">All warehouses</SelectItem>{WAREHOUSES.map(w=><SelectItem key={w} value={w}>{w}</SelectItem>)}</SelectContent></Select>
         <Select value={period} onValueChange={setPeriod}><SelectTrigger className="h-10 w-full border-0 bg-muted/60 text-xs"><CalendarDays size={14} className="mr-1 text-muted-foreground"/><SelectValue placeholder="All records"/></SelectTrigger><SelectContent><SelectItem value="all">All records</SelectItem><SelectItem value="pending">Awaiting inspection</SelectItem><SelectItem value="exceptions">Exceptions</SelectItem></SelectContent></Select>
-        <input aria-label="Inspection from date" type="date" value={fromDate} max={toDate||undefined} onChange={e=>setFromDate(e.target.value)} className="h-10 min-w-0 rounded-lg bg-muted/60 px-3 text-xs text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/40"/>
-        <input aria-label="Inspection to date" type="date" value={toDate} min={fromDate||undefined} onChange={e=>setToDate(e.target.value)} className="h-10 min-w-0 rounded-lg bg-muted/60 px-3 text-xs text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/40"/>
-        <button onClick={()=>{setSearch("");setStatus("all");setType("all");setWarehouse("all");setPeriod("all");setFromDate("");setToDate("");}} className="h-10 rounded-lg px-3 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">Reset filters</button>
+        <Popover><PopoverTrigger asChild><button type="button" aria-label="From date" className="inline-flex h-10 min-w-0 items-center gap-2 rounded-lg bg-muted/60 px-3 text-left text-xs text-muted-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-[#0D62F1]/40"><CalendarDays size={14} className="shrink-0"/><span className="truncate">{fromDate?fromDate.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"From date"}</span></button></PopoverTrigger><PopoverContent align="start" className="w-auto p-0"><Calendar mode="single" selected={fromDate} onSelect={setFromDate} initialFocus/></PopoverContent></Popover>
+        <Popover><PopoverTrigger asChild><button type="button" aria-label="To date" className="inline-flex h-10 min-w-0 items-center gap-2 rounded-lg bg-muted/60 px-3 text-left text-xs text-muted-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-[#0D62F1]/40"><CalendarDays size={14} className="shrink-0"/><span className="truncate">{toDate?toDate.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"To date"}</span></button></PopoverTrigger><PopoverContent align="end" className="w-auto p-0"><Calendar mode="single" selected={toDate} onSelect={setToDate} initialFocus/></PopoverContent></Popover>
+        <button onClick={()=>{setSearch("");setStatus("all");setType("all");setWarehouse("all");setPeriod("all");setFromDate(undefined);setToDate(undefined);}} className="h-10 rounded-lg px-3 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">Reset filters</button>
       </div>
       <div className="overflow-x-auto"><table className="w-full min-w-[1120px] text-left"><thead><tr className="text-[10px] uppercase tracking-wide text-muted-foreground"><th className="px-4 py-3 font-medium">Inspection / date</th><th className="px-4 py-3 font-medium">Item / SKU</th><th className="px-4 py-3 font-medium">Supplier / receipt</th><th className="px-4 py-3 font-medium">Warehouse</th><th className="px-4 py-3 text-right font-medium">Received</th><th className="px-4 py-3 text-right font-medium">Accepted / rejected</th><th className="px-4 py-3 font-medium">Inspector</th><th className="px-4 py-3 font-medium">Status</th><th className="px-4 py-3"/></tr></thead>
         <tbody>{filtered.map(r=><tr key={r.id} className="border-t border-border/30 transition-colors hover:bg-muted/30"><td className="px-4 py-3"><button onClick={()=>setSelected(r)} className="text-left"><span className="block text-xs font-semibold text-[#4D91FF] hover:underline">{r.reference}</span><span className="mt-1 block text-[10px] text-muted-foreground">{r.date}{r.time!=="—"?` · ${r.time}`:""}</span></button></td><td className="px-4 py-3"><span className="block text-xs font-medium">{r.item}</span><span className="mt-1 block text-[10px] text-muted-foreground">{r.sku}</span></td><td className="px-4 py-3"><span className="block max-w-[190px] truncate text-xs">{r.supplier}</span><Link href="/inventory/receipts" className="mt-1 inline-block text-[10px] text-muted-foreground hover:text-[#4D91FF]">{r.receipt}</Link><Link href={`/purchasing/orders/${r.purchaseOrder.replace("PO-2026-","po-")}`} className="ml-2 inline-block text-[10px] text-muted-foreground hover:text-[#4D91FF]">{r.purchaseOrder}</Link></td><td className="px-4 py-3 text-xs text-muted-foreground">{r.warehouse}</td><td className="px-4 py-3 text-right text-xs font-semibold tabular-nums">{r.received}</td><td className="px-4 py-3 text-right"><span className="text-xs font-semibold text-emerald-400">{r.accepted}</span><span className="text-xs text-muted-foreground"> / </span><span className="text-xs font-semibold text-[#FD6800]">{r.rejected}</span><span className="mt-1 block text-[10px] text-muted-foreground">{r.inspected} inspected</span></td><td className="px-4 py-3 text-xs text-muted-foreground">{r.inspector}</td><td className="px-4 py-3"><span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium ${STATUS[r.status].className}`}>{STATUS[r.status].label}</span></td><td className="px-4 py-3 text-right"><div className="flex items-center justify-end gap-1"><button onClick={()=>setSelected(r)} aria-label={`View ${r.reference}`} className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"><Eye size={15}/></button>{r.status==="PENDING"&&<button onClick={()=>openInspection(r)} className="rounded-md p-2 text-[#4D91FF] hover:bg-[#0D62F1]/10" aria-label={`Inspect ${r.item}`}><ArrowRight size={15}/></button>}</div></td></tr>)}</tbody></table>
