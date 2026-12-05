@@ -639,6 +639,7 @@ model GoodsReceiptLine {
   deliveredQuantity  Int
   acceptedQuantity   Int
   damagedQuantity    Int               @default(0)
+  inspectionStatus   GoodsInspectionStatus @default(PENDING)
   unitCost           Decimal           @db.Decimal(12, 2)
   damageReason       String?           @db.VarChar(500)
   inspectionLines    GoodsInspectionLine[]
