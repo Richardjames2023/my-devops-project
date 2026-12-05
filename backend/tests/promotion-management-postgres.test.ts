@@ -9,7 +9,7 @@ if (new URL(databaseUrl).pathname !== "/shop_db_test") {
 process.env.DATABASE_URL = databaseUrl;
 
 const [
-  { createPromotion, getPromotion, listPromotions, updatePromotion },
+  { createPromotion, getPromotion, listPromotions, retirePromotion, updatePromotion },
   { createPromotionSchema, updatePromotionSchema },
   { calculatePromotionsForCheckout, reservePromotionRedemptions },
   { previewPromotion },
@@ -406,6 +406,53 @@ describe("PostgreSQL promotion management", () => {
       [promotion.id],
     );
     expect(redemptions.rows).toHaveLength(0);
+  });
+
+
+  it("retires campaigns without deleting redemption history or valid in-flight reservations", async () => {
+    const promotion = await create({ priority: 1000 });
+    const orderId = randomUUID();
+    createdOrderIds.push(orderId);
+    await pool.query(
+      `INSERT INTO orders (id, "orderNumber", subtotal, "totalAmount", "shippingAddress", "createdAt", "updatedAt")
+       VALUES ($1, $2, 1000, 900, '{}'::jsonb, NOW(), NOW())`,
+      [orderId, `PROMOTION-RETIRE-${orderId}`],
+    );
+    const redemptionId = randomUUID();
+    await pool.query(
+      `INSERT INTO promotion_redemptions
+       (id, "promotionId", "orderId", "customerKeyHash", "discountAmount", status, "expiresAt", "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, 100, 'RESERVED', NOW() + INTERVAL '15 minutes', NOW(), NOW())`,
+      [redemptionId, promotion.id, orderId, `retire-customer-${randomUUID()}`],
+    );
+
+    const retired = await retirePromotion(promotion.id, staffId);
+    expect(retired.status).toBe("ENDED");
+    expect(retired._count.redemptions).toBe(1);
+
+    const redemption = await pool.query(
+      `SELECT status FROM promotion_redemptions WHERE id = $1`,
+      [redemptionId],
+    );
+    expect(redemption.rows[0]?.status).toBe("RESERVED");
+
+    const audit = await pool.query(
+      `SELECT action, "oldValues", "newValues" FROM audit_logs
+       WHERE entity = 'Promotion' AND "entityId" = $1 AND action = 'PROMOTION_RETIRED'`,
+      [promotion.id],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0].oldValues).toMatchObject({ status: "ACTIVE" });
+    expect(audit.rows[0].newValues).toMatchObject({ status: "ENDED" });
+
+    const repeated = await retirePromotion(promotion.id, staffId);
+    expect(repeated.status).toBe("ENDED");
+    const repeatedAudit = await pool.query(
+      `SELECT id FROM audit_logs
+       WHERE entity = 'Promotion' AND "entityId" = $1 AND action = 'PROMOTION_RETIRED'`,
+      [promotion.id],
+    );
+    expect(repeatedAudit.rows).toHaveLength(1);
   });
 
   it("records old and new values when a campaign is updated", async () => {
