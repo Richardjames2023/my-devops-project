@@ -342,3 +342,98 @@ The next engineering action is a fresh dev architecture audit. Do not implement 
 - Run relevant backend, PostgreSQL, frontend and browser tests.
 - Open a reviewable PR targeting dev.
 - Keep the PR available for local testing; do not merge until the user has reviewed and approved implementation and validation evidence.
+
+
+## 15. Verified architecture audit — dev (5 December 2026)
+
+**Audited ref:** dev  
+**Audited commit:** 171f950fdeed873701aa947c61ae10546673fb07  
+**Scope:** Git tree, Prisma schema/migration directory, inventory/product/staff route and service files, staff permission seed, selected PostgreSQL tests, admin frontend tree, and open PR metadata. This is a source inspection, not a local build or database execution.
+
+### 15.1 What is present on dev
+
+**Product catalogue**
+- Product and ProductVariant models exist.
+- ProductVariant has SKU, name, price and nullable costPrice.
+- ProductVariant does not have a barcode field in the inspected dev schema.
+- Product-variant cost updates exist and write an audit log when costPrice changes.
+
+**Inventory**
+- Inventory exists with one unique Inventory row per ProductVariant (productVariantId is unique).
+- Inventory stores quantity, reservedQuantity, quarantineQuantity and lowStockThreshold.
+- InventoryReservation links customer orders to Inventory and tracks reservation lifecycle.
+- StockMovement exists with inventoryId, movement type, quantity, free-text reference/reason/notes and timestamp.
+- StockMovementType includes RECEIVED, SOLD, RETURNED, DAMAGED, LOST and ADJUSTMENT.
+- Inventory creation and reservation expiry are implemented.
+- Stock movement creation and audited stock adjustments are implemented.
+- Reservation availability checks subtract both reservedQuantity and quarantineQuantity.
+- Existing reservation/finalization logic has transaction locks and consistency checks that must be preserved.
+
+**Staff permissions**
+- The permission seed includes inventory.read and inventory.manage.
+- INVENTORY_MANAGER is seeded with inventory.read, inventory.manage, products.read, categories.read and orders.read.
+- authorize(permission) resolves current staff roles/permissions on protected requests.
+- The inspected staff schema has role assignments but no warehouse-membership/warehouse-access relation.
+- There is no dedicated inventory.receive permission in the inspected seed list.
+
+**Backend routes**
+- Inventory creation and stale-reservation expiry are mounted under /api/v1/inventory.
+- Stock movement routes are mounted under /api/v1/inventory/movements.
+- Inventory creation, stock movement creation and adjustments use inventory.manage.
+- Staff order read routes exist under /api/v1/staff/orders and use orders.read.
+- No purchasing module or purchase-order route family appears in the dev source tree.
+- No warehouse or warehouse-location module/route family appears in the dev source tree.
+
+**Migrations**
+- The dev migration directory includes the initial schema and a migration adding the inventory low-stock threshold.
+- The inspected dev migration names contain no warehouse, warehouse-location, purchase-order, goods-receipt, barcode or inventory-batch migration.
+- This agrees with the inspected schema/tree; do not treat absence of a matching migration name alone as proof about external systems or data.
+
+**Admin frontend**
+- The dev admin app currently has pages for the dashboard root, payments, products and users.
+- The dev AppSidebar is still the generic Lama Dev starter navigation (Home, Inbox, Calendar, Search, Settings, Products, Users and Orders/Payments).
+- The dev Navbar has Dashboard/theme/avatar controls and no Storefront item.
+- No Scan and Receive page or inventory receiving frontend route appears in the dev admin tree.
+
+### 15.2 Important behaviour in existing inventory services
+
+- Generic stock movement creation processes RECEIVED and RETURNED by incrementing Inventory.quantity; SOLD, DAMAGED and LOST decrement Inventory.quantity with a quantity guard.
+- The generic DAMAGED movement path does not increment Inventory.quarantineQuantity.
+- Stock adjustment logic treats available quantity as quantity minus reservedQuantity minus quarantineQuantity, locks the Inventory row, creates an ADJUSTMENT movement and writes an actor-attributed audit record.
+- The generic stock movement creation path creates a movement in a transaction, but its input does not carry a staff actor and the inspected service does not create the same actor-attributed audit record used by adjustStock.
+- Inventory creation can initialize quantity directly, but it is not a purchase-order receipt workflow and does not create a receipt/batch/receiving audit trail.
+
+**Design consequence:** Do not implement incoming damaged goods by simply calling the existing DAMAGED movement type. That path reduces existing inventory quantity; it does not represent newly delivered damaged units being placed into quarantine. The receiving transaction must define the correct accounting for accepted and damaged incoming quantities, and preserve the existing quarantine and reservation invariants.
+
+### 15.3 Relevant open PR review
+
+- **PR #79 — fix(auth): restore complete customer email verification flow** is open and draft, targeting dev. It includes changes to the admin AppSidebar and Navbar as part of its changed files. Its AppSidebar includes a Scan and receive navigation link, but the branch does not contain frontend/admin/src/app/scan-and-receive/page.tsx; the corresponding inventory page route was also not found. Treat the link as navigation only, not as an implemented receiving screen or backend integration.
+- **PR #80** is this documentation PR.
+- Other currently open PRs include work based on feature branches rather than dev. They are not part of the audited dev tree and should not be assumed integrated into this feature.
+
+### 15.4 Confirmed gaps on dev
+
+The current dev tree does not provide the complete receiving workflow shown in the prototype. Specifically, the audited tree has no:
+- Barcode property/model or barcode lookup route.
+- Warehouse model or warehouse access relationship.
+- Warehouse shelf/location model or location balance.
+- PurchaseOrder/PurchaseOrderItem model or purchasing module.
+- GoodsReceipt/GoodsReceiptLine workflow.
+- Receiving session model/API.
+- Inventory batch model/API.
+- Scan and Receive admin page.
+
+Existing foundations that should be reused include ProductVariant, Inventory, InventoryReservation, StockMovement, stock adjustment, staff permission middleware, audit utilities, product costPrice and existing PostgreSQL concurrency/reservation tests.
+
+### 15.5 Recommended implementation direction after audit
+
+1. Agree the business decisions in Section 14 before schema design, especially damaged-goods semantics, PO over-receipt, unit-cost authority and warehouse stock definition.
+2. Design multi-warehouse inventory without breaking the current one-inventory-per-variant assumptions in checkout and reservation code. InventoryReservation currently points to Inventory, so warehouse-aware reservation sourcing is a consequential architectural change.
+3. Define a receipt as the authoritative source transaction; do not expose the generic stock-movement endpoint as a substitute for receipt orchestration.
+4. Decide how accepted and quarantined incoming quantities affect Inventory.quantity and Inventory.quarantineQuantity, and how later quarantine disposition is recorded.
+5. Ensure each committed receipt is linked to the staff actor, PO, warehouse, receipt line, movement and any batch/location allocation.
+6. Add receiving-specific authorization and warehouse scope checks; do not rely only on a generic inventory.manage check if warehouse-level access is required.
+7. Build a focused receiving API and UI only after the data model and compatibility strategy are agreed.
+8. Add regression coverage for checkout, reservations, payment finalization, adjustments and stock movement concurrency before and after the schema transition.
+
+No application code or database schema was changed as part of this audit.
