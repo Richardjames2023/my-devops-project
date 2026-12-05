@@ -104,7 +104,23 @@ export async function calculatePromotionsForCheckout(
     await tx.$queryRaw`SELECT id FROM promotions WHERE id = ${id}::uuid FOR UPDATE`;
   }
 
-  const promotionIds = candidates.map(item => item.id);
+  // Re-read after acquiring locks so a concurrent pause, schedule change,
+  // code edit, or target update cannot leave checkout using stale campaign data.
+  const lockedCandidates = await tx.promotion.findMany({
+    where: {
+      status: "ACTIVE",
+      startsAt: { lte: now },
+      endsAt: { gt: now },
+      OR: [
+        { applicationMethod: "AUTOMATIC" },
+        ...(code ? [{ applicationMethod: "CODE" as const, code }] : []),
+      ],
+    },
+    include: { productTargets: true, categoryTargets: true },
+    orderBy: [{ priority: "desc" }, { createdAt: "asc" }, { id: "asc" }],
+  });
+
+  const promotionIds = lockedCandidates.map(item => item.id);
   await tx.$executeRaw`
     UPDATE promotion_redemptions
     SET status = 'RELEASED', "releasedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
@@ -113,6 +129,8 @@ export async function calculatePromotionsForCheckout(
       AND "expiresAt" IS NOT NULL
       AND "expiresAt" <= CURRENT_TIMESTAMP
   `;
+
+  candidates.splice(0, candidates.length, ...lockedCandidates);
 
   const customerKeyHash = hashCouponCustomerKey(input.customerKey);
   let items = input.items;
