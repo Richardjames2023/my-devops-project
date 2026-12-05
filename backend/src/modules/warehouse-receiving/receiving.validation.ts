@@ -48,3 +48,10 @@ export const receiveGoodsSchema = z.object({
 
 export type CreatePurchaseOrderInput = z.infer<typeof createPurchaseOrderSchema>;
 export type ReceiveGoodsInput = z.infer<typeof receiveGoodsSchema>;
+
+export const registerBarcodeSchema = z.object({
+  barcode: z.string().trim().min(1).max(64).regex(/^[0-9A-Za-z-]+$/, "Barcode must be a string of letters, digits or hyphens"),
+  symbology: z.enum(["GTIN", "EAN13", "UPC_A", "CODE128", "QR"]).default("GTIN"),
+  packagingLevel: z.enum(["UNIT", "INNER_PACK", "CARTON", "PALLET"]).default("UNIT"),
+  isPrimary: z.boolean().default(false),
+});
