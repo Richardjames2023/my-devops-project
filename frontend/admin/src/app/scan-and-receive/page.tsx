@@ -144,7 +144,7 @@ export default function ScanAndReceivePage() {
       stream.getTracks().forEach((track) => track.stop());
       cameraStreamRef.current = null;
     };
-  }, [cameraOpen]);
+  }, [cameraOpen, selectedOrder.lines]);
 
   const closeCamera = () => { setCameraOpen(false); setCameraError(""); };
 
