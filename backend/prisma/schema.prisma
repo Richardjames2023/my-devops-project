@@ -1636,6 +1636,7 @@ enum PutawayTaskStatus {
 }
 
 enum StockMovementType {
+  STAGED
   RECEIVED
   SOLD
   RETURNED
