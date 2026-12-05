@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
-import { create, getById, list, preview, update } from "./promotion.controller";
+import { create, getById, list, preview, retire, update } from "./promotion.controller";
 
 const router = Router();
 router.use(authenticate, authorize("promotions.manage"));
@@ -10,5 +10,6 @@ router.post("/preview", preview);
 router.post("/", create);
 router.get("/:promotionId", getById);
 router.patch("/:promotionId", update);
+router.post("/:promotionId/retire", retire);
 
 export default router;
