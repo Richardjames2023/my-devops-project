@@ -119,11 +119,24 @@ export default async function PurchaseOrderDetailsPage({
         </section>
       </div>
 
-      <section className="rounded-lg bg-primary-foreground p-5">
-        <h2 className="font-semibold">Products and receiving records</h2>
-        <p className="mt-1 text-sm text-muted-foreground">This purchase order currently contains {order.lineCount} product lines, covering {order.orderedUnits} units.</p>
-        <div className="mt-4 rounded-md bg-background p-4 text-sm text-muted-foreground">
-          Product-level quantities, unit costs and individual goods-receipt history will be shown here when the purchase order line and receipt records are connected to this screen. The overview above reflects the available purchase-order summary.
+      <section className="grid gap-5 lg:grid-cols-2">
+        <div className="rounded-lg bg-primary-foreground p-5">
+          <h2 className="font-semibold">Order contents</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Items included in this supplier order</p>
+          <div className="mt-4 flex items-start gap-3 rounded-md bg-background p-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#0D62F1]/10 text-[#0D62F1]"><Package className="h-5 w-5" /></span>
+            <div className="min-w-0"><p className="text-sm font-medium">{order.itemSummary}</p><p className="mt-1 text-xs text-muted-foreground">{order.lineCount} product lines · {order.orderedUnits} units ordered</p></div>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">Line-level quantities and unit costs are maintained on the purchase order.</p>
+        </div>
+        <div className="rounded-lg bg-primary-foreground p-5">
+          <h2 className="font-semibold">Receiving history</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Current goods-receipt position</p>
+          <div className="mt-4 rounded-md bg-background p-4">
+            <div className="flex items-center justify-between gap-3"><span className="text-sm text-muted-foreground">Units received</span><span className="text-sm font-semibold tabular-nums">{order.receivedUnits} / {order.orderedUnits}</span></div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-[#0D62F1]" style={{ width: `${progress}%` }} /></div>
+            <p className="mt-3 text-xs text-muted-foreground">{order.receivedUnits > 0 ? `${order.receivedUnits} units have been recorded against this purchase order.` : "No units have been recorded as received against this purchase order yet."}</p>
+          </div>
         </div>
       </section>
     </main>
