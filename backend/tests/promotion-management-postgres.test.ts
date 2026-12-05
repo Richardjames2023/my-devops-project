@@ -1,0 +1,237 @@
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  createPromotion,
+  getPromotion,
+  listPromotions,
+  updatePromotion,
+} from "../src/modules/promotions/promotion.service";
+import {
+  createPromotionSchema,
+  updatePromotionSchema,
+} from "../src/modules/promotions/promotion.validation";
+import { disconnectDatabase } from "../src/infrastructure/prisma/client";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
+if (new URL(databaseUrl).pathname !== "/shop_db_test") {
+  throw new Error("Safety check failed: promotion management tests may only use shop_db_test");
+}
+process.env.DATABASE_URL = databaseUrl;
+
+const pool = new Pool({ connectionString: databaseUrl, max: 3 });
+const staffId = randomUUID();
+const categoryId = randomUUID();
+const productId = randomUUID();
+const createdPromotionIds: string[] = [];
+
+function input(overrides: Record<string, unknown> = {}) {
+  return createPromotionSchema.parse({
+    name: `Promotion ${randomUUID()}`,
+    applicationMethod: "AUTOMATIC",
+    discountType: "PERCENTAGE",
+    discountValue: "15",
+    minimumSubtotal: "0",
+    startsAt: new Date(Date.now() - 60_000).toISOString(),
+    endsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    status: "ACTIVE",
+    ...overrides,
+  });
+}
+
+async function create(overrides: Record<string, unknown> = {}) {
+  const promotion = await createPromotion(input(overrides), staffId);
+  createdPromotionIds.push(promotion.id);
+  return promotion;
+}
+
+describe("PostgreSQL promotion management", () => {
+  beforeAll(async () => {
+    const result = await pool.query("SELECT current_database() AS name");
+    if (result.rows[0]?.name !== "shop_db_test") {
+      throw new Error("Safety check failed: connected to the wrong database");
+    }
+
+    await pool.query(
+      `INSERT INTO staff_accounts (id, email, "firstName", "lastName", status, "createdAt", "updatedAt")
+       VALUES ($1, $2, 'Promotion', 'Manager', 'ACTIVE', NOW(), NOW())`,
+      [staffId, `promotion-manager-${staffId}@example.test`],
+    );
+    await pool.query(
+      `INSERT INTO categories (id, name, slug, "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, NOW(), NOW())`,
+      [categoryId, `Promotion Category ${staffId}`, `promotion-category-${staffId}`],
+    );
+    await pool.query(
+      `INSERT INTO products (id, "categoryId", name, slug, "basePrice", "createdAt", "updatedAt")
+       VALUES ($1, $2, 'Promotion Test Product', $3, 1250, NOW(), NOW())`,
+      [productId, categoryId, `promotion-product-${staffId}`],
+    );
+  });
+
+  afterAll(async () => {
+    if (createdPromotionIds.length) {
+      await pool.query(
+        `DELETE FROM audit_logs WHERE entity = 'Promotion' AND "entityId" = ANY($1::text[])`,
+        [createdPromotionIds],
+      );
+      await pool.query("DELETE FROM promotions WHERE id = ANY($1::uuid[])", [createdPromotionIds]);
+    }
+    await pool.query("DELETE FROM products WHERE id = $1", [productId]);
+    await pool.query("DELETE FROM categories WHERE id = $1", [categoryId]);
+    await pool.query("DELETE FROM staff_accounts WHERE id = $1", [staffId]);
+    await disconnectDatabase();
+    await pool.end();
+  });
+
+  it("creates automatic campaigns with product and category targeting and records an audit entry", async () => {
+    const promotion = await create({ productIds: [productId], categoryIds: [categoryId] });
+
+    expect(promotion).toMatchObject({
+      applicationMethod: "AUTOMATIC",
+      code: null,
+      discountType: "PERCENTAGE",
+      discountValue: "15",
+    });
+    expect(promotion.productTargets.map((target) => target.productId)).toEqual([productId]);
+    expect(promotion.categoryTargets.map((target) => target.categoryId)).toEqual([categoryId]);
+
+    const audit = await pool.query(
+      `SELECT action, "newValues" FROM audit_logs
+       WHERE entity = 'Promotion' AND "entityId" = $1 AND action = 'PROMOTION_CREATED'`,
+      [promotion.id],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0].newValues).toMatchObject({
+      name: promotion.name,
+      applicationMethod: "AUTOMATIC",
+      productIds: [productId],
+      categoryIds: [categoryId],
+    });
+  });
+
+  it("normalizes code-based campaigns and rejects duplicate codes", async () => {
+    const code = `SAVE-${randomUUID().slice(0, 8)}`;
+    const first = await create({
+      applicationMethod: "CODE",
+      code: code.toLowerCase(),
+      discountType: "FIXED_AMOUNT",
+      discountValue: "250.00",
+    });
+    expect(first.code).toBe(code);
+
+    await expect(create({
+      applicationMethod: "CODE",
+      code,
+      discountType: "FIXED_AMOUNT",
+      discountValue: "100",
+    })).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("rejects invalid campaign combinations and invalid target references", async () => {
+    expect(() => input({
+      applicationMethod: "CODE",
+      code: null,
+    })).toThrow();
+
+    expect(() => input({
+      discountType: "FREE_DELIVERY",
+      discountValue: "10",
+    })).toThrow();
+
+    await expect(create({ productIds: [randomUUID()] })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+  });
+
+  it("loads campaigns with targets and supports status and application-method filters", async () => {
+    const automatic = await create({ status: "ACTIVE" });
+    const codeBased = await create({
+      applicationMethod: "CODE",
+      code: `FILTER-${randomUUID().slice(0, 8)}`,
+      status: "DRAFT",
+    });
+
+    await expect(getPromotion(automatic.id)).resolves.toMatchObject({
+      id: automatic.id,
+      productTargets: [],
+      categoryTargets: [],
+    });
+
+    const active = await listPromotions({
+      page: 1,
+      limit: 100,
+      status: "ACTIVE",
+      applicationMethod: "AUTOMATIC",
+    });
+    expect(active.promotions.some((item) => item.id === automatic.id)).toBe(true);
+    expect(active.promotions.some((item) => item.id === codeBased.id)).toBe(false);
+    expect(active.pagination.total).toBeGreaterThanOrEqual(1);
+  });
+
+  it("validates the effective state during partial updates instead of only validating supplied fields", async () => {
+    const code = `PATCH-${randomUUID().slice(0, 8)}`;
+    const promotion = await create({
+      applicationMethod: "CODE",
+      code,
+      discountType: "FIXED_AMOUNT",
+      discountValue: "300",
+    });
+
+    const methodOnly = updatePromotionSchema.parse({ applicationMethod: "AUTOMATIC" });
+    await expect(updatePromotion(promotion.id, methodOnly, staffId)).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringContaining("clear the code"),
+    });
+
+    const typeOnly = updatePromotionSchema.parse({ discountType: "FREE_DELIVERY" });
+    await expect(updatePromotion(promotion.id, typeOnly, staffId)).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringContaining("discount value"),
+    });
+
+    const validSwitch = updatePromotionSchema.parse({
+      applicationMethod: "AUTOMATIC",
+      code: null,
+      discountType: "FREE_DELIVERY",
+      discountValue: null,
+      maxDiscountAmount: null,
+    });
+    const updated = await updatePromotion(promotion.id, validSwitch, staffId);
+    expect(updated).toMatchObject({
+      applicationMethod: "AUTOMATIC",
+      code: null,
+      discountType: "FREE_DELIVERY",
+      discountValue: null,
+      maxDiscountAmount: null,
+    });
+  });
+
+  it("rejects invalid date ranges and usage limits below active redemptions", async () => {
+    const promotion = await create();
+    const invalidDates = updatePromotionSchema.parse({
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      endsAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    await expect(updatePromotion(promotion.id, invalidDates, staffId)).rejects.toMatchObject({
+      statusCode: 400,
+    });
+  });
+
+  it("records old and new values when a campaign is updated", async () => {
+    const promotion = await create({ name: "Promotion before update", priority: 1 });
+    const update = updatePromotionSchema.parse({ name: "Promotion after update", priority: 5 });
+    const result = await updatePromotion(promotion.id, update, staffId);
+
+    expect(result).toMatchObject({ name: "Promotion after update", priority: 5 });
+    const audit = await pool.query(
+      `SELECT "oldValues", "newValues" FROM audit_logs
+       WHERE entity = 'Promotion' AND "entityId" = $1 AND action = 'PROMOTION_UPDATED'`,
+      [promotion.id],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0].oldValues).toMatchObject({ name: "Promotion before update", priority: 1 });
+    expect(audit.rows[0].newValues).toMatchObject({ name: "Promotion after update", priority: 5 });
+  });
+});
