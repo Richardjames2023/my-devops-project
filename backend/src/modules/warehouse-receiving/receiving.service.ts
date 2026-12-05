@@ -344,6 +344,14 @@ export async function inspectGoods(
       SELECT id FROM goods_receipts WHERE id = ${goodsReceiptId}::uuid FOR UPDATE
     `;
     if (!locked.length) throw new AppError("Goods receipt not found", 404);
+    const replayAfterLock = await tx.goodsInspection.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+      include: { lines: true },
+    });
+    if (replayAfterLock) {
+      if (replayAfterLock.goodsReceiptId !== goodsReceiptId) throw new AppError("Idempotency key was used for another receipt", 409);
+      return { inspection: replayAfterLock, replayed: true };
+    }
 
     const receipt = await tx.goodsReceipt.findUnique({
       where: { id: goodsReceiptId },
@@ -481,6 +489,11 @@ export async function completePutaway(
       SELECT id FROM putaway_tasks WHERE id = ${taskId}::uuid FOR UPDATE
     `;
     if (!locked.length) throw new AppError("Putaway task not found", 404);
+    const replayAfterLock = await tx.putawayMovement.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+    if (replayAfterLock) {
+      if (replayAfterLock.putawayTaskId !== taskId) throw new AppError("Idempotency key was used for another putaway task", 409);
+      return { movement: replayAfterLock, replayed: true };
+    }
     const task = await tx.putawayTask.findUnique({
       where: { id: taskId },
       include: { goodsReceiptLine: { include: { purchaseOrderLine: true } } },
