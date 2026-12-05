@@ -93,6 +93,7 @@ async function createPaymentWithAccess(
       include: {
         items: true,
         user: { select: { email: true } },
+        promotionRedemptions: true,
       },
     });
 
@@ -179,6 +180,35 @@ async function createPaymentWithAccess(
       // is pending or its outcome is being reconciled.
       await tx.couponRedemption.update({
         where: { id: redemption.id },
+        data: { expiresAt: null },
+      });
+    }
+
+    if (order.promotionRedemptions.length) {
+      const activePromotionRedemptions = order.promotionRedemptions.filter(
+        redemption => redemption.status === "RESERVED",
+      );
+      if (activePromotionRedemptions.length !== order.promotionRedemptions.length) {
+        throw new AppError(
+          "A promotion reservation for this order is no longer valid. Please create a new order and apply the promotion again.",
+          409,
+        );
+      }
+      const expiredPromotionRedemptions = await tx.$queryRaw<Array<{ id: string }>>`
+        UPDATE promotion_redemptions
+        SET status = 'RELEASED', "releasedAt" = CURRENT_TIMESTAMP,
+            "expiresAt" = NULL, "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "orderId" = ${order.id}::uuid
+          AND status = 'RESERVED'
+          AND "expiresAt" IS NOT NULL
+          AND "expiresAt" <= CURRENT_TIMESTAMP
+        RETURNING id
+      `;
+      if (expiredPromotionRedemptions.length) {
+        return { outcome: "PROMOTION_EXPIRED" as const };
+      }
+      await tx.promotionRedemption.updateMany({
+        where: { orderId: order.id, status: "RESERVED" },
         data: { expiresAt: null },
       });
     }
@@ -309,6 +339,12 @@ async function createPaymentWithAccess(
   if (paymentContext.outcome === "COUPON_EXPIRED") {
     throw new AppError(
       "The coupon reservation for this order has expired. Please create a new order and apply the coupon again.",
+      409,
+    );
+  }
+  if (paymentContext.outcome === "PROMOTION_EXPIRED") {
+    throw new AppError(
+      "A promotion reservation for this order has expired. Please create a new order and apply the promotion again.",
       409,
     );
   }
@@ -518,6 +554,14 @@ async function createPaymentWithAccess(
 
             await tx.$executeRaw`
               UPDATE coupon_redemptions
+              SET
+                "expiresAt" = CURRENT_TIMESTAMP + (${STALE_PENDING_PAYMENT_GRACE_PERIOD_MS} * INTERVAL '1 millisecond'),
+                "updatedAt" = CURRENT_TIMESTAMP
+              WHERE "orderId" = ${currentPayment.orderId}::uuid
+                AND status = 'RESERVED'
+            `;
+            await tx.$executeRaw`
+              UPDATE promotion_redemptions
               SET
                 "expiresAt" = CURRENT_TIMESTAMP + (${STALE_PENDING_PAYMENT_GRACE_PERIOD_MS} * INTERVAL '1 millisecond'),
                 "updatedAt" = CURRENT_TIMESTAMP
@@ -891,6 +935,26 @@ async function markPaymentSuccessfulWithAccess(
 
           await tx.$executeRaw`
             UPDATE coupon_redemptions
+            SET
+              status = 'REDEEMED',
+              "redeemedAt" = CURRENT_TIMESTAMP,
+              "expiresAt" = NULL,
+              "updatedAt" = CURRENT_TIMESTAMP
+            WHERE "orderId" = ${currentPayment.orderId}::uuid
+              AND status = 'RESERVED'
+          `;
+          await tx.$executeRaw`
+            UPDATE promotion_redemptions
+            SET
+              status = 'REDEEMED',
+              "redeemedAt" = CURRENT_TIMESTAMP,
+              "expiresAt" = NULL,
+              "updatedAt" = CURRENT_TIMESTAMP
+            WHERE "orderId" = ${currentPayment.orderId}::uuid
+              AND status = 'RESERVED'
+          `;
+          await tx.$executeRaw`
+            UPDATE promotion_redemptions
             SET
               status = 'REDEEMED',
               "redeemedAt" = CURRENT_TIMESTAMP,
