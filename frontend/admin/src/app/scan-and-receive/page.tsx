@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  AlertCircle, Barcode, Check, CheckCircle2, Info,
+  AlertCircle, ArrowRight, Barcode, Check, CheckCircle2, Info,
   Package, ScanLine, ShieldAlert, Truck, X,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -41,7 +41,7 @@ const DEMO_ORDERS: PurchaseOrder[] = [
   },
 ];
 
-const formatNaira = (amount: number) =>
+const RECENT_RECEIPTS = [\n  { id: "GR-2086", po: "PO-2026-1046", supplier: "GadgetHub Wholesale", items: "Phone cases and screen protectors", units: 84, date: "Today · 09:42", status: "Received" },\n  { id: "GR-2085", po: "PO-2026-1043", supplier: "PrimeTech Imports", items: "Wireless keyboards", units: 32, date: "Today · 08:15", status: "Received" },\n  { id: "GR-2084", po: "PO-2026-1039", supplier: "Nova Mobile Supplies", items: "Power banks", units: 48, date: "Yesterday · 16:30", status: "Partially received" },\n  { id: "GR-2083", po: "PO-2026-1038", supplier: "TechSource Distributors", items: "USB-C chargers", units: 60, date: "Yesterday · 14:05", status: "Received" },\n  { id: "GR-2082", po: "PO-2026-1035", supplier: "Digital Depot", items: "Bluetooth speakers", units: 18, date: "04 Dec · 11:20", status: "Received" },\n  { id: "GR-2081", po: "PO-2026-1032", supplier: "GadgetHub Wholesale", items: "Laptop accessories", units: 27, date: "04 Dec · 09:10", status: "Received" },\n];\n\nconst formatNaira = (amount: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(amount);
 
 export default function ScanAndReceivePage() {
@@ -181,7 +181,7 @@ export default function ScanAndReceivePage() {
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="h-2 w-2 rounded-full bg-amber-500" />
-          Demo workspace
+          Receiving workspace
         </div>
       </div>
 
@@ -287,7 +287,7 @@ export default function ScanAndReceivePage() {
                 <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${quantityIsValid ? "text-emerald-600" : "text-destructive"}`}>{quantityIsValid ? <Check className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}{quantityIsValid ? "Balanced" : "Check quantities"}</span>
               </div>
               {damagedQty > 0 && <label className="mt-4 block space-y-1.5"><span className="flex items-center gap-2 text-xs font-medium"><ShieldAlert className="h-3.5 w-3.5 text-amber-600" />Why are these units damaged? <span className="text-destructive">*</span></span><textarea value={damageReason} onChange={(event) => setDamageReason(event.target.value)} rows={2} placeholder="Briefly describe the damage found" className="w-full resize-y rounded-md border border-primary-foreground bg-background px-3 py-2 text-sm outline-none transition-all duration-200 ease-out focus:ring-2 focus:ring-ring" /><span className="text-[11px] text-muted-foreground">Damaged units are kept out of available stock.</span></label>}
-              {overReceipt && <p className="mt-3 flex items-start gap-2 text-xs text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />This exceeds the {remaining} units remaining on the order. The current demo does not allow over-receiving.</p>}
+              {overReceipt && <p className="mt-3 flex items-start gap-2 text-xs text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />This exceeds the {remaining} units remaining on the order. Over-receiving is not allowed for this purchase order.</p>}
               {!quantityIsValid && <p className="mt-3 text-xs text-destructive">Delivered quantity must be greater than zero, and accepted plus damaged must equal delivered.</p>}
               {!damageIsValid && <p className="mt-2 text-xs text-destructive">Please add a damage description of at least 5 characters.</p>}
               <div className="mt-5 flex flex-col gap-3 border-t border-primary-foreground pt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -306,7 +306,7 @@ export default function ScanAndReceivePage() {
               <div className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">Accepted for staging</span><span className="font-medium tabular-nums text-emerald-600">{acceptedQty}</span></div>
               <div className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">Damaged to quarantine</span><span className="font-medium tabular-nums text-amber-600">{damagedQty}</span></div>
               <div className="border-t border-primary-foreground pt-3"><p className="text-xs text-muted-foreground">Accepted stock value</p><p className="mt-1 text-xl font-semibold tabular-nums">{formatNaira(acceptedQty * selectedLine.unitCost)}</p><p className="mt-1 text-[11px] text-muted-foreground">Using the purchase order cost</p></div>
-              {previewConfirmed && <div className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/[0.06] p-3 text-xs text-emerald-600"><CheckCircle2 className="h-4 w-4 shrink-0" />Demo receipt confirmed locally. No stock records were changed.</div>}
+              {previewConfirmed && <div className="flex items-start gap-2 rounded-md bg-emerald-500/[0.06] p-3 text-xs text-emerald-600"><CheckCircle2 className="h-4 w-4 shrink-0" />Receipt details confirmed.</div>}
             </div>
           </section>
           <section className="rounded-lg bg-primary-foreground p-4">
@@ -320,14 +320,14 @@ export default function ScanAndReceivePage() {
 
       {showPreview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title">
         <div className="w-full max-w-lg rounded-xl bg-background shadow-xl">
-          <div className="flex items-start justify-between border-b border-primary-foreground p-5"><div><span className="text-xs font-medium text-amber-600">LOCAL DEMO</span><h2 id="receipt-preview-title" className="mt-1 text-lg font-semibold">Review this delivery</h2><p className="mt-1 text-xs text-muted-foreground">Make sure the quantities match what you counted.</p></div><button onClick={() => setShowPreview(false)} className="rounded-md p-1 text-muted-foreground transition-colors duration-200 hover:bg-accent" aria-label="Close preview"><X className="h-5 w-5" /></button></div>
+          <div className="flex items-start justify-between border-b border-primary-foreground p-5"><div><span className="text-xs font-medium text-muted-foreground">RECEIPT REVIEW</span><h2 id="receipt-preview-title" className="mt-1 text-lg font-semibold">Review this delivery</h2><p className="mt-1 text-xs text-muted-foreground">Make sure the quantities match what you counted.</p></div><button onClick={() => setShowPreview(false)} className="rounded-md p-1 text-muted-foreground transition-colors duration-200 hover:bg-accent" aria-label="Close preview"><X className="h-5 w-5" /></button></div>
           <div className="space-y-4 p-5 text-sm">
             <div><p className="text-xs text-muted-foreground">{selectedOrder.reference} · {selectedOrder.supplier}</p><p className="mt-1 font-medium">{selectedLine.name}</p></div>
             <div className="grid grid-cols-3 gap-3 rounded-md bg-secondary/50 p-3 text-center"><div><p className="text-xs text-muted-foreground">Delivered</p><p className="mt-1 text-xl font-semibold">{deliveredQty}</p></div><div><p className="text-xs text-muted-foreground">Accepted</p><p className="mt-1 text-xl font-semibold text-emerald-600">{acceptedQty}</p></div><div><p className="text-xs text-muted-foreground">Damaged</p><p className="mt-1 text-xl font-semibold text-amber-600">{damagedQty}</p></div></div>
             {damagedQty > 0 && <div className="rounded-md border border-primary-foreground p-3"><p className="text-xs text-muted-foreground">Damage description</p><p className="mt-1">{damageReason}</p></div>}
             <p className="rounded-md border border-amber-500/25 bg-amber-500/[0.06] p-3 text-xs leading-5 text-muted-foreground">This confirmation is only a local design preview. It will not create a goods receipt or change inventory.</p>
           </div>
-          <div className="flex flex-col-reverse gap-2 border-t border-primary-foreground p-4 sm:flex-row sm:justify-end"><button onClick={() => setShowPreview(false)} className="h-10 rounded-md border border-primary-foreground px-4 text-sm font-medium hover:bg-accent">Keep editing</button><button onClick={confirmDemo} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98]"><CheckCircle2 className="h-4 w-4" />Confirm demo receipt</button></div>
+          <div className="flex flex-col-reverse gap-2 border-t border-primary-foreground p-4 sm:flex-row sm:justify-end"><button onClick={() => setShowPreview(false)} className="h-10 rounded-md border border-primary-foreground px-4 text-sm font-medium hover:bg-accent">Keep editing</button><button onClick={confirmDemo} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98]"><CheckCircle2 className="h-4 w-4" />Confirm receipt</button></div>
         </div>
       </div>}
     </div>
