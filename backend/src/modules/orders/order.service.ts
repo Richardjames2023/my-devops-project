@@ -683,6 +683,12 @@ async function cancelOrderTransaction({
             data: { status: "RELEASED", releasedAt: new Date(), expiresAt: null },
           });
 
+          // Campaign reservations are released atomically with coupon and stock reservations.
+          await tx.promotionRedemption.updateMany({
+            where: { orderId: order.id, status: "RESERVED" },
+            data: { status: "RELEASED", releasedAt: new Date(), expiresAt: null },
+          });
+
           // Change the order status only after all reservation releases succeed.
           const updatedOrder = await tx.order.update({
             where: {
