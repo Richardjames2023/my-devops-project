@@ -262,7 +262,7 @@ describe("PostgreSQL promotion management", () => {
   });
 
   it("applies automatic discounts only to targeted cart lines", async () => {
-    await create({ productIds: [productId], discountValue: "15" });
+    await create({ productIds: [productId], discountValue: "15", priority: 100000 });
     const Decimal = (await import("@prisma/client")).Prisma.Decimal;
     const result = await prisma.$transaction(tx => calculatePromotionsForCheckout(tx, {
       subtotal: new Decimal(1500),
@@ -287,6 +287,7 @@ describe("PostgreSQL promotion management", () => {
       discountType: "FREE_DELIVERY",
       discountValue: null,
       maxDiscountAmount: null,
+      priority: 100000,
     });
     const Decimal = (await import("@prisma/client")).Prisma.Decimal;
     const result = await prisma.$transaction(tx => calculatePromotionsForCheckout(tx, {
@@ -311,6 +312,7 @@ describe("PostgreSQL promotion management", () => {
       minimumSubtotal: "2000",
       discountType: "FIXED_AMOUNT",
       discountValue: "100",
+      priority: 100000,
     });
     const Decimal = (await import("@prisma/client")).Prisma.Decimal;
     await expect(prisma.$transaction(tx => calculatePromotionsForCheckout(tx, {
@@ -325,7 +327,7 @@ describe("PostgreSQL promotion management", () => {
   });
 
   it("reserves applied campaigns against the created order", async () => {
-    const promotion = await create({ productIds: [productId], discountValue: "10" });
+    const promotion = await create({ productIds: [productId], discountValue: "10", priority: 100000 });
     const orderId = randomUUID();
     createdOrderIds.push(orderId);
     await pool.query(
