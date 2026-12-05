@@ -4,6 +4,8 @@ import type { AuthenticatedRequest } from "../../common/middleware/authenticate"
 import { AppError } from "../../common/errors/AppError";
 import { createPromotionSchema, listPromotionsQuerySchema, updatePromotionSchema } from "./promotion.validation";
 import { createPromotion, getPromotion, listPromotions, updatePromotion } from "./promotion.service";
+import { promotionPreviewSchema } from "./promotion-preview.validation";
+import { previewPromotion } from "./promotion-preview.service";
 
 function staffActor(req: AuthenticatedRequest): string {
   if (!req.user || req.user.identityType !== "STAFF") throw new AppError("Staff authentication required", 401);
@@ -53,9 +55,6 @@ export async function update(req: AuthenticatedRequest, res: Response): Promise<
   const promotion = await updatePromotion(params.data.promotionId, body.data, staffActor(req), metadata(req));
   res.status(200).json({ message: "Promotion updated successfully", promotion });
 }
-
-import { promotionPreviewSchema } from "./promotion-preview.validation";
-import { previewPromotion } from "./promotion-preview.service";
 
 export async function preview(req: AuthenticatedRequest, res: Response): Promise<void> {
   const parsed = promotionPreviewSchema.safeParse(req.body);
