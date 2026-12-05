@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  ArrowDownToLine,
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
@@ -235,7 +234,7 @@ export default function WarehouseWorkflowPage() {
       <div className="flex flex-col gap-2 border-t pt-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <p>Operational pathway overview. Live warehouse counts are not displayed on this page yet.</p>
         <Link href="/warehouses" className="inline-flex items-center gap-1 font-medium text-foreground hover:underline">
-          Manage warehouse setup <ArrowDownToLine size={14} />
+          Manage warehouse setup <Warehouse size={14} />
         </Link>
       </div>
     </div>
