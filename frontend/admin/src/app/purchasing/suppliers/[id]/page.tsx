@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Box, CalendarDays, CheckCircle2, Clock3, Mail, MapPin, Package, Phone, ShoppingBag, Truck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Box, Mail, MapPin, Package, Phone, ShoppingBag, Truck } from "lucide-react";
 import { SUPPLIERS, formatNaira } from "@/lib/suppliers";
 const statusLabel:Record<string,string>={DRAFT:"Draft",OPEN:"Open",PARTIALLY_RECEIVED:"Partially received",RECEIVED:"Received",CANCELLED:"Cancelled"};
 const statusClass:Record<string,string>={DRAFT:"bg-muted text-muted-foreground",OPEN:"bg-sky-500/10 text-sky-500",PARTIALLY_RECEIVED:"bg-[#FD6800]/10 text-[#FD6800]",RECEIVED:"bg-emerald-500/10 text-emerald-500",CANCELLED:"bg-rose-500/10 text-rose-500"};
