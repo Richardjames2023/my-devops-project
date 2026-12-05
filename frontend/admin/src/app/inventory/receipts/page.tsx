@@ -119,12 +119,11 @@ export default function GoodsReceiptHistoryPage() {
   const [customEnd,setCustomEnd]=useState("2026-12-05");
   const pageSize=6;
   const chart=useMemo(()=>buildReceivingChart(RECEIPTS,period,customStart,customEnd),[period,customStart,customEnd]);
-  const reportStart=period==="custom"&&customStart?new Date(`${customStart}T00:00:00`):period==="7"?new Date(2026,11, -1):period==="30"?new Date(2026,10,5):period==="month"?new Date(2026,11,1):period==="lastMonth"?new Date(2026,10,1):period==="90"?new Date(2026,8,7):new Date(2026,0,1);
+  const reportStart=period==="custom"&&customStart?new Date(`${customStart}T00:00:00`):period==="7"?new Date(2026,11, -1):period==="30"?new Date(2026,10,6):period==="month"?new Date(2026,11,1):period==="lastMonth"?new Date(2026,10,1):period==="90"?new Date(2026,8,7):new Date(2026,0,1);
   const reportEnd=period==="custom"&&customEnd?new Date(`${customEnd}T23:59:59`):period==="lastMonth"?new Date(2026,10,30,23,59,59):new Date(2026,11,5,23,59,59);
   const reportReceipts=RECEIPTS.filter(r=>{const d=parseReceiptDate(r.date);return d>=reportStart&&d<=reportEnd;});
   const totalUnits=reportReceipts.reduce((n,r)=>n+r.units,0);
   const damaged=reportReceipts.reduce((n,r)=>n+r.damaged,0);
-  const todayCount=RECEIPTS.filter(r=>r.date==="05 Dec 2026").length;
   const stagingUnits=reportReceipts.filter(r=>r.status==="IN_PROGRESS"||r.status==="PENDING").reduce((n,r)=>n+r.accepted,0);
   const exceptionCount=reportReceipts.filter(r=>r.status==="EXCEPTION").length;
   const statusCounts=[
