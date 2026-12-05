@@ -86,14 +86,15 @@ async function cleanupFixture(f: Fixture) {
   if (f.purchaseOrderId) {
     await pool.query(
       `DELETE FROM audit_logs WHERE "entity" = 'GoodsReceipt' AND "entityId" IN
-       (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1)`,
+       (SELECT id::text FROM goods_receipts WHERE "purchaseOrderId" = $1)`,
       [f.purchaseOrderId],
     );
     await pool.query(`DELETE FROM goods_receipts WHERE "purchaseOrderId" = $1`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM purchase_orders WHERE id = $1`, [f.purchaseOrderId]);
   }
   await pool.query(`DELETE FROM audit_logs WHERE "staffAccountId" = $1`, [f.staffId]);
-  await pool.query(`DELETE FROM stock_movements WHERE "inventoryId" = $1`, [f.inventoryId]);
+  await pool.query(`DELETE FROM stock_movements WHERE "inventoryId" IN
+    (SELECT id FROM inventory WHERE "productVariantId" = $1)`, [f.inventoryId]);
   await pool.query(`DELETE FROM inventory WHERE "productVariantId" = $1`, [f.variantId]);
   await pool.query(`DELETE FROM product_variant_barcodes WHERE "productVariantId" = $1`, [f.variantId]);
   await pool.query(`DELETE FROM product_variants WHERE id = $1`, [f.variantId]);
