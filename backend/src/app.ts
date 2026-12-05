@@ -46,6 +46,7 @@ import customerProfileRoutes from "./modules/customer-profile/customer-profile.r
 import customerAddressRoutes from "./modules/customer-profile/customer-address.routes";
 import analyticsRoutes from "./modules/analytics/analytics.routes";
 import promotionBannerRoutes from "./modules/promotions/promotion-banner.routes";
+import promotionRoutes from "./modules/promotions/promotion.routes";
 import chatRoutes from "./modules/chat/chat.routes";
 import staffChatRoutes from "./modules/chat/staff-chat.routes";
 
@@ -94,6 +95,7 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/customer", customerProfileRoutes);
 app.use("/api/v1/customer", customerAddressRoutes);
 app.use("/api/v1/staff/analytics", analyticsRoutes);
+app.use("/api/v1/promotions", promotionRoutes);
 app.use("/api/v1/promotions/banners", promotionBannerRoutes);
 app.use("/api/v1/notifications", notificationInboxRoutes);
 app.use("/api/v1/staff/notifications", staffNotificationInboxRoutes);
