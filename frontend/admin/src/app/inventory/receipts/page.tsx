@@ -102,7 +102,7 @@ function buildReceivingChart(receipts: Receipt[], period: ReportingPeriod, custo
 }
 
 function Metric({label,value,detail,icon:Icon,tone="blue"}:{label:string;value:string;detail:string;icon:typeof Package;tone?:string}) {
-  return <div className="rounded-xl bg-card p-4 shadow-sm">
+  return <div className="min-w-0 rounded-xl bg-card p-4 shadow-sm">
     <div className="flex items-center justify-between text-muted-foreground"><span className="text-xs">{label}</span><span className={`flex h-8 w-8 items-center justify-center rounded-lg ${tone==="orange"?"bg-[#FD6800]/10 text-[#FD6800]":tone==="green"?"bg-emerald-500/10 text-emerald-400":"bg-[#0D62F1]/10 text-[#4D91FF]"}`}><Icon size={16}/></span></div>
     <div className="mt-3 text-2xl font-semibold tracking-tight">{value}</div><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p>
   </div>;
@@ -156,7 +156,7 @@ export default function GoodsReceiptHistoryPage() {
       <Metric label="Exceptions" value={String(exceptionCount)} detail={`${damaged} damaged units recorded`} icon={TriangleAlert} tone="orange"/>
     </section>
 
-    <section className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
+    <section className="grid min-w-0 gap-4 2xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
       <div className="rounded-xl bg-card p-4 shadow-sm">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div><h2 className="text-sm font-semibold">Receiving volume</h2><p className="mt-1 text-xs text-muted-foreground">Delivered, accepted and damaged units for the selected period</p></div>
@@ -178,7 +178,7 @@ export default function GoodsReceiptHistoryPage() {
         <div className="flex items-start justify-between"><div><h2 className="text-sm font-semibold">Receipt status</h2><p className="mt-1 text-xs text-muted-foreground">Receipt status within selected period</p></div><Activity size={16} className="text-muted-foreground"/></div>
         <div className="mt-5 flex flex-col items-stretch gap-5">
           <div className="relative h-28 w-28 shrink-0 rounded-full sm:h-32 sm:w-32" style={{background:statusTotal?`conic-gradient(${statusGradient})`:"conic-gradient(#64748b 0 100%)"}}><div className="absolute inset-[13px] flex flex-col items-center justify-center rounded-full bg-card"><strong className="text-2xl">{statusTotal}</strong><span className="text-[10px] text-muted-foreground">Receipts</span></div></div>
-          <div className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">{statusCounts.map(x=><div key={x.l} className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-2 text-muted-foreground"><i className="h-2 w-2 rounded-full" style={{background:x.c}}/>{x.l}</span><strong>{x.v}</strong></div>)}</div>
+          <div className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-3 xl:grid-cols-2">{statusCounts.map(x=><div key={x.l} className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-2 text-muted-foreground"><i className="h-2 w-2 rounded-full" style={{background:x.c}}/>{x.l}</span><strong>{x.v}</strong></div>)}</div>
         </div>
         <div className="mt-5 rounded-lg bg-muted/60 p-3"><div className="flex items-center justify-between text-xs"><span className="text-muted-foreground">Damaged on arrival</span><strong className="text-[#FD6800]">{damaged} units</strong></div><p className="mt-1 text-[10px] text-muted-foreground">Kept separate from available stock.</p></div>
       </div>
