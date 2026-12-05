@@ -222,3 +222,50 @@ export async function updatePromotion(
     throw error;
   }
 }
+
+
+export async function retirePromotion(
+  id: string, staffId: string,
+  metadata: { ipAddress?: string; userAgent?: string } = {},
+) {
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM promotions WHERE id = ${id}::uuid FOR UPDATE`;
+    const existing = await tx.promotion.findUnique({
+      where: { id },
+      include: { productTargets: true, categoryTargets: true },
+    });
+    if (!existing) throw new AppError("Promotion not found", 404);
+    if (existing.status === "ENDED") {
+      return tx.promotion.findUniqueOrThrow({
+        where: { id },
+        include: { productTargets: true, categoryTargets: true, _count: { select: { redemptions: true } } },
+      });
+    }
+
+    // Retiring prevents new checkout applications. Existing valid reservations
+    // are deliberately retained so an in-flight payment can complete safely.
+    await tx.$executeRaw`
+      UPDATE promotion_redemptions
+      SET status = 'RELEASED', "releasedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
+      WHERE "promotionId" = ${id}::uuid
+        AND status = 'RESERVED'
+        AND "expiresAt" IS NOT NULL
+        AND "expiresAt" <= CURRENT_TIMESTAMP
+    `;
+    const promotion = await tx.promotion.update({
+      where: { id },
+      data: { status: "ENDED" },
+      include: { productTargets: true, categoryTargets: true, _count: { select: { redemptions: true } } },
+    });
+    await createAuditLog(tx, {
+      staffAccountId: staffId,
+      action: "PROMOTION_RETIRED",
+      entity: "Promotion",
+      entityId: id,
+      oldValues: auditValues(existing),
+      newValues: auditValues(promotion),
+      ...metadata,
+    });
+    return promotion;
+  });
+}
