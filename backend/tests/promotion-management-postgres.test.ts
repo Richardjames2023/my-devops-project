@@ -12,6 +12,7 @@ const [
   { createPromotion, getPromotion, listPromotions, updatePromotion },
   { createPromotionSchema, updatePromotionSchema },
   { calculatePromotionsForCheckout, reservePromotionRedemptions },
+  { previewPromotion },
   { default: prisma, disconnectDatabase },
 ] = await Promise.all([
   import("../src/modules/promotions/promotion.service"),
@@ -368,6 +369,42 @@ describe("PostgreSQL promotion management", () => {
     expect(redemption.rows).toHaveLength(1);
     expect(redemption.rows[0]).toMatchObject({ status: "RESERVED", discountAmount: "100.00" });
     expect(redemption.rows[0].expiresAt).not.toBeNull();
+  });
+
+
+  it("previews active campaigns using current product base prices without reserving redemptions", async () => {
+    await pool.query(
+      `UPDATE promotions SET status = 'PAUSED'
+       WHERE "applicationMethod" = 'AUTOMATIC' AND status = 'ACTIVE'`,
+    );
+    const promotion = await create({
+      productIds: [productId],
+      discountType: "PERCENTAGE",
+      discountValue: "10",
+      priority: 1000,
+    });
+
+    const preview = await previewPromotion({
+      items: [{ productId, quantity: 2 }],
+      deliveryFee: "100.00",
+    }, staffId);
+
+    expect(preview.subtotal.toString()).toBe("2500");
+    expect(preview.discountAmount.toString()).toBe("250");
+    expect(preview.deliveryDiscountAmount.toString()).toBe("0");
+    expect(preview.totalAmount.toString()).toBe("2350");
+    expect(preview.items[0]).toMatchObject({
+      productId,
+      productName: "Promotion Test Product",
+      quantity: 2,
+    });
+    expect(preview.appliedPromotions.map(item => item.id)).toEqual([promotion.id]);
+
+    const redemptions = await pool.query(
+      `SELECT id FROM promotion_redemptions WHERE "promotionId" = $1`,
+      [promotion.id],
+    );
+    expect(redemptions.rows).toHaveLength(0);
   });
 
   it("records old and new values when a campaign is updated", async () => {
