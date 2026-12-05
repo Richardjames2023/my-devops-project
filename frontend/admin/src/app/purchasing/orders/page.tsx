@@ -71,7 +71,6 @@ export default function PurchaseOrdersPage() {
   const [view, setView] = useState<"list" | "grid">("list");
   const [newOrderOpen, setNewOrderOpen] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
-  const [portalReady, setPortalReady] = useState(false);
   const [newSupplier, setNewSupplier] = useState("");
   const [newExpectedDate, setNewExpectedDate] = useState("");
   const [newLocation, setNewLocation] = useState("Lagos Main Warehouse");
