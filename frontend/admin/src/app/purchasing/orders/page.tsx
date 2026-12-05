@@ -40,7 +40,7 @@ const INITIAL_ORDERS: PurchaseOrder[] = [
 const STATUS_META: Record<PurchaseOrderStatus, { label: string; className: string; step: number }> = {
   DRAFT: { label: "Draft", className: "bg-muted text-muted-foreground", step: 0 },
   OPEN: { label: "Open", className: "bg-sky-500/10 text-sky-500", step: 1 },
-  PARTIALLY_RECEIVED: { label: "Partially received", className: "bg-amber-500/10 text-amber-500", step: 2 },
+  PARTIALLY_RECEIVED: { label: "Partially received", className: "bg-[#FD6800]/10 text-[#FD6800]", step: 2 },
   RECEIVED: { label: "Received", className: "bg-emerald-500/10 text-emerald-500", step: 3 },
   CANCELLED: { label: "Cancelled", className: "bg-rose-500/10 text-rose-500", step: 0 },
 };
@@ -125,12 +125,12 @@ export default function PurchaseOrdersPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Purchase orders</h1>
           <p className="mt-1 text-sm text-muted-foreground">Create, track and manage supplier orders from one place.</p>
         </div>
-        <button onClick={() => setNewOrderOpen(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-emerald-500 px-4 text-sm font-semibold text-white transition-all duration-200 hover:bg-emerald-600 active:scale-[0.98]">
+        <button onClick={() => setNewOrderOpen(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[#0D62F1] px-4 text-sm font-semibold text-white transition-all duration-200 hover:bg-[#0953D0] active:scale-[0.98]">
           <Plus className="h-4 w-4" />New purchase
         </button>
       </div>
 
-      {notice && <div className="flex items-center justify-between gap-3 rounded-md bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600"><span className="flex items-center gap-2"><Check className="h-4 w-4" />{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss notice"><X className="h-4 w-4" /></button></div>}
+      {notice && <div className="flex items-center justify-between gap-3 rounded-md bg-[#0D62F1]/10 px-4 py-3 text-sm text-[#0953D0]"><span className="flex items-center gap-2"><Check className="h-4 w-4" />{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss notice"><X className="h-4 w-4" /></button></div>}
 
       <div className="grid items-start gap-5 xl:grid-cols-[250px_minmax(0,1fr)]">
         <aside className="space-y-5 rounded-lg bg-primary-foreground p-4">
@@ -143,7 +143,7 @@ export default function PurchaseOrdersPage() {
             <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Purchase status</p>
             <div className="grid grid-cols-2 gap-2">
               {FILTERS.map((filter) => (
-                <button key={filter.value} onClick={() => setStatus(filter.value)} className={`flex min-h-10 items-center justify-between gap-1 rounded-md px-2.5 text-left text-xs transition-all duration-200 ${status === filter.value ? "bg-emerald-500/10 text-emerald-500 ring-1 ring-emerald-500/60" : "bg-background text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+                <button key={filter.value} onClick={() => setStatus(filter.value)} className={`flex min-h-10 items-center justify-between gap-1 rounded-md px-2.5 text-left text-xs transition-all duration-200 ${status === filter.value ? "bg-[#0D62F1]/10 text-[#0D62F1] ring-1 ring-[#0D62F1]/60" : "bg-background text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
                   <span>{filter.label}</span><span className="text-[10px] tabular-nums opacity-75">{counts[filter.value]}</span>
                 </button>
               ))}
@@ -175,13 +175,13 @@ export default function PurchaseOrdersPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative min-w-0 flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search purchase order, supplier or product..." className="h-11 w-full rounded-md border-0 bg-primary-foreground pl-9 pr-3 text-sm outline-none transition-all focus:ring-2 focus:ring-emerald-500/50" />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search purchase order, supplier or product..." className="h-11 w-full rounded-md border-0 bg-primary-foreground pl-9 pr-3 text-sm outline-none transition-all focus:ring-2 focus:ring-[#0D62F1]/50" />
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">{visibleOrders.length} of {orders.length} orders</span>
               <div className="flex rounded-md bg-primary-foreground p-1">
-                <button onClick={() => setView("list")} aria-label="List view" className={`rounded p-2 transition-colors ${view === "list" ? "bg-background text-emerald-500" : "text-muted-foreground hover:text-foreground"}`}><List className="h-4 w-4" /></button>
-                <button onClick={() => setView("grid")} aria-label="Grid view" className={`rounded p-2 transition-colors ${view === "grid" ? "bg-background text-emerald-500" : "text-muted-foreground hover:text-foreground"}`}><LayoutGrid className="h-4 w-4" /></button>
+                <button onClick={() => setView("list")} aria-label="List view" className={`rounded p-2 transition-colors ${view === "list" ? "bg-background text-[#0D62F1]" : "text-muted-foreground hover:text-foreground"}`}><List className="h-4 w-4" /></button>
+                <button onClick={() => setView("grid")} aria-label="Grid view" className={`rounded p-2 transition-colors ${view === "grid" ? "bg-background text-[#0D62F1]" : "text-muted-foreground hover:text-foreground"}`}><LayoutGrid className="h-4 w-4" /></button>
               </div>
             </div>
           </div>
@@ -191,7 +191,7 @@ export default function PurchaseOrdersPage() {
               <Filter className="h-8 w-8 text-muted-foreground/60" />
               <h3 className="mt-3 font-medium">No purchase orders found</h3>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">Try changing your search or filters to find the purchase order you need.</p>
-              <button onClick={resetFilters} className="mt-4 text-sm font-medium text-emerald-500 hover:underline">Clear filters</button>
+              <button onClick={resetFilters} className="mt-4 text-sm font-medium text-[#0D62F1] hover:underline">Clear filters</button>
             </div>
           ) : (
             <div className={view === "list" ? "space-y-3" : "grid gap-3 lg:grid-cols-2"}>
@@ -202,7 +202,7 @@ export default function PurchaseOrdersPage() {
                   <article key={order.id} style={{ animationDelay: `${index * 35}ms` }} className="po-card group rounded-lg bg-primary-foreground p-4 transition-colors duration-200 hover:bg-accent/30 sm:p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex min-w-0 items-start gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-background text-xs font-semibold text-emerald-500">{order.supplierInitials}</div>
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-background text-xs font-semibold text-[#0D62F1]">{order.supplierInitials}</div>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="font-semibold">{order.reference}</h3>
@@ -237,18 +237,18 @@ export default function PurchaseOrdersPage() {
                         ].map((step, stepIndex) => {
                           const Icon = step.icon;
                           return <div key={step.label} className="flex min-w-0 flex-1 items-center gap-1.5">
-                            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${step.active ? "bg-emerald-500/15 text-emerald-500" : "bg-muted text-muted-foreground/60"}`}><Icon className="h-3.5 w-3.5" /></span>
+                            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${step.active ? "bg-[#0D62F1]/15 text-[#0D62F1]" : "bg-muted text-muted-foreground/60"}`}><Icon className="h-3.5 w-3.5" /></span>
                             <span className={`hidden truncate text-[10px] sm:block ${step.active ? "text-foreground" : "text-muted-foreground/60"}`}>{step.label}</span>
-                            {stepIndex < 3 && <span className={`h-px min-w-2 flex-1 ${meta.step > stepIndex ? "bg-emerald-500/70" : "bg-muted"}`} />}
+                            {stepIndex < 3 && <span className={`h-px min-w-2 flex-1 ${meta.step > stepIndex ? "bg-[#0D62F1]/70" : "bg-muted"}`} />}
                           </div>;
                         })}
                       </div>
-                      <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-emerald-500 transition-all duration-500" style={{ width: `${progress}%` }} /></div>
+                      <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-[#0D62F1] transition-all duration-500" style={{ width: `${progress}%` }} /></div>
                     </div>
 
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[10px] text-muted-foreground">{progress}% received</span>
-                      <button onClick={() => setNotice(`Details for ${order.reference} will open here when purchase order details are connected.`)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-500 transition-colors hover:text-emerald-400">View details<ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></button>
+                      <button onClick={() => setNotice(`Details for ${order.reference} will open here when purchase order details are connected.`)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D62F1] transition-colors hover:text-[#3D83F5]">View details<ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></button>
                     </div>
                   </article>
                 );
@@ -262,16 +262,16 @@ export default function PurchaseOrdersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="new-po-title">
           <div className="w-full max-w-lg rounded-xl bg-background shadow-2xl">
             <div className="flex items-start justify-between p-5">
-              <div><p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-500">Purchasing</p><h2 id="new-po-title" className="mt-1 text-lg font-semibold">New purchase order</h2><p className="mt-1 text-sm text-muted-foreground">Start a purchase order by selecting a supplier and delivery details.</p></div>
+              <div><p className="text-[11px] font-semibold uppercase tracking-wider text-[#0D62F1]">Purchasing</p><h2 id="new-po-title" className="mt-1 text-lg font-semibold">New purchase order</h2><p className="mt-1 text-sm text-muted-foreground">Start a purchase order by selecting a supplier and delivery details.</p></div>
               <button onClick={() => setNewOrderOpen(false)} aria-label="Close" className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent"><X className="h-4 w-4" /></button>
             </div>
             <div className="space-y-4 px-5 pb-5">
-              <div className="space-y-1.5"><label className="text-xs font-medium" htmlFor="po-supplier">Supplier name</label><input id="po-supplier" value={newSupplier} onChange={(event) => setNewSupplier(event.target.value)} placeholder="Enter supplier name" className="h-10 w-full rounded-md bg-primary-foreground px-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/50" /></div>
-              <div className="space-y-1.5"><label className="text-xs font-medium" htmlFor="po-date">Expected delivery date</label><input id="po-date" type="date" value={newExpectedDate} onChange={(event) => setNewExpectedDate(event.target.value)} className="h-10 w-full rounded-md bg-primary-foreground px-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/50" /></div>
+              <div className="space-y-1.5"><label className="text-xs font-medium" htmlFor="po-supplier">Supplier name</label><input id="po-supplier" value={newSupplier} onChange={(event) => setNewSupplier(event.target.value)} placeholder="Enter supplier name" className="h-10 w-full rounded-md bg-primary-foreground px-3 text-sm outline-none focus:ring-2 focus:ring-[#0D62F1]/50" /></div>
+              <div className="space-y-1.5"><label className="text-xs font-medium" htmlFor="po-date">Expected delivery date</label><input id="po-date" type="date" value={newExpectedDate} onChange={(event) => setNewExpectedDate(event.target.value)} className="h-10 w-full rounded-md bg-primary-foreground px-3 text-sm outline-none focus:ring-2 focus:ring-[#0D62F1]/50" /></div>
               <div className="space-y-1.5"><label className="text-xs font-medium">Receiving location</label><Select value={newLocation} onValueChange={setNewLocation}><SelectTrigger className="h-10 border-0 bg-primary-foreground shadow-none"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Lagos Main Warehouse">Lagos Main Warehouse</SelectItem><SelectItem value="Abuja Distribution Centre">Abuja Distribution Centre</SelectItem></SelectContent></Select></div>
               <p className="rounded-md bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">The next step will let you add products, quantities and unit costs. Supplier and delivery details are kept with this draft.</p>
             </div>
-            <div className="flex flex-col-reverse gap-2 border-t border-border/40 p-4 sm:flex-row sm:justify-end"><button onClick={() => setNewOrderOpen(false)} className="h-10 rounded-md px-4 text-sm transition-colors hover:bg-accent">Cancel</button><button disabled={!newSupplier.trim() || !newExpectedDate} onClick={createOrderDraft} className="h-10 rounded-md bg-emerald-500 px-4 text-sm font-semibold text-white transition-all hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50">Create draft</button></div>
+            <div className="flex flex-col-reverse gap-2 border-t border-border/40 p-4 sm:flex-row sm:justify-end"><button onClick={() => setNewOrderOpen(false)} className="h-10 rounded-md px-4 text-sm transition-colors hover:bg-accent">Cancel</button><button disabled={!newSupplier.trim() || !newExpectedDate} onClick={createOrderDraft} className="h-10 rounded-md bg-[#0D62F1] px-4 text-sm font-semibold text-white transition-all hover:bg-[#0953D0] disabled:cursor-not-allowed disabled:opacity-50">Create draft</button></div>
           </div>
         </div>
       )}
