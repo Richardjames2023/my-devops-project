@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { format } from "date-fns";
+import Link from "next/link";
+import { INITIAL_ORDERS, type PurchaseOrder, type PurchaseOrderStatus } from "@/lib/purchase-orders";
 import {
   ArrowDownUp, ArrowRight, CalendarDays, Check, CheckCircle2,
   ClipboardCheck, FilePlus2, Filter, LayoutGrid, List, MapPin,
@@ -68,15 +70,13 @@ export default function PurchaseOrdersPage() {
   const [search, setSearch] = useState("");
   const [supplier, setSupplier] = useState("all");
   const [location, setLocation] = useState("all");
-  const [view, setView] = useState<"list" | "grid">("list");
+  const [view, setView] = useState<"list" | "grid">("grid");
   const [newOrderOpen, setNewOrderOpen] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
   const [newSupplier, setNewSupplier] = useState("");
   const [newExpectedDate, setNewExpectedDate] = useState("");
   const [newLocation, setNewLocation] = useState("Lagos Main Warehouse");
   const [notice, setNotice] = useState("");
-
-  useEffect(() => setPortalReady(true), []);
 
   useEffect(() => setPortalReady(true), []);
 
@@ -190,7 +190,7 @@ export default function PurchaseOrdersPage() {
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search purchase order, supplier or product..." className="h-11 w-full rounded-md border-0 bg-primary-foreground pl-9 pr-3 text-sm outline-none transition-all focus:ring-2 focus:ring-[#0D62F1]/50" />
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">{visibleOrders.length} of {orders.length} orders</span>
+              <span className="text-xs text-muted-foreground">Showing {visibleOrders.length} of {orders.length} orders</span>
               <div className="flex rounded-md bg-primary-foreground p-1">
                 <button onClick={() => setView("list")} aria-label="List view" className={`rounded p-2 transition-colors ${view === "list" ? "bg-background text-[#0D62F1]" : "text-muted-foreground hover:text-foreground"}`}><List className="h-4 w-4" /></button>
                 <button onClick={() => setView("grid")} aria-label="Grid view" className={`rounded p-2 transition-colors ${view === "grid" ? "bg-background text-[#0D62F1]" : "text-muted-foreground hover:text-foreground"}`}><LayoutGrid className="h-4 w-4" /></button>
@@ -260,7 +260,7 @@ export default function PurchaseOrdersPage() {
 
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[10px] text-muted-foreground">{progress}% received</span>
-                      <button onClick={() => setNotice(`Details for ${order.reference} will open here when purchase order details are connected.`)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D62F1] transition-colors hover:text-[#3D83F5]">View details<ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></button>
+                      <Link href={`/purchasing/orders/${order.id}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D62F1] transition-colors hover:text-[#3D83F5]">View details<ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></Link>
                     </div>
                   </article>
                 );
