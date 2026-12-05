@@ -1,8 +1,8 @@
 import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import { amendPurchaseOrderToleranceSchema, completePutawaySchema, createPurchaseOrderSchema, inspectGoodsSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
-import { amendPurchaseOrderTolerance, completePutaway, createPurchaseOrder, inspectGoods, issuePurchaseOrder, listPurchaseOrders, listPutawayTasks, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
+import { amendPurchaseOrderToleranceSchema, completePutawaySchema, createPurchaseOrderSchema, createWarehouseLocationSchema, createWarehouseSchema, inspectGoodsSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
+import { amendPurchaseOrderTolerance, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, inspectGoods, issuePurchaseOrder, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -123,4 +123,31 @@ export async function postPutaway(req: AuthenticatedRequest, res: Response): Pro
   }
   const result = await completePutaway(task.data, body.data, req.user!.id);
   res.status(result.replayed ? 200 : 201).json(result);
+}
+
+
+export async function getWarehouses(_req: AuthenticatedRequest, res: Response): Promise<void> {
+  const warehouses = await listWarehouses();
+  res.status(200).json({ warehouses });
+}
+
+export async function postWarehouse(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const body = createWarehouseSchema.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(body.error).fieldErrors });
+    return;
+  }
+  const warehouse = await createWarehouse(body.data);
+  res.status(201).json({ warehouse });
+}
+
+export async function postWarehouseLocation(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const warehouse = idSchema.safeParse(req.params.warehouseId);
+  const body = createWarehouseLocationSchema.safeParse(req.body);
+  if (!warehouse.success || !body.success) {
+    res.status(400).json({ message: "Validation failed", errors: body.success ? {} : z.flattenError(body.error).fieldErrors });
+    return;
+  }
+  const location = await createWarehouseLocation(warehouse.data, body.data);
+  res.status(201).json({ location });
 }
