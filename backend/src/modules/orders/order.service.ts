@@ -306,10 +306,18 @@ async function createOrderFromCart(
         shippingAddress: input.shippingAddress,
         items: {
           create: finalOrderItems.map((item) => {
-            const { productId, categoryId, ...persistableItem } = item;
+            const {
+              productId,
+              categoryId,
+              productVariantId,
+              ...persistableItem
+            } = item;
             void productId;
             void categoryId;
-            return persistableItem;
+            return {
+              ...persistableItem,
+              productVariant: { connect: { id: productVariantId } },
+            };
           }),
         },
       },
