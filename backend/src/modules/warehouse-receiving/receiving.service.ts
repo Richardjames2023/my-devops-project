@@ -561,3 +561,41 @@ export async function completePutaway(
     return { movement, replayed: false };
   }, { timeout: 30_000 });
 }
+
+
+export async function listWarehouses() {
+  return prisma.warehouse.findMany({
+    where: { isActive: true },
+    orderBy: { name: "asc" },
+    include: { locations: { where: { isActive: true }, orderBy: [{ type: "asc" }, { code: "asc" }] } },
+  });
+}
+
+export async function createWarehouse(input: { code: string; name: string }) {
+  return prisma.warehouse.create({ data: { code: input.code.toUpperCase(), name: input.name } });
+}
+
+export async function createWarehouseLocation(
+  warehouseId: string,
+  input: { code: string; name: string; type: "RECEIVING" | "STORAGE" | "QUARANTINE"; parentId?: string },
+) {
+  return prisma.$transaction(async (tx) => {
+    const warehouse = await tx.warehouse.findUnique({ where: { id: warehouseId } });
+    if (!warehouse?.isActive) throw new AppError("Warehouse is not active", 404);
+    if (input.parentId) {
+      const parent = await tx.warehouseLocation.findUnique({ where: { id: input.parentId } });
+      if (!parent || parent.warehouseId !== warehouseId || !parent.isActive) {
+        throw new AppError("Parent location must be active and belong to the selected warehouse", 400);
+      }
+    }
+    return tx.warehouseLocation.create({
+      data: {
+        warehouseId,
+        code: input.code.toUpperCase(),
+        name: input.name,
+        type: input.type,
+        ...(input.parentId ? { parentId: input.parentId } : {}),
+      },
+    });
+  });
+}
