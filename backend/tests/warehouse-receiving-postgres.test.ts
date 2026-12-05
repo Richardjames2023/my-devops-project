@@ -11,7 +11,7 @@ process.env.DATABASE_URL = databaseUrl;
 
 const pool = new Pool({ connectionString: databaseUrl, max: 6 });
 const [
-  { createPurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode },
+  { amendPurchaseOrderTolerance, createPurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode },
   { disconnectDatabase },
 ] = await Promise.all([
   import("../src/modules/warehouse-receiving/receiving.service"),
@@ -263,6 +263,110 @@ describe("PostgreSQL warehouse goods receiving", () => {
       await expect(
         lookupReceivingBarcode(f.purchaseOrderId, "0099999999998"),
       ).rejects.toMatchObject({ statusCode: 404 });
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
+  it("allows a receipt within the configured over-receipt tolerance", async () => {
+    const f = await createFixture({ orderedQuantity: 10, tolerance: 10 });
+    try {
+      const input = receiptInput(f, {
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 11,
+          acceptedQuantity: 11,
+          damagedQuantity: 0,
+        }],
+      });
+      const result = await receiveGoods(f.purchaseOrderId, input, f.staffId);
+      expect(result.replayed).toBe(false);
+
+      const state = await pool.query(
+        `SELECT po.status, po."overReceiptTolerancePct", i.quantity
+         FROM purchase_orders po
+         JOIN inventory i ON i."productVariantId" = $2
+         WHERE po.id = $1`,
+        [f.purchaseOrderId, f.variantId],
+      );
+      expect(state.rows[0]).toMatchObject({
+        status: "RECEIVED",
+        overReceiptTolerancePct: "10.00",
+        quantity: 11,
+      });
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
+  it("rejects a receipt above the configured over-receipt tolerance without stock changes", async () => {
+    const f = await createFixture({ orderedQuantity: 10, tolerance: 10 });
+    try {
+      const input = receiptInput(f, {
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 12,
+          acceptedQuantity: 12,
+          damagedQuantity: 0,
+        }],
+      });
+      await expect(receiveGoods(f.purchaseOrderId, input, f.staffId)).rejects.toMatchObject({
+        code: "OVER_RECEIPT_NOT_ALLOWED",
+        statusCode: 409,
+      });
+      const state = await pool.query(
+        `SELECT
+          (SELECT COUNT(*)::int FROM goods_receipts WHERE "purchaseOrderId" = $1) AS receipts,
+          (SELECT COUNT(*)::int FROM stock_movements WHERE "inventoryId" IN
+            (SELECT id FROM inventory WHERE "productVariantId" = $2)) AS movements,
+          (SELECT quantity FROM inventory WHERE "productVariantId" = $2) AS quantity`,
+        [f.purchaseOrderId, f.variantId],
+      );
+      expect(state.rows[0]).toEqual({ receipts: 0, movements: 0, quantity: null });
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
+  it("records a manager tolerance amendment and prevents reducing it below received quantities", async () => {
+    const f = await createFixture({ orderedQuantity: 10 });
+    try {
+      const amended = await amendPurchaseOrderTolerance(f.purchaseOrderId, {
+        overReceiptTolerancePct: 20,
+        reason: "Supplier contract authorises a 20 percent delivery variance",
+      }, f.staffId);
+      expect(amended.overReceiptTolerancePct.toString()).toBe("20");
+
+      const receipt = receiptInput(f, {
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 11,
+          acceptedQuantity: 11,
+          damagedQuantity: 0,
+        }],
+      });
+      await receiveGoods(f.purchaseOrderId, receipt, f.staffId);
+
+      await expect(amendPurchaseOrderTolerance(f.purchaseOrderId, {
+        overReceiptTolerancePct: 5,
+        reason: "Attempt to reduce tolerance after excess units arrived",
+      }, f.staffId)).rejects.toMatchObject({
+        code: "TOLERANCE_BELOW_RECEIVED_QUANTITY",
+        statusCode: 409,
+      });
+
+      const audit = await pool.query(
+        `SELECT action, "oldValues", "newValues" FROM audit_logs
+         WHERE entity = 'PurchaseOrder' AND "entityId" = $1
+           AND action = 'PURCHASE_ORDER_RECEIPT_TOLERANCE_AMENDED'`,
+        [f.purchaseOrderId],
+      );
+      expect(audit.rows).toHaveLength(1);
+      expect(audit.rows[0].oldValues).toMatchObject({ overReceiptTolerancePct: "0" });
+      expect(audit.rows[0].newValues).toMatchObject({
+        overReceiptTolerancePct: 20,
+        reason: "Supplier contract authorises a 20 percent delivery variance",
+      });
     } finally {
       await cleanupFixture(f);
     }
