@@ -243,16 +243,17 @@ describe("PostgreSQL warehouse goods receiving", () => {
 
   it("resolves a registered barcode to its PO line and rejects an unknown barcode", async () => {
     const f = await createFixture();
+    const barcode = `00${randomUUID().replace(/\\D/g, "").padEnd(11, "0").slice(0, 11)}`;
     try {
       await registerVariantBarcode(f.variantId, {
-        barcode: "0012345678905",
+        barcode,
         symbology: "EAN13",
         packagingLevel: "UNIT",
         isPrimary: true,
       });
-      const match = await lookupReceivingBarcode(f.purchaseOrderId, "0012345678905");
+      const match = await lookupReceivingBarcode(f.purchaseOrderId, barcode);
       expect(match).toMatchObject({
-        barcode: "0012345678905",
+        barcode,
         productVariantId: f.variantId,
         purchaseOrderLineId: f.purchaseOrderLineId,
         orderedQuantity: 10,
@@ -260,7 +261,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
         unitCost: "425.5",
       });
       await expect(
-        lookupReceivingBarcode(f.purchaseOrderId, "0099999999999"),
+        lookupReceivingBarcode(f.purchaseOrderId, "0099999999998"),
       ).rejects.toMatchObject({ statusCode: 404 });
     } finally {
       await cleanupFixture(f);
