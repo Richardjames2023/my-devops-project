@@ -71,35 +71,35 @@ const stages = [
 
 const toneStyles = {
   blue: {
-    icon: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-    number: "text-blue-600 dark:text-blue-400",
-    line: "bg-blue-500/30",
+    icon: "bg-[#0D62F1]/10 text-[#0D62F1]",
+    number: "text-[#0D62F1]",
+    line: "bg-[#0D62F1]/30",
   },
   violet: {
-    icon: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-    number: "text-violet-600 dark:text-violet-400",
-    line: "bg-violet-500/30",
+    icon: "bg-[#FD6800]/10 text-[#FD6800]",
+    number: "text-[#FD6800]",
+    line: "bg-[#FD6800]/30",
   },
   amber: {
-    icon: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    number: "text-amber-600 dark:text-amber-400",
-    line: "bg-amber-500/30",
+    icon: "bg-[#0D62F1]/10 text-[#0D62F1]",
+    number: "text-[#0D62F1]",
+    line: "bg-[#0D62F1]/30",
   },
   emerald: {
-    icon: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    number: "text-emerald-600 dark:text-emerald-400",
-    line: "bg-emerald-500/30",
+    icon: "bg-[#FD6800]/10 text-[#FD6800]",
+    number: "text-[#FD6800]",
+    line: "bg-[#FD6800]/30",
   },
 };
 
 export default function WarehouseWorkflowPage() {
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 pb-10 pt-5">
+    <div className="warehouse-page-enter mx-auto w-full max-w-7xl space-y-6 pb-10 pt-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
             <Warehouse size={16} />
-            <span>Operations</span>
+            <span>Inventory</span>
             <span>/</span>
             <span className="text-foreground">Warehouse workflow</span>
           </div>
@@ -112,13 +112,13 @@ export default function WarehouseWorkflowPage() {
             before they become available to sell.
           </p>
         </div>
-        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+        <div className="inline-flex w-fit items-center gap-2 rounded-full bg-[#FD6800]/10 px-3 py-2 text-xs font-medium text-[#FD6800]">
           <Clock3 size={14} />
           Workflow UI rollout in progress
         </div>
       </div>
 
-      <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
+      <section className="rounded-2xl bg-card/80 p-4 shadow-sm transition-colors duration-200 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold">The stock journey</p>
@@ -128,7 +128,7 @@ export default function WarehouseWorkflowPage() {
           </div>
           <Link
             href="/inventory/receipts"
-            className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+            className="inline-flex items-center gap-2 text-sm font-medium text-[#0D62F1] transition-colors duration-200 hover:text-[#FD6800]"
           >
             View receipt history <ArrowUpRight size={15} />
           </Link>
@@ -141,7 +141,7 @@ export default function WarehouseWorkflowPage() {
             return (
               <div key={stage.number} className="relative min-w-0">
                 {index < stages.length - 1 && (
-                  <div className="absolute left-12 right-[-12px] top-6 hidden h-px bg-border md:block" />
+                  <div className="absolute left-12 right-[-12px] top-6 hidden h-px bg-muted-foreground/15 md:block" />
                 )}
                 <div className="relative flex items-center gap-3 md:flex-col md:items-start">
                   <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tone.icon}`}>
@@ -170,7 +170,7 @@ export default function WarehouseWorkflowPage() {
           return (
             <section
               key={stage.number}
-              className="flex min-w-0 flex-col rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
+              className="warehouse-stage-card flex min-w-0 flex-col rounded-2xl bg-card/80 p-5 shadow-sm sm:p-6"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -185,7 +185,7 @@ export default function WarehouseWorkflowPage() {
                     <p className="text-xs text-muted-foreground">{stage.subtitle}</p>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
+                <span className="shrink-0 rounded-full bg-muted/70 px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
                   {stage.state}
                 </span>
               </div>
@@ -193,8 +193,8 @@ export default function WarehouseWorkflowPage() {
               <p className="mt-5 text-sm leading-6 text-muted-foreground">
                 {stage.description}
               </p>
-              <div className="mt-4 flex gap-2 rounded-xl bg-muted/60 p-3 text-xs leading-5 text-muted-foreground">
-                <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" size={15} />
+              <div className="mt-4 flex gap-2 rounded-xl bg-muted/70 p-3 text-xs leading-5 text-muted-foreground">
+                <CheckCircle2 className="mt-0.5 shrink-0 text-[#0D62F1]" size={15} />
                 <span>{stage.detail}</span>
               </div>
 
@@ -202,12 +202,12 @@ export default function WarehouseWorkflowPage() {
               {stage.href ? (
                 <Link
                   href={stage.href}
-                  className="inline-flex w-fit items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                  className="inline-flex w-fit items-center gap-2 rounded-lg bg-[#0D62F1] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[#0B55D0] hover:shadow-md active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/40 focus-visible:ring-offset-2"
                 >
                   {stage.action} <ArrowRight size={16} />
                 </Link>
               ) : (
-                <div className="inline-flex w-fit cursor-not-allowed items-center gap-2 rounded-lg border bg-muted px-4 py-2.5 text-sm font-medium text-muted-foreground">
+                <div className="inline-flex w-fit cursor-not-allowed items-center gap-2 rounded-lg bg-muted px-4 py-2.5 text-sm font-medium text-muted-foreground">
                   {stage.action} <Clock3 size={15} />
                 </div>
               )}
@@ -216,8 +216,8 @@ export default function WarehouseWorkflowPage() {
         })}
       </div>
 
-      <section className="grid gap-4 rounded-2xl border border-blue-500/20 bg-blue-500/[0.035] p-4 sm:grid-cols-[auto_1fr] sm:items-start sm:p-5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+      <section className="grid gap-4 rounded-2xl bg-[#0D62F1]/[0.07] p-4 sm:grid-cols-[auto_1fr] sm:items-start sm:p-5">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0D62F1]/10 text-[#0D62F1]">
           <ShieldAlert size={20} />
         </div>
         <div>
@@ -231,9 +231,9 @@ export default function WarehouseWorkflowPage() {
         </div>
       </section>
 
-      <div className="flex flex-col gap-2 border-t pt-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 bg-muted/30 px-3 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <p>Operational pathway overview. Live warehouse counts are not displayed on this page yet.</p>
-        <Link href="/warehouses" className="inline-flex items-center gap-1 font-medium text-foreground hover:underline">
+        <Link href="/warehouses" className="inline-flex items-center gap-1 font-medium text-[#0D62F1] transition-colors duration-200 hover:text-[#FD6800]">
           Manage warehouse setup <Warehouse size={14} />
         </Link>
       </div>
