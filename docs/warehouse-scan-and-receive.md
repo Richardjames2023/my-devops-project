@@ -437,3 +437,138 @@ Existing foundations that should be reused include ProductVariant, Inventory, In
 8. Add regression coverage for checkout, reservations, payment finalization, adjustments and stock movement concurrency before and after the schema transition.
 
 No application code or database schema was changed as part of this audit.
+
+
+## 16. Part F — My final recommendations (industry practice and practical first release)
+
+This section turns the open decisions into recommended defaults for ClickClickBuy. These are recommendations informed by established warehouse-management and purchasing patterns, not claims that a single policy is mandatory for every retailer. Final accounting, supplier-contract and operational policies should be approved by the business before implementation.
+
+### F.1 Damaged products — record the whole delivery, quarantine the damaged subset
+
+**Recommendation: adopt this rule.** Quantity means the total physical quantity delivered. Damaged is a subset of Quantity. Accepted-good quantity is:
+
+`acceptedGood = deliveredQuantity - damagedQuantity`
+
+For example, if 20 units arrive and 3 are damaged, record 20 delivered, 3 damaged and 17 accepted-good. Do not count the 3 damaged units as sellable stock.
+
+- Record the supplier, PO line, receipt, product, delivered quantity, damaged quantity, condition, staff member and timestamp.
+- Put damaged goods into a non-pickable quarantine state/location. Do not make them available to checkout or reservations.
+- Give quarantined quantities an explicit disposition lifecycle: pending inspection, release to stock, return to supplier, repair/rework, or scrap/write-off. Require an authorised actor and reason for each disposition.
+- Keep the original receipt intact; disposition should create a traceable follow-up movement, not rewrite the original receipt.
+- Where only part of a delivery needs inspection, keep the good quantity usable only after the applicable receiving checks; block the inspection quantity until it passes.
+
+**Important for this codebase:** do not use the existing generic `DAMAGED` stock movement to represent newly delivered damaged goods. The audited implementation decrements existing Inventory.quantity for DAMAGED; incoming damaged goods require receipt-specific accounting and quarantine handling.
+
+This matches common WMS quality-control patterns: goods can be registered at receiving, held from availability during inspection, and released or routed after inspection. See [Microsoft's product-receipt guidance](https://learn.microsoft.com/en-us/dynamics365/supply-chain/procurement/product-receipt-against-purchase-orders), [quality-management overview](https://learn.microsoft.com/en-us/dynamics365/supply-chain/inventory/quality-management-processes) and [quarantine orders](https://learn.microsoft.com/en-us/dynamics365/supply-chain/inventory/quarantine-orders).
+
+### F.2 Over-receiving — block by default; allow only configured, approved exceptions
+
+**Recommendation: do not allow unrestricted over-receiving.**
+
+- Allow partial deliveries. Keep the PO line open for the outstanding quantity until it is completed, cancelled or closed under purchasing policy.
+- Default permitted receipt quantity to the remaining open PO quantity.
+- Support a configurable over-delivery tolerance at PO-line level (percentage and/or absolute quantity), with a default of zero until purchasing configures a tolerance.
+- Within an explicitly configured tolerance, show the ordered, previously received, this receipt and cumulative received quantities. Record the variance.
+- Above tolerance, block completion until an authorised purchasing/warehouse manager approves the exception or the PO is amended.
+- Never silently increase the PO quantity, supplier liability or payable amount because extra units arrived. Record surplus separately and require a documented decision to accept, return or hold it.
+- Enforce the cumulative quantity across concurrent receipts in the database transaction, not only in the UI.
+
+ERP purchasing systems commonly support explicit under/over-delivery tolerances configured on purchasing records or PO lines; the tolerance is a control, not a blanket permission to accept any surplus. See [SAP's under/overdelivery tolerance guidance](https://help.sap.com/docs/SUPPORT_CONTENT/spmm/3362168122.html) and [SAP goods-receipt planning](https://help.sap.com/docs/PRODUCT_ID/91b21005dded4984bcccf4a69ae1300c/9763bd534f22b44ce10000000a174cb4.html).
+
+### F.3 Unit cost — PO price is the receiving default; cost variances are controlled separately
+
+**Recommendation: use the approved PO line price as the expected unit cost. Do not make ordinary warehouse receivers the authority for changing purchase prices.**
+
+- Snapshot the PO line's agreed unit price and currency onto the receipt line at posting time so historical receipts remain explainable if the PO is later edited.
+- The receiving screen should display the PO price as read-only by default.
+- If the supplier paperwork shows a different price, capture the invoiced/observed price and variance separately; route it to purchasing/accounts payable for approval rather than silently overwriting the PO.
+- If a genuine override is approved, require a dedicated permission, reason, actor, timestamp and before/after values.
+- Unknown cost must be represented as unknown/null, never as zero. Preserve the PO's expected price even if the invoice is not yet available.
+- Do not automatically overwrite ProductVariant.costPrice with a received PO price until the business has selected and documented its inventory valuation policy (for example, weighted average or FIFO) and the treatment of freight, duties, discounts and other landed costs.
+
+This separates warehouse quantity confirmation from purchasing and accounting price control. The exact valuation method is a business/accounting decision and should not be inferred from the current nullable ProductVariant.costPrice field.
+
+### F.4 Shelf allocation — separate receiving from putaway where practical
+
+**Recommendation: model receiving and putaway as related but distinct operations.**
+
+Established WMS workflows commonly register goods in a temporary receiving/staging location, verify the receipt, and then create putaway work to move good stock to storage and damaged/inspection stock to quarantine. This keeps unverified goods out of normal picking locations and supports splitting quantities across multiple storage locations. See [Microsoft's warehouse-management overview](https://learn.microsoft.com/en-us/dynamics365/supply-chain/warehousing/warehouse-management-overview) and [Putaway WMS receiving-location guidance](https://putaway.eu/documentation/user-guides/warehouse/locations/receiving/).
+
+**Practical first release for ClickClickBuy:**
+- Require a warehouse receiving/staging location as the initial destination for a receipt.
+- After the receipt is posted and any required checks are complete, let staff put away accepted-good quantities to one or more active storage shelves.
+- Route damaged/inspection quantities to a designated quarantine location, never a pickable shelf.
+- Design the allocation records so one receipt line can later be split across multiple locations without changing the receipt history.
+- If a full putaway workflow is too large for the first release, allow one storage destination per receipt line as a temporary MVP limitation, but document it and do not design the schema around a permanent one-line/one-shelf assumption.
+
+This is a more robust long-term model than mixing supplier receipt, inspection and permanent shelf placement into one irreversible action. The UI can still keep the process simple: receive first, then show a clear “Put away” task.
+
+### F.5 Barcode identification — support standard identifiers and multiple codes safely
+
+- Treat a barcode as an identifier used to look up a product/variant, not as proof that the product belongs to the selected PO.
+- Store barcode values as normalized strings, preserving leading zeroes; do not parse them as integers.
+- Support multiple barcode identifiers/aliases for a variant where needed, with uniqueness and validation rules. Model packaging levels deliberately: an individual unit and a case/multipack may have different GTINs and quantities.
+- Start with common retail EAN-13 and UPC-A inputs; consider ITF-14 and GS1-128/2D identifiers when supplier cartons, lots, expiry dates or serial data require them.
+- Validate supported formats/check digits where applicable, but always resolve the identifier against the catalogue database.
+- Unknown barcodes should be retained as unresolved scan events or draft matching candidates; never create a product or receive stock automatically from an unknown code.
+- A successful scan only selects/identifies an item. It must not post inventory.
+
+GS1 describes GTIN as a trade-item identifier and notes that EAN-13/UPC-A are widely used for retail trade-item identification, while ITF-14 is used for cases and logistics and GS1-128/2D symbols can carry additional attributes. See [GS1 GTIN overview](https://support.gs1.org/support/solutions/articles/43000734404-what-is-the-global-trade-item-number-gtin-) and [GS1 barcode types](https://support.gs1.org/support/solutions/articles/43000734104-which-barcodes-are-used-to-represent-gtins-).
+
+### F.6 Receipt integrity, audit and operational controls
+
+- Make the posted Goods Receipt the durable business document. A barcode scan, editable receiving draft or session counter is not a posted receipt.
+- Give each receipt a unique reference and each submission a durable idempotency key. Retrying a network request must return the original result, not create a second receipt.
+- Store receipt lines with ordered quantity, previously received quantity, current delivered quantity, accepted quantity, damaged/quarantined quantity, unit of measure, PO price snapshot, cost-unknown state, warehouse, source/destination locations and actor.
+- Record immutable movement history with before/after quantities and links to receipt, PO, line, batch/lot/serial where relevant, and putaway transfer.
+- Use server-side permission checks and warehouse access checks for every read and write. Separate receiving, approving over-receipts, changing cost, releasing quarantine and adjusting stock permissions where the role model supports it.
+- Require reason codes and audit records for corrections after posting. Prefer compensating movements/adjustments over editing posted receipt history.
+- Lock or conditionally update PO lines and inventory in a transaction so concurrent receipts cannot exceed approved quantities or create inconsistent balances.
+- Keep receiving stock unavailable to picking/checkout until its status and location make it eligible.
+- Track units of measure explicitly. Convert supplier pack/case quantities to the stock-keeping unit using configured conversion factors; do not assume every scanned barcode represents one sellable unit.
+- Add lot/expiry capture for products that require it and serial-number capture for products configured as serialized. Do not force these fields for every ordinary product.
+
+### F.7 Recommended delivery scope
+
+**Release 1 — safe, usable receiving**
+1. Barcode lookup and manual fallback.
+2. Select warehouse and eligible PO.
+3. Receive partial quantities against PO lines.
+4. Record accepted and damaged quantities separately.
+5. Post to a receiving/staging location; quarantine damaged goods.
+6. Use PO unit cost as read-only default and represent unknown cost explicitly.
+7. Enforce zero-default over-receipt tolerance, with a controlled approval path if required.
+8. Post an idempotent, auditable goods receipt and update PO progress atomically.
+9. Basic putaway from staging to one or more shelf locations, or a clearly documented one-destination-per-line MVP if putaway splitting is deferred.
+10. PostgreSQL integration tests for permissions, partial receipts, damage/quarantine, concurrency, retries, rollback and checkout/reservation regression.
+
+**Release 2 — warehouse efficiency and deeper traceability**
+- Suggested putaway rules and location capacity.
+- Multi-shelf allocation and handling units (cartons/pallets).
+- Supplier advance shipment notices, where suppliers can provide them.
+- Lot/expiry and serial tracking for applicable products.
+- Barcode labels for internal shelf/bin locations.
+- Quality-inspection sampling and quarantine disposition workflow.
+- Supplier delivery performance and receipt variance reporting.
+
+### F.8 Final decision summary
+
+| Decision | Recommended default |
+|---|---|
+| Damaged quantity | Subset of delivered; quarantined and non-sellable |
+| Over-receiving | Block by default; configurable PO-line tolerance and approval |
+| Unit cost | PO price snapshot; controlled variance approval; unknown stays null |
+| Shelf allocation | Receive to staging; put away afterward; support split allocations in the model |
+| Barcode | Multiple normalized identifiers where needed; scan never posts stock |
+| Receipt posting | Durable, atomic, idempotent, staff-attributed document |
+| Inventory availability | Only released, eligible good stock can be reserved or picked |
+
+### F.9 Industry references
+
+- [Microsoft — Product receipt against purchase orders](https://learn.microsoft.com/en-us/dynamics365/supply-chain/procurement/product-receipt-against-purchase-orders)
+- [Microsoft — Quality and nonconformance management](https://learn.microsoft.com/en-us/dynamics365/supply-chain/inventory/quality-management-processes)
+- [Microsoft — Warehouse management overview](https://learn.microsoft.com/en-us/dynamics365/supply-chain/warehousing/warehouse-management-overview)
+- [SAP — Under and overdelivery tolerances](https://help.sap.com/docs/SUPPORT_CONTENT/spmm/3362168122.html)
+- [GS1 — GTIN overview](https://support.gs1.org/support/solutions/articles/43000734404-what-is-the-global-trade-item-number-gtin-)
+- [GS1 — Barcode types for GTINs](https://support.gs1.org/support/solutions/articles/43000734104-which-barcodes-are-used-to-represent-gtins-)
+- [Putaway WMS — Receiving locations](https://putaway.eu/documentation/user-guides/warehouse/locations/receiving/)
