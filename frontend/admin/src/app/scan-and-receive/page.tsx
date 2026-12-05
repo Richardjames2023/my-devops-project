@@ -12,7 +12,6 @@ import {
   Info,
   Package,
   PackageCheck,
-  Search,
   ScanLine,
   ShieldAlert,
   Truck,
