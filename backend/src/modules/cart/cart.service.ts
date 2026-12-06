@@ -310,6 +310,8 @@ export async function addCartItemInTransaction(
     (await tx.cart.findUnique({ where: { userId } })) ??
     (await tx.cart.create({ data: { userId } }));
 
+  await tx.$queryRaw`SELECT id FROM carts WHERE id = ${cart.id}::uuid FOR UPDATE`;
+
   const existingItem = await tx.cartItem.findUnique({
     where: {
       cartId_productVariantId_configurationHash: {
@@ -406,6 +408,8 @@ export async function updateCartItem(
       inventory.quantity -
       inventory.reservedQuantity -
       inventory.quarantineQuantity;
+
+    await tx.$queryRaw`SELECT id FROM carts WHERE id = ${item.cartId}::uuid FOR UPDATE`;
 
     const currentVariantQuantity = await tx.cartItem.aggregate({
       where: { cartId: item.cartId, productVariantId: item.productVariantId },
@@ -546,6 +550,8 @@ export async function addGuestCartItem(
         data: { sessionId: guestSessionId },
       }));
 
+    await tx.$queryRaw`SELECT id FROM carts WHERE id = ${cart.id}::uuid FOR UPDATE`;
+
     const existingItem = await tx.cartItem.findUnique({
       where: {
         cartId_productVariantId_configurationHash: {
@@ -651,7 +657,17 @@ export async function updateGuestCartItem(
       inventory.reservedQuantity -
       inventory.quarantineQuantity;
 
-    if (input.quantity > MAX_CART_ITEM_QUANTITY) {
+    await tx.$queryRaw`SELECT id FROM carts WHERE id = ${item.cartId}::uuid FOR UPDATE`;
+    const currentVariantQuantity = await tx.cartItem.aggregate({
+      where: { cartId: item.cartId, productVariantId: item.productVariantId },
+      _sum: { quantity: true },
+    });
+    await assertVariantCartQuantity(
+      availableStock,
+      (currentVariantQuantity._sum.quantity ?? 0) - item.quantity + input.quantity,
+    );
+
+    if (false) {
       throw new AppError(
         `A maximum of ${MAX_CART_ITEM_QUANTITY} units is allowed per variant`,
         400,
