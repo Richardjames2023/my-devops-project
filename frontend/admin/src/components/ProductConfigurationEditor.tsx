@@ -123,11 +123,8 @@ export default function ProductConfigurationEditor({
   return (
     <div className="space-y-4">
       <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold">Variant options</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Define choices such as size, colour or material, then assign a value to each variant.</p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold">Variant options</h3>
           <button type="button" onClick={addOption} disabled={value.options.length >= 10} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#0D62F1]/10 px-3 text-xs font-semibold text-[#0D62F1] hover:bg-[#0D62F1]/15 disabled:opacity-40"><Plus size={14}/> Add option</button>
         </div>
         {value.options.length === 0 ? (
@@ -135,7 +132,7 @@ export default function ProductConfigurationEditor({
             <p className="text-sm font-medium">No option groups</p>
             <p className="mt-1 text-xs text-muted-foreground">Add options only when customers choose between stocked variants.</p>
           </div>
-        ) : value.options.map((option, optionIndex) => (
+        ) : <div className="grid items-start gap-3 lg:grid-cols-2">{value.options.map((option, optionIndex) => (
           <article key={option.id} className="space-y-3 rounded-xl bg-background/80 p-3 sm:p-4">
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-semibold">Option {optionIndex + 1}</span>
@@ -156,7 +153,7 @@ export default function ProductConfigurationEditor({
               ))}
             </div>
           </article>
-        ))}
+        ))}</div>}
         {value.options.length > 0 && (
           <div className="space-y-3 border-t border-border/60 pt-4">
             <div><h4 className="text-xs font-semibold">Variant assignments</h4><p className="mt-1 text-[11px] text-muted-foreground">Every variant needs exactly one value for each option group.</p></div>
@@ -182,7 +179,7 @@ export default function ProductConfigurationEditor({
 
       <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h3 className="text-sm font-semibold">Product customizations</h3><p className="mt-1 text-xs text-muted-foreground"></p></div>
+          <div><h3 className="text-sm font-semibold">Product customizations</h3></div>
           <button type="button" onClick={addCustomization} disabled={value.customizations.length >= 20} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#0D62F1]/10 px-3 text-xs font-semibold text-[#0D62F1] hover:bg-[#0D62F1]/15 disabled:opacity-40"><Plus size={14}/> Add customization</button>
         </div>
         {value.customizations.length === 0 ? <div className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center"><p className="text-sm font-medium">No customizations</p></div> : value.customizations.map((item, index) => (
