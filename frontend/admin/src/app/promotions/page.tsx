@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Activity, Archive, BadgePercent, CheckCircle2, CircleDollarSign, Loader2,
   Plus, RefreshCw, Search,
