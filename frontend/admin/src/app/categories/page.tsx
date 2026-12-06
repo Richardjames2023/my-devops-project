@@ -199,12 +199,12 @@ export default function CategoriesPage() {
           </button>
           <div className="hidden items-center gap-1 sm:flex">
             <button type="button" onClick={()=>moveCategory(category,-1)} disabled={siblingIndex===0} className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-30" aria-label={`Move ${category.name} up`}><ArrowUp size={12}/></button>
-            <button type="button" onClick={()=>moveCategory(category,1)} disabled={siblingIndex===siblings.length-1} className="flex h-7 w-7 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-muted disabled:opacity-30" aria-label={`Move ${category.name} down`}><ArrowDown size={12}/></button>
+            <button type="button" onClick={()=>moveCategory(category,1)} disabled={siblingIndex===siblings.length-1} className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-30" aria-label={`Move ${category.name} down`}><ArrowDown size={12}/></button>
           </div>
           <button type="button" onClick={()=>beginEdit(category)} className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Edit ${category.name}`}><Pencil size={12}/></button>
           {depth<4&&<button type="button" onClick={()=>beginCreate(category.id)} className="flex h-7 w-7 items-center justify-center rounded-lg text-[#0D62F1] hover:bg-[#0D62F1]/10" aria-label={`Add subcategory under ${category.name}`}><Plus size={14}/></button>}
         </div>
-        {children&&isExpanded&&<div className="mt-1 space-y-1 border-l border-border/60 pl-1">{renderTree(category.id,depth+1)}</div>}
+        {children&&isExpanded&&<div className="mt-1 space-y-1 pl-1">{renderTree(category.id,depth+1)}</div>}
       </div>;
     });
   }
@@ -217,8 +217,8 @@ export default function CategoriesPage() {
 
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="rounded-2xl bg-card p-4 shadow-sm"><div className="flex items-center gap-2 text-xs text-muted-foreground"><FolderTree size={15}/> Total categories</div><p className="mt-2 text-2xl font-bold tabular-nums">{categories.length}</p></div>
-      <div className="rounded-2xl border border-border/60 bg-card p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><ToggleRight size={15}/> Active categories</div><p className="mt-2 text-2xl font-bold tabular-nums">{activeCount}</p></div>
-      <div className="rounded-2xl border border-border/60 bg-card p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Package size={15}/> Products across categories</div><p className="mt-2 text-2xl font-bold tabular-nums">{productCount.toLocaleString("en-NG")}</p></div>
+      <div className="rounded-2xl bg-card p-4 shadow-sm"><div className="flex items-center gap-2 text-xs text-muted-foreground"><ToggleRight size={15}/> Active categories</div><p className="mt-2 text-2xl font-bold tabular-nums">{activeCount}</p></div>
+      <div className="rounded-2xl bg-card p-4 shadow-sm"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Package size={15}/> Products across categories</div><p className="mt-2 text-2xl font-bold tabular-nums">{productCount.toLocaleString("en-NG")}</p></div>
     </div>
 
     <section className="rounded-2xl bg-card p-3 shadow-sm sm:p-4">
@@ -233,7 +233,7 @@ export default function CategoriesPage() {
       <section className="min-w-0 rounded-2xl bg-card p-3 shadow-sm sm:p-4">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><div><h2 className="text-sm font-semibold">Category tree</h2><p className="mt-1 text-[11px] text-muted-foreground">{categories.length} categories · up to four levels deep</p></div><div className="relative w-full sm:max-w-[250px]"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><Input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search categories..." className="h-9 rounded-lg border-0 bg-muted/55 pl-8 text-xs"/></div></div>
         <div className="mt-4 space-y-2">{topLevel.length?renderTree(null):<div className="py-12 text-center text-xs text-muted-foreground">No categories yet. Create your first category.</div>}</div>
-        <p className="mt-4 border-t border-border/50 pt-3 text-[10px] text-muted-foreground">Use the arrows to reorder categories. Add subcategories with the plus icon. Category changes are currently local preview data and are not saved to the backend.</p>
+        <p className="mt-4 pt-3 text-[10px] text-muted-foreground">Use the arrows to reorder categories. Add subcategories with the plus icon. Category changes are currently local preview data and are not saved to the backend.</p>
       </section>
 
       <aside className="min-w-0">
