@@ -111,11 +111,11 @@ export default function ProductsPage() {
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="relative min-w-0 flex-1 xl:max-w-[420px]">
             <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"/>
-            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products, SKU or category..." className="h-11 w-full rounded-xl bg-muted/55 pl-10 pr-10 text-sm outline-none transition-all placeholder:text-muted-foreground focus:bg-muted focus:ring-2 focus:ring-[#0D62F1]/20"/>
+            <input value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}} placeholder="Search products, SKU or category..." className="h-11 w-full rounded-xl bg-muted/55 pl-10 pr-10 text-sm outline-none transition-all placeholder:text-muted-foreground focus:bg-muted focus:ring-2 focus:ring-[#0D62F1]/20"/>
             {search&&<button onClick={()=>setSearch("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X size={15}/></button>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={category} onValueChange={setCategory}>
+            <Select value={category} onValueChange={v=>{setCategory(v);setPage(1);}}>
               <SelectTrigger className="h-10 w-[172px] rounded-xl border-0 bg-muted/55 text-xs shadow-none focus:ring-2 focus:ring-[#0D62F1]/20"><SlidersHorizontal size={14}/><SelectValue placeholder="Category"/></SelectTrigger>
               <SelectContent className="rounded-xl border-0 shadow-xl">{categories.map(c=><SelectItem key={c} value={c} className="rounded-lg text-xs">{c}</SelectItem>)}</SelectContent>
             </Select>
@@ -135,6 +135,7 @@ export default function ProductsPage() {
           <span className="ml-auto text-xs text-muted-foreground">{visible.length} products</span>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/20 p-2"><span className="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Inventory</span>{(["All stock","In stock","Low stock","Out of stock"]).map(item=><button key={item} type="button" onClick={()=>{setStockFilter(item);setPage(1);}} className={"rounded-lg px-3 py-2 text-xs font-medium "+(stockFilter===item?"bg-background text-foreground shadow-sm":"text-muted-foreground hover:bg-muted/60")}>{item}</button>)}</div>
         {visible.length===0 ? <div className="rounded-2xl bg-muted/20 py-16 text-center"><Package className="mx-auto mb-3 text-muted-foreground" size={28}/><p className="font-semibold">No products found</p><p className="mt-1 text-sm text-muted-foreground">Try a different search or filter.</p></div> : layout==="grid" ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {paginated.map(product=><article key={product.id} className="group overflow-hidden rounded-2xl bg-background shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
@@ -161,7 +162,7 @@ export default function ProductsPage() {
             </table>
           </div>
         )}
-        <div className="flex flex-col gap-2 pt-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><span>Showing {visible.length} of {products.length} sample products</span><span className="inline-flex items-center gap-1.5"><Sparkles size={13}/> Design preview · sample catalogue data</span></div>
+        <div className="flex flex-col gap-3 pt-3 sm:flex-row sm:items-center sm:justify-between"><span className="text-xs text-muted-foreground">Showing {visible.length===0?0:(page-1)*pageSize+1}–{Math.min(page*pageSize,visible.length)} of {visible.length} products · sample catalogue data</span><div className="flex items-center gap-2"><button type="button" onClick={()=>setPage(p=>Math.max(1,p-1))} disabled={page===1} className="rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium disabled:opacity-40">Previous</button><span className="min-w-20 text-center text-xs tabular-nums text-muted-foreground">Page {page} of {pageCount}</span><button type="button" onClick={()=>setPage(p=>Math.min(pageCount,p+1))} disabled={page>=pageCount} className="rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium disabled:opacity-40">Next</button></div></div>
       </section>
 
       {notice&&<div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-foreground px-4 py-3 text-sm text-background shadow-xl"><Check size={16}/>{notice}<button onClick={()=>setNotice("")} className="ml-2 opacity-70 hover:opacity-100" aria-label="Dismiss"><X size={14}/></button></div>}
