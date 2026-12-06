@@ -8,17 +8,11 @@ export async function getProductConfiguration(productId: string) {
     where: { id: productId },
     select: {
       id: true,
-      options: {
-        orderBy: { sortOrder: "asc" },
-        include: { values: { orderBy: { sortOrder: "asc" } } },
-      },
+      options: { orderBy: { sortOrder: "asc" }, include: { values: { orderBy: { sortOrder: "asc" } } } },
       variants: {
         orderBy: { createdAt: "asc" },
         select: {
-          id: true,
-          sku: true,
-          name: true,
-          isDefault: true,
+          id: true, sku: true, name: true, isDefault: true,
           optionValues: {
             include: {
               option: { select: { id: true, name: true } },
@@ -62,11 +56,43 @@ export async function replaceProductConfiguration(
           submittedVariantIds.some((id) => !variantIds.has(id))) {
         throw new AppError("Variant option assignments contain duplicate or unrelated variants", 400);
       }
+      for (const assignment of input.variants) {
+        const names = assignment.selections.map((selection) => selection.optionName.toLowerCase());
+        if (new Set(names).size !== names.length || names.length !== input.options.length) {
+          throw new AppError("Each variant must have exactly one value for every configured option", 400);
+        }
+        for (const option of input.options) {
+          const selection = assignment.selections.find(
+            (item) => item.optionName.toLowerCase() === option.name.toLowerCase(),
+          );
+          if (!selection || !option.values.some((value) => value.value === selection.value)) {
+            throw new AppError(`Variant option selection is invalid for "${option.name}"`, 400);
+          }
+        }
+      }
     } else if (input.variants.length > 0) {
       throw new AppError("Variant option assignments require product options", 400);
     }
 
-    const optionDefinitions = new Map<string, { id: string; values: Map<string, string>; required: boolean }>();
+    const previousCustomizations = await tx.productCustomization.findMany({
+      where: { productId },
+      select: { id: true },
+    });
+    if (previousCustomizations.length) {
+      const activeSelections = await tx.cartItemCustomization.count({
+        where: { customizationId: { in: previousCustomizations.map((item) => item.id) } },
+      });
+      if (activeSelections) {
+        throw new AppError("This product has customisations selected in active carts. Clear those cart selections before replacing its configuration.", 409);
+      }
+    }
+
+    // Replacement is atomic. Order lines retain immutable name/value snapshots;
+    // active cart selections block destructive customization replacement.
+    await tx.productOption.deleteMany({ where: { productId } });
+    await tx.productCustomization.deleteMany({ where: { productId } });
+
+    const optionIds = new Map<string, { id: string; valueIds: Map<string, string> }>();
     for (const option of input.options) {
       const created = await tx.productOption.create({
         data: {
@@ -84,82 +110,25 @@ export async function replaceProductConfiguration(
         },
         include: { values: true },
       });
-      optionDefinitions.set(option.name.toLowerCase(), {
+      optionIds.set(option.name.toLowerCase(), {
         id: created.id,
-        required: option.isRequired,
-        values: new Map(created.values.map((value) => [value.value, value.id])),
+        valueIds: new Map(created.values.map((value) => [value.value, value.id])),
       });
     }
 
     for (const assignment of input.variants) {
-      const selections = new Map(assignment.selections.map((selection) => [
-        selection.optionName.toLowerCase(),
-        selection.value,
-      ]));
-      if (selections.size !== assignment.selections.length) {
-        throw new AppError("A variant cannot have more than one value for the same option", 400);
-      }
-      if (selections.size !== input.options.length) {
-        throw new AppError("Each variant must have exactly one value for every configured option", 400);
-      }
-      for (const [optionName, definition] of optionDefinitions) {
-        const value = selections.get(optionName);
-        const optionValueId = value ? definition.values.get(value) : undefined;
-        if (!optionValueId) {
-          throw new AppError(`Variant option selection is invalid for "${optionName}"`, 400);
+      for (const selection of assignment.selections) {
+        const option = optionIds.get(selection.optionName.toLowerCase());
+        const optionValueId = option?.valueIds.get(selection.value);
+        if (!option || !optionValueId) {
+          throw new AppError("Variant option selection is invalid", 400);
         }
         await tx.productVariantOptionValue.create({
           data: {
             variantId: assignment.variantId,
-            optionId: definition.id,
+            optionId: option.id,
             optionValueId,
           },
-        });
-      }
-    }
-
-    // Existing cart selections prevent destructive replacement; order records retain snapshots.
-    const existingCustomizations = await tx.productCustomization.findMany({
-      where: { productId },
-      select: { id: true },
-    });
-    if (existingCustomizations.length) {
-      const activeSelections = await tx.cartItemCustomization.count({
-        where: { customizationId: { in: existingCustomizations.map((item) => item.id) } },
-      });
-      if (activeSelections) {
-        throw new AppError("This product has customisations selected in active carts. Clear those cart selections before replacing its configuration.", 409);
-      }
-    }
-
-    await tx.productOption.deleteMany({ where: { productId } });
-    await tx.productCustomization.deleteMany({ where: { productId } });
-
-    // Options were created above; re-create them after removing the previous configuration.
-    // The deletion is intentionally performed before insertion to keep replacement atomic.
-    for (const option of input.options) {
-      const created = await tx.productOption.create({
-        data: {
-          productId,
-          name: option.name,
-          isRequired: option.isRequired,
-          sortOrder: option.sortOrder,
-          values: { create: option.values.map((value) => ({
-            value: value.value, label: value.label, sortOrder: value.sortOrder,
-          })) },
-        },
-        include: { values: true },
-      });
-      const byName = new Map(input.variants.map((assignment) => [
-        assignment.variantId,
-        new Map(assignment.selections.map((selection) => [selection.optionName.toLowerCase(), selection.value])),
-      ]));
-      for (const assignment of input.variants) {
-        const selectedValue = byName.get(assignment.variantId)?.get(option.name.toLowerCase());
-        const selected = created.values.find((value) => value.value === selectedValue);
-        if (!selected) throw new AppError(`Invalid value for option "${option.name}"`, 400);
-        await tx.productVariantOptionValue.create({
-          data: { variantId: assignment.variantId, optionId: created.id, optionValueId: selected.id },
         });
       }
     }
@@ -176,12 +145,14 @@ export async function replaceProductConfiguration(
           maxLength: item.maxLength ?? null,
           sortOrder: item.sortOrder,
           isActive: item.isActive,
-          options: { create: item.options.map((option) => ({
-            label: option.label,
-            value: option.value,
-            priceAdjustment: option.priceAdjustment,
-            sortOrder: option.sortOrder,
-          })) },
+          options: {
+            create: item.options.map((option) => ({
+              label: option.label,
+              value: option.value,
+              priceAdjustment: option.priceAdjustment,
+              sortOrder: option.sortOrder,
+            })),
+          },
         },
       });
     }
@@ -191,7 +162,13 @@ export async function replaceProductConfiguration(
       select: {
         id: true,
         options: { orderBy: { sortOrder: "asc" }, include: { values: { orderBy: { sortOrder: "asc" } } } },
-        variants: { orderBy: { createdAt: "asc" }, select: { id: true, sku: true, name: true, optionValues: { include: { option: true, optionValue: true } } } },
+        variants: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true, sku: true, name: true,
+            optionValues: { include: { option: true, optionValue: true } },
+          },
+        },
         customizations: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" } } } },
       },
     });
