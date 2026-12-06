@@ -263,9 +263,10 @@ export async function addCartItemInTransaction(
 
   const existingItem = await tx.cartItem.findUnique({
     where: {
-      cartId_productVariantId: {
+      cartId_productVariantId_configurationHash: {
         cartId: cart.id,
         productVariantId: variant.id,
+        configurationHash: "default",
       },
     },
   });
@@ -285,9 +286,10 @@ export async function addCartItemInTransaction(
 
   await tx.cartItem.upsert({
     where: {
-      cartId_productVariantId: {
+      cartId_productVariantId_configurationHash: {
         cartId: cart.id,
         productVariantId: variant.id,
+        configurationHash: "default",
       },
     },
     create: {
@@ -824,9 +826,10 @@ export async function mergeGuestCartIntoUserCart(
 
       const existingItem = await tx.cartItem.findUnique({
         where: {
-          cartId_productVariantId: {
+          cartId_productVariantId_configurationHash: {
             cartId: userCart.id,
             productVariantId: guestItem.productVariantId,
+            configurationHash: guestItem.configurationHash,
           },
         },
       });
@@ -856,6 +859,7 @@ export async function mergeGuestCartIntoUserCart(
           create: {
             cartId: userCart.id,
             productVariantId: guestItem.productVariantId,
+            configurationHash: guestItem.configurationHash,
             quantity: retainedQuantity,
           },
           update: {
@@ -897,14 +901,16 @@ export async function mergeGuestCartIntoUserCart(
 
       await tx.cartItem.upsert({
         where: {
-          cartId_productVariantId: {
+          cartId_productVariantId_configurationHash: {
             cartId: userCart.id,
             productVariantId: guestItem.productVariantId,
+            configurationHash: guestItem.configurationHash,
           },
         },
         create: {
           cartId: userCart.id,
           productVariantId: guestItem.productVariantId,
+          configurationHash: guestItem.configurationHash,
           quantity: retainedQuantity,
         },
         update: {
