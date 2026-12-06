@@ -378,6 +378,104 @@ describe("PostgreSQL customer checkout", () => {
     }
   });
 
+  it("preserves the literal text value true and snapshots its customization price", async () => {
+    const fixture = await createFixture();
+    const orderIds: string[] = [];
+    const customizationId = randomUUID();
+
+    try {
+      await pool.query(
+        `INSERT INTO product_customizations
+         (id, "productId", name, type, "isRequired", "priceAdjustment",
+          "minLength", "maxLength", "createdAt", "updatedAt")
+         VALUES ($1, $2, 'Engraving', 'TEXT', TRUE, 100, 1, 50, NOW(), NOW())`,
+        [customizationId, fixture.productId],
+      );
+      await pool.query(
+        `INSERT INTO cart_item_customizations
+         (id, "cartItemId", "customizationId", "inputValue", "nameSnapshot",
+          "valueSnapshot", "priceAdjustment")
+         VALUES ($1, $2, $3, 'true', 'Engraving', 'true', 100)`,
+        [randomUUID(), fixture.cartItemId, customizationId],
+      );
+
+      const order = await createOrder(fixture.userId, {
+        shippingAddress: fixture.shippingAddress,
+      });
+      orderIds.push(order.id);
+
+      expect(order.items[0].unitPrice.toString()).toBe("1350.5");
+      expect(order.items[0].customizations).toMatchObject([
+        { nameSnapshot: "Engraving", valueSnapshot: "true", priceAdjustment: "100" },
+      ]);
+      const persisted = await pool.query(
+        `SELECT "nameSnapshot", "valueSnapshot", "priceAdjustment"
+         FROM order_item_customizations
+         WHERE "orderItemId" = (SELECT id FROM order_items WHERE "orderId" = $1)`,
+        [order.id],
+      );
+      expect(persisted.rows).toEqual([
+        { nameSnapshot: "Engraving", valueSnapshot: "true", priceAdjustment: "100.00" },
+      ]);
+    } finally {
+      await cleanupFixture(fixture, orderIds);
+    }
+  });
+
+  it("rejects checkout when customized lines collectively exceed shared variant stock", async () => {
+    const fixture = await createFixture({ stock: 3, reserved: 0, quarantined: 0, quantity: 2 });
+    const customizationId = randomUUID();
+    const secondCartItemId = randomUUID();
+
+    try {
+      await pool.query(
+        `INSERT INTO product_customizations
+         (id, "productId", name, type, "isRequired", "minLength", "maxLength",
+          "createdAt", "updatedAt")
+         VALUES ($1, $2, 'Engraving', 'TEXT', TRUE, 1, 50, NOW(), NOW())`,
+        [customizationId, fixture.productId],
+      );
+      await pool.query(
+        `INSERT INTO cart_item_customizations
+         (id, "cartItemId", "customizationId", "inputValue", "nameSnapshot",
+          "valueSnapshot", "priceAdjustment")
+         VALUES ($1, $2, $3, 'ALPHA', 'Engraving', 'ALPHA', 0)`,
+        [randomUUID(), fixture.cartItemId, customizationId],
+      );
+      await pool.query(
+        `INSERT INTO cart_items
+         (id, "cartId", "productVariantId", "configurationHash", quantity, "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, 2, NOW(), NOW())`,
+        [secondCartItemId, fixture.cartId, fixture.variantId, createHash("sha256").update("customized-line-two").digest("hex")],
+      );
+      await pool.query(
+        `INSERT INTO cart_item_customizations
+         (id, "cartItemId", "customizationId", "inputValue", "nameSnapshot",
+          "valueSnapshot", "priceAdjustment")
+         VALUES ($1, $2, $3, 'BETA', 'Engraving', 'BETA', 0)`,
+        [randomUUID(), secondCartItemId, customizationId],
+      );
+
+      await expect(
+        createOrder(fixture.userId, { shippingAddress: fixture.shippingAddress }),
+      ).rejects.toMatchObject({ statusCode: 409 });
+
+      const cartItems = await pool.query(
+        `SELECT quantity FROM cart_items WHERE "cartId" = $1 ORDER BY id`,
+        [fixture.cartId],
+      );
+      expect(cartItems.rows).toHaveLength(2);
+      expect(cartItems.rows.reduce((sum: number, item: { quantity: number }) => sum + item.quantity, 0)).toBe(4);
+      const orders = await pool.query(
+        `SELECT id FROM orders WHERE "userId" = $1`,
+        [fixture.userId],
+      );
+      expect(orders.rows).toHaveLength(0);
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
   it("uses the state-wide delivery zone fallback during checkout", async () => {
     const fixture = await createFixture();
     const orderIds: string[] = [];
