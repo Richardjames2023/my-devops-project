@@ -7,12 +7,11 @@ import {
   ShoppingBag, Tag, TicketPercent, Truck, X,
 } from "lucide-react";
 import {
-  apiRequest, clearStaffSession, dateTimeLocal, money, staffLogin,
+  apiRequest, dateTimeLocal, money,
   type CatalogCategory, type CatalogProduct, type Promotion, type PromotionDiscountType,
   type PromotionInput, type PromotionMethod, type PromotionPreview, type PromotionStatus,
 } from "@/lib/promotions-api";
 
-type Staff = { id: string; email: string; firstName: string; lastName: string; roles: string[]; permissions: string[] };
 type PromotionForm = {
   name: string; description: string; applicationMethod: PromotionMethod; code: string;
   discountType: PromotionDiscountType; discountValue: string; maxDiscountAmount: string;
@@ -113,10 +112,6 @@ const inputClass = "h-10 w-full min-w-0 rounded-lg border border-border/70 bg-ba
 const selectClass = inputClass;
 
 export default function PromotionsPage() {
-  const [staff, setStaff] = useState<Staff | null>(null);
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [loginBusy, setLoginBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -136,8 +131,6 @@ export default function PromotionsPage() {
   const [previewCode, setPreviewCode] = useState("");
   const [preview, setPreview] = useState<PromotionPreview | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
-
-  const hasPermission = Boolean(staff?.permissions.includes("promotions.manage"));
 
   const loadData = useCallback(async () => {
     setBusy(true);
@@ -159,23 +152,6 @@ export default function PromotionsPage() {
     }
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const restore = async () => {
-      try {
-        const result = await apiRequest<{ staff: Staff }>("/api/v1/staff-auth/me");
-        if (!cancelled) setStaff(result.staff);
-      } catch {
-        clearStaffSession();
-      }
-    };
-    void restore();
-    return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => {
-    if (hasPermission) void loadData();
-  }, [hasPermission, loadData]);
 
   const filteredPromotions = useMemo(() => promotions.filter(promotion => {
     const matchesStatus = statusFilter === "ALL" || promotion.status === statusFilter;
@@ -189,22 +165,7 @@ export default function PromotionsPage() {
   const codeCount = promotions.filter(item => item.applicationMethod === "CODE" && item.status !== "ENDED").length;
   const automaticCount = promotions.filter(item => item.applicationMethod === "AUTOMATIC" && item.status !== "ENDED").length;
 
-  async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setLoginBusy(true); setError("");
-    try {
-      const session = await staffLogin(loginEmail, loginPassword);
-      setStaff(session.staff);
-      setLoginPassword("");
-      if (!session.staff.permissions.includes("promotions.manage")) {
-        setError("Your staff account does not have the promotions.manage permission.");
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Sign in failed.");
-    } finally {
-      setLoginBusy(false);
-    }
-  }
+
 
   function openCreate() {
     setEditing(null); setForm(emptyForm()); setError(""); setNotice(""); setFormOpen(true);
@@ -286,37 +247,15 @@ export default function PromotionsPage() {
     }
   }
 
-  function signOut() {
-    clearStaffSession(); setStaff(null); setPromotions([]); setProducts([]); setCategories([]); setPreview(null);
-  }
 
-  if (!staff) {
-    return <main className="mx-auto flex min-h-[calc(100vh-120px)] max-w-lg items-center justify-center py-10">
-      <section className="w-full rounded-2xl border border-border/60 bg-card p-6 shadow-sm sm:p-8">
-        <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-[#0D62F1]/10 text-[#4D91FF]"><BadgePercent size={23}/></div>
-        <p className="text-[11px] font-semibold uppercase tracking-widest text-[#4D91FF]">ClickClickBuy admin</p>
-        <h1 className="mt-2 text-2xl font-semibold">Sign in to manage promotions</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">Use your staff account. This area requires the <code className="rounded bg-muted px-1.5 py-0.5 text-xs">promotions.manage</code> permission.</p>
-        <form onSubmit={handleLogin} className="mt-6 space-y-4">
-          <Field label="Staff email"><input className={inputClass} type="email" autoComplete="username" required value={loginEmail} onChange={event=>setLoginEmail(event.target.value)} placeholder="you@company.com"/></Field>
-          <Field label="Password"><input className={inputClass} type="password" autoComplete="current-password" required value={loginPassword} onChange={event=>setLoginPassword(event.target.value)} placeholder="Enter your password"/></Field>
-          {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
-          <button disabled={loginBusy} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-4 text-sm font-semibold text-white transition hover:bg-[#0b55d2] disabled:opacity-60">{loginBusy&&<Loader2 className="animate-spin" size={16}/>}Sign in</button>
-        </form>
-        <p className="mt-4 text-[10px] leading-5 text-muted-foreground">Session credentials are kept in this browser tab and are cleared when you sign out.</p>
-      </section>
-    </main>;
-  }
-
-  if (!hasPermission) {
-    return <main className="mx-auto max-w-3xl py-12"><div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-6"><h1 className="text-lg font-semibold">Permission required</h1><p className="mt-2 text-sm text-muted-foreground">Your staff account is signed in, but it does not have the <code>promotions.manage</code> permission.</p><button onClick={signOut} className="mt-4 rounded-lg bg-muted px-4 py-2 text-xs font-semibold">Sign out</button></div></main>;
-  }
 
   return <main className="w-full space-y-6 pb-10">
     <header className="flex flex-wrap items-end justify-between gap-4 pt-4">
       <div><div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground"><Tag size={14}/> Pricing <span>/</span><span className="text-foreground">Promotions</span></div><h1 className="text-2xl font-semibold tracking-tight">Promotions</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Create and manage automatic campaigns and promotion codes. Coupons and storefront banners remain separate.</p></div>
       <div className="flex flex-wrap items-center gap-2"><button onClick={()=>void loadData()} disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border/70 bg-card px-3 text-xs font-medium hover:bg-accent disabled:opacity-50"><RefreshCw size={14} className={busy?"animate-spin":""}/>Refresh</button><button onClick={openCreate} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0D62F1] px-4 text-xs font-semibold text-white transition hover:bg-[#0b55d2]"><Plus size={15}/>New promotion</button></div>
     </header>
+
+    <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">The campaign interface is ready. API access will be connected through the shared admin sign-in when that application-wide flow is implemented.</div>
 
     {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-xs text-destructive"><span>{error}</span><button onClick={()=>setError("")} aria-label="Dismiss error"><X size={14}/></button></div>}
     {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-xs text-emerald-600"><span>{notice}</span><button onClick={()=>setNotice("")} aria-label="Dismiss notice"><X size={14}/></button></div>}
