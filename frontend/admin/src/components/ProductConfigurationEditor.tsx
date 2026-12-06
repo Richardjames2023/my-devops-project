@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
 
 export type ProductOptionValueDraft = { id: string; value: string; label: string };
 export type ProductOptionDraft = {
@@ -112,6 +112,13 @@ export default function ProductConfigurationEditor({
 
   const fieldClass = "h-10 w-full min-w-0 rounded-lg bg-muted/60 px-3 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20";
   const labelClass = "block min-w-0 space-y-1.5 text-[11px] font-semibold text-muted-foreground";
+  const selectClass = `${fieldClass} appearance-none cursor-pointer pr-9`;
+  const SelectControl = ({ children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) => (
+    <span className="relative block">
+      <select {...props} className={`${selectClass} ${props.className ?? ""}`}>{children}</select>
+      <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+    </span>
+  );
 
   return (
     <div className="space-y-4">
@@ -160,7 +167,7 @@ export default function ProductConfigurationEditor({
                   {value.options.map((option) => {
                     const assigned = value.variants.find((item) => item.variantId === variant.id)?.selections.find((item) => item.optionName === option.name)?.value ?? "";
                     return <label key={option.id} className={labelClass}>{option.name || "Name the option"}
-                      <select className={fieldClass} value={assigned} onChange={(event) => updateAssignment(variant.id, option.name, event.target.value)} disabled={!option.name || option.values.every((item) => !item.value)}>
+                      <SelectControl value={assigned} onChange={(event) => updateAssignment(variant.id, option.name, event.target.value)} disabled={!option.name || option.values.every((item) => !item.value)}>
                         <option value="">Choose value</option>
                         {option.values.filter((item) => item.value).map((item) => <option key={item.id} value={item.value}>{item.label || item.value}</option>)}
                       </select>
@@ -175,15 +182,15 @@ export default function ProductConfigurationEditor({
 
       <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h3 className="text-sm font-semibold">Product customizations</h3><p className="mt-1 text-xs text-muted-foreground">Optional customer-entered details that do not create stock variants.</p></div>
+          <div><h3 className="text-sm font-semibold">Product customizations</h3><p className="mt-1 text-xs text-muted-foreground"></p></div>
           <button type="button" onClick={addCustomization} disabled={value.customizations.length >= 20} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#0D62F1]/10 px-3 text-xs font-semibold text-[#0D62F1] hover:bg-[#0D62F1]/15 disabled:opacity-40"><Plus size={14}/> Add customization</button>
         </div>
-        {value.customizations.length === 0 ? <div className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center"><p className="text-sm font-medium">No customizations</p><p className="mt-1 text-xs text-muted-foreground">Add text, select or yes/no choices such as gift messages or engraving.</p></div> : value.customizations.map((item, index) => (
+        {value.customizations.length === 0 ? <div className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center"><p className="text-sm font-medium">No customizations</p></div> : value.customizations.map((item, index) => (
           <article key={item.id} className="space-y-3 rounded-xl bg-background/80 p-3 sm:p-4">
             <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold">Customization {index + 1}</span><button type="button" onClick={() => onChange({ ...value, customizations: value.customizations.filter((entry) => entry.id !== item.id) })} aria-label="Remove customization" className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600"><Trash2 size={14}/></button></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className={labelClass}>Name<input className={fieldClass} maxLength={120} value={item.name} placeholder="e.g. Gift message" onChange={(event) => updateCustomization(item.id, { name: event.target.value })}/></label>
-              <label className={labelClass}>Input type<select className={fieldClass} value={item.type} onChange={(event) => updateCustomization(item.id, { type: event.target.value as ProductCustomizationDraft["type"], options: event.target.value === "SELECT" ? (item.options.length ? item.options : [{ id: newId(), label: "", value: "", priceAdjustment: "0" }]) : [], minLength: event.target.value === "TEXT" ? item.minLength : "", maxLength: event.target.value === "TEXT" ? item.maxLength : "" })}><option value="TEXT">Text input</option><option value="SELECT">Select list</option><option value="BOOLEAN">Yes / No</option></select></label>
+              <label className={labelClass}>Input type<SelectControl value={item.type} onChange={(event) => updateCustomization(item.id, { type: event.target.value as ProductCustomizationDraft["type"], options: event.target.value === "SELECT" ? (item.options.length ? item.options : [{ id: newId(), label: "", value: "", priceAdjustment: "0" }]) : [], minLength: event.target.value === "TEXT" ? item.minLength : "", maxLength: event.target.value === "TEXT" ? item.maxLength : "" })}><option value="TEXT">Text input</option><option value="SELECT">Select list</option><option value="BOOLEAN">Yes / No</option></SelectControl></label>
               <label className={labelClass}>Base price adjustment (₦)<input className={fieldClass} inputMode="decimal" value={item.priceAdjustment} onChange={(event) => updateCustomization(item.id, { priceAdjustment: event.target.value })}/></label>
               {item.type === "TEXT" ? <><label className={labelClass}>Minimum characters<input className={fieldClass} type="number" min="0" max="500" value={item.minLength} onChange={(event) => updateCustomization(item.id, { minLength: event.target.value })}/></label><label className={labelClass}>Maximum characters<input className={fieldClass} type="number" min="0" max="500" value={item.maxLength} onChange={(event) => updateCustomization(item.id, { maxLength: event.target.value })}/></label></> : null}
             </div>
