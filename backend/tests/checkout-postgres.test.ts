@@ -659,7 +659,7 @@ describe("PostgreSQL customer checkout", () => {
           expect.objectContaining({
             requestedQuantity: 2,
             mergedQuantity: 2,
-            reason: "No remaining stock for this configuration; retained for review",
+            reason: "Insufficient remaining stock for this configuration; retained for review",
           }),
         ]),
       );
