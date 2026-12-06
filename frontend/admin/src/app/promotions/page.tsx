@@ -95,8 +95,8 @@ function formPayload(form: PromotionForm): PromotionInput {
   return payload;
 }
 
-function StyledSelect({ value, onChange, options, className = "" }: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; className?: string }) {
-  return <Select value={value} onValueChange={onChange}><SelectTrigger className={`h-10 w-full rounded-lg border-0 bg-muted/55 text-xs shadow-none transition-colors hover:bg-muted focus:ring-2 focus:ring-[#0D62F1]/25 ${className}`}><SelectValue /></SelectTrigger><SelectContent className="rounded-xl border-0 shadow-xl">{options.map(option=><SelectItem key={option.value} value={option.value} className="rounded-lg text-xs">{option.label}</SelectItem>)}</SelectContent></Select>;
+function StyledSelect({ value, onChange, options, className = "", placeholder }: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; className?: string; placeholder?: string }) {
+  return <Select value={value} onValueChange={onChange}><SelectTrigger className={`h-10 w-full rounded-lg border-0 bg-muted/55 text-xs shadow-none transition-colors hover:bg-muted focus:ring-2 focus:ring-[#0D62F1]/25 ${className}`}><SelectValue placeholder={placeholder} /></SelectTrigger><SelectContent className="rounded-xl border-0 shadow-xl">{options.filter(option => option.value !== "").map(option=><SelectItem key={option.value} value={option.value} className="rounded-lg text-xs">{option.label}</SelectItem>)}</SelectContent></Select>;
 }
 
 function StatusBadge({ status }: { status: PromotionStatus }) {
@@ -307,7 +307,7 @@ export default function PromotionsPage() {
       <aside className="min-w-0 rounded-xl border border-border/60 bg-card p-4 shadow-sm">
         <div className="flex items-start justify-between gap-3"><div><h2 className="text-sm font-semibold">Promotion preview</h2><p className="mt-1 text-xs text-muted-foreground">Estimate campaign discounts for a sample cart.</p></div><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500"><CircleDollarSign size={17}/></span></div>
         <form onSubmit={runPreview} className="mt-5 space-y-3">
-          <Field label="Active product"><StyledSelect value={previewProductId} onChange={setPreviewProductId} options={[{value:"",label:"Choose a product"},...products.map(product=>({value:product.id,label:`${product.name} · ${money(product.basePrice)}`}))]}/></Field>
+          <Field label="Active product"><StyledSelect value={previewProductId} onChange={setPreviewProductId} placeholder="Choose a product" options={products.map(product=>({value:product.id,label:`${product.name} · ${money(product.basePrice)}`}))}/></Field>
           <div className="grid grid-cols-2 gap-3"><Field label="Quantity"><input type="number" min="1" max="1000" required value={previewQuantity} onChange={event=>setPreviewQuantity(event.target.value)} className={inputClass}/></Field><Field label="Delivery fee"><input type="number" min="0" step="0.01" required value={previewDeliveryFee} onChange={event=>setPreviewDeliveryFee(event.target.value)} className={inputClass}/></Field></div>
           <Field label="Promotion code (optional)"><input value={previewCode} onChange={event=>setPreviewCode(event.target.value)} placeholder="Enter code campaign" className={inputClass}/></Field>
           <button disabled={previewBusy||!products.length} className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#0D62F1]/30 bg-[#0D62F1]/5 text-xs font-semibold text-[#4D91FF] hover:bg-[#0D62F1]/10 disabled:opacity-50">{previewBusy?<Loader2 size={14} className="animate-spin"/>:<Activity size={14}/>}Calculate preview</button>
