@@ -191,6 +191,14 @@ async function getGuestCartWithItems(guestSessionId: string) {
     orderBy: { createdAt: "asc" },
   });
 
+  const quantitiesByVariant = new Map<string, number>();
+  for (const item of items) {
+    quantitiesByVariant.set(
+      item.productVariantId,
+      (quantitiesByVariant.get(item.productVariantId) ?? 0) + item.quantity,
+    );
+  }
+
   const formattedItems = items.map((item) => {
     const variant = item.productVariant;
     const inventory = variant.inventory;
