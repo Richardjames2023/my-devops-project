@@ -95,8 +95,9 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/customer", customerProfileRoutes);
 app.use("/api/v1/customer", customerAddressRoutes);
 app.use("/api/v1/staff/analytics", analyticsRoutes);
-app.use("/api/v1/promotions", promotionRoutes);
+// Mount the more specific banner routes before the generic /:promotionId routes.
 app.use("/api/v1/promotions/banners", promotionBannerRoutes);
+app.use("/api/v1/promotions", promotionRoutes);
 app.use("/api/v1/notifications", notificationInboxRoutes);
 app.use("/api/v1/staff/notifications", staffNotificationInboxRoutes);
 app.use("/api/v1/notifications/preferences", notificationPreferenceRoutes);
