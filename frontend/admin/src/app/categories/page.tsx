@@ -257,6 +257,6 @@ export default function CategoriesPage() {
         {!selected&&<section className="flex min-h-[190px] flex-col items-center justify-center rounded-2xl border border-border/60 bg-card p-6 text-center shadow-sm"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0D62F1]/10 text-[#0D62F1]"><FolderTree size={19}/></span><h3 className="mt-3 text-sm font-semibold">Choose a category</h3><p className="mt-1 max-w-[230px] text-xs text-muted-foreground">Select a category in the tree to review, edit or manage its storefront visibility.</p></section>}
       </aside>
     </div>
-    <p className="text-center text-[10px] text-muted-foreground">Design preview · sample category data · changes stay in this browser session</p>
+    <p className="text-center text-[10px] text-muted-foreground">Design preview · sample category data · changes are temporary and reset when you refresh</p>
   </div>;
 }
