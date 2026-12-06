@@ -226,7 +226,13 @@ export default function CategoriesPage() {
     <section className="rounded-2xl bg-card p-3 shadow-sm sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold">Storefront navigation preview</h2><p className="mt-1 text-[11px] text-muted-foreground">A preview of your top-level category links</p></div><span className="text-[10px] text-muted-foreground">Preview only</span></div>
       <div className="mt-3 flex min-w-0 items-center gap-2 border-t border-border/40 pt-3">
+      <div className="mt-3 flex min-w-0 items-center gap-2 border-t border-border/40 pt-3">
         <span className="mr-1 shrink-0 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Shop header</span>
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button type="button" onClick={()=>{setNavFilter(null);setError("");}} aria-pressed={navFilter===null} className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold transition-colors ${navFilter===null?"bg-[#0D62F1] text-white":"bg-muted/60 text-foreground hover:bg-muted"}`}>All</button>
+          {topLevel.filter(item=>item.isActive).map(item=><button key={item.id} type="button" onClick={()=>{setNavFilter(current=>current===item.id?null:item.id);setSelectedId(item.id);setEditing(false);setError("");}} aria-pressed={navFilter===item.id} className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold transition-colors ${navFilter===item.id?"bg-[#0D62F1] text-white":"bg-muted/60 text-foreground hover:bg-muted"}`}>{item.name}</button>)}
+        </div>
+      </div>
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button type="button" onClick={()=>{setNavFilter(null);setError("");}} aria-pressed={navFilter===null} className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold transition-colors ${navFilter===null?"bg-[#0D62F1] text-white":"bg-muted/60 text-foreground hover:bg-muted"}`}>All</button>
           {topLevel.filter(item=>item.isActive).map(item=><button key={item.id} type="button" onClick={()=>{setNavFilter(current=>current===item.id?null:item.id);setSelectedId(item.id);setEditing(false);setError("");}} aria-pressed={navFilter===item.id} className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold transition-colors ${navFilter===item.id?"bg-[#0D62F1] text-white":"bg-muted/60 text-foreground hover:bg-muted"}`}>{item.name}</button>)}
