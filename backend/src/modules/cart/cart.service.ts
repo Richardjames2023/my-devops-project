@@ -6,7 +6,7 @@ import { resolveCartCustomizations, replaceCartItemCustomizations } from "./cart
 
 const MAX_CART_ITEM_QUANTITY = 100;
 
-async function assertVariantCartQuantity(
+function assertVariantCartQuantity(
   availableStock: number,
   requestedTotal: number,
 ): Promise<void> {
@@ -71,6 +71,14 @@ async function getCartWithItems(userId: string) {
     orderBy: { createdAt: "asc" },
   });
 
+  const quantitiesByVariant = new Map<string, number>();
+  for (const item of items) {
+    quantitiesByVariant.set(
+      item.productVariantId,
+      (quantitiesByVariant.get(item.productVariantId) ?? 0) + item.quantity,
+    );
+  }
+
   const formattedItems = items.map((item) => {
     const variant = item.productVariant;
     const inventory = variant.inventory;
@@ -114,7 +122,7 @@ async function getCartWithItems(userId: string) {
       isAvailable:
         variant.isActive &&
         variant.product.isActive &&
-        availableStock >= item.quantity,
+        availableStock >= (quantitiesByVariant.get(variant.id) ?? item.quantity),
     };
   });
 
