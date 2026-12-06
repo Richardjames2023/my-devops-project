@@ -853,9 +853,10 @@ export async function mergeGuestCartIntoUserCart(
 
         await tx.cartItem.upsert({
           where: {
-            cartId_productVariantId: {
+            cartId_productVariantId_configurationHash: {
               cartId: userCart.id,
               productVariantId: guestItem.productVariantId,
+              configurationHash: guestItem.configurationHash,
             },
           },
           create: {
