@@ -844,28 +844,30 @@ export async function mergeGuestCartIntoUserCart(
 
         // Keep zero-stock items for review instead of removing them.
         const remainingStock = remainingStockByVariant.get(variant.id) ?? availableStock;
-        const retainedQuantity =
-          availableStock === 0 || remainingStock === 0
-            ? Math.min(MAX_CART_ITEM_QUANTITY, requestedQuantity)
-            : Math.min(
-                MAX_CART_ITEM_QUANTITY,
-                requestedQuantity,
-                remainingStock,
-              );
-        if (availableStock > 0 && remainingStock > 0) {
+        // Preserve each configuration's requested quantity rather than silently
+        // trimming a line when only partial stock remains. The cart formatter
+        // marks every line for this variant unavailable when their total exceeds stock.
+        const retainedQuantity = Math.min(
+          MAX_CART_ITEM_QUANTITY,
+          requestedQuantity,
+        );
+        if (availableStock > 0) {
           remainingStockByVariant.set(
             variant.id,
             Math.max(0, remainingStock - retainedQuantity),
           );
         }
 
-        if (retainedQuantity !== requestedQuantity || (availableStock > 0 && remainingStock === 0)) {
+        if (
+          retainedQuantity !== requestedQuantity ||
+          (availableStock > 0 && requestedQuantity > remainingStock)
+        ) {
           adjustedItems.push({
             productVariantId: guestItem.productVariantId,
             reason:
-              availableStock === 0 || remainingStock === 0
-                ? "No remaining stock for this configuration; retained for review"
-                : "Quantity limited by available stock or maximum allowed quantity",
+              availableStock === 0 || requestedQuantity > remainingStock
+                ? "Insufficient remaining stock for this configuration; retained for review"
+                : "Quantity limited by the maximum allowed quantity",
             requestedQuantity,
             mergedQuantity: retainedQuantity,
           });
