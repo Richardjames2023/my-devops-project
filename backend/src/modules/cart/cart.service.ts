@@ -920,6 +920,28 @@ export async function mergeGuestCartIntoUserCart(
           mergedQuantity: retainedQuantity,
         });
 
+        if (!existingItem && guestItem.customizations.length) {
+          const target = await tx.cartItem.findUniqueOrThrow({
+            where: { cartId_productVariantId_configurationHash: {
+              cartId: userCart.id,
+              productVariantId: guestItem.productVariantId,
+              configurationHash: guestItem.configurationHash,
+            } },
+            select: { id: true },
+          });
+          await tx.cartItemCustomization.createMany({
+            data: guestItem.customizations.map((selection) => ({
+              cartItemId: target.id,
+              customizationId: selection.customizationId,
+              optionId: selection.optionId,
+              inputValue: selection.inputValue,
+              nameSnapshot: selection.nameSnapshot,
+              valueSnapshot: selection.valueSnapshot,
+              priceAdjustment: selection.priceAdjustment,
+            })),
+          });
+        }
+
         await tx.cartItem.delete({
           where: { id: guestItem.id },
         });
