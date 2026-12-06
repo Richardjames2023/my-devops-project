@@ -39,7 +39,7 @@ const {
   },
 );
 
-const { addCartItem, addGuestCartItem, mergeGuestCartIntoUserCart } = await import("../src/modules/cart/cart.service");
+const { addCartItem, addGuestCartItem, getCart, mergeGuestCartIntoUserCart } = await import("../src/modules/cart/cart.service");
 
 const shippingAddress = {
   fullName: "Checkout Integration Tester",
@@ -656,7 +656,11 @@ describe("PostgreSQL customer checkout", () => {
       expect(result.merged).toBe(true);
       expect(result.adjustedItems).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ requestedQuantity: 2, mergedQuantity: 1 }),
+          expect.objectContaining({
+            requestedQuantity: 2,
+            mergedQuantity: 2,
+            reason: "No remaining stock for this configuration; retained for review",
+          }),
         ]),
       );
 
@@ -668,7 +672,10 @@ describe("PostgreSQL customer checkout", () => {
          ORDER BY ci.id`,
         [fixture.cartId],
       );
-      expect(transferred.rows.reduce((sum: number, item: { quantity: number }) => sum + item.quantity, 0)).toBe(3);
+      expect(transferred.rows.reduce((sum: number, item: { quantity: number }) => sum + item.quantity, 0)).toBe(4);
+      const mergedCart = await getCart(userId);
+      expect(mergedCart.items).toHaveLength(2);
+      expect(mergedCart.items.every((item) => !item.isAvailable)).toBe(true);
       expect(transferred.rows).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ valueSnapshot: "ALPHA" }),
