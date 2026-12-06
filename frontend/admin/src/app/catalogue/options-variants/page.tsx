@@ -44,7 +44,6 @@ type ConfigurationResponse = {
 const emptyConfiguration = (): ProductConfigurationDraft => ({
   options: [], variants: [], customizations: [],
 });
-const makeId = () => crypto.randomUUID();
 
 function toDraft(configuration: ConfigurationResponse): ProductConfigurationDraft {
   const options: ProductOptionDraft[] = configuration.options.map(option => ({
