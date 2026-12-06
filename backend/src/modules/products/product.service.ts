@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
@@ -69,6 +70,7 @@ const adminProductInclude = {
       productId: true,
       sku: true,
       name: true,
+      isDefault: true,
       price: true,
       hasWarranty: true,
       warrantyDuration: true,
@@ -183,7 +185,7 @@ export async function createProduct(input: CreateProductInput) {
       throw new AppError("A product with this slug already exists", 409);
     }
 
-    return tx.product.create({
+    const product = await tx.product.create({
       data: {
         categoryId: input.categoryId,
         name: input.name,
@@ -195,6 +197,38 @@ export async function createProduct(input: CreateProductInput) {
         warrantyTerms: input.warrantyTerms ?? null,
         isActive: true,
       },
+    });
+
+    // Every purchasable product starts with a variant-backed inventory record.
+    // Keep all three writes in this transaction so a partial product cannot
+    // become visible if variant or inventory initialization fails.
+    await tx.productVariant.create({
+      data: {
+        productId: product.id,
+        sku: `DEFAULT-${randomUUID()}`,
+        name: "Default",
+        price: input.basePrice,
+        isDefault: true,
+        hasWarranty: null,
+        warrantyDuration: null,
+        warrantyTerms: null,
+        isActive: true,
+      },
+    }).then((variant) =>
+      tx.inventory.create({
+        data: {
+          productVariantId: variant.id,
+          quantity: 0,
+          reservedQuantity: 0,
+          quarantineQuantity: 0,
+          lowStockThreshold: 5,
+        },
+      }),
+    );
+
+    return tx.product.findUniqueOrThrow({
+      where: { id: product.id },
+      include: adminProductInclude,
     });
   });
 }
