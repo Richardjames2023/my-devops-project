@@ -177,17 +177,10 @@ export default function CategoriesPage() {
     setCategories(items => items.map(item => item.id === category.id ? { ...item, sortOrder: target.sortOrder } : item.id === target.id ? { ...item, sortOrder: category.sortOrder } : item));
   }
   function toggleCategory(category: Category) {
-    if (category.isActive) {
-      const subtree = new Set([category.id, ...descendantsOf(category.id, categories)]);
-      setCategories(items => items.map(item => subtree.has(item.id) ? { ...item, isActive: false } : item));
-      setNotice("Category and its subcategories are now hidden. Their structure and products are preserved.");
-    } else {
-      if (category.parentId && !categories.find(item=>item.id===category.parentId)?.isActive) {
-        setError("Activate the parent category first."); return;
-      }
-      setCategories(items => items.map(item => item.id === category.id ? { ...item, isActive: true } : item));
-      setNotice("Category activated. Its subcategories remain hidden until you activate them.");
-    }
+    setCategories(items => items.map(item => item.id === category.id ? { ...item, isActive: !item.isActive } : item));
+    setNotice(category.isActive
+      ? `${category.name} is hidden. Its parent and subcategories keep their current visibility settings.`
+      : `${category.name} is active. Its parent and subcategories keep their current visibility settings.`);
     setError("");
   }
   function archiveCategory(category: Category) {
@@ -231,7 +224,7 @@ export default function CategoriesPage() {
   return <div className="mx-auto w-full max-w-[1600px] space-y-5 pb-12 pt-5">
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div className="space-y-2"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Layers3 size={14}/> Catalogue <ChevronRight size={12}/> <span className="text-foreground">Categories</span></div><h1 className="text-3xl font-bold tracking-tight">Categories</h1><p className="max-w-2xl text-sm text-muted-foreground">Manage category hierarchy and storefront visibility.</p></div>
-      <Button onClick={()=>beginCreate(null)} className="h-10 rounded-xl bg-[#0D62F1] px-4 text-white hover:bg-blue-700"><Plus size={15} className="mr-2"/> New category</Button>
+      <div className="flex flex-wrap gap-2"><Button asChild variant="outline" className="h-10 rounded-xl"><Link href="/archive"><Archive size={15} className="mr-2"/> Archive <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[10px]">{archivedCategories.length}</span></Link></Button><Button onClick={()=>beginCreate(null)} className="h-10 rounded-xl bg-[#0D62F1] px-4 text-white hover:bg-blue-700"><Plus size={15} className="mr-2"/> New category</Button></div>
     </div>
 
     <section className="grid grid-cols-3 divide-x divide-border/50 rounded-2xl bg-card px-2 py-4 shadow-sm sm:px-5">
