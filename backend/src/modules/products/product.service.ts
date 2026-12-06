@@ -325,7 +325,7 @@ export async function updateProduct(
       throw new AppError("Warranty details cannot be supplied when warranty is disabled", 400);
     }
 
-    return tx.product.update({
+    const updated = await tx.product.update({
       where: { id: productId },
       data: {
         ...(input.categoryId !== undefined ? { categoryId } : {}),
@@ -338,6 +338,17 @@ export async function updateProduct(
         warrantyTerms: hasWarranty ? warrantyTerms : null,
       },
     });
+
+    // Product basePrice remains the source price for the default variant only.
+    // Explicit variant prices are intentionally independent.
+    if (input.basePrice !== undefined) {
+      await tx.productVariant.updateMany({
+        where: { productId, isDefault: true },
+        data: { price: input.basePrice },
+      });
+    }
+
+    return updated;
   });
 }
 
