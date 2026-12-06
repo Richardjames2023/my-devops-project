@@ -56,6 +56,9 @@ export default function ProductsPage() {
   const [category,setCategory]=useState("All categories");
   const [sort,setSort]=useState("Recently updated");
   const [layout,setLayout]=useState<"grid"|"list">("list");
+  const [stockFilter,setStockFilter]=useState("All stock");
+  const [page,setPage]=useState(1);
+  const pageSize=6;
   const [selected,setSelected]=useState<Product|null>(null);
   const [editing,setEditing]=useState(false);
   const [notice,setNotice]=useState("");
@@ -65,10 +68,12 @@ export default function ProductsPage() {
     const q=search.trim().toLowerCase();
     const rows=products.filter(p=>(showArchived?p.status==="Archived":p.status!=="Archived")&&
       (status==="All products"||(status==="Active"&&p.status==="Active")||(status==="Draft"&&p.status==="Draft")||(status==="Archived"&&p.status==="Archived"))&&
-      (category==="All categories"||p.category===category)&&
+      (category==="All categories"||p.category===category)&&(stockFilter==="All stock"||(stockFilter==="Out of stock"&&p.stock===0)||(stockFilter==="Low stock"&&p.stock>0&&p.stock<=10)||(stockFilter==="In stock"&&p.stock>10))&&
       (!q||[p.name,p.sku,p.category,p.id].some(v=>v.toLowerCase().includes(q))));
     return rows.sort((a,b)=>sort==="Name A–Z"?a.name.localeCompare(b.name):sort==="Price: low to high"?a.price-b.price:sort==="Price: high to low"?b.price-a.price:sort==="Best selling"?b.sales-a.sales:b.updated.localeCompare(a.updated));
-  },[products,search,status,category,sort,showArchived]);
+  },[products,search,status,category,sort,showArchived,stockFilter]);
+  const pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
+  const paginated=visible.slice((page-1)*pageSize,page*pageSize);
 
   const active=products.filter(p=>p.status==="Active").length;
   const low=products.filter(p=>p.status!=="Archived"&&p.stock>0&&p.stock<=10).length;
@@ -132,7 +137,7 @@ export default function ProductsPage() {
 
         {visible.length===0 ? <div className="rounded-2xl bg-muted/20 py-16 text-center"><Package className="mx-auto mb-3 text-muted-foreground" size={28}/><p className="font-semibold">No products found</p><p className="mt-1 text-sm text-muted-foreground">Try a different search or filter.</p></div> : layout==="grid" ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {visible.map(product=><article key={product.id} className="group overflow-hidden rounded-2xl bg-background shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
+            {paginated.map(product=><article key={product.id} className="group overflow-hidden rounded-2xl bg-background shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
               <div className="relative aspect-[4/3] overflow-hidden bg-muted/50">
                 {product.image?<img src={product.image} alt={product.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"/>:<div className="flex h-full items-center justify-center"><ImageIcon className="text-muted-foreground" size={30}/></div>}
                 <div className="absolute left-3 top-3"><StatusPill status={product.status}/></div>
@@ -148,7 +153,7 @@ export default function ProductsPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] text-left">
               <thead><tr className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"><th className="px-3 py-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Inventory</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Last updated</th><th className="px-3 py-3"/></tr></thead>
-              <tbody>{visible.map(product=><tr key={product.id} className="group transition-colors hover:bg-muted/25">
+              <tbody>{paginated.map(product=><tr key={product.id} className="group transition-colors hover:bg-muted/25">
                 <td className="px-3 py-3"><div className="flex items-center gap-3"><div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-muted/50"><img src={product.image} alt={product.name} className="h-full w-full object-cover"/></div><div className="min-w-0"><p className="max-w-[260px] truncate text-sm font-semibold">{product.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{product.sku} · {product.variants} variants</p></div></div></td>
                 <td className="px-3 py-3 text-sm text-muted-foreground">{product.category}</td><td className="px-3 py-3 text-sm font-semibold tabular-nums">{money(product.price)}</td><td className="px-3 py-3"><StockPill stock={product.stock}/></td><td className="px-3 py-3"><StatusPill status={product.status}/></td><td className="px-3 py-3 text-xs text-muted-foreground">{product.updated}</td>
                 <td className="px-3 py-3 text-right"><ProductMenu product={product} onView={()=>openDetails(product)} onEdit={()=>openDetails(product,true)} onDuplicate={()=>duplicateProduct(product)} onArchive={()=>archiveProduct(product)} onCopy={()=>copySku(product)}/></td>
