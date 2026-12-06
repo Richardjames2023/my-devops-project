@@ -113,7 +113,7 @@ export default function ProductConfigurationEditor({
   const fieldClass = "h-10 w-full min-w-0 rounded-lg bg-muted/60 px-3 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20";
   const labelClass = "block min-w-0 space-y-1.5 text-[11px] font-semibold text-muted-foreground";
   const selectClass = `${fieldClass} appearance-none cursor-pointer pr-9`;
-  const SelectControl = ({ children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) => (
+  const SelectControl = ({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) => (
     <span className="relative block">
       <select {...props} className={`${selectClass} ${props.className ?? ""}`}>{children}</select>
       <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
