@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertCircle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Image as ImageIcon,
+  AlertCircle, ChevronLeft, ChevronRight, Image as ImageIcon,
   Loader2, MoreHorizontal, Package, Plus, RefreshCw, Search, SlidersHorizontal,
   X,
 } from "lucide-react";
