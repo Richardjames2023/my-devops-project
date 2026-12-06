@@ -3,6 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  Archive,
   ArrowDownUp,
   ArrowLeftRight,
   BadgePercent,
@@ -118,6 +119,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
       { title: "Search", url: "#", icon: Search },
       { title: "Products", url: "/products", icon: Package },
       { title: "Categories", url: "/categories", icon: PanelsTopLeft },
+      { title: "Archive", url: "/archive", icon: Archive },
       { title: "Options & variants", url: "/catalogue/option-groups", icon: Shapes },
       
       { title: "Media library", url: "/catalogue/images", icon: ImageIcon },
