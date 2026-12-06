@@ -379,6 +379,7 @@ model Product {
   slug             String           @unique
   description      String?
   basePrice        Decimal          @db.Decimal(12, 2)
+  compareAtPrice   Decimal?         @db.Decimal(12, 2)
   hasWarranty      Boolean          @default(false)
   warrantyDuration Int?
   warrantyTerms    String?
@@ -509,6 +510,7 @@ model ProductVariant {
   sku              String      @unique
   name             String
   price            Decimal     @db.Decimal(12, 2)
+  compareAtPrice   Decimal?    @db.Decimal(12, 2)
   costPrice        Decimal?    @db.Decimal(12, 2)
   hasWarranty      Boolean?
   warrantyDuration Int?
