@@ -913,6 +913,13 @@ export async function listCustomerOrders(
             },
             warrantyStartedAt: true,
             warrantyExpiresAt: true,
+            customizations: {
+              select: {
+                nameSnapshot: true,
+                valueSnapshot: true,
+                priceAdjustment: true,
+              },
+            },
           },
         },
         payments: {
