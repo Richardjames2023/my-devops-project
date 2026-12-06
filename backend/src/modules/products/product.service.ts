@@ -34,6 +34,19 @@ const publicProductSelect = {
       altText: true,
       sortOrder: true,
       isPrimary: true,
+      productVariantId: true,
+    },
+  },
+  options: {
+    orderBy: { sortOrder: "asc" as const },
+    select: {
+      id: true,
+      name: true,
+      isRequired: true,
+      values: {
+        orderBy: { sortOrder: "asc" as const },
+        select: { id: true, value: true, label: true },
+      },
     },
   },
   variants: {
@@ -43,6 +56,12 @@ const publicProductSelect = {
       id: true,
       name: true,
       price: true,
+      optionValues: {
+        include: {
+          option: { select: { id: true, name: true } },
+          optionValue: { select: { id: true, value: true, label: true } },
+        },
+      },
       inventory: {
         select: {
           quantity: true,
@@ -135,6 +154,13 @@ function presentProduct(
       price: variant.price.toFixed(2),
       availableQuantity,
       inStock: availableQuantity > 0,
+      options: variant.optionValues.map((selection) => ({
+        optionId: selection.option.id,
+        optionName: selection.option.name,
+        valueId: selection.optionValue.id,
+        value: selection.optionValue.value,
+        label: selection.optionValue.label,
+      })),
     };
   });
 
@@ -156,6 +182,7 @@ function presentProduct(
     warrantyTerms: product.warrantyTerms,
     category: product.category,
     images: product.images,
+    options: product.options,
     variants,
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
