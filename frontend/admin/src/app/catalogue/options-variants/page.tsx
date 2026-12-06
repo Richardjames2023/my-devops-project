@@ -70,7 +70,7 @@ function toDraft(configuration: ConfigurationResponse): ProductConfigurationDraf
       priceAdjustment: String(option.priceAdjustment),
     })),
   }));
-  const variants = configuration.variants.map(variant => ({
+  const variants = configuration.variants.filter(variant => variant.optionValues.length > 0).map(variant => ({
     variantId: variant.id,
     selections: variant.optionValues.map(selection => ({
       optionName: selection.option.name,
@@ -135,7 +135,7 @@ function toPayload(configuration: ProductConfigurationDraft) {
         sortOrder: valueOrder,
       })),
     })),
-    variants: configuration.variants.map(assignment => ({
+    variants: configuration.variants.filter(assignment => assignment.selections.length > 0).map(assignment => ({
       variantId: assignment.variantId,
       selections: assignment.selections.map(selection => ({
         optionName: selection.optionName.trim(),
