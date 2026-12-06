@@ -34,12 +34,11 @@ function assertValidParent(
     if (ancestors.has(cursor) || cursor === categoryId) {
       throw new AppError("Moving this category would create a hierarchy cycle", 400);
     }
+    const parent = byId.get(cursor);
+    if (!parent) throw new AppError("Parent category not found", 404);
     ancestors.add(cursor);
     parentDepth += 1;
-    cursor = byId.get(cursor)?.parentId ?? null;
-    if (!byId.has([...ancestors].at(-1)!)) {
-      throw new AppError("Parent category not found", 404);
-    }
+    cursor = parent.parentId;
   }
 
   const newDepth = parentDepth + 1;
@@ -87,7 +86,10 @@ export async function listActiveCategories() {
   return prisma.category.findMany({
     where: {
       isActive: true,
-      products: { some: { isActive: true } },
+      OR: [
+        { products: { some: { isActive: true } } },
+        { children: { some: { isActive: true } } },
+      ],
     },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     select: {
