@@ -69,8 +69,6 @@ import {
 import { Sheet, SheetTrigger } from "./ui/sheet";
 import AddOrder from "./AddOrder";
 import AddUser from "./AddUser";
-import AddCategory from "./AddCategory";
-import AddProduct from "./AddProduct";
 
 type NavigationItem = {
   title: string;
@@ -119,9 +117,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
     items: [
       { title: "Search", url: "#", icon: Search },
       { title: "Products", url: "/products", icon: Package },
-      { title: "Add Product", action: "add-product", icon: Plus },
       { title: "Categories", url: "/categories", icon: PanelsTopLeft },
-      { title: "Add Category", action: "add-category", icon: Plus },
       { title: "Options & variants", url: "/catalogue/option-groups", icon: Shapes },
       
       { title: "Media library", url: "/catalogue/images", icon: ImageIcon },
