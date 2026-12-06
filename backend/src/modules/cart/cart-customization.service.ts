@@ -4,8 +4,8 @@ import { AppError } from "../../common/errors/AppError";
 
 export interface CartCustomizationInput {
   customizationId: string;
-  optionId?: string;
-  value?: string | boolean;
+  optionId?: string | undefined;
+  value?: string | boolean | undefined;
 }
 
 export interface ResolvedCartCustomization {
