@@ -370,6 +370,13 @@ async function createOrderFromCart(
             warrantyStartedAt: true,
             warrantyExpiresAt: true,
             createdAt: true,
+            customizations: {
+              select: {
+                nameSnapshot: true,
+                valueSnapshot: true,
+                priceAdjustment: true,
+              },
+            },
           },
         },
       },
@@ -510,6 +517,13 @@ export async function getGuestOrder(orderId: string, guestAccessToken: string) {
             warrantyStartedAt: true,
             warrantyExpiresAt: true,
             createdAt: true,
+            customizations: {
+              select: {
+                nameSnapshot: true,
+                valueSnapshot: true,
+                priceAdjustment: true,
+              },
+            },
           },
         },
       payments: {
