@@ -5,7 +5,7 @@ import {
   Archive, ArrowDown, ArrowDownUp, ArrowUpRight, Boxes, Check, ChevronDown,
   Copy, Eye, Grid2X2, Image as ImageIcon, List, MoreHorizontal, Package,
   Pencil, Plus, Search, SlidersHorizontal, Sparkles, Tag, TrendingDown,
-  TrendingUp, Users, X,
+  TrendingUp, X,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
@@ -189,7 +189,7 @@ export default function ProductsPage() {
 }
 
 function MetricCard({icon,label,value,trend,positive,detail}:{icon:React.ReactNode;label:string;value:string;trend:string;positive:boolean;detail:string}) {
-  return <article className="group rounded-2xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5"><div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">{icon}</span><span className="text-xs font-semibold tracking-wide text-muted-foreground">{label}</span></div><MoreHorizontal size={18} className="text-muted-foreground/60"/></div><div className="mt-4 flex items-end justify-between gap-2"><p className="text-3xl font-bold tracking-tight tabular-nums">{value}</p><span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${positive?"bg-emerald-500/10 text-emerald-600":"bg-amber-500/10 text-amber-600"}`}>{positive?<TrendingUp size={12}/>:<ArrowUpRight size={12}/ >}{trend}</span></div><p className="mt-2 text-[11px] text-muted-foreground">{detail}</p></article>;
+  return <article className="group rounded-2xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5"><div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">{icon}</span><span className="text-xs font-semibold tracking-wide text-muted-foreground">{label}</span></div><MoreHorizontal size={18} className="text-muted-foreground/60"/></div><div className="mt-4 flex items-end justify-between gap-2"><p className="text-3xl font-bold tracking-tight tabular-nums">{value}</p><span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${positive?"bg-emerald-500/10 text-emerald-600":"bg-amber-500/10 text-amber-600"}`}>{positive?<TrendingUp size={12}/>:<ArrowUpRight size={12}/>}{trend}</span></div><p className="mt-2 text-[11px] text-muted-foreground">{detail}</p></article>;
 }
 
 function ProductMenu({product,onView,onEdit,onDuplicate,onArchive,onCopy}:{product:Product;onView:()=>void;onEdit:()=>void;onDuplicate:()=>void;onArchive:()=>void;onCopy:()=>void}) {
