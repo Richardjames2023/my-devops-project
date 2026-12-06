@@ -95,7 +95,11 @@ function formPayload(form: PromotionForm): PromotionInput {
   return payload;
 }
 
-function StyledSelect({ value, onChange, options, className = "" }: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; className?: string }) {\n  return <Select value={value} onValueChange={onChange}><SelectTrigger className={`h-10 w-full rounded-lg border-0 bg-muted/55 text-xs shadow-none transition-colors hover:bg-muted focus:ring-2 focus:ring-[#0D62F1]/25 ${className}`}><SelectValue /></SelectTrigger><SelectContent className="rounded-xl border-0 shadow-xl">{options.map(option=><SelectItem key={option.value} value={option.value} className="rounded-lg text-xs">{option.label}</SelectItem>)}</SelectContent></Select>;\n}\n\nfunction StatusBadge({ status }: { status: PromotionStatus }) {
+function StyledSelect({ value, onChange, options, className = "" }: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; className?: string }) {
+  return <Select value={value} onValueChange={onChange}><SelectTrigger className={`h-10 w-full rounded-lg border-0 bg-muted/55 text-xs shadow-none transition-colors hover:bg-muted focus:ring-2 focus:ring-[#0D62F1]/25 ${className}`}><SelectValue /></SelectTrigger><SelectContent className="rounded-xl border-0 shadow-xl">{options.map(option=><SelectItem key={option.value} value={option.value} className="rounded-lg text-xs">{option.label}</SelectItem>)}</SelectContent></Select>;
+}
+
+function StatusBadge({ status }: { status: PromotionStatus }) {
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusStyles[status]}`}>{status.charAt(0) + status.slice(1).toLowerCase()}</span>;
 }
 
