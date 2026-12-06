@@ -42,7 +42,6 @@ import {
   Wrench,
   Barcode,
   ChevronUp,
-  SlidersHorizontal,
   RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
@@ -70,6 +69,8 @@ import {
 import { Sheet, SheetTrigger } from "./ui/sheet";
 import AddOrder from "./AddOrder";
 import AddUser from "./AddUser";
+import AddProduct from "./AddProduct";
+import AddCategory from "./AddCategory";
 
 type NavigationItem = {
   title: string;
