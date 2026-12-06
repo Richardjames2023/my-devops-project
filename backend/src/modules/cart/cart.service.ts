@@ -1015,12 +1015,12 @@ export async function mergeGuestCartIntoUserCart(
         },
       });
 
-      if (retainedQuantity !== requestedQuantity) {
+      if (retainedQuantity !== requestedQuantity || (availableStock > 0 && remainingStock === 0)) {
         adjustedItems.push({
           productVariantId: guestItem.productVariantId,
           reason:
-            availableStock === 0
-              ? "No available stock; retained for review"
+            availableStock === 0 || remainingStock === 0
+              ? "No remaining stock for this configuration; retained for review"
               : "Quantity limited by available stock or maximum allowed quantity",
           requestedQuantity,
           mergedQuantity: retainedQuantity,
