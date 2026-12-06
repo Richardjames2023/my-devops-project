@@ -1,22 +1,6 @@
 "use client";
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/\/$/, "");
-const ACCESS_TOKEN_KEY = "clickclickbuy_staff_access_token";
-const REFRESH_TOKEN_KEY = "clickclickbuy_staff_refresh_token";
-
-export type StaffSession = {
-  accessToken: string;
-  refreshToken: string;
-  staff: {
-    id: string;
-    email: string;
-    firstName: string;
-    lastName: string;
-    roles: string[];
-    permissions: string[];
-  };
-};
-
 export type PromotionStatus = "DRAFT" | "SCHEDULED" | "ACTIVE" | "PAUSED" | "ENDED";
 export type PromotionMethod = "AUTOMATIC" | "CODE";
 export type PromotionDiscountType = "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY";
@@ -84,24 +68,6 @@ export type PromotionPreview = {
 
 type ApiEnvelope<T> = { message?: string; [key: string]: unknown } & T;
 
-function readTokens() {
-  if (typeof window === "undefined") return { accessToken: null, refreshToken: null };
-  return {
-    accessToken: window.sessionStorage.getItem(ACCESS_TOKEN_KEY),
-    refreshToken: window.sessionStorage.getItem(REFRESH_TOKEN_KEY),
-  };
-}
-
-export function saveStaffSession(session: Pick<StaffSession, "accessToken" | "refreshToken">) {
-  window.sessionStorage.setItem(ACCESS_TOKEN_KEY, session.accessToken);
-  window.sessionStorage.setItem(REFRESH_TOKEN_KEY, session.refreshToken);
-}
-
-export function clearStaffSession() {
-  window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
-  window.sessionStorage.removeItem(REFRESH_TOKEN_KEY);
-}
-
 async function parseResponse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => ({})) as { message?: string; error?: string };
   if (!response.ok) {
@@ -110,52 +76,14 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return payload as T;
 }
 
-export async function staffLogin(email: string, password: string): Promise<StaffSession> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/staff-auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
-  const session = await parseResponse<StaffSession>(response);
-  saveStaffSession(session);
-  return session;
-}
-
-async function refreshAccessToken(): Promise<string> {
-  const { refreshToken } = readTokens();
-  if (!refreshToken) throw new Error("Your staff session has expired. Please sign in again.");
-  const response = await fetch(`${API_BASE_URL}/api/v1/staff-auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken }),
-  });
-  const tokens = await parseResponse<{ accessToken: string; refreshToken: string }>(response);
-  saveStaffSession(tokens);
-  return tokens.accessToken;
-}
-
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const tokens = readTokens();
-  if (!tokens.accessToken) throw new Error("Please sign in with your staff account to continue.");
-
-  const send = (accessToken: string) => fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
       ...(init.headers || {}),
-      Authorization: `Bearer ${accessToken}`,
     },
   });
-
-  let response = await send(tokens.accessToken);
-  if (response.status === 401) {
-    try {
-      response = await send(await refreshAccessToken());
-    } catch (error) {
-      clearStaffSession();
-      throw error;
-    }
-  }
   return parseResponse<T>(response);
 }
 
