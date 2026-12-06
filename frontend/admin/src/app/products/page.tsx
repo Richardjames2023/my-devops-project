@@ -41,6 +41,44 @@ const initialProducts: Product[] = [
 
 const samplePromotions = [{id:"none",name:"No promotion"},{id:"summer-15",name:"Summer Sale · 15% off"},{id:"flash-5000",name:"Flash Sale · ₦5,000 off"},{id:"delivery",name:"Free delivery promotion"}];
 const money = (value:number) => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(value);
+function validateProductConfiguration(configuration: ProductConfigurationDraft, variants: VariantDraft[]) {
+  const optionNames = configuration.options.map(option => option.name.trim().toLowerCase());
+  if (optionNames.some(name => !name)) return "Every variant option needs a name.";
+  if (new Set(optionNames).size !== optionNames.length) return "Variant option names must be unique.";
+  for (const option of configuration.options) {
+    const values = option.values.map(item => item.value.trim().toLowerCase());
+    if (values.some(value => !value)) return `Add a value for every entry in "${option.name}".`;
+    if (new Set(values).size !== values.length) return `Values in "${option.name}" must be unique.`;
+  }
+  if (configuration.options.length > 0) {
+    if (variants.length === 0) return "Add at least one variant before configuring variant options.";
+    for (const variant of variants) {
+      const assignment = configuration.variants.find(item => item.variantId === variant.id);
+      if (!assignment || configuration.options.some(option => !assignment.selections.some(selection => selection.optionName === option.name && option.values.some(value => value.value === selection.value)))) {
+        return `Complete every option selection for ${variant.name || variant.sku || "each variant"}.`;
+      }
+    }
+  }
+  const customizationNames = configuration.customizations.map(item => item.name.trim().toLowerCase());
+  if (customizationNames.some(name => !name)) return "Every customization needs a name.";
+  if (new Set(customizationNames).size !== customizationNames.length) return "Customization names must be unique.";
+  for (const item of configuration.customizations) {
+    if (!/^(?:\\d+)(?:\\.\\d{1,2})?$/.test(item.priceAdjustment)) return `Enter a valid price adjustment for "${item.name}".`;
+    if (item.type === "SELECT") {
+      if (item.options.length === 0 || item.options.some(choice => !choice.label.trim())) return `Add at least one complete choice for "${item.name}".`;
+      const labels = item.options.map(choice => choice.label.trim().toLowerCase());
+      if (new Set(labels).size !== labels.length) return `Choices for "${item.name}" must be unique.`;
+      if (item.options.some(choice => !/^(?:\\d+)(?:\\.\\d{1,2})?$/.test(choice.priceAdjustment))) return `Enter valid choice price adjustments for "${item.name}".`;
+    }
+    if (item.type === "TEXT") {
+      const min = item.minLength === "" ? null : Number(item.minLength);
+      const max = item.maxLength === "" ? null : Number(item.maxLength);
+      if ((min !== null && (!Number.isInteger(min) || min < 0 || min > 500)) || (max !== null && (!Number.isInteger(max) || max < 0 || max > 500)) || (min !== null && max !== null && min > max)) return `Check the text length limits for "${item.name}".`;
+    }
+  }
+  return null;
+}
+
 
 function StatusPill({status}:{status:ProductStatus}) {
   const style = status==="Active" ? "bg-emerald-500/10 text-emerald-600" : status==="Draft" ? "bg-amber-500/10 text-amber-600" : "bg-muted text-muted-foreground";
@@ -211,7 +249,7 @@ export default function ProductsPage() {
                 </section>
                 <ProductConfigurationEditor value={selected.configuration||{options:[],customizations:[],variants:[]}} variants={variantDrafts.map(variant=>({id:variant.id,name:variant.name,sku:variant.sku}))} onChange={configuration=>setSelected(current=>current?{...current,configuration}:current)}/>
                 <section className="flex items-center justify-between gap-4 rounded-xl bg-muted/20 p-4"><div><h3 className="text-sm font-semibold">Product visibility</h3><p className="mt-1 text-xs text-muted-foreground">Controls the product's isActive field.</p></div><label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={selected.isActive!==false} onChange={e=>setSelected({...selected,isActive:e.target.checked})} className="h-4 w-4 accent-[#0D62F1]"/> Active</label></section>
-                <div className="space-y-2 pt-1"><button onClick={()=>{if((selected.compareAtPrice!=null&&selected.compareAtPrice<=selected.price)||(variantDrafts.some(v=>v.compareAtPrice!=null&&v.compareAtPrice<=v.price))){setNotice("Compare-at prices must be greater than their selling prices.");return;}const withImages={...selected,image:selectedImages[0]||"",images:selectedImages.filter(Boolean).slice(0,4),imageAltTexts:selectedImageAltTexts.filter((_,index)=>Boolean(selectedImages[index])).slice(0,4),variantItems:variantDrafts,variants:variantDrafts.length,sku:variantDrafts[0]?.sku||"",stock:variantDrafts.reduce((sum,v)=>sum+Math.max(0,v.quantity-v.reservedQuantity-v.quarantineQuantity),0),status:selected.isActive===false?"Draft":"Active"};if(selected.id==="NEW"){setProducts(p=>[{...withImages,id:"CCB-"+Math.floor(2000+Math.random()*7000),updated:"Just now"},...p]);setNotice("Sample product created locally.");}else updateProduct(selected.id,withImages);setSelected(null);setEditing(false);}} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700">Save preview changes</button><p className="text-center text-[11px] text-muted-foreground">Prototype only. Changes stay in this browser preview; nothing is sent to the backend.</p></div>
+                <div className="space-y-2 pt-1"><button onClick={()=>{const configurationError=validateProductConfiguration(selected.configuration||{options:[],customizations:[],variants:[]},variantDrafts);if(configurationError){setNotice(configurationError);return;}if((selected.compareAtPrice!=null&&selected.compareAtPrice<=selected.price)||(variantDrafts.some(v=>v.compareAtPrice!=null&&v.compareAtPrice<=v.price))){setNotice("Compare-at prices must be greater than their selling prices.");return;}const withImages={...selected,image:selectedImages[0]||"",images:selectedImages.filter(Boolean).slice(0,4),imageAltTexts:selectedImageAltTexts.filter((_,index)=>Boolean(selectedImages[index])).slice(0,4),variantItems:variantDrafts,variants:variantDrafts.length,sku:variantDrafts[0]?.sku||"",stock:variantDrafts.reduce((sum,v)=>sum+Math.max(0,v.quantity-v.reservedQuantity-v.quarantineQuantity),0),status:selected.isActive===false?"Draft":"Active"};if(selected.id==="NEW"){setProducts(p=>[{...withImages,id:"CCB-"+Math.floor(2000+Math.random()*7000),updated:"Just now"},...p]);setNotice("Sample product created locally.");}else updateProduct(selected.id,withImages);setSelected(null);setEditing(false);}} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700">Save preview changes</button><p className="text-center text-[11px] text-muted-foreground">Prototype only. Changes stay in this browser preview; nothing is sent to the backend.</p></div>
               </div>:<>
                 <section className="overflow-hidden rounded-2xl bg-muted/20">
                   <div className="grid gap-4 p-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center sm:p-5">
