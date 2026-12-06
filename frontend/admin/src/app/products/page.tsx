@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { apiRequest } from "@/lib/promotions-api";
+import Link from "next/link";
 import {
   Archive, ArrowDown, ArrowDownUp, ArrowUpRight, Boxes, Check, ChevronDown,
   Copy, Eye, Grid2X2, Image as ImageIcon, List, MoreHorizontal, Package,
@@ -38,7 +39,6 @@ const initialProducts: Product[] = [
   { id:"CCB-1008",name:"Relaxed Linen Trousers",sku:"APP-RLT-008",category:"Clothing",price:32000,stock:31,status:"Active",variants:5,image:"https://images.unsplash.com/photo-1506629905607-d9d3b6e8f9f1?w=640&auto=format&fit=crop&q=85",updated:"5 days ago",sales:47 },
 ];
 
-const categories = ["All categories","Accessories","Bags","Clothing","Footwear","Jewellery"];
 const samplePromotions = [{id:"none",name:"No promotion"},{id:"summer-15",name:"Summer Sale · 15% off"},{id:"flash-5000",name:"Flash Sale · ₦5,000 off"},{id:"delivery",name:"Free delivery promotion"}];
 const money = (value:number) => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(value);
 
@@ -189,7 +189,7 @@ export default function ProductsPage() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <PrototypeField label="Product name" value={selected.name} onChange={v=>setSelected({...selected,name:v})}/>
                     <PrototypeField label="URL slug" value={selected.slug||""} onChange={v=>setSelected({...selected,slug:v})}/>
-                    <label className="block space-y-2 text-xs font-medium sm:col-span-2">Category<Select value={selected.category||undefined} onValueChange={v=>setSelected({...selected,category:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a category"/></SelectTrigger><SelectContent>{categoryOptions.map(c=><SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent></Select></label>
+                    <label className="block space-y-2 text-xs font-medium sm:col-span-2"><span className="flex items-center justify-between gap-2">Category<Link href="/categories" className="text-[11px] font-semibold text-[#0D62F1] hover:underline">Manage categories</Link></span><Select value={selected.category||undefined} onValueChange={v=>setSelected({...selected,category:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a category"/></SelectTrigger><SelectContent>{categoryOptions.map(c=><SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent></Select>{categoryLoadError&&<span className="text-[11px] text-rose-600">Could not load live categories: {categoryLoadError}</span>}{!categoryLoadError&&categoryOptions.length===0&&<span className="text-[11px] text-muted-foreground">No active categories found. <Link href="/categories" className="text-[#0D62F1] hover:underline">Create one</Link>.</span>}</label>
                     <label className="block space-y-2 text-xs font-medium sm:col-span-2">Product description<textarea value={selected.description||""} onChange={e=>setSelected({...selected,description:e.target.value})} rows={4} placeholder="Describe the product, its features and details..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm outline-none transition focus:ring-2 focus:ring-[#0D62F1]/20"/></label>
                   </div>
                 </section>
