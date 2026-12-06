@@ -427,6 +427,72 @@ describe("PostgreSQL customer checkout", () => {
     }
   });
 
+  it("revalidates BOOLEAN and SELECT customizations and applies database prices", async () => {
+    const fixture = await createFixture();
+    const orderIds: string[] = [];
+    const booleanId = randomUUID();
+    const selectId = randomUUID();
+    const optionId = randomUUID();
+
+    try {
+      await pool.query(
+        `INSERT INTO product_customizations
+         (id, "productId", name, type, "isRequired", "priceAdjustment",
+          "createdAt", "updatedAt")
+         VALUES
+         ($1, $2, 'Gift wrap', 'BOOLEAN', FALSE, 100, NOW(), NOW()),
+         ($3, $2, 'Packaging', 'SELECT', TRUE, 0, NOW(), NOW())`,
+        [booleanId, fixture.productId, selectId],
+      );
+      await pool.query(
+        `INSERT INTO product_customization_options
+         (id, "customizationId", label, value, "priceAdjustment", "sortOrder")
+         VALUES ($1, $2, 'Premium box', 'premium-box', 75, 0)`,
+        [optionId, selectId],
+      );
+      await pool.query(
+        `INSERT INTO cart_item_customizations
+         (id, "cartItemId", "customizationId", "inputValue", "nameSnapshot",
+          "valueSnapshot", "priceAdjustment")
+         VALUES ($1, $2, $3, 'true', 'Gift wrap', 'Yes', 100)`,
+        [randomUUID(), fixture.cartItemId, booleanId],
+      );
+      await pool.query(
+        `INSERT INTO cart_item_customizations
+         (id, "cartItemId", "customizationId", "optionId", "nameSnapshot",
+          "valueSnapshot", "priceAdjustment")
+         VALUES ($1, $2, $3, $4, 'Packaging', 'Premium box', 75)`,
+        [randomUUID(), fixture.cartItemId, selectId, optionId],
+      );
+
+      const order = await createOrder(fixture.userId, {
+        shippingAddress: fixture.shippingAddress,
+      });
+      orderIds.push(order.id);
+
+      expect(order.items[0].unitPrice.toString()).toBe("1425.5");
+      expect(order.items[0].customizations).toHaveLength(2);
+      expect(order.items[0].customizations.map((item) => item.valueSnapshot)).toEqual(
+        expect.arrayContaining(["Yes", "Premium box"]),
+      );
+      const snapshots = await pool.query(
+        `SELECT "nameSnapshot", "valueSnapshot", "priceAdjustment"
+         FROM order_item_customizations
+         WHERE "orderItemId" = (SELECT id FROM order_items WHERE "orderId" = $1)`,
+        [order.id],
+      );
+      expect(snapshots.rows).toHaveLength(2);
+      expect(snapshots.rows).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ nameSnapshot: "Gift wrap", valueSnapshot: "Yes", priceAdjustment: "100.00" }),
+          expect.objectContaining({ nameSnapshot: "Packaging", valueSnapshot: "Premium box", priceAdjustment: "75.00" }),
+        ]),
+      );
+    } finally {
+      await cleanupFixture(fixture, orderIds);
+    }
+  });
+
   it("rejects checkout when customized lines collectively exceed shared variant stock", async () => {
     const fixture = await createFixture({ stock: 3, reserved: 0, quarantined: 0, quantity: 2 });
     const customizationId = randomUUID();
