@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { apiRequest } from "@/lib/promotions-api";
 import {
   Archive, ArrowDown, ArrowDownUp, ArrowUpRight, Boxes, Check, ChevronDown,
   Copy, Eye, Grid2X2, Image as ImageIcon, List, MoreHorizontal, Package,
@@ -53,6 +54,10 @@ function StockPill({stock}:{stock:number}) {
 
 export default function ProductsPage() {
   const [products,setProducts]=useState(initialProducts);
+  const [categoryOptions,setCategoryOptions]=useState<{id:string;name:string;slug:string;isActive:boolean}[]>([]);
+  const [categoryLoadError,setCategoryLoadError]=useState("");
+  useEffect(()=>{let active=true;apiRequest<{categories:{id:string;name:string;slug:string;isActive:boolean}[]}>("/api/v1/categories/admin").then(result=>{if(active)setCategoryOptions(result.categories.filter(category=>category.isActive));}).catch(cause=>{if(active)setCategoryLoadError(cause instanceof Error?cause.message:"Could not load categories.");});return()=>{active=false;};},[]);
+  const categoryChoices=["All categories",...categoryOptions.map(category=>category.name)];
   const [search,setSearch]=useState("");
   const [status,setStatus]=useState("All products");
   const [category,setCategory]=useState("All categories");
@@ -123,7 +128,7 @@ export default function ProductsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Select value={category} onValueChange={v=>{setCategory(v);setPage(1);}}>
               <SelectTrigger className="h-10 w-[172px] rounded-xl border-0 bg-muted/55 text-xs shadow-none focus:ring-2 focus:ring-[#0D62F1]/20"><SlidersHorizontal size={14}/><SelectValue placeholder="Category"/></SelectTrigger>
-              <SelectContent className="rounded-xl border-0 shadow-xl">{categories.map(c=><SelectItem key={c} value={c} className="rounded-lg text-xs">{c}</SelectItem>)}</SelectContent>
+              <SelectContent className="rounded-xl border-0 shadow-xl">{categoryChoices.map(c=><SelectItem key={c} value={c} className="rounded-lg text-xs">{c}</SelectItem>)}</SelectContent>
             </Select>
             <Select value={sort} onValueChange={setSort}>
               <SelectTrigger className="h-10 w-[184px] rounded-xl border-0 bg-muted/55 text-xs shadow-none focus:ring-2 focus:ring-[#0D62F1]/20"><ArrowDownUp size={14}/><SelectValue/></SelectTrigger>
@@ -184,7 +189,7 @@ export default function ProductsPage() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <PrototypeField label="Product name" value={selected.name} onChange={v=>setSelected({...selected,name:v})}/>
                     <PrototypeField label="URL slug" value={selected.slug||""} onChange={v=>setSelected({...selected,slug:v})}/>
-                    <label className="block space-y-2 text-xs font-medium sm:col-span-2">Category<Select value={selected.category||undefined} onValueChange={v=>setSelected({...selected,category:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a category"/></SelectTrigger><SelectContent>{categories.slice(1).map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></label>
+                    <label className="block space-y-2 text-xs font-medium sm:col-span-2">Category<Select value={selected.category||undefined} onValueChange={v=>setSelected({...selected,category:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a category"/></SelectTrigger><SelectContent>{categoryOptions.map(c=><SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent></Select></label>
                     <label className="block space-y-2 text-xs font-medium sm:col-span-2">Product description<textarea value={selected.description||""} onChange={e=>setSelected({...selected,description:e.target.value})} rows={4} placeholder="Describe the product, its features and details..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm outline-none transition focus:ring-2 focus:ring-[#0D62F1]/20"/></label>
                   </div>
                 </section>
