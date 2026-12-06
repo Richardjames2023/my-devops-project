@@ -212,7 +212,7 @@ export default function OptionsAndVariantsPage() {
               {error && <div role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/5 px-4 py-3 text-xs text-rose-600">{error}</div>}
               {notice && <div role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-xs text-emerald-600">{notice}</div>}
               <div className="space-y-4 rounded-2xl bg-card p-3 shadow-sm sm:p-5">
-                <div className="flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="text-sm font-semibold">Product configuration</h3><p className="mt-1 text-xs text-muted-foreground">Changes are local to this preview and are not sent to the backend.</p></div><SlidersHorizontal size={18} className="text-muted-foreground"/></div>
+                <div className="flex items-center justify-between border-b border-border/60 pb-4"><h3 className="text-sm font-semibold">Product configuration</h3><SlidersHorizontal size={18} className="text-muted-foreground"/></div>
                 <ProductConfigurationEditor
                   value={configuration}
                   variants={selectedProduct.variants}
