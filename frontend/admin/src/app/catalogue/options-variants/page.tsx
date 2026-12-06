@@ -179,7 +179,6 @@ export default function OptionsAndVariantsPage() {
             <h1 className="font-[family-name:var(--font-aftika-soft)] text-3xl font-bold tracking-tight">Options & variants</h1>
             <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-600">Preview mode</span>
           </div>
-          <p className="max-w-2xl text-sm text-muted-foreground">Explore product option groups, stocked variant assignments and customer add-ons. This page currently uses sample data only.</p>
         </div>
         <button type="button" onClick={resetPreview} disabled={!selectedProduct} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-muted px-4 text-xs font-semibold hover:bg-muted/70 disabled:opacity-50"><RefreshCw size={14}/> Reset sample</button>
       </div>
@@ -199,7 +198,6 @@ export default function OptionsAndVariantsPage() {
             </button>)}
             {filteredProducts.length === 0 && <p className="py-8 text-center text-xs text-muted-foreground">No matching sample products.</p>}
           </div>
-          <p className="border-t border-border/60 pt-3 text-[10px] leading-4 text-muted-foreground">Sample catalogue for frontend review. These are not live store products.</p>
         </aside>
 
         <section className="min-w-0 space-y-4">
@@ -219,7 +217,6 @@ export default function OptionsAndVariantsPage() {
                   onChange={next => { setConfiguration(next); setError(""); setNotice(""); }}
                 />
                 <div className="flex flex-col-reverse justify-between gap-3 border-t border-border/60 pt-4 sm:flex-row sm:items-center">
-                  <p className="max-w-xl text-[10px] leading-4 text-muted-foreground">This preview lets you test option groups, value labels, variant assignments and product customizations. Changes are kept only in the current page session.</p>
                   <button type="button" onClick={savePreview} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white hover:bg-blue-700"><Check size={15}/> Save preview</button>
                 </div>
               </div>
