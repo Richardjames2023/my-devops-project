@@ -118,13 +118,13 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
     title: "Catalogue",
     items: [
       { title: "Search", url: "#", icon: Search },
-      { title: "Products and stock", url: "/products", icon: Package },
+      { title: "Products", url: "/products", icon: Package },
       { title: "Add Product", action: "add-product", icon: Plus },
       { title: "Categories", url: "/categories", icon: PanelsTopLeft },
       { title: "Add Category", action: "add-category", icon: Plus },
-      { title: "Option groups", url: "/catalogue/option-groups", icon: Shapes },
-      { title: "Filters", url: "/catalogue/filters", icon: SlidersHorizontal },
-      { title: "Images", url: "/catalogue/images", icon: ImageIcon },
+      { title: "Options & variants", url: "/catalogue/option-groups", icon: Shapes },
+      
+      { title: "Media library", url: "/catalogue/images", icon: ImageIcon },
     ],
   },
   {
