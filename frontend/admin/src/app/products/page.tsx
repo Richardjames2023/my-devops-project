@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { apiRequest } from "@/lib/promotions-api";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Archive, ArrowDown, ArrowDownUp, ArrowUpRight, Boxes, Check, ChevronDown,
@@ -54,10 +53,8 @@ function StockPill({stock}:{stock:number}) {
 
 export default function ProductsPage() {
   const [products,setProducts]=useState(initialProducts);
-  const [categoryOptions,setCategoryOptions]=useState<{id:string;name:string;slug:string;isActive:boolean}[]>([]);
-  const [categoryLoadError,setCategoryLoadError]=useState("");
-  useEffect(()=>{let active=true;apiRequest<{categories:{id:string;name:string;slug:string;isActive:boolean}[]}>("/api/v1/categories/admin").then(result=>{if(active)setCategoryOptions(result.categories.filter(category=>category.isActive));}).catch(cause=>{if(active)setCategoryLoadError(cause instanceof Error?cause.message:"Could not load categories.");});return()=>{active=false;};},[]);
-  const categoryChoices=["All categories",...categoryOptions.map(category=>category.name)];
+  const categoryOptions=["Accessories","Bags","Clothing","Footwear","Home & living","Jewellery","Kitchen & dining","Tools & hardware"];
+  const categoryChoices=["All categories",...categoryOptions];
   const [search,setSearch]=useState("");
   const [status,setStatus]=useState("All products");
   const [category,setCategory]=useState("All categories");
@@ -189,7 +186,7 @@ export default function ProductsPage() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <PrototypeField label="Product name" value={selected.name} onChange={v=>setSelected({...selected,name:v})}/>
                     <PrototypeField label="URL slug" value={selected.slug||""} onChange={v=>setSelected({...selected,slug:v})}/>
-                    <label className="block space-y-2 text-xs font-medium sm:col-span-2"><span className="flex items-center justify-between gap-2">Category<Link href="/categories" className="text-[11px] font-semibold text-[#0D62F1] hover:underline">Manage categories</Link></span><Select value={selected.category||undefined} onValueChange={v=>setSelected({...selected,category:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a category"/></SelectTrigger><SelectContent>{categoryOptions.map(c=><SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}</SelectContent></Select>{categoryLoadError&&<span className="text-[11px] text-rose-600">Could not load live categories: {categoryLoadError}</span>}{!categoryLoadError&&categoryOptions.length===0&&<span className="text-[11px] text-muted-foreground">No active categories found. <Link href="/categories" className="text-[#0D62F1] hover:underline">Create one</Link>.</span>}</label>
+                    <label className="block space-y-2 text-xs font-medium sm:col-span-2"><span className="flex items-center justify-between gap-2">Category<Link href="/categories" className="text-[11px] font-semibold text-[#0D62F1] hover:underline">Manage categories</Link></span><Select value={selected.category||undefined} onValueChange={v=>setSelected({...selected,category:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a category"/></SelectTrigger><SelectContent>{categoryOptions.map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select><span className="text-[11px] font-normal text-muted-foreground">Local preview only · <Link href="/categories" className="text-[#0D62F1] hover:underline">Manage categories</Link></span></label>
                     <label className="block space-y-2 text-xs font-medium sm:col-span-2">Product description<textarea value={selected.description||""} onChange={e=>setSelected({...selected,description:e.target.value})} rows={4} placeholder="Describe the product, its features and details..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm outline-none transition focus:ring-2 focus:ring-[#0D62F1]/20"/></label>
                   </div>
                 </section>
