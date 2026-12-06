@@ -105,6 +105,7 @@ export async function listProductImages(productId: string) {
           altText: true,
           sortOrder: true,
           isPrimary: true,
+          productVariantId: true,
           createdAt: true,
         },
       },
@@ -121,6 +122,7 @@ export async function listProductImages(productId: string) {
 export async function createProductImages(
   productId: string,
   files: Express.Multer.File[],
+  productVariantId: string | null = null,
 ) {
   const validatedFiles = await validateImageFiles(files);
 
@@ -131,6 +133,14 @@ export async function createProductImages(
 
   if (!product) {
     throw new AppError("Product not found", 404);
+  }
+
+  if (productVariantId) {
+    const variant = await prisma.productVariant.findFirst({
+      where: { id: productVariantId, productId },
+      select: { id: true },
+    });
+    if (!variant) throw new AppError("Product variant not found for this product", 404);
   }
 
   const currentCount = await prisma.productImage.count({
@@ -182,6 +192,7 @@ export async function createProductImages(
         const image = await tx.productImage.create({
           data: {
             productId,
+            productVariantId,
             url: asset.secureUrl,
             publicId: asset.publicId,
             sortOrder: nextSortOrder,
@@ -278,6 +289,16 @@ export async function updateProductImage(
     if (input.altText !== undefined) data.altText = input.altText;
     if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
     if (input.isPrimary !== undefined) data.isPrimary = input.isPrimary;
+    if (input.productVariantId !== undefined) {
+      if (input.productVariantId !== null) {
+        const variant = await tx.productVariant.findFirst({
+          where: { id: input.productVariantId, productId },
+          select: { id: true },
+        });
+        if (!variant) throw new AppError("Product variant not found for this product", 404);
+      }
+      data.productVariantId = input.productVariantId;
+    }
 
     return tx.productImage.update({
       where: { id: imageId },
@@ -288,6 +309,7 @@ export async function updateProductImage(
         altText: true,
         sortOrder: true,
         isPrimary: true,
+        productVariantId: true,
         createdAt: true,
       },
     });
