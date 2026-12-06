@@ -167,7 +167,7 @@ export default function ProductConfigurationEditor({
                       <SelectControl value={assigned} onChange={(event) => updateAssignment(variant.id, option.name, event.target.value)} disabled={!option.name || option.values.every((item) => !item.value)}>
                         <option value="">Choose value</option>
                         {option.values.filter((item) => item.value).map((item) => <option key={item.id} value={item.value}>{item.label || item.value}</option>)}
-                      </select>
+                      </SelectControl>
                     </label>;
                   })}
                 </div>
