@@ -55,7 +55,6 @@ describe("PostgreSQL default product variant lifecycle", () => {
       expect(product.variants).toHaveLength(1);
       expect(product.variants[0]).toMatchObject({
         name: "Default",
-        price: "1250.50",
         isDefault: true,
         hasWarranty: null,
         inventory: {
@@ -65,6 +64,7 @@ describe("PostgreSQL default product variant lifecycle", () => {
           lowStockThreshold: 5,
         },
       });
+      expect(product.variants[0]?.price.toString()).toBe("1250.50");
 
       const stored = await pool.query(
         `SELECT pv."isDefault", pv.price, i.quantity
