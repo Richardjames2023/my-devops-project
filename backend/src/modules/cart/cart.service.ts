@@ -2,6 +2,7 @@ import prisma from "../../infrastructure/prisma/client";
 import type { Prisma } from "@prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import type { AddCartItemInput, UpdateCartItemInput } from "./cart.validation";
+import { resolveCartCustomizations, replaceCartItemCustomizations } from "./cart-customization.service";
 
 const MAX_CART_ITEM_QUANTITY = 100;
 
@@ -38,6 +39,7 @@ async function getCartWithItems(userId: string) {
   const items = await prisma.cartItem.findMany({
     where: { cartId: cart.id },
     include: {
+      customizations: true,
       productVariant: {
         include: {
           product: {
@@ -68,7 +70,11 @@ async function getCartWithItems(userId: string) {
       : 0;
 
     // Convert to integer kobo before calculating monetary totals.
-    const unitPriceKobo = Math.round(Number(variant.price) * 100);
+    const customizationKobo = item.customizations.reduce(
+      (sum, selection) => sum + Math.round(Number(selection.priceAdjustment) * 100),
+      0,
+    );
+    const unitPriceKobo = Math.round(Number(variant.price) * 100) + customizationKobo;
     const lineTotalKobo = unitPriceKobo * item.quantity;
 
     return {
@@ -79,8 +85,14 @@ async function getCartWithItems(userId: string) {
       productName: variant.product.name,
       variantName: variant.name,
       sku: variant.sku,
-      image: variant.product.images[0]?.url ?? null,
+      image: variant.product.images.find((image) => !image.productVariantId || image.productVariantId === variant.id)?.url ?? null,
       unitPrice: unitPriceKobo / 100,
+      customizations: item.customizations.map((selection) => ({
+        customizationId: selection.customizationId,
+        name: selection.nameSnapshot,
+        value: selection.valueSnapshot,
+        priceAdjustment: Number(selection.priceAdjustment),
+      })),
       quantity: item.quantity,
       lineTotal: lineTotalKobo / 100,
       availableStock,
@@ -139,6 +151,7 @@ async function getGuestCartWithItems(guestSessionId: string) {
   const items = await prisma.cartItem.findMany({
     where: { cartId: cart.id },
     include: {
+      customizations: true,
       productVariant: {
         include: {
           product: {
@@ -168,7 +181,11 @@ async function getGuestCartWithItems(guestSessionId: string) {
         )
       : 0;
 
-    const unitPriceKobo = Math.round(Number(variant.price) * 100);
+    const customizationKobo = item.customizations.reduce(
+      (sum, selection) => sum + Math.round(Number(selection.priceAdjustment) * 100),
+      0,
+    );
+    const unitPriceKobo = Math.round(Number(variant.price) * 100) + customizationKobo;
     const lineTotalKobo = unitPriceKobo * item.quantity;
 
     return {
@@ -179,8 +196,14 @@ async function getGuestCartWithItems(guestSessionId: string) {
       productName: variant.product.name,
       variantName: variant.name,
       sku: variant.sku,
-      image: variant.product.images[0]?.url ?? null,
+      image: variant.product.images.find((image) => !image.productVariantId || image.productVariantId === variant.id)?.url ?? null,
       unitPrice: unitPriceKobo / 100,
+      customizations: item.customizations.map((selection) => ({
+        customizationId: selection.customizationId,
+        name: selection.nameSnapshot,
+        value: selection.valueSnapshot,
+        priceAdjustment: Number(selection.priceAdjustment),
+      })),
       quantity: item.quantity,
       lineTotal: lineTotalKobo / 100,
       availableStock,
@@ -257,6 +280,9 @@ export async function addCartItemInTransaction(
     variant.inventory.reservedQuantity -
     variant.inventory.quarantineQuantity;
 
+  const resolved = await resolveCartCustomizations(tx, variant.product.id, input.customizations ?? []);
+  const configurationHash = resolved.configurationHash;
+
   const cart =
     (await tx.cart.findUnique({ where: { userId } })) ??
     (await tx.cart.create({ data: { userId } }));
@@ -266,7 +292,7 @@ export async function addCartItemInTransaction(
       cartId_productVariantId_configurationHash: {
         cartId: cart.id,
         productVariantId: variant.id,
-        configurationHash: "default",
+        configurationHash,
       },
     },
   });
@@ -289,16 +315,23 @@ export async function addCartItemInTransaction(
       cartId_productVariantId_configurationHash: {
         cartId: cart.id,
         productVariantId: variant.id,
-        configurationHash: "default",
+        configurationHash,
       },
     },
     create: {
       cartId: cart.id,
       productVariantId: variant.id,
+      configurationHash,
       quantity: input.quantity,
     },
     update: { quantity: newQuantity },
   });
+
+  const savedItem = await tx.cartItem.findUniqueOrThrow({
+    where: { cartId_productVariantId_configurationHash: { cartId: cart.id, productVariantId: variant.id, configurationHash } },
+    select: { id: true },
+  });
+  await replaceCartItemCustomizations(tx, savedItem.id, resolved.selections);
 
   await tx.cart.update({
     where: { id: cart.id },
@@ -484,6 +517,9 @@ export async function addGuestCartItem(
       variant.inventory.reservedQuantity -
       variant.inventory.quarantineQuantity;
 
+    const resolved = await resolveCartCustomizations(tx, variant.product.id, input.customizations ?? []);
+    const configurationHash = resolved.configurationHash;
+
     const cart =
       (await tx.cart.findUnique({
         where: { sessionId: guestSessionId },
@@ -497,7 +533,7 @@ export async function addGuestCartItem(
         cartId_productVariantId_configurationHash: {
           cartId: cart.id,
           productVariantId: variant.id,
-          configurationHash: "default",
+          configurationHash,
         },
       },
     });
@@ -520,16 +556,23 @@ export async function addGuestCartItem(
         cartId_productVariantId_configurationHash: {
           cartId: cart.id,
           productVariantId: variant.id,
-          configurationHash: "default",
+          configurationHash,
         },
       },
       create: {
         cartId: cart.id,
         productVariantId: variant.id,
+        configurationHash,
         quantity: input.quantity,
       },
       update: { quantity: newQuantity },
     });
+
+    const savedItem = await tx.cartItem.findUniqueOrThrow({
+      where: { cartId_productVariantId_configurationHash: { cartId: cart.id, productVariantId: variant.id, configurationHash } },
+      select: { id: true },
+    });
+    await replaceCartItemCustomizations(tx, savedItem.id, resolved.selections);
 
     await tx.cart.update({
       where: { id: cart.id },
@@ -697,7 +740,7 @@ export async function mergeGuestCartIntoUserCart(
 
     const guestCart = await tx.cart.findUnique({
       where: { sessionId: guestSessionId },
-      include: { items: true },
+      include: { items: { include: { customizations: true } } },
     });
 
     if (!guestCart || guestCart.items.length === 0) {
@@ -930,6 +973,28 @@ export async function mergeGuestCartIntoUserCart(
               : "Quantity limited by available stock or maximum allowed quantity",
           requestedQuantity,
           mergedQuantity: retainedQuantity,
+        });
+      }
+
+      if (!existingItem && guestItem.customizations.length) {
+        const target = await tx.cartItem.findUniqueOrThrow({
+          where: { cartId_productVariantId_configurationHash: {
+            cartId: userCart.id,
+            productVariantId: guestItem.productVariantId,
+            configurationHash: guestItem.configurationHash,
+          } },
+          select: { id: true },
+        });
+        await tx.cartItemCustomization.createMany({
+          data: guestItem.customizations.map((selection) => ({
+            cartItemId: target.id,
+            customizationId: selection.customizationId,
+            optionId: selection.optionId,
+            inputValue: selection.inputValue,
+            nameSnapshot: selection.nameSnapshot,
+            valueSnapshot: selection.valueSnapshot,
+            priceAdjustment: selection.priceAdjustment,
+          })),
         });
       }
 
