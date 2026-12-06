@@ -21,7 +21,7 @@ import {
 type ProductStatus = "Active" | "Draft" | "Archived";
 type Product = {
   id: string; name: string; sku: string; category: string; price: number;
-  stock: number; status: ProductStatus; variants: number; image: string;
+  stock: number; status: ProductStatus; variants: number; image: string; images?: string[];
   updated: string; sales: number;
 };
 
@@ -58,6 +58,7 @@ export default function ProductsPage() {
   const [layout,setLayout]=useState<"grid"|"list">("list");
   const [stockFilter,setStockFilter]=useState("All stock");
   const [page,setPage]=useState(1);
+  const [selectedImages,setSelectedImages]=useState<string[]>([]);
   const pageSize=6;
   const [selected,setSelected]=useState<Product|null>(null);
   const [editing,setEditing]=useState(false);
@@ -87,7 +88,7 @@ export default function ProductsPage() {
   function archiveProduct(product:Product) { updateProduct(product.id,{status:"Archived"});setNotice(`${product.name} moved to archived products.`); }
   function copySku(product:Product) { void navigator.clipboard?.writeText(product.sku);setNotice("SKU copied to clipboard."); }
 
-  const openDetails=(product:Product,edit=false)=>{setSelected(product);setEditing(edit);};
+  const openDetails=(product:Product,edit=false)=>{setSelected(product);setSelectedImages(product.images?.length?product.images:(product.image?[product.image]:[]));setEditing(edit);};
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-12 pt-5">
@@ -97,7 +98,7 @@ export default function ProductsPage() {
           <h1 className="font-[family-name:var(--font-aftika-soft)] text-3xl font-bold tracking-tight">Products</h1>
           <p className="text-sm text-muted-foreground">Manage your products, variants, pricing and availability.</p>
         </div>
-        <button type="button" onClick={()=>{setSelected({id:"NEW",name:"New product",sku:"",category:"",price:0,stock:0,status:"Draft",variants:0,image:"",updated:"Just now",sales:0});setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>
+        <button type="button" onClick={()=>{setSelected({id:"NEW",name:"New product",sku:"",category:"",price:0,stock:0,status:"Draft",variants:0,image:"",images:[],updated:"Just now",sales:0});setSelectedImages([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -168,17 +169,17 @@ export default function ProductsPage() {
       {notice&&<div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-foreground px-4 py-3 text-sm text-background shadow-xl"><Check size={16}/>{notice}<button onClick={()=>setNotice("")} className="ml-2 opacity-70 hover:opacity-100" aria-label="Dismiss"><X size={14}/></button></div>}
 
       <Sheet open={!!selected} onOpenChange={open=>{if(!open){setSelected(null);setEditing(false);}}}>
-        <SheetContent side="right" className="w-full overflow-y-auto border-0 sm:max-w-xl">
+        <SheetContent side="right" className="w-full overflow-y-auto border-0 sm:max-w-3xl">
           {selected&&<><SheetHeader className="pb-5 text-left"><SheetTitle className="font-[family-name:var(--font-aftika-soft)] text-xl">{editing?(selected.id==="NEW"?"Create product":"Edit product"):"Product details"}</SheetTitle><SheetDescription>{editing?"Design preview of the product editor. Changes are kept locally in this preview.":"Review product information and catalogue performance."}</SheetDescription></SheetHeader>
             <div className="space-y-5">
-              {selected.image&&<img src={selected.image} alt={selected.name} className="h-52 w-full rounded-2xl object-cover"/>}
+              {editing&&<section className="mb-5 space-y-3 rounded-2xl bg-muted/25 p-4 sm:p-5"><div className="flex items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Product images</h3><p className="mt-1 text-xs text-muted-foreground">Up to 5 images: one main image and four additional images.</p></div><span className="text-xs text-muted-foreground">{selectedImages.length}/5</span></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{Array.from({length:5},(_,index)=><label key={index} className="relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-muted/70 text-xs text-muted-foreground hover:bg-muted">{selectedImages[index]?<img src={selectedImages[index]} alt={index===0?"Main product image":"Additional product image"} className="h-full w-full object-cover"/>:<span className="flex flex-col items-center gap-2"><Plus size={20}/>{index===0?"Main image":"Image "+(index+1)}</span>}{selectedImages[index]&&<span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-1 text-[9px] text-white">{index===0?"Main":"Image "+(index+1)}</span>}<input type="file" accept="image/*" className="sr-only" onChange={event=>{const file=event.target.files?.[0];if(file){const url=URL.createObjectURL(file);setSelectedImages(current=>{const next=[...current];next[index]=url;return next.slice(0,5);});}event.currentTarget.value="";}}/></label>)}</div></section>
               {editing?<div className="space-y-4">
                 <PrototypeField label="Product name" value={selected.name} onChange={v=>setSelected({...selected,name:v})}/>
                 <PrototypeField label="SKU" value={selected.sku} onChange={v=>setSelected({...selected,sku:v})}/>
                 <div className="grid grid-cols-2 gap-3"><PrototypeField label="Price (₦)" value={String(selected.price)} onChange={v=>setSelected({...selected,price:Number(v)||0})}/><PrototypeField label="Stock quantity" value={String(selected.stock)} onChange={v=>setSelected({...selected,stock:Number(v)||0})}/></div>
                 <label className="block space-y-2 text-xs font-medium">Category<Select value={selected.category||"Bags"} onValueChange={v=>setSelected({...selected,category:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue/></SelectTrigger><SelectContent>{categories.slice(1).map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></label>
                 <label className="block space-y-2 text-xs font-medium">Status<Select value={selected.status} onValueChange={v=>setSelected({...selected,status:v as ProductStatus})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue/></SelectTrigger><SelectContent>{["Active","Draft","Archived"].map(s=><SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></label>
-                <button onClick={()=>{if(selected.id==="NEW"){setProducts(p=>[{...selected,id:`CCB-${Math.floor(2000+Math.random()*7000)}`,sku:selected.sku||"NEW-SKU",image:initialProducts[0].image,updated:"Just now"},...p]);setNotice("Sample product created locally.");}else updateProduct(selected.id,selected);setSelected(null);setEditing(false);}} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700">Save preview changes</button>
+                <button onClick={()=>{const withImages={...selected,image:selectedImages[0]||"",images:selectedImages};if(selected.id==="NEW"){setProducts(p=>[{...withImages,id:`CCB-${Math.floor(2000+Math.random()*7000)}`,sku:selected.sku||"NEW-SKU",updated:"Just now"},...p]);setNotice("Sample product created locally.");}else updateProduct(selected.id,withImages);setSelected(null);setEditing(false);}} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700">Save preview changes</button>
                 <p className="text-center text-[11px] text-muted-foreground">Prototype only. No changes are sent to the backend.</p>
               </div>:<>
                 <div className="flex items-start justify-between"><div><h3 className="text-lg font-semibold">{selected.name}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.sku} · {selected.id}</p></div><StatusPill status={selected.status}/></div>
