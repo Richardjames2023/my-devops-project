@@ -39,6 +39,8 @@ const {
   },
 );
 
+const { addCartItem, addGuestCartItem } = await import("../src/modules/cart/cart.service");
+
 const shippingAddress = {
   fullName: "Checkout Integration Tester",
   phone: "+2348012345678",
@@ -471,6 +473,70 @@ describe("PostgreSQL customer checkout", () => {
         [fixture.userId],
       );
       expect(orders.rows).toHaveLength(0);
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
+  it("enforces shared stock when adding a second customization configuration", async () => {
+    const fixture = await createFixture({ stock: 3, reserved: 0, quarantined: 0, quantity: 2 });
+    const customizationId = randomUUID();
+
+    try {
+      await pool.query(
+        `INSERT INTO product_customizations
+         (id, "productId", name, type, "isRequired", "minLength", "maxLength",
+          "createdAt", "updatedAt")
+         VALUES ($1, $2, 'Engraving', 'TEXT', TRUE, 1, 50, NOW(), NOW())`,
+        [customizationId, fixture.productId],
+      );
+
+      await expect(
+        addCartItem(fixture.userId, {
+          productVariantId: fixture.variantId,
+          quantity: 2,
+          customizations: [{ customizationId, value: "BETA" }],
+        }),
+      ).rejects.toMatchObject({ statusCode: 409 });
+
+      const items = await pool.query(
+        `SELECT quantity FROM cart_items WHERE "cartId" = $1`,
+        [fixture.cartId],
+      );
+      expect(items.rows).toHaveLength(1);
+      expect(items.rows[0].quantity).toBe(2);
+    } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
+  it("enforces shared stock when adding a customization to a guest cart", async () => {
+    const fixture = await createFixture({ guest: true, stock: 3, reserved: 0, quarantined: 0, quantity: 2 });
+    const customizationId = randomUUID();
+
+    try {
+      await pool.query(
+        `INSERT INTO product_customizations
+         (id, "productId", name, type, "isRequired", "minLength", "maxLength",
+          "createdAt", "updatedAt")
+         VALUES ($1, $2, 'Engraving', 'TEXT', TRUE, 1, 50, NOW(), NOW())`,
+        [customizationId, fixture.productId],
+      );
+
+      await expect(
+        addGuestCartItem(fixture.sessionId, {
+          productVariantId: fixture.variantId,
+          quantity: 2,
+          customizations: [{ customizationId, value: "BETA" }],
+        }),
+      ).rejects.toMatchObject({ statusCode: 409 });
+
+      const items = await pool.query(
+        `SELECT quantity FROM cart_items WHERE "cartId" = $1`,
+        [fixture.cartId],
+      );
+      expect(items.rows).toHaveLength(1);
+      expect(items.rows[0].quantity).toBe(2);
     } finally {
       await cleanupFixture(fixture);
     }
