@@ -117,17 +117,34 @@ async function createOrderFromCart(
     }
     let subtotal = new Prisma.Decimal(0);
 
+    // All customization configurations of one variant consume the same stock.
+    const quantityByVariant = new Map<string, number>();
+    for (const item of cart.items) {
+      quantityByVariant.set(
+        item.productVariantId,
+        (quantityByVariant.get(item.productVariantId) ?? 0) + item.quantity,
+      );
+    }
+
     const orderItems = await Promise.all(cart.items.map(async (item) => {
       const variant = item.productVariant;
-      const submittedCustomizations: CartCustomizationInput[] = item.customizations.map((selection) => ({
-        customizationId: selection.customizationId,
-        ...(selection.optionId ? { optionId: selection.optionId } : {}),
-        ...(selection.inputValue !== null
-          ? { value: selection.inputValue === "true" || selection.inputValue === "false"
-              ? selection.inputValue === "true"
-              : selection.inputValue }
-          : {}),
-      }));
+      const customizationTypes = await tx.productCustomization.findMany({
+        where: { id: { in: item.customizations.map((selection) => selection.customizationId) } },
+        select: { id: true, type: true },
+      });
+      const typeById = new Map(customizationTypes.map((definition) => [definition.id, definition.type]));
+      const submittedCustomizations: CartCustomizationInput[] = item.customizations.map((selection) => {
+        const type = typeById.get(selection.customizationId);
+        return {
+          customizationId: selection.customizationId,
+          ...(selection.optionId ? { optionId: selection.optionId } : {}),
+          ...(selection.inputValue !== null
+            ? { value: type === "BOOLEAN"
+                ? selection.inputValue === "true"
+                : selection.inputValue }
+            : {}),
+        };
+      });
       const resolvedCustomizations = await resolveCartCustomizations(
         tx,
         variant.productId,
@@ -193,7 +210,8 @@ async function createOrderFromCart(
           inventory.quarantineQuantity,
       );
 
-      if (item.quantity > availableStock) {
+      const totalVariantQuantity = quantityByVariant.get(variant.id) ?? item.quantity;
+      if (totalVariantQuantity > availableStock) {
         throw new AppError(
           `Insufficient stock for ${product.name} - ${variant.name}. Available quantity: ${availableStock}`,
           409,
