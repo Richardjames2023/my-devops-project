@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertCircle, ArrowDown, ArrowUp, Check, ChevronRight, FolderTree,
-  Loader2, MoreHorizontal, Package, Pencil, Plus, RefreshCw, Search,
+  AlertCircle, Check, ChevronRight, FolderTree, Loader2, Package,
+  Pencil, Plus, RefreshCw, Search,
   Shapes, Tag, ToggleLeft, ToggleRight, X,
 } from "lucide-react";
 import { apiRequest } from "@/lib/promotions-api";
