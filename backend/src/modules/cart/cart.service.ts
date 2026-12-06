@@ -779,6 +779,7 @@ export async function mergeGuestCartIntoUserCart(
 
     // If the user has no cart, transfer ownership while preserving items.
     if (!userCart) {
+      const remainingStockByVariant = new Map<string, number>();
       for (const guestItem of guestCart.items) {
         const variant = await tx.productVariant.findUnique({
           where: { id: guestItem.productVariantId },
@@ -829,14 +830,21 @@ export async function mergeGuestCartIntoUserCart(
         );
 
         // Keep zero-stock items for review instead of removing them.
+        const remainingStock = remainingStockByVariant.get(variant.id) ?? availableStock;
         const retainedQuantity =
           availableStock === 0
             ? Math.min(MAX_CART_ITEM_QUANTITY, requestedQuantity)
             : Math.min(
                 MAX_CART_ITEM_QUANTITY,
                 requestedQuantity,
-                availableStock,
+                remainingStock,
               );
+        if (availableStock > 0) {
+          remainingStockByVariant.set(
+            variant.id,
+            Math.max(0, remainingStock - retainedQuantity),
+          );
+        }
 
         if (retainedQuantity !== requestedQuantity) {
           adjustedItems.push({
@@ -973,13 +981,19 @@ export async function mergeGuestCartIntoUserCart(
 
       // If stock is zero, preserve the requested quantity for review.
       // The cart formatter will mark the item as unavailable.
+      const targetVariantQuantity = await tx.cartItem.aggregate({
+        where: { cartId: userCart.id, productVariantId: guestItem.productVariantId },
+        _sum: { quantity: true },
+      });
+      const alreadyInUserCart = targetVariantQuantity._sum.quantity ?? 0;
+      const remainingStock = Math.max(0, availableStock - alreadyInUserCart);
       const retainedQuantity =
         availableStock === 0
           ? Math.min(MAX_CART_ITEM_QUANTITY, requestedQuantity)
           : Math.min(
               requestedQuantity,
               MAX_CART_ITEM_QUANTITY,
-              availableStock,
+              existingQuantity + remainingStock,
             );
 
       await tx.cartItem.upsert({
