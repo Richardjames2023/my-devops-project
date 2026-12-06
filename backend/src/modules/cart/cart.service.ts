@@ -494,9 +494,10 @@ export async function addGuestCartItem(
 
     const existingItem = await tx.cartItem.findUnique({
       where: {
-        cartId_productVariantId: {
+        cartId_productVariantId_configurationHash: {
           cartId: cart.id,
           productVariantId: variant.id,
+          configurationHash: "default",
         },
       },
     });
@@ -516,9 +517,10 @@ export async function addGuestCartItem(
 
     await tx.cartItem.upsert({
       where: {
-        cartId_productVariantId: {
+        cartId_productVariantId_configurationHash: {
           cartId: cart.id,
           productVariantId: variant.id,
+          configurationHash: "default",
         },
       },
       create: {
