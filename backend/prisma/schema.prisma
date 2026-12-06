@@ -517,6 +517,7 @@ model ProductVariant {
   price            Decimal     @db.Decimal(12, 2)
   compareAtPrice   Decimal?    @db.Decimal(12, 2)
   costPrice        Decimal?    @db.Decimal(12, 2)
+  isDefault        Boolean     @default(false)
   hasWarranty      Boolean?
   warrantyDuration Int?
   warrantyTerms    String?
