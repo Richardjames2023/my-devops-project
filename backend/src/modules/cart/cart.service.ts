@@ -832,26 +832,26 @@ export async function mergeGuestCartIntoUserCart(
         // Keep zero-stock items for review instead of removing them.
         const remainingStock = remainingStockByVariant.get(variant.id) ?? availableStock;
         const retainedQuantity =
-          availableStock === 0
+          availableStock === 0 || remainingStock === 0
             ? Math.min(MAX_CART_ITEM_QUANTITY, requestedQuantity)
             : Math.min(
                 MAX_CART_ITEM_QUANTITY,
                 requestedQuantity,
                 remainingStock,
               );
-        if (availableStock > 0) {
+        if (availableStock > 0 && remainingStock > 0) {
           remainingStockByVariant.set(
             variant.id,
             Math.max(0, remainingStock - retainedQuantity),
           );
         }
 
-        if (retainedQuantity !== requestedQuantity) {
+        if (retainedQuantity !== requestedQuantity || (availableStock > 0 && remainingStock === 0)) {
           adjustedItems.push({
             productVariantId: guestItem.productVariantId,
             reason:
-              availableStock === 0
-                ? "No available stock; retained for review"
+              availableStock === 0 || remainingStock === 0
+                ? "No remaining stock for this configuration; retained for review"
                 : "Quantity limited by available stock or maximum allowed quantity",
             requestedQuantity,
             mergedQuantity: retainedQuantity,
@@ -988,7 +988,7 @@ export async function mergeGuestCartIntoUserCart(
       const alreadyInUserCart = targetVariantQuantity._sum.quantity ?? 0;
       const remainingStock = Math.max(0, availableStock - alreadyInUserCart);
       const retainedQuantity =
-        availableStock === 0
+        availableStock === 0 || remainingStock === 0
           ? Math.min(MAX_CART_ITEM_QUANTITY, requestedQuantity)
           : Math.min(
               requestedQuantity,
