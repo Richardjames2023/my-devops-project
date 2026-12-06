@@ -1,264 +1,204 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  AlertCircle, ChevronLeft, ChevronRight, Image as ImageIcon,
-  Loader2, MoreHorizontal, Package, Plus, RefreshCw, Search, SlidersHorizontal,
-  X,
+  Archive, ArrowDown, ArrowDownUp, ArrowUpRight, Boxes, Check, ChevronDown,
+  Copy, Eye, Grid2X2, Image as ImageIcon, List, MoreHorizontal, Package,
+  Pencil, Plus, Search, SlidersHorizontal, Sparkles, Tag, TrendingDown,
+  TrendingUp, Users, X,
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
+} from "@/components/ui/sheet";
 
-type ProductImage = { id: string; url: string; altText?: string | null; isPrimary?: boolean };
-type ProductVariant = {
-  id: string;
-  sku: string;
-  name: string;
-  price: string;
-  isActive: boolean;
-  inventory?: { quantity: number; reservedQuantity: number; quarantineQuantity: number } | null;
-};
+type ProductStatus = "Active" | "Draft" | "Archived";
 type Product = {
-  id: string;
-  name: string;
-  slug: string;
-  basePrice: string;
-  isActive: boolean;
-  category: { id: string; name: string } | null;
-  images: ProductImage[];
-  variants: ProductVariant[];
-};
-type ProductResponse = {
-  items: Product[];
-  pagination: { page: number; limit: number; total: number; totalPages: number };
+  id: string; name: string; sku: string; category: string; price: number;
+  stock: number; status: ProductStatus; variants: number; image: string;
+  updated: string; sales: number;
 };
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/\/$/, "");
-const PAGE_SIZE = 20;
+const initialProducts: Product[] = [
+  { id:"CCB-1001",name:"Everyday Leather Tote",sku:"BAG-ELT-001",category:"Bags",price:48500,stock:42,status:"Active",variants:4,image:"https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=640&auto=format&fit=crop&q=85",updated:"Today",sales:128 },
+  { id:"CCB-1002",name:"Classic Court Sneakers",sku:"SHO-CCS-002",category:"Footwear",price:62500,stock:8,status:"Active",variants:6,image:"https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=640&auto=format&fit=crop&q=85",updated:"Today",sales:96 },
+  { id:"CCB-1003",name:"Minimalist Wristwatch",sku:"ACC-MWW-003",category:"Accessories",price:78500,stock:0,status:"Active",variants:2,image:"https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=640&auto=format&fit=crop&q=85",updated:"Yesterday",sales:74 },
+  { id:"CCB-1004",name:"Essential Cotton Shirt",sku:"APP-ECS-004",category:"Clothing",price:24500,stock:116,status:"Active",variants:5,image:"https://images.unsplash.com/photo-1598033129183-c4f50c736f10?w=640&auto=format&fit=crop&q=85",updated:"Yesterday",sales:213 },
+  { id:"CCB-1005",name:"Studio Crossbody Bag",sku:"BAG-SCB-005",category:"Bags",price:39500,stock:23,status:"Active",variants:3,image:"https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=640&auto=format&fit=crop&q=85",updated:"2 days ago",sales:61 },
+  { id:"CCB-1006",name:"Everyday Running Shoes",sku:"SHO-ERS-006",category:"Footwear",price:55000,stock:5,status:"Draft",variants:4,image:"https://images.unsplash.com/photo-1460343093972-9a1c7d6c7c9d?w=640&auto=format&fit=crop&q=85",updated:"3 days ago",sales:0 },
+  { id:"CCB-1007",name:"Sculpted Gold Earrings",sku:"ACC-SGE-007",category:"Jewellery",price:18500,stock:67,status:"Active",variants:2,image:"https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?w=640&auto=format&fit=crop&q=85",updated:"4 days ago",sales:89 },
+  { id:"CCB-1008",name:"Relaxed Linen Trousers",sku:"APP-RLT-008",category:"Clothing",price:32000,stock:31,status:"Active",variants:5,image:"https://images.unsplash.com/photo-1506629905607-d9d3b6e8f9f1?w=640&auto=format&fit=crop&q=85",updated:"5 days ago",sales:47 },
+];
 
-function formatMoney(value: string | number) {
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency", currency: "NGN", maximumFractionDigits: 2,
-  }).format(Number(value) || 0);
+const categories = ["All categories","Accessories","Bags","Clothing","Footwear","Jewellery"];
+const money = (value:number) => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(value);
+
+function StatusPill({status}:{status:ProductStatus}) {
+  const style = status==="Active" ? "bg-emerald-500/10 text-emerald-600" : status==="Draft" ? "bg-amber-500/10 text-amber-600" : "bg-muted text-muted-foreground";
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${style}`}><span className={`h-1.5 w-1.5 rounded-full ${status==="Active"?"bg-emerald-500":status==="Draft"?"bg-amber-500":"bg-muted-foreground"}`}/>{status}</span>;
 }
 
-function availableStock(product: Product) {
-  return product.variants.reduce((total, variant) => {
-    const inventory = variant.inventory;
-    return total + (inventory
-      ? Math.max(inventory.quantity - inventory.reservedQuantity - inventory.quarantineQuantity, 0)
-      : 0);
-  }, 0);
-}
-
-function stockLabel(product: Product) {
-  if (!product.variants.length) return { label: "No variants", tone: "muted" };
-  const quantity = availableStock(product);
-  if (quantity <= 0) return { label: "Out of stock", tone: "danger" };
-  if (quantity <= 10) return { label: `${quantity} left`, tone: "warning" };
-  return { label: `${quantity} in stock`, tone: "success" };
+function StockPill({stock}:{stock:number}) {
+  const tone=stock===0?"bg-rose-500/10 text-rose-600":stock<=10?"bg-amber-500/10 text-amber-600":"bg-emerald-500/10 text-emerald-600";
+  return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums ${tone}`}>{stock===0?"Out of stock":stock<=10?`Low stock · ${stock}`:`${stock} in stock`}</span>;
 }
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
-  const [category, setCategory] = useState("all");
-  const [sort, setSort] = useState<"newest" | "name" | "price-low" | "price-high">("newest");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [authRequired, setAuthRequired] = useState(false);
+  const [products,setProducts]=useState(initialProducts);
+  const [search,setSearch]=useState("");
+  const [status,setStatus]=useState("All products");
+  const [category,setCategory]=useState("All categories");
+  const [sort,setSort]=useState("Recently updated");
+  const [layout,setLayout]=useState<"grid"|"list">("list");
+  const [selected,setSelected]=useState<Product|null>(null);
+  const [editing,setEditing]=useState(false);
+  const [notice,setNotice]=useState("");
+  const [showArchived,setShowArchived]=useState(false);
 
-  const loadProducts = useCallback(async (requestedPage = page) => {
-    setLoading(true);
-    setError(null);
-    setAuthRequired(false);
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/products/admin?page=${requestedPage}&limit=${PAGE_SIZE}`, {
-        headers: { "Content-Type": "application/json" },
-        cache: "no-store",
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (response.status === 401 || response.status === 403) {
-        setAuthRequired(true);
-        throw new Error("Your staff session is not connected to this catalogue yet.");
-      }
-      if (!response.ok) throw new Error(payload.message || `Unable to load products (${response.status}).`);
-      const data = payload as ProductResponse;
-      setProducts(Array.isArray(data.items) ? data.items : []);
-      setTotal(data.pagination?.total ?? 0);
-      setTotalPages(Math.max(data.pagination?.totalPages ?? 1, 1));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load products.");
-    } finally {
-      setLoading(false);
-    }
-  }, [page]);
+  const visible=useMemo(()=>{
+    const q=search.trim().toLowerCase();
+    const rows=products.filter(p=>(showArchived?p.status==="Archived":p.status!=="Archived")&&
+      (status==="All products"||(status==="Active"&&p.status==="Active")||(status==="Draft"&&p.status==="Draft")||(status==="Archived"&&p.status==="Archived"))&&
+      (category==="All categories"||p.category===category)&&
+      (!q||[p.name,p.sku,p.category,p.id].some(v=>v.toLowerCase().includes(q))));
+    return rows.sort((a,b)=>sort==="Name A–Z"?a.name.localeCompare(b.name):sort==="Price: low to high"?a.price-b.price:sort==="Price: high to low"?b.price-a.price:sort==="Best selling"?b.sales-a.sales:b.updated.localeCompare(a.updated));
+  },[products,search,status,category,sort,showArchived]);
 
-  useEffect(() => { void loadProducts(page); }, [loadProducts, page]);
+  const active=products.filter(p=>p.status==="Active").length;
+  const low=products.filter(p=>p.status!=="Archived"&&p.stock>0&&p.stock<=10).length;
+  const totalUnits=products.filter(p=>p.status!=="Archived").reduce((sum,p)=>sum+p.stock,0);
 
-  const categories = useMemo(() => {
-    const names = Array.from(new Set(products.map((product) => product.category?.name).filter(Boolean))) as string[];
-    return names.sort((a, b) => a.localeCompare(b));
-  }, [products]);
+  function updateProduct(id:string,patch:Partial<Product>) { setProducts(current=>current.map(p=>p.id===id?{...p,...patch}:p)); }
+  function duplicateProduct(product:Product) {
+    const copy={...product,id:`CCB-${Math.floor(2000+Math.random()*7000)}`,name:`${product.name} (Copy)`,sku:`${product.sku}-COPY`,status:"Draft" as const,updated:"Just now",sales:0};
+    setProducts(current=>[copy,...current]);setNotice("Product duplicated as a draft.");
+  }
+  function archiveProduct(product:Product) { updateProduct(product.id,{status:"Archived"});setNotice(`${product.name} moved to archived products.`); }
+  function copySku(product:Product) { void navigator.clipboard?.writeText(product.sku);setNotice("SKU copied to clipboard."); }
 
-  const filteredProducts = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const filtered = products.filter((product) => {
-      const matchesSearch = !query || [product.name, product.slug, product.category?.name ?? "", ...product.variants.map((variant) => variant.sku)]
-        .some((value) => value.toLowerCase().includes(query));
-      const matchesStatus = status === "all" || (status === "active" ? product.isActive : !product.isActive);
-      const matchesCategory = category === "all" || product.category?.name === category;
-      return matchesSearch && matchesStatus && matchesCategory;
-    });
-    return [...filtered].sort((a, b) => {
-      if (sort === "name") return a.name.localeCompare(b.name);
-      if (sort === "price-low") return Number(a.basePrice) - Number(b.basePrice);
-      if (sort === "price-high") return Number(b.basePrice) - Number(a.basePrice);
-      return 0;
-    });
-  }, [products, search, status, category, sort]);
-
-  const activeOnPage = products.filter((product) => product.isActive).length;
-  const lowStockOnPage = products.filter((product) => {
-    const stock = availableStock(product);
-    return product.variants.length > 0 && stock > 0 && stock <= 10;
-  }).length;
+  const openDetails=(product:Product,edit=false)=>{setSelected(product);setEditing(edit);};
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-7 pb-10 pt-5">
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-12 pt-5">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Package size={14} /> Catalogue <span>/</span><span className="text-foreground">Products</span>
-          </div>
-          <h1 className="font-[family-name:var(--font-aftika-soft)] text-2xl font-bold tracking-tight sm:text-3xl">Products</h1>
-          <p className="text-sm text-muted-foreground">Manage your catalogue, product details, pricing and availability.</p>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground"><Package size={14}/> Catalogue <span className="opacity-50">/</span><span className="text-foreground">Products</span></div>
+          <h1 className="font-[family-name:var(--font-aftika-soft)] text-3xl font-bold tracking-tight">Products</h1>
+          <p className="text-sm text-muted-foreground">Manage your products, variants, pricing and availability.</p>
         </div>
-        <button type="button" disabled title="Product creation will be enabled with the shared admin session and catalogue form." className="inline-flex h-10 cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-4 text-sm font-semibold text-white opacity-55">
-          <Plus size={16} /> Add product
-        </button>
+        <button type="button" onClick={()=>{setSelected({id:"NEW",name:"New product",sku:"",category:"",price:0,stock:0,status:"Draft",variants:0,image:"",updated:"Just now",sales:0});setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl bg-card p-4 shadow-sm">
-          <p className="text-xs text-muted-foreground">Products in catalogue</p>
-          <p className="mt-2 text-2xl font-bold tabular-nums">{loading ? "—" : total.toLocaleString("en-NG")}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">Across all catalogue pages</p>
-        </div>
-        <div className="rounded-2xl bg-card p-4 shadow-sm">
-          <p className="text-xs text-muted-foreground">Active on this page</p>
-          <p className="mt-2 text-2xl font-bold tabular-nums">{loading ? "—" : activeOnPage}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">Of the currently loaded products</p>
-        </div>
-        <div className="rounded-2xl bg-card p-4 shadow-sm">
-          <p className="text-xs text-muted-foreground">Low stock on this page</p>
-          <p className="mt-2 text-2xl font-bold tabular-nums">{loading ? "—" : lowStockOnPage}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">10 or fewer available units</p>
-        </div>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard icon={<Package size={17}/>} label="Total products" value="1,248" trend="+4.2%" positive detail="vs. last 7 days" />
+        <MetricCard icon={<Tag size={17}/>} label="Active products" value="1,106" trend="+6.8%" positive detail="vs. last 7 days" />
+        <MetricCard icon={<Boxes size={17}/>} label="Total stock units" value="8,492" trend="+2.4%" positive detail="across all variants" />
+        <MetricCard icon={<TrendingDown size={17}/>} label="Low stock alerts" value="18" trend="Needs attention" positive={false} detail="10 or fewer available" />
       </section>
 
-      <section className="space-y-4 rounded-2xl bg-card p-4 shadow-sm sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative min-w-0 flex-1 lg:max-w-md">
-            <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by product, SKU or category..." className="h-11 w-full rounded-xl bg-muted/55 pl-10 pr-10 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:bg-muted focus:ring-2 focus:ring-[#0D62F1]/20" />
-            {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X size={15}/></button>}
+      <section className="space-y-5 rounded-2xl bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="relative min-w-0 flex-1 xl:max-w-[420px]">
+            <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"/>
+            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products, SKU or category..." className="h-11 w-full rounded-xl bg-muted/55 pl-10 pr-10 text-sm outline-none transition-all placeholder:text-muted-foreground focus:bg-muted focus:ring-2 focus:ring-[#0D62F1]/20"/>
+            {search&&<button onClick={()=>setSearch("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X size={15}/></button>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex h-10 items-center gap-2 rounded-xl bg-muted/55 px-3 text-xs text-muted-foreground">
-              <SlidersHorizontal size={14}/>
-              <select value={category} onChange={(event) => setCategory(event.target.value)} className="max-w-36 bg-transparent text-foreground outline-none">
-                <option value="all">All categories</option>
-                {categories.map((name) => <option key={name} value={name}>{name}</option>)}
-              </select>
-            </label>
-            <label className="flex h-10 items-center gap-2 rounded-xl bg-muted/55 px-3 text-xs text-muted-foreground">
-              Sort
-              <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="bg-transparent text-foreground outline-none">
-                <option value="newest">Newest</option><option value="name">Name</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option>
-              </select>
-            </label>
-            <button type="button" onClick={() => void loadProducts(page)} disabled={loading} aria-label="Refresh products" className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-muted/55 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50">
-              {loading ? <Loader2 size={16} className="animate-spin"/> : <RefreshCw size={16}/>}
-            </button>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger className="h-10 w-[172px] rounded-xl border-0 bg-muted/55 text-xs shadow-none focus:ring-2 focus:ring-[#0D62F1]/20"><SlidersHorizontal size={14}/><SelectValue placeholder="Category"/></SelectTrigger>
+              <SelectContent className="rounded-xl border-0 shadow-xl">{categories.map(c=><SelectItem key={c} value={c} className="rounded-lg text-xs">{c}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={sort} onValueChange={setSort}>
+              <SelectTrigger className="h-10 w-[184px] rounded-xl border-0 bg-muted/55 text-xs shadow-none focus:ring-2 focus:ring-[#0D62F1]/20"><ArrowDownUp size={14}/><SelectValue/></SelectTrigger>
+              <SelectContent className="rounded-xl border-0 shadow-xl">{["Recently updated","Name A–Z","Price: low to high","Price: high to low","Best selling"].map(s=><SelectItem key={s} value={s} className="rounded-lg text-xs">{s}</SelectItem>)}</SelectContent>
+            </Select>
+            <div className="flex h-10 items-center rounded-xl bg-muted/55 p-1">
+              <button type="button" aria-label="Grid view" title="Grid view" onClick={()=>setLayout("grid")} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${layout==="grid"?"bg-background text-foreground shadow-sm":"text-muted-foreground hover:text-foreground"}`}><Grid2X2 size={16}/></button>
+              <button type="button" aria-label="List view" title="List view" onClick={()=>setLayout("list")} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${layout==="list"?"bg-background text-foreground shadow-sm":"text-muted-foreground hover:text-foreground"}`}><List size={17}/></button>
+            </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(["all", "active", "inactive"] as const).map((value) => (
-            <button key={value} type="button" onClick={() => setStatus(value)} className={`rounded-full px-3.5 py-2 text-xs font-medium capitalize transition-colors ${status === value ? "bg-foreground text-background" : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
-              {value === "all" ? "All products" : value}
-            </button>
-          ))}
-          {(search || status !== "all" || category !== "all") && <button type="button" onClick={() => {setSearch("");setStatus("all");setCategory("all");}} className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">Clear filters <X size={13}/></button>}
+          {["All products","Active","Draft","Archived"].map(item=><button key={item} type="button" onClick={()=>{setStatus(item);setShowArchived(item==="Archived");}} className={`rounded-full px-4 py-2 text-xs font-semibold transition-all ${status===item?"bg-foreground text-background shadow-sm":"bg-muted/55 text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{item}<span className="ml-2 opacity-60">{item==="All products"?products.filter(p=>p.status!=="Archived").length:item==="Active"?active:item==="Draft"?products.filter(p=>p.status==="Draft").length:products.filter(p=>p.status==="Archived").length}</span></button>)}
+          <span className="ml-auto text-xs text-muted-foreground">{visible.length} products</span>
         </div>
 
-        {loading ? (
-          <div role="status" aria-label="Loading products" aria-busy="true" className="space-y-3 py-2">
-            {Array.from({length:7},(_,index)=><div key={index} className="flex animate-pulse items-center gap-4 rounded-xl bg-muted/25 p-3"><div className="h-12 w-12 rounded-lg bg-muted"/><div className="flex-1 space-y-2"><div className="h-3 w-1/3 rounded bg-muted"/><div className="h-3 w-1/5 rounded bg-muted"/></div><div className="hidden h-4 w-24 rounded bg-muted sm:block"/><div className="h-4 w-20 rounded bg-muted"/></div>)}
-          </div>
-        ) : error ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl bg-muted/25 px-5 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/10 text-amber-600"><AlertCircle size={21}/></div>
-            <h2 className="text-base font-semibold">{authRequired ? "Admin authentication required" : "Products couldn't be loaded"}</h2>
-            <p className="max-w-md text-sm leading-6 text-muted-foreground">{error} {authRequired ? "The catalogue API is protected by staff authentication. We need to connect the shared admin session before live product data can appear here." : "Check the API connection and try again."}</p>
-            <button type="button" onClick={() => void loadProducts(page)} className="mt-1 inline-flex h-9 items-center gap-2 rounded-lg bg-foreground px-3 text-xs font-semibold text-background"><RefreshCw size={14}/> Try again</button>
-          </div>
-        ) : filteredProducts.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-2xl bg-muted/25 px-5 py-14 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground"><Package size={22}/></div>
-            <h2 className="text-base font-semibold">{products.length ? "No matching products" : "Your catalogue is empty"}</h2>
-            <p className="max-w-sm text-sm text-muted-foreground">{products.length ? "Try changing your search or filters." : "Products will appear here once the catalogue is connected."}</p>
-            {products.length > 0 && <button type="button" onClick={() => {setSearch("");setStatus("all");setCategory("all");}} className="mt-2 text-xs font-semibold text-[#0D62F1]">Clear filters</button>}
+        {visible.length===0 ? <div className="rounded-2xl bg-muted/20 py-16 text-center"><Package className="mx-auto mb-3 text-muted-foreground" size={28}/><p className="font-semibold">No products found</p><p className="mt-1 text-sm text-muted-foreground">Try a different search or filter.</p></div> : layout==="grid" ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {visible.map(product=><article key={product.id} className="group overflow-hidden rounded-2xl bg-background shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
+              <div className="relative aspect-[4/3] overflow-hidden bg-muted/50">
+                {product.image?<img src={product.image} alt={product.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"/>:<div className="flex h-full items-center justify-center"><ImageIcon className="text-muted-foreground" size={30}/></div>}
+                <div className="absolute left-3 top-3"><StatusPill status={product.status}/></div>
+                <div className="absolute right-3 top-3"><ProductMenu product={product} onView={()=>openDetails(product)} onEdit={()=>openDetails(product,true)} onDuplicate={()=>duplicateProduct(product)} onArchive={()=>archiveProduct(product)} onCopy={()=>copySku(product)}/></div>
+              </div>
+              <div className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{product.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{product.sku}</p></div><p className="shrink-0 text-sm font-bold tabular-nums">{money(product.price)}</p></div>
+                <div className="flex items-center justify-between gap-2"><span className="rounded-full bg-muted/70 px-2.5 py-1 text-[11px] text-muted-foreground">{product.category}</span><StockPill stock={product.stock}/></div>
+              </div>
+            </article>)}
           </div>
         ) : (
-          <>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[760px] text-left">
-                <thead><tr className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><th className="px-3 py-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Inventory</th><th className="px-3 py-3">Status</th><th className="px-3 py-3"/></tr></thead>
-                <tbody>
-                  {filteredProducts.map((product) => {
-                    const stock = stockLabel(product);
-                    const image = product.images.find((item) => item.isPrimary) ?? product.images[0];
-                    return <tr key={product.id} className="group transition-colors hover:bg-muted/25">
-                      <td className="px-3 py-3"><div className="flex items-center gap-3"><div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/60">{image ? <img src={image.url} alt={image.altText || product.name} className="h-full w-full object-cover"/> : <ImageIcon size={18} className="text-muted-foreground"/>}</div><div className="min-w-0"><p className="max-w-[260px] truncate text-sm font-semibold">{product.name}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{product.variants.length} variants · {product.slug}</p></div></div></td>
-                      <td className="px-3 py-3 text-sm text-muted-foreground">{product.category?.name ?? "Uncategorised"}</td>
-                      <td className="px-3 py-3 text-sm font-semibold tabular-nums">{formatMoney(product.basePrice)}</td>
-                      <td className="px-3 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium ${stock.tone === "danger" ? "bg-red-500/10 text-red-600" : stock.tone === "warning" ? "bg-amber-500/10 text-amber-600" : stock.tone === "success" ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-muted-foreground"}`}>{stock.label}</span></td>
-                      <td className="px-3 py-3"><span className={`inline-flex items-center gap-1.5 text-xs ${product.isActive ? "text-emerald-600" : "text-muted-foreground"}`}><span className={`h-1.5 w-1.5 rounded-full ${product.isActive ? "bg-emerald-500" : "bg-muted-foreground"}`}/>{product.isActive ? "Active" : "Inactive"}</span></td>
-                      <td className="px-3 py-3 text-right"><button type="button" aria-label={`More actions for ${product.name}`} title="Product actions will be enabled with product detail and edit workflows" className="rounded-lg p-2 text-muted-foreground opacity-60"><MoreHorizontal size={17}/></button></td>
-                    </tr>;
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <div className="space-y-2 md:hidden">
-              {filteredProducts.map((product) => {
-                const image = product.images.find((item) => item.isPrimary) ?? product.images[0];
-                const stock = stockLabel(product);
-                return <div key={product.id} className="flex gap-3 rounded-xl bg-muted/25 p-3">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">{image ? <img src={image.url} alt={image.altText || product.name} className="h-full w-full object-cover"/> : <ImageIcon size={18} className="text-muted-foreground"/>}</div>
-                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{product.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{product.category?.name ?? "Uncategorised"}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs font-semibold">{formatMoney(product.basePrice)}</span><span className="text-[11px] text-muted-foreground">·</span><span className="text-[11px] text-muted-foreground">{stock.label}</span></div></div>
-                  <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${product.isActive ? "bg-emerald-500" : "bg-muted-foreground"}`}/>
-                </div>;
-              })}
-            </div>
-          </>
-        )}
-
-        {!loading && !error && total > 0 && (
-          <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground">Showing {Math.min((page-1)*PAGE_SIZE+1,total)}–{Math.min(page*PAGE_SIZE,total)} of {total} products</p>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => {const next= Math.max(1,page-1);setPage(next);}} disabled={page<=1} className="inline-flex h-9 items-center gap-1 rounded-lg bg-muted/60 px-3 text-xs font-medium disabled:opacity-40"><ChevronLeft size={14}/> Previous</button>
-              <span className="px-2 text-xs tabular-nums text-muted-foreground">Page {page} of {totalPages}</span>
-              <button type="button" onClick={() => {const next=Math.min(totalPages,page+1);setPage(next);}} disabled={page>=totalPages} className="inline-flex h-9 items-center gap-1 rounded-lg bg-muted/60 px-3 text-xs font-medium disabled:opacity-40">Next <ChevronRight size={14}/></button>
-            </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[850px] text-left">
+              <thead><tr className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"><th className="px-3 py-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Inventory</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Last updated</th><th className="px-3 py-3"/></tr></thead>
+              <tbody>{visible.map(product=><tr key={product.id} className="group transition-colors hover:bg-muted/25">
+                <td className="px-3 py-3"><div className="flex items-center gap-3"><div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-muted/50"><img src={product.image} alt={product.name} className="h-full w-full object-cover"/></div><div className="min-w-0"><p className="max-w-[260px] truncate text-sm font-semibold">{product.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{product.sku} · {product.variants} variants</p></div></div></td>
+                <td className="px-3 py-3 text-sm text-muted-foreground">{product.category}</td><td className="px-3 py-3 text-sm font-semibold tabular-nums">{money(product.price)}</td><td className="px-3 py-3"><StockPill stock={product.stock}/></td><td className="px-3 py-3"><StatusPill status={product.status}/></td><td className="px-3 py-3 text-xs text-muted-foreground">{product.updated}</td>
+                <td className="px-3 py-3 text-right"><ProductMenu product={product} onView={()=>openDetails(product)} onEdit={()=>openDetails(product,true)} onDuplicate={()=>duplicateProduct(product)} onArchive={()=>archiveProduct(product)} onCopy={()=>copySku(product)}/></td>
+              </tr>)}</tbody>
+            </table>
           </div>
         )}
+        <div className="flex flex-col gap-2 pt-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><span>Showing {visible.length} of {products.length} sample products</span><span className="inline-flex items-center gap-1.5"><Sparkles size={13}/> Design preview · sample catalogue data</span></div>
       </section>
+
+      {notice&&<div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-foreground px-4 py-3 text-sm text-background shadow-xl"><Check size={16}/>{notice}<button onClick={()=>setNotice("")} className="ml-2 opacity-70 hover:opacity-100" aria-label="Dismiss"><X size={14}/></button></div>}
+
+      <Sheet open={!!selected} onOpenChange={open=>{if(!open){setSelected(null);setEditing(false);}}}>
+        <SheetContent side="right" className="w-full overflow-y-auto border-0 sm:max-w-xl">
+          {selected&&<><SheetHeader className="pb-5 text-left"><SheetTitle className="font-[family-name:var(--font-aftika-soft)] text-xl">{editing?(selected.id==="NEW"?"Create product":"Edit product"):"Product details"}</SheetTitle><SheetDescription>{editing?"Design preview of the product editor. Changes are kept locally in this preview.":"Review product information and catalogue performance."}</SheetDescription></SheetHeader>
+            <div className="space-y-5">
+              {selected.image&&<img src={selected.image} alt={selected.name} className="h-52 w-full rounded-2xl object-cover"/>}
+              {editing?<div className="space-y-4">
+                <PrototypeField label="Product name" value={selected.name} onChange={v=>setSelected({...selected,name:v})}/>
+                <PrototypeField label="SKU" value={selected.sku} onChange={v=>setSelected({...selected,sku:v})}/>
+                <div className="grid grid-cols-2 gap-3"><PrototypeField label="Price (₦)" value={String(selected.price)} onChange={v=>setSelected({...selected,price:Number(v)||0})}/><PrototypeField label="Stock quantity" value={String(selected.stock)} onChange={v=>setSelected({...selected,stock:Number(v)||0})}/></div>
+                <label className="block space-y-2 text-xs font-medium">Category<Select value={selected.category||"Bags"} onValueChange={v=>setSelected({...selected,category:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue/></SelectTrigger><SelectContent>{categories.slice(1).map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></label>
+                <label className="block space-y-2 text-xs font-medium">Status<Select value={selected.status} onValueChange={v=>setSelected({...selected,status:v as ProductStatus})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue/></SelectTrigger><SelectContent>{["Active","Draft","Archived"].map(s=><SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></label>
+                <button onClick={()=>{if(selected.id==="NEW"){setProducts(p=>[{...selected,id:`CCB-${Math.floor(2000+Math.random()*7000)}`,sku:selected.sku||"NEW-SKU",image:initialProducts[0].image,updated:"Just now"},...p]);setNotice("Sample product created locally.");}else updateProduct(selected.id,selected);setSelected(null);setEditing(false);}} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700">Save preview changes</button>
+                <p className="text-center text-[11px] text-muted-foreground">Prototype only. No changes are sent to the backend.</p>
+              </div>:<>
+                <div className="flex items-start justify-between"><div><h3 className="text-lg font-semibold">{selected.name}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.sku} · {selected.id}</p></div><StatusPill status={selected.status}/></div>
+                <div className="grid grid-cols-2 gap-3"><DetailMetric label="Selling price" value={money(selected.price)}/><DetailMetric label="Available stock" value={String(selected.stock)}/><DetailMetric label="Variants" value={String(selected.variants)}/><DetailMetric label="Units sold" value={String(selected.sales)}/></div>
+                <div className="space-y-2 rounded-xl bg-muted/35 p-4"><p className="text-xs text-muted-foreground">Category</p><p className="text-sm font-semibold">{selected.category}</p><p className="pt-2 text-xs text-muted-foreground">Last updated</p><p className="text-sm font-semibold">{selected.updated}</p></div>
+                <button onClick={()=>setEditing(true)} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700"><Pencil className="mr-2 inline" size={15}/> Edit product</button>
+              </>}
+            </div>
+          </>}
+        </SheetContent>
+      </Sheet>
     </div>
   );
+}
+
+function MetricCard({icon,label,value,trend,positive,detail}:{icon:React.ReactNode;label:string;value:string;trend:string;positive:boolean;detail:string}) {
+  return <article className="group rounded-2xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5"><div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">{icon}</span><span className="text-xs font-semibold tracking-wide text-muted-foreground">{label}</span></div><MoreHorizontal size={18} className="text-muted-foreground/60"/></div><div className="mt-4 flex items-end justify-between gap-2"><p className="text-3xl font-bold tracking-tight tabular-nums">{value}</p><span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${positive?"bg-emerald-500/10 text-emerald-600":"bg-amber-500/10 text-amber-600"}`}>{positive?<TrendingUp size={12}/>:<ArrowUpRight size={12}/ >}{trend}</span></div><p className="mt-2 text-[11px] text-muted-foreground">{detail}</p></article>;
+}
+
+function ProductMenu({product,onView,onEdit,onDuplicate,onArchive,onCopy}:{product:Product;onView:()=>void;onEdit:()=>void;onDuplicate:()=>void;onArchive:()=>void;onCopy:()=>void}) {
+  return <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label={`Actions for ${product.name}`} className="flex h-9 w-9 items-center justify-center rounded-xl bg-background/90 text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/40"><MoreHorizontal size={18}/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-52 rounded-xl border-0 p-1.5 shadow-xl"><DropdownMenuLabel className="px-2 py-2 text-[11px] text-muted-foreground">{product.name}</DropdownMenuLabel><DropdownMenuItem onSelect={onView} className="cursor-pointer gap-2 rounded-lg py-2 text-xs"><Eye size={14}/> View details</DropdownMenuItem><DropdownMenuItem onSelect={onEdit} className="cursor-pointer gap-2 rounded-lg py-2 text-xs"><Pencil size={14}/> Edit product</DropdownMenuItem><DropdownMenuItem onSelect={onCopy} className="cursor-pointer gap-2 rounded-lg py-2 text-xs"><Copy size={14}/> Copy SKU</DropdownMenuItem><DropdownMenuItem onSelect={onDuplicate} className="cursor-pointer gap-2 rounded-lg py-2 text-xs"><Copy size={14}/> Duplicate product</DropdownMenuItem><DropdownMenuSeparator className="my-1"/><DropdownMenuItem onSelect={onArchive} disabled={product.status==="Archived"} className="cursor-pointer gap-2 rounded-lg py-2 text-xs text-rose-600 focus:text-rose-600"><Archive size={14}/> Archive product</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
+}
+
+function PrototypeField({label,value,onChange}:{label:string;value:string;onChange:(value:string)=>void}) {
+  return <label className="block space-y-2 text-xs font-medium">{label}<input value={value} onChange={e=>onChange(e.target.value)} className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label>;
+}
+function DetailMetric({label,value}:{label:string;value:string}) {
+  return <div className="rounded-xl bg-muted/40 p-4"><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-2 text-lg font-bold tabular-nums">{value}</p></div>;
 }
