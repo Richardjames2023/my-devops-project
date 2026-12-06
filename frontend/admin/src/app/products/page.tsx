@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Archive, ArrowDown, ArrowDownUp, ArrowUpRight, Boxes, Check, ChevronDown,
@@ -58,6 +58,8 @@ export default function ProductsPage() {
   const [search,setSearch]=useState("");
   const [status,setStatus]=useState("All products");
   const [category,setCategory]=useState("All categories");
+  const [categoryScope,setCategoryScope]=useState<string[]>([]);
+  useEffect(()=>{ const params=new URLSearchParams(window.location.search); setCategoryScope(params.getAll("category")); setPage(1); },[]);
   const [sort,setSort]=useState("Recently updated");
   const [layout,setLayout]=useState<"grid"|"list">("list");
   const [stockFilter,setStockFilter]=useState("All stock");
@@ -76,10 +78,10 @@ export default function ProductsPage() {
     const q=search.trim().toLowerCase();
     const rows=products.filter(p=>(showArchived?p.status==="Archived":p.status!=="Archived")&&
       (status==="All products"||(status==="Active"&&p.status==="Active")||(status==="Draft"&&p.status==="Draft")||(status==="Archived"&&p.status==="Archived"))&&
-      (category==="All categories"||p.category===category)&&(stockFilter==="All stock"||(stockFilter==="Out of stock"&&p.stock===0)||(stockFilter==="Low stock"&&p.stock>0&&p.stock<=10)||(stockFilter==="In stock"&&p.stock>10))&&
+      (category==="All categories"||p.category===category)&&(categoryScope.length===0||categoryScope.includes(p.category))&&(stockFilter==="All stock"||(stockFilter==="Out of stock"&&p.stock===0)||(stockFilter==="Low stock"&&p.stock>0&&p.stock<=10)||(stockFilter==="In stock"&&p.stock>10))&&
       (!q||[p.name,p.sku,p.category,p.id].some(v=>v.toLowerCase().includes(q))));
     return rows.sort((a,b)=>sort==="Name A–Z"?a.name.localeCompare(b.name):sort==="Price: low to high"?a.price-b.price:sort==="Price: high to low"?b.price-a.price:sort==="Best selling"?b.sales-a.sales:b.updated.localeCompare(a.updated));
-  },[products,search,status,category,sort,showArchived,stockFilter]);
+  },[products,search,status,category,categoryScope,sort,showArchived,stockFilter]);
   const pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
   const paginated=visible.slice((page-1)*pageSize,page*pageSize);
 
@@ -138,6 +140,7 @@ export default function ProductsPage() {
           </div>
         </div>
 
+        {categoryScope.length>0&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0D62F1]/10 px-4 py-3"><div className="flex min-w-0 items-start gap-3"><span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0D62F1] text-white"><Tag size={15}/></span><div className="min-w-0"><p className="text-xs font-semibold text-foreground">Category filter applied</p><p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{categoryScope.join(" · ")}</p></div></div><button type="button" onClick={()=>{setCategoryScope([]);setPage(1);window.history.replaceState(null,"",window.location.pathname);}} className="shrink-0 rounded-lg bg-[#0D62F1] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700">Clear category filter</button></div>}
         <div className="flex flex-wrap items-center gap-2">
           {["All products","Active","Draft","Archived"].map(item=><button key={item} type="button" onClick={()=>{setStatus(item);setShowArchived(item==="Archived");setPage(1);}} className={`rounded-full px-4 py-2 text-xs font-semibold transition-all ${status===item?"bg-foreground text-background shadow-sm":"bg-muted/55 text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{item}<span className="ml-2 opacity-60">{item==="All products"?products.filter(p=>p.status!=="Archived").length:item==="Active"?active:item==="Draft"?products.filter(p=>p.status==="Draft").length:products.filter(p=>p.status==="Archived").length}</span></button>)}
           <span className="ml-auto text-xs text-muted-foreground">{visible.length} products</span>
