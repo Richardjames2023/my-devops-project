@@ -297,7 +297,9 @@ export async function updateProductImage(
         });
         if (!variant) throw new AppError("Product variant not found for this product", 404);
       }
-      data.productVariantId = input.productVariantId;
+      data.variant = input.productVariantId
+        ? { connect: { id: input.productVariantId } }
+        : { disconnect: true };
     }
 
     return tx.productImage.update({
