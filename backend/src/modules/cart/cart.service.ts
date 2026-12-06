@@ -6,6 +6,21 @@ import { resolveCartCustomizations, replaceCartItemCustomizations } from "./cart
 
 const MAX_CART_ITEM_QUANTITY = 100;
 
+async function assertVariantCartQuantity(
+  availableStock: number,
+  requestedTotal: number,
+): Promise<void> {
+  if (requestedTotal > MAX_CART_ITEM_QUANTITY) {
+    throw new AppError(
+      `A maximum of ${MAX_CART_ITEM_QUANTITY} units is allowed per variant`,
+      400,
+    );
+  }
+  if (requestedTotal > availableStock) {
+    throw new AppError("Requested quantity exceeds available stock", 409);
+  }
+}
+
 async function getOrCreateUserCart(userId: string) {
   const existingCart = await prisma.cart.findUnique({
     where: { userId },
@@ -298,17 +313,14 @@ export async function addCartItemInTransaction(
   });
 
   const newQuantity = (existingItem?.quantity ?? 0) + input.quantity;
-
-  if (newQuantity > MAX_CART_ITEM_QUANTITY) {
-    throw new AppError(
-      `A maximum of ${MAX_CART_ITEM_QUANTITY} units is allowed per variant`,
-      400,
-    );
-  }
-
-  if (newQuantity > availableStock) {
-    throw new AppError("Requested quantity exceeds available stock", 409);
-  }
+  const currentVariantQuantity = await tx.cartItem.aggregate({
+    where: { cartId: cart.id, productVariantId: variant.id },
+    _sum: { quantity: true },
+  });
+  await assertVariantCartQuantity(
+    availableStock,
+    (currentVariantQuantity._sum.quantity ?? 0) + input.quantity,
+  );
 
   await tx.cartItem.upsert({
     where: {
@@ -387,16 +399,14 @@ export async function updateCartItem(
       inventory.reservedQuantity -
       inventory.quarantineQuantity;
 
-    if (input.quantity > MAX_CART_ITEM_QUANTITY) {
-      throw new AppError(
-        `A maximum of ${MAX_CART_ITEM_QUANTITY} units is allowed per variant`,
-        400,
-      );
-    }
-
-    if (input.quantity > availableStock) {
-      throw new AppError("Requested quantity exceeds available stock", 409);
-    }
+    const currentVariantQuantity = await tx.cartItem.aggregate({
+      where: { cartId: item.cartId, productVariantId: item.productVariantId },
+      _sum: { quantity: true },
+    });
+    await assertVariantCartQuantity(
+      availableStock,
+      (currentVariantQuantity._sum.quantity ?? 0) - item.quantity + input.quantity,
+    );
 
     await tx.cartItem.update({
       where: { id: item.id },
@@ -539,17 +549,14 @@ export async function addGuestCartItem(
     });
 
     const newQuantity = (existingItem?.quantity ?? 0) + input.quantity;
-
-    if (newQuantity > MAX_CART_ITEM_QUANTITY) {
-      throw new AppError(
-        `A maximum of ${MAX_CART_ITEM_QUANTITY} units is allowed per variant`,
-        400,
-      );
-    }
-
-    if (newQuantity > availableStock) {
-      throw new AppError("Requested quantity exceeds available stock", 409);
-    }
+    const currentVariantQuantity = await tx.cartItem.aggregate({
+      where: { cartId: cart.id, productVariantId: variant.id },
+      _sum: { quantity: true },
+    });
+    await assertVariantCartQuantity(
+      availableStock,
+      (currentVariantQuantity._sum.quantity ?? 0) + input.quantity,
+    );
 
     await tx.cartItem.upsert({
       where: {
