@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Archive, ArrowDown, ArrowDownUp, ArrowUpRight, Boxes, Check, ChevronDown,
+  Archive, ArrowDownUp, ArrowUpRight, Boxes, Check,
   Copy, Eye, Grid2X2, Image as ImageIcon, List, MoreHorizontal, Package,
-  Pencil, Plus, Search, SlidersHorizontal, Sparkles, Tag, TrendingDown,
+  Pencil, Plus, Search, SlidersHorizontal, Tag, TrendingDown,
   TrendingUp, Trash2, X,
 } from "lucide-react";
 import {
@@ -24,7 +24,7 @@ type VariantDraft = { id:string; name:string; sku:string; price:number; compareA
 type Product = {
   id: string; name: string; sku: string; slug?: string; description?: string; hasWarranty?: boolean; warrantyDuration?: number; warrantyTerms?: string; category: string; price: number; compareAtPrice?: number|null; promotionId?: string;
   stock: number; status: ProductStatus; variants: number; image: string; images?: string[];
-  updated: string; sales: number; isActive?: boolean; variantItems?: VariantDraft[];
+  updated: string; sales: number; isActive?: boolean; variantItems?: VariantDraft[]; imageAltTexts?: string[];
 };
 
 const initialProducts: Product[] = [
@@ -85,8 +85,6 @@ export default function ProductsPage() {
   const paginated=visible.slice((page-1)*pageSize,page*pageSize);
 
   const active=products.filter(p=>p.status==="Active").length;
-  const low=products.filter(p=>p.status!=="Archived"&&p.stock>0&&p.stock<=10).length;
-  const totalUnits=products.filter(p=>p.status!=="Archived").reduce((sum,p)=>sum+p.stock,0);
 
   function updateProduct(id:string,patch:Partial<Product>) { setProducts(current=>current.map(p=>p.id===id?{...p,...patch}:p)); }
   function duplicateProduct(product:Product) {
@@ -207,8 +205,8 @@ export default function ProductsPage() {
                     <div className="space-y-2 rounded-lg bg-muted/35 p-3"><div className="flex items-center gap-2"><Package size={14}/><span className="text-xs font-semibold">Initial inventory</span></div><div className="grid grid-cols-2 gap-3"><label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">Opening quantity<input type="number" min="0" value={variant.quantity} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,quantity:Math.max(0,Number(e.target.value)||0)}:item))} className="h-9 w-full rounded-lg bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label><label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">Low-stock alert<input type="number" min="0" value={variant.lowStockThreshold} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,lowStockThreshold:Math.max(0,Number(e.target.value)||0)}:item))} className="h-9 w-full rounded-lg bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label></div><p className="text-[10px] text-muted-foreground">Available at setup: {Math.max(0,variant.quantity-variant.reservedQuantity-variant.quarantineQuantity)} units. Reservations, quarantine and future stock adjustments are managed in Inventory.</p></div>
                   </article>)}</div>}
                 </section>
-                <section className="flex items-center justify-between gap-4 rounded-xl bg-muted/20 p-4"><div><h3 className="text-sm font-semibold">Product visibility</h3><p className="mt-1 text-xs text-muted-foreground">Controls the product's isActive field.</p></div><label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={selected.isActive!==false} onChange={e=>setSelected({...selected,isActive:e.target.checked})} className="h-4 w-4 accent-[#0D62F1]"/> Active</label></section>
-                <div className="space-y-2 pt-1"><button onClick={()=>{if((selected.compareAtPrice!=null&&selected.compareAtPrice<=selected.price)||(variantDrafts.some(v=>v.compareAtPrice!=null&&v.compareAtPrice<=v.price))){setNotice("Compare-at prices must be greater than their selling prices.");return;}const withImages={...selected,image:selectedImages[0]||"",images:selectedImages.filter(Boolean).slice(0,4),imageAltTexts:selectedImageAltTexts.filter((_,index)=>Boolean(selectedImages[index])).slice(0,4),variantItems:variantDrafts,variants:variantDrafts.length,sku:variantDrafts[0]?.sku||"",stock:variantDrafts.reduce((sum,v)=>sum+Math.max(0,v.quantity-v.reservedQuantity-v.quarantineQuantity),0),status:selected.isActive===false?"Draft":"Active"};if(selected.id==="NEW"){setProducts(p=>[{...withImages,id:"CCB-"+Math.floor(2000+Math.random()*7000),updated:"Just now"},...p]);setNotice("Sample product created locally.");}else updateProduct(selected.id,withImages);setSelected(null);setEditing(false);}} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700">Save preview changes</button><p className="text-center text-[11px] text-muted-foreground">Prototype only. Changes stay in this browser preview; nothing is sent to the backend.</p></div>
+                <section className="flex items-center justify-between gap-4 rounded-xl bg-muted/20 p-4"><div><h3 className="text-sm font-semibold">Product visibility</h3><p className="mt-1 text-xs text-muted-foreground">Controls the product&apos;s isActive field.</p></div><label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={selected.isActive!==false} onChange={e=>setSelected({...selected,isActive:e.target.checked})} className="h-4 w-4 accent-[#0D62F1]"/> Active</label></section>
+                <div className="space-y-2 pt-1"><button onClick={()=>{if((selected.compareAtPrice!=null&&selected.compareAtPrice<=selected.price)||(variantDrafts.some(v=>v.compareAtPrice!=null&&v.compareAtPrice<=v.price))){setNotice("Compare-at prices must be greater than their selling prices.");return;}const withImages: Product={...selected,image:selectedImages[0]||"",images:selectedImages.filter(Boolean).slice(0,4),imageAltTexts:selectedImageAltTexts.filter((_,index)=>Boolean(selectedImages[index])).slice(0,4),variantItems:variantDrafts,variants:variantDrafts.length,sku:variantDrafts[0]?.sku||"",stock:variantDrafts.reduce((sum,v)=>sum+Math.max(0,v.quantity-v.reservedQuantity-v.quarantineQuantity),0),status:(selected.isActive===false?"Draft":"Active") as ProductStatus};if(selected.id==="NEW"){setProducts(p=>[{...withImages,id:"CCB-"+Math.floor(2000+Math.random()*7000),updated:"Just now"},...p]);setNotice("Sample product created locally.");}else updateProduct(selected.id,withImages);setSelected(null);setEditing(false);}} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700">Save preview changes</button><p className="text-center text-[11px] text-muted-foreground">Prototype only. Changes stay in this browser preview; nothing is sent to the backend.</p></div>
               </div>:<>
                 <section className="overflow-hidden rounded-2xl bg-muted/20">
                   <div className="grid gap-4 p-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center sm:p-5">
@@ -225,7 +223,7 @@ export default function ProductsPage() {
                   {selected.images&&selected.images.length>1&&<div className="flex gap-2 overflow-x-auto border-t border-border/50 px-4 py-3">{selected.images.slice(0,4).map((image,index)=><img key={image+index} src={image} alt={selected.name+" image "+(index+1)} className="h-14 w-14 shrink-0 rounded-lg object-cover"/>)}</div>}
                 </section>
                 <section className="space-y-3">
-                  <div><h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Catalogue performance</h4><p className="mt-1 text-[11px] text-muted-foreground">Summary of this product's current sample metrics.</p></div>
+                  <div><h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Catalogue performance</h4><p className="mt-1 text-[11px] text-muted-foreground">Summary of this product&apos;s current sample metrics.</p></div>
                   <div className="grid grid-cols-2 gap-3"><DetailMetric label="Available stock" value={String(selected.stock)}/><DetailMetric label="Variants" value={String(selected.variants)}/><DetailMetric label="Units sold" value={String(selected.sales)}/><DetailMetric label="Last updated" value={selected.updated}/></div>
                 </section>
                 <section className="space-y-3 rounded-xl bg-muted/25 p-4">
