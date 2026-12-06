@@ -18,13 +18,14 @@ import {
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from "@/components/ui/sheet";
+import ProductConfigurationEditor, { type ProductConfigurationDraft } from "@/components/ProductConfigurationEditor";
 
 type ProductStatus = "Active" | "Draft" | "Archived";
 type VariantDraft = { id:string; name:string; sku:string; price:number; compareAtPrice:number|null; costPrice:number|null; isActive:boolean; hasWarranty:boolean|null; warrantyDuration:number|null; warrantyTerms:string; quantity:number; reservedQuantity:number; quarantineQuantity:number; lowStockThreshold:number };
 type Product = {
   id: string; name: string; sku: string; slug?: string; description?: string; hasWarranty?: boolean; warrantyDuration?: number; warrantyTerms?: string; category: string; price: number; compareAtPrice?: number|null; promotionId?: string;
   stock: number; status: ProductStatus; variants: number; image: string; images?: string[];
-  updated: string; sales: number; isActive?: boolean; variantItems?: VariantDraft[];
+  updated: string; sales: number; isActive?: boolean; variantItems?: VariantDraft[]; configuration?: ProductConfigurationDraft;
 };
 
 const initialProducts: Product[] = [
@@ -97,7 +98,7 @@ export default function ProductsPage() {
   function archiveProduct(product:Product) { updateProduct(product.id,{status:"Archived"});setNotice(`${product.name} moved to archived products.`); }
   function copySku(product:Product) { void navigator.clipboard?.writeText(product.sku);setNotice("SKU copied to clipboard."); }
 
-  const openDetails=(product:Product,edit=false)=>{setSelected({...product,isActive:product.isActive??product.status==="Active"});setSelectedImages(product.images?.length?product.images:(product.image?[product.image]:[]));setSelectedImageAltTexts(product.images?.map(()=>product.name)||[]);setVariantDrafts(product.variantItems||[]);setEditing(edit);};
+  const openDetails=(product:Product,edit=false)=>{setSelected({...product,isActive:product.isActive??product.status==="Active",configuration:product.configuration??{options:[],customizations:[],variants:[]}});setSelectedImages(product.images?.length?product.images:(product.image?[product.image]:[]));setSelectedImageAltTexts(product.images?.map(()=>product.name)||[]);setVariantDrafts(product.variantItems||[]);setEditing(edit);};
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-12 pt-5">
@@ -107,7 +108,7 @@ export default function ProductsPage() {
           <h1 className="font-[family-name:var(--font-aftika-soft)] text-3xl font-bold tracking-tight">Products</h1>
           <p className="text-sm text-muted-foreground">Manage your products, variants, pricing and availability.</p>
         </div>
-        <button type="button" onClick={()=>{setSelected({id:"NEW",name:"",sku:"",slug:"",description:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft",variants:0,image:"",images:[],updated:"Just now",sales:0});setSelectedImages([]);setSelectedImageAltTexts([]);setVariantDrafts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>
+        <button type="button" onClick={()=>{setSelected({id:"NEW",name:"",sku:"",slug:"",description:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft",variants:0,image:"",images:[],updated:"Just now",sales:0,configuration:{options:[],customizations:[],variants:[]}});setSelectedImages([]);setSelectedImageAltTexts([]);setVariantDrafts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -208,6 +209,7 @@ export default function ProductsPage() {
                     <div className="space-y-2 rounded-lg bg-muted/35 p-3"><div className="flex items-center gap-2"><Package size={14}/><span className="text-xs font-semibold">Initial inventory</span></div><div className="grid grid-cols-2 gap-3"><label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">Opening quantity<input type="number" min="0" value={variant.quantity} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,quantity:Math.max(0,Number(e.target.value)||0)}:item))} className="h-9 w-full rounded-lg bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label><label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">Low-stock alert<input type="number" min="0" value={variant.lowStockThreshold} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,lowStockThreshold:Math.max(0,Number(e.target.value)||0)}:item))} className="h-9 w-full rounded-lg bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label></div><p className="text-[10px] text-muted-foreground">Available at setup: {Math.max(0,variant.quantity-variant.reservedQuantity-variant.quarantineQuantity)} units. Reservations, quarantine and future stock adjustments are managed in Inventory.</p></div>
                   </article>)}</div>}
                 </section>
+                <ProductConfigurationEditor value={selected.configuration||{options:[],customizations:[],variants:[]}} variants={variantDrafts.map(variant=>({id:variant.id,name:variant.name,sku:variant.sku}))} onChange={configuration=>setSelected(current=>current?{...current,configuration}:current)}/>
                 <section className="flex items-center justify-between gap-4 rounded-xl bg-muted/20 p-4"><div><h3 className="text-sm font-semibold">Product visibility</h3><p className="mt-1 text-xs text-muted-foreground">Controls the product's isActive field.</p></div><label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={selected.isActive!==false} onChange={e=>setSelected({...selected,isActive:e.target.checked})} className="h-4 w-4 accent-[#0D62F1]"/> Active</label></section>
                 <div className="space-y-2 pt-1"><button onClick={()=>{if((selected.compareAtPrice!=null&&selected.compareAtPrice<=selected.price)||(variantDrafts.some(v=>v.compareAtPrice!=null&&v.compareAtPrice<=v.price))){setNotice("Compare-at prices must be greater than their selling prices.");return;}const withImages={...selected,image:selectedImages[0]||"",images:selectedImages.filter(Boolean).slice(0,4),imageAltTexts:selectedImageAltTexts.filter((_,index)=>Boolean(selectedImages[index])).slice(0,4),variantItems:variantDrafts,variants:variantDrafts.length,sku:variantDrafts[0]?.sku||"",stock:variantDrafts.reduce((sum,v)=>sum+Math.max(0,v.quantity-v.reservedQuantity-v.quarantineQuantity),0),status:selected.isActive===false?"Draft":"Active"};if(selected.id==="NEW"){setProducts(p=>[{...withImages,id:"CCB-"+Math.floor(2000+Math.random()*7000),updated:"Just now"},...p]);setNotice("Sample product created locally.");}else updateProduct(selected.id,withImages);setSelected(null);setEditing(false);}} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700">Save preview changes</button><p className="text-center text-[11px] text-muted-foreground">Prototype only. Changes stay in this browser preview; nothing is sent to the backend.</p></div>
               </div>:<>
