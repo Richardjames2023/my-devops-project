@@ -39,7 +39,7 @@ const {
   },
 );
 
-const { addCartItem, addGuestCartItem } = await import("../src/modules/cart/cart.service");
+const { addCartItem, addGuestCartItem, mergeGuestCartIntoUserCart } = await import("../src/modules/cart/cart.service");
 
 const shippingAddress = {
   fullName: "Checkout Integration Tester",
@@ -542,6 +542,81 @@ describe("PostgreSQL customer checkout", () => {
       expect(items.rows[0].quantity).toBe(2);
     } finally {
       await cleanupFixture(fixture);
+    }
+  });
+
+  it("preserves guest customization snapshots and shared stock when transferring a cart", async () => {
+    const fixture = await createFixture({ guest: true, stock: 3, reserved: 0, quarantined: 0, quantity: 2 });
+    const userId = randomUUID();
+    const customizationId = randomUUID();
+    const secondCartItemId = randomUUID();
+
+    try {
+      await pool.query(
+        `INSERT INTO users
+         (id, email, "passwordHash", "firstName", "lastName", "createdAt", "updatedAt")
+         VALUES ($1, $2, 'test-password-hash', 'Merge', 'Tester', NOW(), NOW())`,
+        [userId, `${userId}@cart-merge-test.local`],
+      );
+      await pool.query(
+        `INSERT INTO product_customizations
+         (id, "productId", name, type, "isRequired", "minLength", "maxLength",
+          "createdAt", "updatedAt")
+         VALUES ($1, $2, 'Engraving', 'TEXT', TRUE, 1, 50, NOW(), NOW())`,
+        [customizationId, fixture.productId],
+      );
+      await pool.query(
+        `INSERT INTO cart_item_customizations
+         (id, "cartItemId", "customizationId", "inputValue", "nameSnapshot",
+          "valueSnapshot", "priceAdjustment")
+         VALUES ($1, $2, $3, 'ALPHA', 'Engraving', 'ALPHA', 0)`,
+        [randomUUID(), fixture.cartItemId, customizationId],
+      );
+      await pool.query(
+        `INSERT INTO cart_items
+         (id, "cartId", "productVariantId", "configurationHash", quantity, "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, 2, NOW(), NOW())`,
+        [secondCartItemId, fixture.cartId, fixture.variantId, createHash("sha256").update("customized-merge-line").digest("hex")],
+      );
+      await pool.query(
+        `INSERT INTO cart_item_customizations
+         (id, "cartItemId", "customizationId", "inputValue", "nameSnapshot",
+          "valueSnapshot", "priceAdjustment")
+         VALUES ($1, $2, $3, 'BETA', 'Engraving', 'BETA', 0)`,
+        [randomUUID(), secondCartItemId, customizationId],
+      );
+
+      const result = await mergeGuestCartIntoUserCart(userId, fixture.sessionId);
+      expect(result.merged).toBe(true);
+      expect(result.adjustedItems).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ requestedQuantity: 2, mergedQuantity: 1 }),
+        ]),
+      );
+
+      const transferred = await pool.query(
+        `SELECT ci.id, ci.quantity, cic."valueSnapshot"
+         FROM cart_items ci
+         LEFT JOIN cart_item_customizations cic ON cic."cartItemId" = ci.id
+         WHERE ci."cartId" = $1
+         ORDER BY ci.id`,
+        [fixture.cartId],
+      );
+      expect(transferred.rows.reduce((sum: number, item: { quantity: number }) => sum + item.quantity, 0)).toBe(3);
+      expect(transferred.rows).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ valueSnapshot: "ALPHA" }),
+          expect.objectContaining({ valueSnapshot: "BETA" }),
+        ]),
+      );
+      const owner = await pool.query(
+        `SELECT "userId", "sessionId" FROM carts WHERE id = $1`,
+        [fixture.cartId],
+      );
+      expect(owner.rows[0]).toMatchObject({ userId, sessionId: null });
+    } finally {
+      await cleanupFixture(fixture);
+      await pool.query(`DELETE FROM users WHERE id = $1`, [userId]);
     }
   });
 
