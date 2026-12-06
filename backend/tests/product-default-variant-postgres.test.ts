@@ -11,7 +11,7 @@ if (parsedUrl.pathname !== "/shop_db_test") {
 process.env.DATABASE_URL = databaseUrl;
 
 const pool = new Pool({ connectionString: databaseUrl, max: 2 });
-const { createProduct } = await import("../src/modules/products/product.service");
+const { createProduct, updateProduct } = await import("../src/modules/products/product.service");
 const { createProductVariant } = await import("../src/modules/products/product-variant.service");
 const { disconnectDatabase } = await import("../src/infrastructure/prisma/client");
 
@@ -79,6 +79,60 @@ describe("PostgreSQL default product variant lifecycle", () => {
         price: "1250.50",
         quantity: 0,
       });
+    } finally {
+      if (productId) {
+        await pool.query(`DELETE FROM products WHERE id = $1`, [productId]);
+      }
+      await pool.query(`DELETE FROM categories WHERE id = $1`, [categoryId]);
+    }
+  });
+
+  it("syncs basePrice changes to the default variant without changing explicit variant prices", async () => {
+    const categoryId = randomUUID();
+    const slug = `default-variant-price-sync-${randomUUID()}`;
+    let productId: string | undefined;
+
+    try {
+      await pool.query(
+        `INSERT INTO categories (id, name, slug, "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, NOW(), NOW())`,
+        [categoryId, `Default Variant Price Category ${categoryId}`, `category-${categoryId}`],
+      );
+
+      const product = await createProduct({
+        categoryId,
+        name: "Price sync product",
+        slug,
+        basePrice: "1250.50",
+        hasWarranty: false,
+      });
+      productId = product.id;
+
+      const explicitVariant = await createProductVariant({
+        productId,
+        sku: `PRICE-SYNC-${randomUUID()}`,
+        name: "Blue / Large",
+        price: "550.00",
+      });
+
+      await updateProduct(productId, { basePrice: "1600.75" });
+
+      const stored = await pool.query(
+        `SELECT pv."isDefault", pv.price::text AS price
+         FROM product_variants pv
+         WHERE pv."productId" = $1
+         ORDER BY pv."isDefault" DESC, pv.sku ASC`,
+        [productId],
+      );
+
+      expect(stored.rows).toHaveLength(2);
+      expect(stored.rows).toEqual(
+        expect.arrayContaining([
+          { isDefault: true, price: "1600.75" },
+          { isDefault: false, price: "550.00" },
+        ]),
+      );
+      expect(explicitVariant.isDefault).toBe(false);
     } finally {
       if (productId) {
         await pool.query(`DELETE FROM products WHERE id = $1`, [productId]);
