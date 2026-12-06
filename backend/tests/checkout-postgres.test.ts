@@ -407,9 +407,12 @@ describe("PostgreSQL customer checkout", () => {
       orderIds.push(order.id);
 
       expect(order.items[0].unitPrice.toString()).toBe("1350.5");
-      expect(order.items[0].customizations).toMatchObject([
-        { nameSnapshot: "Engraving", valueSnapshot: "true", priceAdjustment: "100" },
-      ]);
+      expect(order.items[0].customizations).toHaveLength(1);
+      expect(order.items[0].customizations[0]).toMatchObject({
+        nameSnapshot: "Engraving",
+        valueSnapshot: "true",
+      });
+      expect(order.items[0].customizations[0].priceAdjustment.toString()).toBe("100");
       const persisted = await pool.query(
         `SELECT "nameSnapshot", "valueSnapshot", "priceAdjustment"
          FROM order_item_customizations
