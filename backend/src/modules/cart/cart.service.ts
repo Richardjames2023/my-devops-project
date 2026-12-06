@@ -241,7 +241,7 @@ async function getGuestCartWithItems(guestSessionId: string) {
       isAvailable:
         variant.isActive &&
         variant.product.isActive &&
-        availableStock >= item.quantity,
+        availableStock >= (quantitiesByVariant.get(variant.id) ?? item.quantity),
     };
   });
 
