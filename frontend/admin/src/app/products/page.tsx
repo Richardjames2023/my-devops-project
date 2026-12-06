@@ -147,7 +147,7 @@ export default function ProductsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/20 p-2"><span className="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Inventory</span>{(["All stock","In stock","Low stock","Out of stock"]).map(item=><button key={item} type="button" onClick={()=>{setStockFilter(item);setPage(1);}} className={"rounded-lg px-3 py-2 text-xs font-medium "+(stockFilter===item?"bg-background text-foreground shadow-sm":"text-muted-foreground hover:bg-muted/60")}>{item}</button>)}</div>
-        {visible.length===0 ? <div className="rounded-2xl bg-muted/20 py-16 text-center"><Package className="mx-auto mb-3 text-muted-foreground" size={28}/><p className="font-semibold">No products found</p><p className="mt-1 text-sm text-muted-foreground">Try a different search or filter.</p></div> : layout==="grid" ? (
+        {visible.length===0 ? <div className="rounded-2xl bg-muted/20 py-16 text-center"><Package className="mx-auto mb-3 text-muted-foreground" size={28}/><p className="font-semibold">{categoryScope.length>0?"No products assigned to this category yet":"No products found"}</p><p className="mt-1 text-sm text-muted-foreground">{categoryScope.length>0?"The local product preview has no matching category assignments.":"Try a different search or filter."}</p></div> : layout==="grid" ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {paginated.map(product=><article key={product.id} className="group overflow-hidden rounded-2xl bg-background shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
               <div className="relative aspect-[4/3] overflow-hidden bg-muted/50">
