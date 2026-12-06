@@ -667,17 +667,6 @@ export async function updateGuestCartItem(
       (currentVariantQuantity._sum.quantity ?? 0) - item.quantity + input.quantity,
     );
 
-    if (false) {
-      throw new AppError(
-        `A maximum of ${MAX_CART_ITEM_QUANTITY} units is allowed per variant`,
-        400,
-      );
-    }
-
-    if (input.quantity > availableStock) {
-      throw new AppError("Requested quantity exceeds available stock", 409);
-    }
-
     await tx.cartItem.update({
       where: { id: item.id },
       data: { quantity: input.quantity },
