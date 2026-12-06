@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight,
-  FolderTree, GripVertical, Layers3, Package, Pencil, Plus, Search,
+  FolderTree, GripVertical, Layers3, Package, Pencil, Plus, Search, Archive,
   Tag, ToggleLeft, ToggleRight, Trash2, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ArchivedCategory, CATEGORY_ARCHIVE_STORAGE_KEY, CATEGORY_STORAGE_KEY, readStored, writeStored } from "@/lib/category-archive";
 
 type Category = {
   id: string;
@@ -87,6 +88,8 @@ function descendantsOf(id: string, categories: Category[]): Set<string> {
 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>(seedCategories);
+  const [archivedCategories, setArchivedCategories] = useState<ArchivedCategory[]>([]);
+  const [pendingArchive, setPendingArchive] = useState<Category | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>("c1");
   const [form, setForm] = useState<CategoryForm>(emptyForm);
   const [editing, setEditing] = useState(false);
@@ -95,6 +98,13 @@ export default function CategoriesPage() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set<string>());
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    setCategories(readStored<Category[]>(CATEGORY_STORAGE_KEY, seedCategories));
+    setArchivedCategories(readStored<ArchivedCategory[]>(CATEGORY_ARCHIVE_STORAGE_KEY, []));
+  }, []);
+  useEffect(() => { writeStored(CATEGORY_STORAGE_KEY, categories); }, [categories]);
+  useEffect(() => { writeStored(CATEGORY_ARCHIVE_STORAGE_KEY, archivedCategories); }, [archivedCategories]);
 
   const selected = categories.find(item => item.id === selectedId) ?? null;
   const productCategoryHref = selected ? (() => { const scope = [selected, ...categories.filter(item => descendantsOf(selected.id, categories).has(item.id))]; const params = new URLSearchParams(); scope.forEach(item => params.append("category", item.name)); return `/products?${params.toString()}`; })() : "/products";
@@ -168,22 +178,27 @@ export default function CategoriesPage() {
   }
   function toggleCategory(category: Category) {
     if (category.isActive) {
-      const activeChildren = categories.some(item => item.parentId === category.id && item.isActive);
-      if (activeChildren) { setError("Hide or move active subcategories before hiding this category."); return; }
-    } else if (category.parentId && !categories.find(item=>item.id===category.parentId)?.isActive) {
-      setError("Activate the parent category first."); return;
+      const subtree = new Set([category.id, ...descendantsOf(category.id, categories)]);
+      setCategories(items => items.map(item => subtree.has(item.id) ? { ...item, isActive: false } : item));
+      setNotice("Category and its subcategories are now hidden. Their structure and products are preserved.");
+    } else {
+      if (category.parentId && !categories.find(item=>item.id===category.parentId)?.isActive) {
+        setError("Activate the parent category first."); return;
+      }
+      setCategories(items => items.map(item => item.id === category.id ? { ...item, isActive: true } : item));
+      setNotice("Category activated. Its subcategories remain hidden until you activate them.");
     }
-    setCategories(items => items.map(item => item.id === category.id ? { ...item, isActive: !item.isActive } : item));
-    setNotice(category.isActive ? "Category hidden in this local preview." : "Category activated in this local preview.");
     setError("");
   }
-  function deleteCategory(category: Category) {
-    if (category.productCount > 0 || categories.some(item => item.parentId === category.id)) {
-      setError("This category has products or subcategories. Move them before deleting it."); return;
-    }
-    setCategories(items => items.filter(item => item.id !== category.id));
+  function archiveCategory(category: Category) {
+    const subtreeIds = new Set([category.id, ...descendantsOf(category.id, categories)]);
+    const moving = categories.filter(item => subtreeIds.has(item.id));
+    const archivedAt = new Date().toISOString();
+    setArchivedCategories(items => [...items.filter(item => !subtreeIds.has(item.id)), ...moving.map(item => ({ ...item, archivedAt }))]);
+    setCategories(items => items.filter(item => !subtreeIds.has(item.id)));
     setSelectedId(null);
-    setNotice("Category removed from this local preview.");
+    setPendingArchive(null);
+    setNotice(moving.length > 1 ? `${moving.length} categories moved to Archive, including all nested subcategories.` : "Category moved to Archive.");
     setError("");
   }
 
@@ -252,11 +267,19 @@ export default function CategoriesPage() {
           <div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-muted/35 p-4"><p className="text-[10px] text-muted-foreground">Products</p><p className="mt-2 text-2xl font-bold tabular-nums">{selected.productCount}</p></div><div className="rounded-xl bg-muted/35 p-4"><p className="text-[10px] text-muted-foreground">Subcategories</p><p className="mt-2 text-2xl font-bold tabular-nums">{categories.filter(item=>item.parentId===selected.id).length}</p></div></div>
           <div className="space-y-2"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Category details</p><div className="rounded-xl bg-muted/25 p-4"><p className="text-xs leading-relaxed text-muted-foreground">{selected.description||"No description has been added yet."}</p><div className="mt-3 flex items-center justify-between text-[11px]"><span className="text-muted-foreground">Parent category</span><span className="font-medium">{selected.parentId?categories.find(item=>item.id===selected.parentId)?.name:"Top level"}</span></div><div className="mt-2 flex items-center justify-between text-[11px]"><span className="text-muted-foreground">URL slug</span><span className="font-medium">{selected.slug}</span></div></div></div>
           <Link href={productCategoryHref} className="group flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#0D62F1]/20 via-[#0D62F1]/10 to-cyan-500/10 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"><span className="flex min-w-0 items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0D62F1] text-white shadow-lg shadow-blue-600/20"><Package size={18}/></span><span className="min-w-0"><span className="block text-sm font-semibold text-foreground">View products</span><span className="mt-0.5 block text-[11px] text-muted-foreground">This category and its subcategories</span></span></span><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0D62F1] text-white transition-transform group-hover:translate-x-1"><ChevronRight size={16}/></span></Link>
-          <div className="flex flex-wrap gap-2"><Button onClick={()=>beginEdit(selected)} className="h-10 flex-1 rounded-xl bg-[#0D62F1] text-xs text-white hover:bg-blue-700"><Pencil size={13} className="mr-2"/> Edit category</Button><Button variant="secondary" onClick={()=>toggleCategory(selected)} className="h-10 flex-1 rounded-xl text-xs">{selected.isActive?<ToggleLeft size={14} className="mr-2"/>:<ToggleRight size={14} className="mr-2"/>}{selected.isActive?"Hide":"Activate"}</Button><Button variant="ghost" onClick={()=>deleteCategory(selected)} className="h-10 rounded-xl px-3 text-rose-600 hover:bg-rose-500/10 hover:text-rose-700" aria-label="Delete category"><Trash2 size={14}/></Button></div>
-          <p className="text-[10px] leading-relaxed text-muted-foreground">Hide subcategories before hiding their parent. Categories with products or children cannot be deleted.</p>
+          <div className="flex flex-wrap gap-2"><Button onClick={()=>beginEdit(selected)} className="h-10 flex-1 rounded-xl bg-[#0D62F1] text-xs text-white hover:bg-blue-700"><Pencil size={13} className="mr-2"/> Edit category</Button><Button variant="secondary" onClick={()=>toggleCategory(selected)} className="h-10 flex-1 rounded-xl text-xs">{selected.isActive?<ToggleLeft size={14} className="mr-2"/>:<ToggleRight size={14} className="mr-2"/>}{selected.isActive?"Hide":"Activate"}</Button><Button variant="ghost" onClick={()=>setPendingArchive(selected)} className="h-10 rounded-xl px-3 text-rose-600 hover:bg-rose-500/10 hover:text-rose-700" aria-label="Move category to archive" title="Move to archive"><Archive size={14}/></Button></div>
+          <p className="text-[10px] leading-relaxed text-muted-foreground">Hiding a category also hides its descendants. Archiving moves the entire category branch to Archive, where it can be restored or permanently deleted.</p>
         </section>:<section className="flex min-h-[280px] flex-col items-center justify-center rounded-2xl bg-card p-7 text-center shadow-sm"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0D62F1]/10 text-[#0D62F1]"><FolderTree size={20}/></span><h3 className="mt-4 text-sm font-semibold">Select a category</h3><p className="mt-2 max-w-[230px] text-xs leading-relaxed text-muted-foreground">Choose an item in the tree to view its details, product count and storefront settings.</p></section>}
       </aside>
     </div>
+    {pendingArchive&&<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4" role="presentation">
+      <section role="alertdialog" aria-modal="true" aria-labelledby="archive-confirm-title" className="w-full max-w-[420px] rounded-2xl bg-card p-6 shadow-2xl">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500"><Archive size={20}/></div>
+        <h2 id="archive-confirm-title" className="mt-4 text-lg font-semibold">Move category to Archive?</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground"><strong className="text-foreground">{pendingArchive.name}</strong> and all its nested subcategories will be moved to Archive. Products and category details will be retained. You can restore them or permanently delete them from Archive.</p>
+        <div className="mt-6 flex gap-3"><Button variant="secondary" onClick={()=>setPendingArchive(null)} className="h-10 flex-1 rounded-xl">Cancel</Button><Button onClick={()=>archiveCategory(pendingArchive)} className="h-10 flex-1 rounded-xl bg-[#0D62F1] text-white hover:bg-blue-700">Move to Archive</Button></div>
+      </section>
+    </div>}
     <Sheet open={editing} onOpenChange={open=>{if(!open){setEditing(false);setError("");}}}>
       <SheetContent side="right" className="w-full overflow-y-auto border-0 p-0 sm:max-w-[520px]">
         <SheetHeader className="px-6 pb-5 pt-7 text-left"><SheetTitle className="text-xl font-semibold">{selectedId?"Edit category":"New category"}</SheetTitle><SheetDescription>Add a top-level category or place it under an existing parent.</SheetDescription></SheetHeader>
