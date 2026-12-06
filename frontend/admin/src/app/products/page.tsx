@@ -63,12 +63,12 @@ function validateProductConfiguration(configuration: ProductConfigurationDraft, 
   if (customizationNames.some(name => !name)) return "Every customization needs a name.";
   if (new Set(customizationNames).size !== customizationNames.length) return "Customization names must be unique.";
   for (const item of configuration.customizations) {
-    if (!/^(?:\\d+)(?:\\.\\d{1,2})?$/.test(item.priceAdjustment)) return `Enter a valid price adjustment for "${item.name}".`;
+    if (!/^\d+(?:\.\d{1,2})?$/.test(item.priceAdjustment)) return `Enter a valid price adjustment for "${item.name}".`;
     if (item.type === "SELECT") {
       if (item.options.length === 0 || item.options.some(choice => !choice.label.trim() || !choice.value.trim())) return `Add at least one complete choice for "${item.name}".`;
       const labels = item.options.map(choice => choice.label.trim().toLowerCase());
       if (new Set(labels).size !== labels.length) return `Choices for "${item.name}" must be unique.`;
-      if (item.options.some(choice => !/^(?:\\d+)(?:\\.\\d{1,2})?$/.test(choice.priceAdjustment))) return `Enter valid choice price adjustments for "${item.name}".`;
+      if (item.options.some(choice => !/^\d+(?:\.\d{1,2})?$/.test(choice.priceAdjustment))) return `Enter valid choice price adjustments for "${item.name}".`;
     }
     if (item.type === "TEXT") {
       const min = item.minLength === "" ? null : Number(item.minLength);
