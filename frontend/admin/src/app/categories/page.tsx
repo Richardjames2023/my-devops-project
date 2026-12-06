@@ -9,6 +9,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Category = {
   id: string;
@@ -204,7 +206,7 @@ export default function CategoriesPage() {
           <button type="button" onClick={()=>beginEdit(category)} className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Edit ${category.name}`}><Pencil size={12}/></button>
           {depth<4&&<button type="button" onClick={()=>beginCreate(category.id)} className="flex h-7 w-7 items-center justify-center rounded-lg text-[#0D62F1] hover:bg-[#0D62F1]/10" aria-label={`Add subcategory under ${category.name}`}><Plus size={14}/></button>}
         </div>
-        {children&&isExpanded&&<div className="mt-1 space-y-1 pl-1">{renderTree(category.id,depth+1)}</div>}
+        {children&&<div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${isExpanded?"grid-rows-[1fr] opacity-100":"grid-rows-[0fr] opacity-0"}`}><div className="min-h-0 overflow-hidden"><div className="mt-1 space-y-1 pl-1">{renderTree(category.id,depth+1)}</div></div></div>}
       </div>;
     });
   }
@@ -212,18 +214,24 @@ export default function CategoriesPage() {
   return <div className="mx-auto w-full max-w-[1600px] space-y-5 pb-12 pt-5">
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div className="space-y-2"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Layers3 size={14}/> Catalogue <ChevronRight size={12}/> <span className="text-foreground">Categories</span></div><h1 className="text-3xl font-bold tracking-tight">Categories</h1><p className="max-w-2xl text-sm text-muted-foreground">Build a clear category structure, organise your catalogue and control what shoppers see in the storefront.</p></div>
-      <Button onClick={()=>beginCreate(null)} className="h-10 rounded-xl bg-[#0D62F1] px-4 hover:bg-blue-700"><Plus size={15} className="mr-2"/> New category</Button>
+      <Button onClick={()=>beginCreate(null)} className="h-10 rounded-xl bg-[#0D62F1] px-4 text-white hover:bg-blue-700"><Plus size={15} className="mr-2"/> New category</Button>
     </div>
 
-    <div className="grid gap-3 sm:grid-cols-3">
-      <div className="rounded-2xl bg-card p-4 shadow-sm"><div className="flex items-center gap-2 text-xs text-muted-foreground"><FolderTree size={15}/> Total categories</div><p className="mt-2 text-2xl font-bold tabular-nums">{categories.length}</p></div>
-      <div className="rounded-2xl bg-card p-4 shadow-sm"><div className="flex items-center gap-2 text-xs text-muted-foreground"><ToggleRight size={15}/> Active categories</div><p className="mt-2 text-2xl font-bold tabular-nums">{activeCount}</p></div>
-      <div className="rounded-2xl bg-card p-4 shadow-sm"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Package size={15}/> Products across categories</div><p className="mt-2 text-2xl font-bold tabular-nums">{productCount.toLocaleString("en-NG")}</p></div>
-    </div>
+    <section className="grid grid-cols-3 divide-x divide-border/50 rounded-2xl bg-card px-2 py-4 shadow-sm sm:px-5">
+      <div className="min-w-0 px-3 sm:px-5"><div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground sm:text-xs"><FolderTree size={14}/> <span className="truncate">Total categories</span></div><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{categories.length}</p></div>
+      <div className="min-w-0 px-3 sm:px-5"><div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground sm:text-xs"><ToggleRight size={14}/> <span className="truncate">Active categories</span></div><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{activeCount}</p></div>
+      <div className="min-w-0 px-3 sm:px-5"><div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground sm:text-xs"><Package size={14}/> <span className="truncate">Products across categories</span></div><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{productCount.toLocaleString("en-NG")}</p></div>
+    </section>
 
     <section className="rounded-2xl bg-card p-3 shadow-sm sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold">Storefront navigation preview</h2><p className="mt-1 text-[11px] text-muted-foreground">A preview of your top-level category links</p></div><span className="text-[10px] text-muted-foreground">Preview only</span></div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 pt-2"><span className="mr-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Shop header</span>{topLevel.filter(item=>item.isActive).map(item=><button key={item.id} onClick={()=>{setNavFilter(current=>current===item.id?null:item.id);setSelectedId(item.id);setEditing(false);setError("");}} className={`rounded-full px-3 py-1.5 text-[10px] font-semibold transition-colors ${navFilter===item.id?"bg-[#0D62F1] text-white":"bg-muted/60 text-foreground hover:bg-muted"}`}>{item.name}</button>)}</div>
+      <div className="mt-3 flex min-w-0 items-center gap-2 border-t border-border/40 pt-3">
+        <span className="mr-1 shrink-0 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Shop header</span>
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button type="button" onClick={()=>{setNavFilter(null);setError("");}} aria-pressed={navFilter===null} className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold transition-colors ${navFilter===null?"bg-[#0D62F1] text-white":"bg-muted/60 text-foreground hover:bg-muted"}`}>All</button>
+          {topLevel.filter(item=>item.isActive).map(item=><button key={item.id} type="button" onClick={()=>{setNavFilter(current=>current===item.id?null:item.id);setSelectedId(item.id);setEditing(false);setError("");}} aria-pressed={navFilter===item.id} className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold transition-colors ${navFilter===item.id?"bg-[#0D62F1] text-white":"bg-muted/60 text-foreground hover:bg-muted"}`}>{item.name}</button>)}
+        </div>
+      </div>
     </section>
 
     {error&&<div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-xs text-rose-600"><AlertCircle size={15} className="mt-0.5 shrink-0"/>{error}<button onClick={()=>setError("")} className="ml-auto" aria-label="Dismiss"><X size={14}/></button></div>}
@@ -241,28 +249,32 @@ export default function CategoriesPage() {
           <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Selected category · Level {getDepth(selected,categories)}</p><h3 className="mt-2 text-xl font-semibold tracking-tight">{selected.name}</h3><p className="mt-1 text-xs text-muted-foreground">/{selected.slug}</p></div><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${selected.isActive?"bg-emerald-500/10 text-emerald-600":"bg-muted text-muted-foreground"}`}>{selected.isActive?"Active":"Hidden"}</span></div>
           <div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-muted/35 p-4"><p className="text-[10px] text-muted-foreground">Products</p><p className="mt-2 text-2xl font-bold tabular-nums">{selected.productCount}</p></div><div className="rounded-xl bg-muted/35 p-4"><p className="text-[10px] text-muted-foreground">Subcategories</p><p className="mt-2 text-2xl font-bold tabular-nums">{categories.filter(item=>item.parentId===selected.id).length}</p></div></div>
           <div className="space-y-2"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Category details</p><div className="rounded-xl bg-muted/25 p-4"><p className="text-xs leading-relaxed text-muted-foreground">{selected.description||"No description has been added yet."}</p><div className="mt-3 flex items-center justify-between text-[11px]"><span className="text-muted-foreground">Parent category</span><span className="font-medium">{selected.parentId?categories.find(item=>item.id===selected.parentId)?.name:"Top level"}</span></div><div className="mt-2 flex items-center justify-between text-[11px]"><span className="text-muted-foreground">URL slug</span><span className="font-medium">{selected.slug}</span></div></div></div>
-          <div className="flex flex-wrap gap-2"><Button onClick={()=>beginEdit(selected)} className="h-10 flex-1 rounded-xl bg-[#0D62F1] text-xs hover:bg-blue-700"><Pencil size={13} className="mr-2"/> Edit category</Button><Button variant="secondary" onClick={()=>toggleCategory(selected)} className="h-10 flex-1 rounded-xl text-xs">{selected.isActive?<ToggleLeft size={14} className="mr-2"/>:<ToggleRight size={14} className="mr-2"/>}{selected.isActive?"Hide":"Activate"}</Button><Button variant="ghost" onClick={()=>deleteCategory(selected)} className="h-10 rounded-xl px-3 text-rose-600 hover:bg-rose-500/10 hover:text-rose-700" aria-label="Delete category"><Trash2 size={14}/></Button></div>
+          <div className="flex flex-wrap gap-2"><Button onClick={()=>beginEdit(selected)} className="h-10 flex-1 rounded-xl bg-[#0D62F1] text-xs text-white hover:bg-blue-700"><Pencil size={13} className="mr-2"/> Edit category</Button><Button variant="secondary" onClick={()=>toggleCategory(selected)} className="h-10 flex-1 rounded-xl text-xs">{selected.isActive?<ToggleLeft size={14} className="mr-2"/>:<ToggleRight size={14} className="mr-2"/>}{selected.isActive?"Hide":"Activate"}</Button><Button variant="ghost" onClick={()=>deleteCategory(selected)} className="h-10 rounded-xl px-3 text-rose-600 hover:bg-rose-500/10 hover:text-rose-700" aria-label="Delete category"><Trash2 size={14}/></Button></div>
           <p className="text-[10px] leading-relaxed text-muted-foreground">Hide subcategories before hiding their parent. Categories with products or children cannot be deleted.</p>
         </section>:<section className="flex min-h-[280px] flex-col items-center justify-center rounded-2xl bg-card p-7 text-center shadow-sm"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0D62F1]/10 text-[#0D62F1]"><FolderTree size={20}/></span><h3 className="mt-4 text-sm font-semibold">Select a category</h3><p className="mt-2 max-w-[230px] text-xs leading-relaxed text-muted-foreground">Choose an item in the tree to view its details, product count and storefront settings.</p></section>}
       </aside>
     </div>
-    {editing&&<div className="fixed inset-0 z-[80]">
-      <button type="button" aria-label="Close category drawer" onClick={()=>{setEditing(false);setError("");}} className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"/>
-      <aside role="dialog" aria-modal="true" aria-labelledby="category-drawer-title" className="absolute right-0 top-0 flex h-full w-full max-w-[520px] flex-col bg-background shadow-2xl">
-        <div className="flex items-start justify-between gap-4 px-6 py-5"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Catalogue management</p><h2 id="category-drawer-title" className="mt-1 text-xl font-semibold">{selectedId?"Edit category":"New category"}</h2><p className="mt-1 text-xs text-muted-foreground">Set up how shoppers discover this part of your catalogue.</p></div><button type="button" onClick={()=>{setEditing(false);setError("");}} className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted" aria-label="Close"><X size={17}/></button></div>
-        <form onSubmit={saveCategory} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+    <Sheet open={editing} onOpenChange={open=>{if(!open){setEditing(false);setError("");}}}>
+      <SheetContent side="right" className="w-full overflow-y-auto border-0 p-0 sm:max-w-[520px]">
+        <SheetHeader className="px-6 pb-5 pt-7 text-left"><SheetTitle className="text-xl font-semibold">{selectedId?"Edit category":"New category"}</SheetTitle><SheetDescription>Set up how shoppers discover this part of your catalogue.</SheetDescription></SheetHeader>
+        <form onSubmit={saveCategory} className="mx-auto flex w-full max-w-[520px] flex-col">
+          <div className="space-y-5 px-6 pb-6">
             {error&&<div role="alert" className="rounded-xl bg-rose-500/10 p-3 text-xs text-rose-600">{error}</div>}
             <label className="block space-y-2 text-xs font-medium">Category name<Input required autoFocus value={form.name} onChange={event=>setForm(current=>({...current,name:event.target.value,slug:!current.slug||current.slug===slugify(current.name)?slugify(event.target.value):current.slug}))} placeholder="e.g. Home & living" className="h-11 rounded-xl border-0 bg-muted/55"/></label>
             <label className="block space-y-2 text-xs font-medium">URL slug<Input required value={form.slug} onChange={event=>setForm(current=>({...current,slug:slugify(event.target.value)}))} placeholder="home-living" className="h-11 rounded-xl border-0 bg-muted/55"/></label>
-            <label className="block space-y-2 text-xs font-medium">Parent category<select value={form.parentId??"none"} onChange={event=>setForm(current=>({...current,parentId:event.target.value==="none"?null:event.target.value}))} className="h-11 w-full rounded-xl border-0 bg-muted/55 px-3 text-xs outline-none focus:ring-2 focus:ring-[#0D62F1]/25"><option value="none">Top level</option>{categories.filter(item=>item.id!==selectedId&&!descendantsOf(selectedId??"",categories).has(item.id)&&getDepth(item,categories)<4).sort((a,b)=>a.name.localeCompare(b.name)).map(item=><option key={item.id} value={item.id}>{"— ".repeat(getDepth(item,categories)-1)}{item.name}</option>)}</select><span className="block text-[10px] font-normal text-muted-foreground">Nested categories can be up to four levels deep.</span></label>
+            <label className="block space-y-2 text-xs font-medium">Parent category
+              <Select value={form.parentId??"none"} onValueChange={value=>setForm(current=>({...current,parentId:value==="none"?null:value}))}>
+                <SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/55 text-xs shadow-none focus:ring-2 focus:ring-[#0D62F1]/20"><SelectValue placeholder="Choose parent category"/></SelectTrigger>
+                <SelectContent className="max-h-[300px] rounded-xl border-0 shadow-xl"><SelectItem value="none" className="rounded-lg text-xs">Top level</SelectItem>{categories.filter(item=>item.id!==selectedId&&!descendantsOf(selectedId??"",categories).has(item.id)&&getDepth(item,categories)<4).sort((a,b)=>a.name.localeCompare(b.name)).map(item=><SelectItem key={item.id} value={item.id} className="rounded-lg text-xs">{"— ".repeat(getDepth(item,categories)-1)}{item.name}</SelectItem>)}</SelectContent>
+              </Select><span className="block text-[10px] font-normal text-muted-foreground">Nested categories can be up to four levels deep.</span>
+            </label>
             <label className="block space-y-2 text-xs font-medium">Description <span className="font-normal text-muted-foreground">· optional</span><Textarea value={form.description} onChange={event=>setForm(current=>({...current,description:event.target.value}))} rows={4} placeholder="Describe what shoppers will find in this category..." className="resize-none rounded-xl border-0 bg-muted/55"/></label>
           </div>
-          <div className="flex items-center gap-3 bg-background px-6 py-5"><Button type="button" variant="secondary" onClick={()=>{setEditing(false);setError("");}} className="h-11 flex-1 rounded-xl">Cancel</Button><Button type="submit" disabled={!form.name.trim()} className="h-11 flex-1 rounded-xl bg-[#0D62F1] hover:bg-blue-700"><Check size={14} className="mr-2"/>{selectedId?"Save changes":"Create category"}</Button></div>
-          <p className="px-6 pb-4 text-center text-[10px] text-muted-foreground">Local preview only · changes are not sent to the backend.</p>
+          <div className="sticky bottom-0 flex items-center gap-3 border-t border-border/50 bg-background/95 px-6 py-5 backdrop-blur"><Button type="button" variant="secondary" onClick={()=>{setEditing(false);setError("");}} className="h-11 flex-1 rounded-xl">Cancel</Button><Button type="submit" disabled={!form.name.trim()} className="h-11 flex-1 rounded-xl bg-[#0D62F1] text-white hover:bg-blue-700"><Check size={14} className="mr-2"/>{selectedId?"Save changes":"Create category"}</Button></div>
+          <p className="px-6 pb-4 pt-2 text-center text-[10px] text-muted-foreground">Local preview only · changes are not sent to the backend.</p>
         </form>
-      </aside>
-    </div>}
+      </SheetContent>
+    </Sheet>
     <p className="text-center text-[10px] text-muted-foreground">Design preview · sample category data · changes are temporary and reset when you refresh</p>
   </div>;
 }
