@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, Archive, BadgePercent, CheckCircle2, CircleDollarSign, Loader2,
   Plus, RefreshCw, Search,
-  ShoppingBag, Tag, TicketPercent, Truck, X,
+  ShoppingBag, Tag, TicketPercent, Truck, X, CalendarDays, Clock,
 } from "lucide-react";
 import {
   apiRequest, dateTimeLocal, money,
@@ -12,6 +12,9 @@ import {
   type PromotionInput, type PromotionMethod, type PromotionPreview, type PromotionStatus,
 } from "@/lib/promotions-api";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { format } from "date-fns";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 
 type PromotionForm = {
@@ -97,6 +100,30 @@ function formPayload(form: PromotionForm): PromotionInput {
 
 function StyledSelect({ value, onChange, options, className = "", placeholder }: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; className?: string; placeholder?: string }) {
   return <Select value={value} onValueChange={onChange}><SelectTrigger className={`h-10 w-full rounded-lg border-0 bg-muted/55 text-xs shadow-none transition-colors hover:bg-muted focus:ring-2 focus:ring-[#0D62F1]/25 ${className}`}><SelectValue placeholder={placeholder} /></SelectTrigger><SelectContent className="rounded-xl border-0 shadow-xl">{options.filter(option => option.value !== "").map(option=><SelectItem key={option.value} value={option.value} className="rounded-lg text-xs">{option.label}</SelectItem>)}</SelectContent></Select>;
+}
+
+function DateTimePicker({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const selectedDate = value ? new Date(value) : new Date();
+  const validDate = Number.isNaN(selectedDate.getTime()) ? new Date() : selectedDate;
+  const timeValue = value ? value.slice(11, 16) : "09:00";
+  function updateDate(date?: Date) {
+    if (!date) return;
+    const [hours, minutes] = timeValue.split(":").map(Number);
+    date.setHours(hours || 0, minutes || 0, 0, 0);
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+    onChange(local.toISOString().slice(0, 16));
+  }
+  function updateTime(time: string) {
+    const [hours, minutes] = time.split(":").map(Number);
+    const next = new Date(validDate);
+    next.setHours(hours || 0, minutes || 0, 0, 0);
+    const local = new Date(next.getTime() - next.getTimezoneOffset() * 60_000);
+    onChange(local.toISOString().slice(0, 16));
+  }
+  return <div className="space-y-1.5"><span className="block text-xs font-medium">{label}</span><div className="flex gap-2">
+    <Popover><PopoverTrigger asChild><button type="button" className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg bg-muted/55 px-3 text-left text-xs transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-[#0D62F1]/30"><CalendarDays size={14} className="shrink-0 text-muted-foreground"/><span className="truncate">{format(validDate, "dd MMM yyyy")}</span></button></PopoverTrigger><PopoverContent align="start" className="w-auto rounded-xl border-0 p-2 shadow-xl"><Calendar mode="single" selected={validDate} onSelect={updateDate} initialFocus/></PopoverContent></Popover>
+    <label className="flex h-10 w-28 shrink-0 items-center gap-2 rounded-lg bg-muted/55 px-3 transition-colors focus-within:ring-2 focus-within:ring-[#0D62F1]/30"><Clock size={14} className="shrink-0 text-muted-foreground"/><input aria-label={label + " time"} type="time" value={timeValue} onChange={event=>updateTime(event.target.value)} className="min-w-0 w-full bg-transparent text-xs outline-none"/></label>
+  </div></div>;
 }
 
 function StatusBadge({ status }: { status: PromotionStatus }) {
@@ -342,7 +369,7 @@ export default function PromotionsPage() {
             </section>
           </div>
           <div className="space-y-5">
-            <section className="space-y-3"><h3 className="text-xs font-semibold">Schedule and status</h3><Field label="Starts at"><input required type="datetime-local" value={form.startsAt} onChange={event=>setForm({...form,startsAt:event.target.value})} className={inputClass}/></Field><Field label="Ends at"><input required type="datetime-local" min={form.startsAt} value={form.endsAt} onChange={event=>setForm({...form,endsAt:event.target.value})} className={inputClass}/></Field><Field label="Campaign status"><StyledSelect value={form.status} onChange={value=>setForm({...form,status:value as PromotionStatus})} options={STATUSES.filter(status=>status!=="ENDED").map(status=>({value:status,label:status.charAt(0)+status.slice(1).toLowerCase()}))}/></Field><p className="rounded-lg bg-muted/60 p-3 text-[10px] leading-4 text-muted-foreground">A campaign is only eligible at checkout while its status is Active and the current time falls inside its schedule.</p></section>
+            <section className="space-y-3"><h3 className="text-xs font-semibold">Schedule and status</h3><DateTimePicker label="Starts at" value={form.startsAt} onChange={value=>setForm({...form,startsAt:value})}/><DateTimePicker label="Ends at" value={form.endsAt} onChange={value=>setForm({...form,endsAt:value})}/><Field label="Campaign status"><StyledSelect value={form.status} onChange={value=>setForm({...form,status:value as PromotionStatus})} options={STATUSES.filter(status=>status!=="ENDED").map(status=>({value:status,label:status.charAt(0)+status.slice(1).toLowerCase()}))}/></Field><p className="rounded-lg bg-muted/60 p-3 text-[10px] leading-4 text-muted-foreground">A campaign is only eligible at checkout while its status is Active and the current time falls inside its schedule.</p></section>
             <section className="space-y-3 border-t border-border/50 pt-5"><h3 className="text-xs font-semibold">Usage controls</h3><Field label="Global usage limit"><input type="number" min="1" step="1" value={form.usageLimit} onChange={event=>setForm({...form,usageLimit:event.target.value})} className={inputClass} placeholder="Unlimited"/></Field><Field label="Per-customer limit"><input type="number" min="1" step="1" value={form.perCustomerLimit} onChange={event=>setForm({...form,perCustomerLimit:event.target.value})} className={inputClass} placeholder="Unlimited"/></Field><Field label="Priority" hint="Higher priority campaigns are considered first at checkout."><input type="number" min="-1000" max="1000" step="1" value={form.priority} onChange={event=>setForm({...form,priority:event.target.value})} className={inputClass}/></Field><label className="flex items-start gap-3 rounded-lg border border-border/60 p-3"><input type="checkbox" checked={form.isStackable} onChange={event=>setForm({...form,isStackable:event.target.checked})} className="mt-0.5 h-4 w-4 accent-[#0D62F1]"/><span><span className="block text-xs font-medium">Allow stacking</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">Checkout may continue to consider lower-priority campaigns after applying this one.</span></span></label></section>
           </div>
         </div></div>
