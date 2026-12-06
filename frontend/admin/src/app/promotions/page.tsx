@@ -154,6 +154,8 @@ export default function PromotionsPage() {
     }
   }, []);
 
+  useEffect(() => { void loadData(); }, [loadData]);
+
 
   const filteredPromotions = useMemo(() => promotions.filter(promotion => {
     const matchesStatus = statusFilter === "ALL" || promotion.status === statusFilter;
@@ -342,6 +344,6 @@ export default function PromotionsPage() {
         </div>
         <div className="shrink-0 flex flex-col-reverse gap-2 bg-background/95 p-5 sm:flex-row sm:justify-end"><button type="button" onClick={()=>setFormOpen(false)} className="h-10 rounded-lg px-4 text-xs font-medium hover:bg-muted">Cancel</button><button disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-5 text-xs font-semibold text-white hover:bg-[#0b55d2] disabled:opacity-60">{saving&&<Loader2 size={14} className="animate-spin" />}{editing?"Save changes":"Create campaign"}</button></div>
       </form>
-    </div>}
+    </SheetContent></Sheet>}
   </main>;
 }
