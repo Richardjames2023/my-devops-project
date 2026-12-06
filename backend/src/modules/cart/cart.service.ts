@@ -9,7 +9,7 @@ const MAX_CART_ITEM_QUANTITY = 100;
 function assertVariantCartQuantity(
   availableStock: number,
   requestedTotal: number,
-): Promise<void> {
+): void {
   if (requestedTotal > MAX_CART_ITEM_QUANTITY) {
     throw new AppError(
       `A maximum of ${MAX_CART_ITEM_QUANTITY} units is allowed per variant`,
