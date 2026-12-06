@@ -12,6 +12,7 @@ import { findDeliveryZoneForLocation } from "../delivery-zones/delivery-zone.ser
 import { calculateCouponForOrder } from "../coupons/coupon.service";
 import { calculatePromotionsForCheckout, reservePromotionRedemptions } from "../promotions/promotion-checkout.service";
 import { hashGuestOrderAccessToken } from "./guest-order-access";
+import { resolveCartCustomizations, type CartCustomizationInput } from "../cart/cart-customization.service";
 
 const MAX_TRANSACTION_RETRIES = 3;
 const RETRY_DELAY_MS = 100;
@@ -99,6 +100,7 @@ async function createOrderFromCart(
       include: {
         items: {
           include: {
+            customizations: true,
             productVariant: {
               include: {
                 product: true,
@@ -115,8 +117,26 @@ async function createOrderFromCart(
     }
     let subtotal = new Prisma.Decimal(0);
 
-    const orderItems = cart.items.map((item) => {
+    const orderItems = await Promise.all(cart.items.map(async (item) => {
       const variant = item.productVariant;
+      const submittedCustomizations: CartCustomizationInput[] = item.customizations.map((selection) => ({
+        customizationId: selection.customizationId,
+        ...(selection.optionId ? { optionId: selection.optionId } : {}),
+        ...(selection.inputValue !== null
+          ? { value: selection.inputValue === "true" || selection.inputValue === "false"
+              ? selection.inputValue === "true"
+              : selection.inputValue }
+          : {}),
+      }));
+      const resolvedCustomizations = await resolveCartCustomizations(
+        tx,
+        variant.productId,
+        submittedCustomizations,
+      );
+      const customizationTotal = resolvedCustomizations.selections.reduce(
+        (total, selection) => total.plus(selection.priceAdjustment),
+        new Prisma.Decimal(0),
+      );
       const product = variant.product;
       const inventory = variant.inventory;
 
@@ -180,7 +200,7 @@ async function createOrderFromCart(
         );
       }
 
-      const unitPrice = variant.price;
+      const unitPrice = variant.price.plus(customizationTotal);
       const unitCostSnapshot = variant.costPrice;
       const totalPrice = unitPrice.mul(item.quantity);
 
@@ -198,13 +218,14 @@ async function createOrderFromCart(
         unitCostSnapshot,
         discountAmount: new Prisma.Decimal(0),
         totalPrice,
+        customizations: resolvedCustomizations.selections,
 
         // Warranty snapshot at purchase time.
         hasWarranty,
         warrantyDuration,
         warrantyTerms,
       };
-    });
+    }));
 
     const couponResult = input.couponCode
       ? await calculateCouponForOrder(tx, {
@@ -306,12 +327,23 @@ async function createOrderFromCart(
         shippingAddress: input.shippingAddress,
         items: {
           create: finalOrderItems.map((item) => {
-            const { productId, categoryId, ...persistableItem } = item;
+            const { productId, categoryId, customizations, ...persistableItem } = item;
             void productId;
             void categoryId;
             // Keep productVariantId as a scalar FK; this selects Prisma's
             // unchecked nested create input and preserves the order snapshot.
-            return persistableItem;
+            return {
+              ...persistableItem,
+              customizations: {
+                create: customizations.map((selection) => ({
+                  customizationId: selection.customizationId,
+                  optionId: selection.optionId,
+                  nameSnapshot: selection.nameSnapshot,
+                  valueSnapshot: selection.valueSnapshot,
+                  priceAdjustment: selection.priceAdjustment,
+                })),
+              },
+            };
           }),
         },
       },
