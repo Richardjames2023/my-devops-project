@@ -1,0 +1,198 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  AlertCircle, ArrowRight, Check, ChevronRight, Clock3, Package,
+  PackageCheck, Search, Truck, WalletCards,
+} from "lucide-react";
+
+type QueueKey = "all" | "review" | "picking" | "packing" | "dispatch" | "delivery" | "delivered" | "exceptions";
+type DemoOrder = {
+  id: string;
+  number: string;
+  customer: string;
+  email: string;
+  phone: string;
+  address: string;
+  placedAt: string;
+  total: number;
+  payment: "Paid" | "Pending";
+  orderStatus: string;
+  fulfillment: string;
+  delivery: string;
+  items: { name: string; variant: string; sku: string; quantity: number }[];
+  activity: { title: string; detail: string; time: string; kind: "success" | "info" | "warning" }[];
+};
+
+const initialOrders: DemoOrder[] = [
+  {
+    id: "o-1001", number: "CCB-10482", customer: "Amara Okafor", email: "amara.okafor@example.com", phone: "+234 803 555 0142",
+    address: "12 Aminu Kano Crescent, Wuse 2, Abuja", placedAt: "07 Dec 2026, 10:42", total: 62500,
+    payment: "Paid", orderStatus: "Confirmed", fulfillment: "Not started", delivery: "Not dispatched",
+    items: [{ name: "Classic Court Sneakers", variant: "White / EU 38", sku: "SHO-CCS-WHT-38", quantity: 1 }],
+    activity: [
+      { title: "Payment confirmed", detail: "Paystack · ₦62,500", time: "07 Dec · 10:44", kind: "success" },
+      { title: "Order placed", detail: "Customer checkout completed", time: "07 Dec · 10:42", kind: "info" },
+    ],
+  },
+  {
+    id: "o-1002", number: "CCB-10481", customer: "Daniel Ibrahim", email: "daniel.ibrahim@example.com", phone: "+234 809 222 0188",
+    address: "4 Gana Street, Maitama, Abuja", placedAt: "07 Dec 2026, 09:18", total: 118000,
+    payment: "Paid", orderStatus: "Processing", fulfillment: "Picking", delivery: "Not dispatched",
+    items: [
+      { name: "Everyday Leather Tote", variant: "Black / Standard", sku: "BAG-ELT-BLK", quantity: 1 },
+      { name: "Minimalist Wristwatch", variant: "Silver", sku: "ACC-MWW-SLV", quantity: 1 },
+    ],
+    activity: [
+      { title: "Picking started", detail: "Warehouse team · 2 items", time: "07 Dec · 09:52", kind: "info" },
+      { title: "Payment confirmed", detail: "Paystack · ₦118,000", time: "07 Dec · 09:20", kind: "success" },
+      { title: "Order placed", detail: "Customer checkout completed", time: "07 Dec · 09:18", kind: "info" },
+    ],
+  },
+  {
+    id: "o-1003", number: "CCB-10479", customer: "Zainab Bello", email: "zainab.bello@example.com", phone: "+234 706 111 9004",
+    address: "18 Adetokunbo Ademola Crescent, Wuse 2, Abuja", placedAt: "06 Dec 2026, 16:05", total: 39500,
+    payment: "Paid", orderStatus: "Processing", fulfillment: "Packed", delivery: "Ready for dispatch",
+    items: [{ name: "Studio Crossbody Bag", variant: "Cream", sku: "BAG-SCB-CRM", quantity: 1 }],
+    activity: [
+      { title: "Package packed", detail: "1 package · Awaiting courier handover", time: "07 Dec · 11:06", kind: "success" },
+      { title: "Picking completed", detail: "Items verified", time: "07 Dec · 10:38", kind: "success" },
+      { title: "Payment confirmed", detail: "Paystack · ₦39,500", time: "06 Dec · 16:07", kind: "success" },
+    ],
+  },
+  {
+    id: "o-1004", number: "CCB-10476", customer: "Tunde Adeyemi", email: "tunde.adeyemi@example.com", phone: "+234 812 444 1033",
+    address: "22 Usuma Street, Maitama, Abuja", placedAt: "06 Dec 2026, 12:31", total: 84000,
+    payment: "Paid", orderStatus: "Fulfilled", fulfillment: "Fulfilled", delivery: "Out for delivery",
+    items: [{ name: "Wireless Noise-Cancelling Headphones", variant: "Midnight Black", sku: "AUD-HDP-001", quantity: 1 }],
+    activity: [
+      { title: "Out for delivery", detail: "Assigned delivery agent · Package 1 of 1", time: "07 Dec · 08:35", kind: "info" },
+      { title: "Courier handover", detail: "Package dispatched", time: "07 Dec · 07:50", kind: "success" },
+      { title: "Package packed", detail: "Verified and sealed", time: "06 Dec · 17:10", kind: "success" },
+    ],
+  },
+  {
+    id: "o-1005", number: "CCB-10470", customer: "Chika Nwosu", email: "chika.nwosu@example.com", phone: "+234 803 909 1180",
+    address: "7 Kado Estate Road, Kado, Abuja", placedAt: "05 Dec 2026, 14:10", total: 24500,
+    payment: "Paid", orderStatus: "Completed", fulfillment: "Fulfilled", delivery: "Delivered",
+    items: [{ name: "Essential Cotton Shirt", variant: "White / Medium", sku: "APP-ECS-WHT-M", quantity: 1 }],
+    activity: [
+      { title: "Delivered", detail: "Recipient confirmed · Proof recorded", time: "06 Dec · 13:22", kind: "success" },
+      { title: "Out for delivery", detail: "Assigned delivery agent", time: "06 Dec · 10:18", kind: "info" },
+      { title: "Payment confirmed", detail: "Paystack · ₦24,500", time: "05 Dec · 14:12", kind: "success" },
+    ],
+  },
+  {
+    id: "o-1006", number: "CCB-10468", customer: "Ifeoma Eze", email: "ifeoma.eze@example.com", phone: "+234 807 330 5501",
+    address: "Customer address requires confirmation", placedAt: "05 Dec 2026, 11:20", total: 78500,
+    payment: "Paid", orderStatus: "Confirmed", fulfillment: "Not started", delivery: "Not dispatched",
+    items: [{ name: "Minimalist Wristwatch", variant: "Gold", sku: "ACC-MWW-GLD", quantity: 1 }],
+    activity: [
+      { title: "Address flagged", detail: "Delivery team requires address confirmation", time: "05 Dec · 11:25", kind: "warning" },
+      { title: "Payment confirmed", detail: "Paystack · ₦78,500", time: "05 Dec · 11:22", kind: "success" },
+    ],
+  },
+];
+
+const queues: { key: QueueKey; label: string; icon: typeof Package }[] = [
+  { key: "all", label: "All orders", icon: Package },
+  { key: "review", label: "Paid to review", icon: WalletCards },
+  { key: "picking", label: "Picking", icon: Package },
+  { key: "packing", label: "Packing", icon: PackageCheck },
+  { key: "dispatch", label: "Ready for dispatch", icon: Truck },
+  { key: "delivery", label: "In delivery", icon: Truck },
+  { key: "delivered", label: "Delivered", icon: Check },
+  { key: "exceptions", label: "Exceptions", icon: AlertCircle },
+];
+
+const money = (amount: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(amount);
+
+function belongsToQueue(order: DemoOrder, queue: QueueKey) {
+  if (queue === "all") return true;
+  if (queue === "review") return order.payment === "Paid" && order.fulfillment === "Not started" && !order.address.includes("requires");
+  if (queue === "picking") return order.fulfillment === "Picking";
+  if (queue === "packing") return order.fulfillment === "Packing";
+  if (queue === "dispatch") return order.delivery === "Ready for dispatch";
+  if (queue === "delivery") return ["Out for delivery", "In transit"].includes(order.delivery);
+  if (queue === "delivered") return order.delivery === "Delivered";
+  return order.address.includes("requires") || order.delivery === "Failed";
+}
+
+export default function OrdersAndPickingPage() {
+  const [orders, setOrders] = useState(initialOrders);
+  const [queue, setQueue] = useState<QueueKey>("all");
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState(initialOrders[0].id);
+  const selected = orders.find((order) => order.id === selectedId) ?? orders[0];
+  const visibleOrders = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return orders.filter((order) => belongsToQueue(order, queue) && (!term || [order.number, order.customer, order.email, order.phone, ...order.items.map((item) => item.sku)].some((value) => value.toLowerCase().includes(term))));
+  }, [orders, queue, search]);
+
+  const updateLocalReview = () => {
+    setOrders((current) => current.map((order) => order.id === selectedId
+      ? { ...order, orderStatus: "Processing", fulfillment: "Picking", activity: [{ title: "Moved to picking", detail: "Local preview action · no real order changed", time: "Just now", kind: "info" }, ...order.activity] }
+      : order));
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-[1600px] space-y-5 pb-10 pt-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground"><Package size={14}/> Operations <ChevronRight size={13}/> <span className="text-foreground">Orders and picking</span></div>
+          <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Orders and picking</h1><span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-600">Preview mode</span></div>
+          <p className="mt-1 text-sm text-muted-foreground">Follow paid orders from review through warehouse preparation and delivery.</p>
+        </div>
+        <div className="inline-flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground"><Clock3 size={14}/> Sample data · local preview</div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: "Paid orders", value: orders.filter((order) => order.payment === "Paid").length, icon: WalletCards },
+          { label: "Awaiting review", value: orders.filter((order) => belongsToQueue(order, "review")).length, icon: Clock3 },
+          { label: "Ready for dispatch", value: orders.filter((order) => belongsToQueue(order, "dispatch")).length, icon: PackageCheck },
+          { label: "Delivery exceptions", value: orders.filter((order) => belongsToQueue(order, "exceptions")).length, icon: AlertCircle },
+        ].map((stat) => <div key={stat.label} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground"><stat.icon size={18}/></div><div><p className="text-xs text-muted-foreground">{stat.label}</p><p className="mt-0.5 text-xl font-semibold tabular-nums">{stat.value}</p></div></div>)}
+      </div>
+
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
+        <section className="min-w-0 overflow-hidden rounded-2xl bg-card shadow-sm">
+          <div className="border-b border-border/60 p-4">
+            <div className="flex flex-wrap gap-2">
+              {queues.map((item) => {
+                const Icon = item.icon;
+                const active = queue === item.key;
+                return <button key={item.key} type="button" onClick={() => setQueue(item.key)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${active ? "bg-[#0D62F1] text-white" : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"}`}><Icon size={13}/>{item.label}</button>;
+              })}
+            </div>
+            <div className="relative mt-4"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search order, customer, phone or SKU" className="h-10 w-full rounded-xl bg-muted/60 pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></div>
+          </div>
+          <div className="divide-y divide-border/60">
+            {visibleOrders.map((order) => <button key={order.id} type="button" onClick={() => setSelectedId(order.id)} className={`w-full p-4 text-left transition-colors hover:bg-muted/30 ${selectedId === order.id ? "bg-[#0D62F1]/5" : ""}`}>
+              <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-semibold">{order.number}</p><p className="mt-1 truncate text-sm">{order.customer}</p><p className="mt-1 text-[11px] text-muted-foreground">{order.placedAt} · {order.items.reduce((sum, item) => sum + item.quantity, 0)} item(s)</p></div><div className="shrink-0 text-right"><p className="text-xs font-semibold tabular-nums">{money(order.total)}</p><span className={`mt-2 inline-flex rounded-full px-2 py-1 text-[10px] font-medium ${order.payment === "Paid" ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/10 text-amber-600"}`}>{order.payment}</span></div></div>
+              <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-md bg-muted px-2 py-1 text-[10px] text-muted-foreground">{order.fulfillment}</span><span className="rounded-md bg-muted px-2 py-1 text-[10px] text-muted-foreground">{order.delivery}</span></div>
+            </button>)}
+            {visibleOrders.length === 0 && <div className="p-10 text-center text-sm text-muted-foreground">No sample orders in this queue.</div>}
+          </div>
+          <div className="border-t border-border/60 px-4 py-3 text-[10px] text-muted-foreground">{visibleOrders.length} sample order(s) · This list is not connected to live store data.</div>
+        </section>
+
+        <section className="min-w-0 space-y-4">
+          <div className="rounded-2xl bg-card p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[11px] text-muted-foreground">Order details</p><h2 className="mt-1 text-lg font-semibold">{selected.number}</h2><p className="mt-1 text-xs text-muted-foreground">Placed {selected.placedAt}</p></div><span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-600">{selected.payment}</span></div>
+            <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-muted/50 p-3"><div><p className="text-[10px] text-muted-foreground">Order status</p><p className="mt-1 text-xs font-semibold">{selected.orderStatus}</p></div><div><p className="text-[10px] text-muted-foreground">Fulfillment</p><p className="mt-1 text-xs font-semibold">{selected.fulfillment}</p></div><div><p className="text-[10px] text-muted-foreground">Delivery</p><p className="mt-1 text-xs font-semibold">{selected.delivery}</p></div><div><p className="text-[10px] text-muted-foreground">Order total</p><p className="mt-1 text-xs font-semibold tabular-nums">{money(selected.total)}</p></div></div>
+            <div className="mt-5"><h3 className="text-xs font-semibold">Customer</h3><p className="mt-2 text-sm font-medium">{selected.customer}</p><p className="mt-1 text-xs text-muted-foreground">{selected.email} · {selected.phone}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{selected.address}</p></div>
+            <div className="mt-5"><h3 className="text-xs font-semibold">Items</h3><div className="mt-2 space-y-2">{selected.items.map((item) => <div key={item.sku} className="flex items-start justify-between gap-3 rounded-xl bg-muted/40 p-3"><div className="min-w-0"><p className="text-xs font-medium">{item.name}</p><p className="mt-1 text-[10px] text-muted-foreground">{item.variant} · {item.sku}</p></div><span className="shrink-0 text-xs font-semibold">×{item.quantity}</span></div>)}</div></div>
+            {selected.payment === "Paid" && selected.fulfillment === "Not started" && !selected.address.includes("requires") && <button type="button" onClick={updateLocalReview} className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-4 text-xs font-semibold text-white hover:bg-blue-700">Move to picking <ArrowRight size={14}/></button>}
+            <p className="mt-3 text-[10px] text-muted-foreground">Actions in this preview change sample data in this page only.</p>
+          </div>
+
+          <div className="rounded-2xl bg-card p-4 shadow-sm sm:p-5">
+            <h3 className="text-sm font-semibold">Order activity</h3>
+            <div className="mt-4 space-y-4">{selected.activity.map((event, index) => <div key={`${event.title}-${index}`} className="flex gap-3"><div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${event.kind === "success" ? "bg-emerald-500/10 text-emerald-600" : event.kind === "warning" ? "bg-amber-500/10 text-amber-600" : "bg-[#0D62F1]/10 text-[#0D62F1]"}`}>{event.kind === "success" ? <Check size={14}/> : event.kind === "warning" ? <AlertCircle size={14}/> : <Clock3 size={14}/>}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold">{event.title}</p><span className="text-[10px] text-muted-foreground">{event.time}</span></div><p className="mt-1 text-[11px] text-muted-foreground">{event.detail}</p></div></div>)}</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
