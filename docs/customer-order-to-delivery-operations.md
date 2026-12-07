@@ -264,3 +264,16 @@ The admin `/orders-and-picking` page now demonstrates the agreed review-first pr
 - Orders with unresolved delivery details are held in Exceptions and cannot be approved.
 - All actions are local React state only. No backend API, database, Prisma schema or migration is connected or changed.
 - Local lint, type-check and production build validation remain pending after pulling the branch.
+
+
+### Phase 1 order-management preview additions
+
+The static admin preview now also demonstrates the remaining Phase 1 controls:
+
+- **Payment visibility:** provider, illustrative payment reference, amount and confirmation timestamp are shown separately from order and fulfillment statuses. These values are sample placeholders and do not represent a live Paystack verification.
+- **Hold:** staff can place a sample order on hold only after entering a reason. Held orders appear in Exceptions and cannot proceed through the next workflow action.
+- **Release:** staff can release a held sample order; it returns to the workflow stage it was at before the hold.
+- **Internal notes:** staff can add notes to the selected sample order. Notes are labelled internal and appear in the order activity context; they are not customer messages.
+- All payment details, holds, releases, notes and workflow actions remain in local React state and reset on refresh. No backend endpoint, persistence, schema or migration is involved.
+
+This completes the Phase 1 **frontend preview scope** for payment visibility, review, hold/release, customer details and internal notes. It does not mean the production backend integration or live payment verification is complete.
