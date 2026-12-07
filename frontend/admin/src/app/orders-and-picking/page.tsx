@@ -118,7 +118,6 @@ const queues: { key: QueueKey; label: string; icon: typeof Package }[] = [
   { key: "packing", label: "Packing", icon: PackageCheck },
   { key: "dispatch", label: "Ready for dispatch", icon: Truck },
   { key: "delivery", label: "In delivery", icon: Truck },
-  { key: "delivered", label: "Delivered", icon: Check },
   { key: "exceptions", label: "Exceptions", icon: AlertCircle },
 ];
 const money = (amount: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(amount);
