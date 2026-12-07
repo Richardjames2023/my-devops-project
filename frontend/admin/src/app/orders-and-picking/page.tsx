@@ -237,8 +237,8 @@ export default function OrdersAndPickingPage() {
       else if (delivery === "Ready for dispatch") { delivery = "In delivery"; fulfillment = "Fulfilled"; orderStatus = "Fulfilled"; detail = "Courier handover recorded in this local preview."; }
       else if (delivery === "In delivery") { delivery = "Delivered"; orderStatus = "Completed"; detail = "Delivery confirmed in this local preview."; }
       return { ...order, fulfillment, delivery, orderStatus,
-        reviewedBy: fulfillment !== order.fulfillment && order.fulfillment === "Awaiting review" ? "Current demo user" : order.reviewedBy,
-        approvedBy: fulfillment !== order.fulfillment && order.fulfillment === "Ready to pick" ? "Current demo user" : order.approvedBy,
+        reviewedBy: order.fulfillment === "Awaiting review" && fulfillment === "Ready to pick" ? "Current demo user" : order.reviewedBy,
+        approvedBy: order.fulfillment === "Awaiting review" && fulfillment === "Ready to pick" ? "Current demo user" : order.approvedBy,
         activity: [{ title, detail: `${detail} · By current demo user`, time: "Just now", kind: "success" as const }, ...order.activity] };
     }));
   };
@@ -297,9 +297,8 @@ export default function OrdersAndPickingPage() {
               <select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as typeof sortOrder); setPage(1); }} className="h-10 rounded-xl bg-muted/60 px-3 text-xs"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="highest">Highest value</option></select>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {["All orders", "Assigned to me", "Unassigned", "My overdue queue"].map((filter) => <button key={filter} type="button" onClick={() => { setAssigneeFilter(filter === "Assigned to me" || filter === "My overdue queue" ? "Richard James" : filter === "Unassigned" ? "Unassigned" : "All staff"); setPage(1); }} className="rounded-full bg-muted px-2.5 py-1.5 text-[10px] text-muted-foreground hover:text-foreground">{filter}</button>)}
+              {["All orders", "Assigned to me", "Unassigned"].map((filter) => <button key={filter} type="button" onClick={() => { setAssigneeFilter(filter === "Assigned to me" ? "Richard James" : filter === "Unassigned" ? "Unassigned" : "All staff"); setPage(1); }} className="rounded-full bg-muted px-2.5 py-1.5 text-[10px] text-muted-foreground hover:text-foreground">{filter}</button>)}
             </div>
-            <div className="relative mt-4"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search order, customer, phone or SKU" className="h-10 w-full rounded-xl bg-muted/60 pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></div>
           </div>
           <div className="divide-y divide-border/60">
             {visibleOrders.map((order) => <button key={order.id} type="button" onClick={() => setSelectedId(order.id)} className={`w-full p-4 text-left transition-colors hover:bg-muted/30 ${selectedId === order.id ? "bg-[#0D62F1]/5" : ""}`}>
