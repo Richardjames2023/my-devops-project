@@ -66,7 +66,7 @@ export default function WarehouseFulfillmentPage() {
 
   const pickedCount = selected.lines.reduce((sum, line) => sum + line.picked, 0);
   const orderedCount = selected.lines.reduce((sum, line) => sum + line.ordered, 0);
-  const unresolved = selected.lines.some((line) => line.discrepancy && line.discrepancy.resolution === "Pending");
+  const unresolved = selected.lines.some((line) => line.discrepancy && !["Re-pick completed", "Approved partial", "Line cancelled"].includes(line.discrepancy.resolution));
   const remainingForPackages = (lineId: string) => {
     const line = selected.lines.find((item) => item.id === lineId);
     const allocated = selected.packages.reduce((sum, parcel) => sum + parcel.items.filter((item) => item.lineId === lineId).reduce((n, item) => n + item.quantity, 0), 0);
