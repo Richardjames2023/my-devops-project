@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-type PickLine = { id: string; name: string; sku: string; variant: string; ordered: number; picked: number; discrepancy?: { type: string; quantity: number; note: string; resolution: string } };
+type PickLine = { id: string; name: string; sku: string; variant: string; ordered: number; picked: number; discrepancy?: { type: string; quantity: number; note: string; proposal: string; resolution: string } };
 type Parcel = { id: string; reference: string; items: { lineId: string; quantity: number }[]; status: "Packing" | "Packed"; weight: string; checks: { items: boolean; condition: boolean; seal: boolean; address: boolean } };
 type WarehouseOrder = { id: string; number: string; customer: string; address: string; placedAt: string; assignedTo: string; status: "Ready to pick" | "Picking" | "Picked" | "Packing" | "Packed"; lines: PickLine[]; packages: Parcel[]; activity: string[] };
 
@@ -78,12 +78,12 @@ export default function WarehouseFulfillmentPage() {
   const recordDiscrepancy = () => {
     if (!discrepancyLine || !discrepancyNote.trim()) return;
     const qty = Math.max(1, Math.min(Number(discrepancyQty) || 1, selected.lines.find((line) => line.id === discrepancyLine)?.ordered ?? 1));
-    updateOrder(selected.id, (order) => ({ ...order, status: "Picking", lines: order.lines.map((line) => line.id === discrepancyLine ? { ...line, discrepancy: { type: discrepancyType, quantity: qty, note: discrepancyNote.trim(), resolution } } : line), activity: [`Discrepancy recorded · ${discrepancyType} · ${discrepancyNote.trim()}`, ...order.activity] }));
+    updateOrder(selected.id, (order) => ({ ...order, status: "Picking", lines: order.lines.map((line) => line.id === discrepancyLine ? { ...line, discrepancy: { type: discrepancyType, quantity: qty, note: discrepancyNote.trim(), proposal: resolution, resolution: "Pending" } } : line), activity: [`Discrepancy recorded · ${discrepancyType} · ${discrepancyNote.trim()}`, ...order.activity] }));
     setShowDiscrepancy(false); setDiscrepancyLine(null); setDiscrepancyNote(""); setDiscrepancyQty("1"); setResolution("Re-pick");
   };
   const resolveDiscrepancy = (lineId: string, next: string) => updateOrder(selected.id, (order) => ({ ...order, lines: order.lines.map((line) => line.id === lineId && line.discrepancy ? { ...line, discrepancy: { ...line.discrepancy, resolution: next } } : line), activity: [`Discrepancy resolution · ${next}`, ...order.activity] }));
   const completePicking = () => {
-    if (unresolved || selected.lines.some((line) => line.picked !== line.ordered && (!line.discrepancy || line.discrepancy.resolution === "Pending"))) return;
+    if (unresolved || selected.lines.some((line) => line.picked !== line.ordered && (!line.discrepancy || !["Approved partial", "Line cancelled"].includes(line.discrepancy.resolution)))) return;
     updateOrder(selected.id, (order) => ({ ...order, status: "Picked", activity: ["Picking confirmed · All quantities reconciled", ...order.activity] }));
   };
   const allocatePackage = () => {
@@ -101,7 +101,12 @@ export default function WarehouseFulfillmentPage() {
     const parcel = selected.packages.find((pkg) => pkg.id === packageId);
     const checks = packingChecks[packageId] ?? parcel?.checks;
     if (!parcel || !checks || !Object.values(checks).every(Boolean)) return;
-    updateOrder(selected.id, (order) => ({ ...order, packages: order.packages.map((pkg) => pkg.id === packageId ? { ...pkg, status: "Packed", checks } : pkg), activity: [`Package ${parcel.reference} packed and verified`, ...order.activity] }));
+    updateOrder(selected.id, (order) => {
+      const packages = order.packages.map((pkg) => pkg.id === packageId ? { ...pkg, status: "Packed" as const, checks } : pkg);
+      const allPickedAllocated = order.lines.every((line) => packages.reduce((sum, pkg) => sum + pkg.items.filter((item) => item.lineId === line.id).reduce((n, item) => n + item.quantity, 0), 0) === line.picked);
+      const allPackagesPacked = packages.length > 0 && packages.every((pkg) => pkg.status === "Packed");
+      return { ...order, status: allPickedAllocated && allPackagesPacked ? "Packed" : "Packing", packages, activity: [`Package ${parcel.reference} packed and verified`, ...order.activity] };
+    });
   };
 
   const printData = printTarget ? orders.find((order) => order.id === printTarget.orderId) : null;
@@ -110,10 +115,11 @@ export default function WarehouseFulfillmentPage() {
   return (
     <div className="space-y-5 pb-10">
       <style jsx global>{`
+        .warehouse-print { display: none; }
         @media print {
           body * { visibility: hidden !important; }
           .warehouse-print, .warehouse-print * { visibility: visible !important; }
-          .warehouse-print { position: absolute; inset: 0; width: 100%; padding: 24px; background: white !important; color: black !important; }
+          .warehouse-print { display: block; position: absolute; inset: 0; width: 100%; padding: 24px; background: white !important; color: black !important; }
           .warehouse-print-label { width: 4in; min-height: 6in; border: 1px solid #111; padding: 18px; }
         }
       `}</style>
@@ -157,7 +163,7 @@ export default function WarehouseFulfillmentPage() {
             <div className="mt-3 space-y-3">{selected.lines.map((line) => <div key={line.id} className="rounded-xl bg-muted/35 p-3">
               <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-sm font-medium">{line.name}</p><p className="mt-1 text-xs text-muted-foreground">{line.variant} · {line.sku}</p></div><span className="shrink-0 text-xs font-semibold">Ordered ×{line.ordered}</span></div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Picked</span><button type="button" aria-label={`Decrease picked quantity for ${line.name}`} onClick={() => updatePicked(line.id, line.picked - 1)} disabled={selected.status === "Ready to pick" || selected.status === "Picked" || selected.status === "Packing" || selected.status === "Packed"} className="h-8 w-8 rounded-lg bg-background disabled:opacity-40">−</button><span className="min-w-7 text-center text-sm font-semibold tabular-nums">{line.picked}</span><button type="button" aria-label={`Increase picked quantity for ${line.name}`} onClick={() => updatePicked(line.id, line.picked + 1)} disabled={selected.status === "Ready to pick" || selected.status === "Picked" || selected.status === "Packing" || selected.status === "Packed" || line.picked >= line.ordered} className="h-8 w-8 rounded-lg bg-background disabled:opacity-40">+</button><span className="text-xs text-muted-foreground">/ {line.ordered}</span></div><button type="button" onClick={() => { setDiscrepancyLine(line.id); setShowDiscrepancy(true); }} disabled={selected.status === "Ready to pick" || selected.status === "Picked" || selected.status === "Packing" || selected.status === "Packed"} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-medium text-amber-600 disabled:opacity-40"><AlertTriangle size={13}/>Report issue</button></div>
-              {line.discrepancy && <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3"><p className="text-xs font-semibold text-amber-700">{line.discrepancy.type} · {line.discrepancy.quantity} unit(s)</p><p className="mt-1 text-xs text-muted-foreground">{line.discrepancy.note}</p><div className="mt-2 flex flex-wrap items-center gap-2"><Select value={line.discrepancy.resolution} onValueChange={(value) => resolveDiscrepancy(line.id, value)}><SelectTrigger className="h-8 w-40 border-0 bg-background text-xs"><SelectValue/></SelectTrigger><SelectContent>{["Pending", "Re-pick", "Partial fulfilment", "Cancel line / refund", "Customer approval"].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select><span className="text-[10px] text-muted-foreground">Resolution</span></div></div>}
+              {line.discrepancy && <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3"><p className="text-xs font-semibold text-amber-700">{line.discrepancy.type} · {line.discrepancy.quantity} unit(s)</p><p className="mt-1 text-xs text-muted-foreground">{line.discrepancy.note}</p><div className="mt-2 flex flex-wrap items-center gap-2"><Select value={line.discrepancy.resolution} onValueChange={(value) => resolveDiscrepancy(line.id, value)}><SelectTrigger className="h-8 w-40 border-0 bg-background text-xs"><SelectValue/></SelectTrigger><SelectContent>{["Pending", "Re-pick completed", "Approved partial", "Line cancelled", "Customer approval pending"].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select><span className="text-[10px] text-muted-foreground">Resolution</span></div></div>}
             </div>)}</div>
             {(selected.status === "Picking" || selected.status === "Ready to pick") && <button type="button" onClick={completePicking} disabled={unresolved || selected.lines.some((line) => line.picked !== line.ordered && (!line.discrepancy || line.discrepancy.resolution === "Pending"))} className="mt-4 h-10 w-full rounded-lg bg-[#0D62F1] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Confirm picking</button>}
           </div>
