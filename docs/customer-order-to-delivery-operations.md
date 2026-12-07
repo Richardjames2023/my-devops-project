@@ -1,6 +1,6 @@
 # Customer Order-to-Delivery Operations — Product and Engineering Plan
 
-**Status:** Approved workflow direction; Phase 1 admin workspace prototype started  
+**Status:** Approved workflow direction; Phase 1 admin workspace prototype implemented on GitHub; local validation pending  
 **Owner:** ClickClickBuy engineering  
 **Scope:** Paid order review, warehouse fulfillment, packaging, dispatch, delivery, customer communication, exceptions and after-sales handoff  
 **Implementation branch:** `fix/customer-email-verification-flow` (current working branch; keep the existing PR open and do not merge unrelated work)
@@ -177,11 +177,12 @@ Rules:
 
 ### Phase 1 — Order Management workspace (started)
 
-1. Add the missing `/orders-and-picking` admin route using local sample data only.
-2. Provide operational queue tabs for paid review, picking, packing, dispatch, delivery and exceptions.
-3. Add order summary/detail and an activity timeline prototype.
-4. Keep all actions explicitly local/demo; do not imply they changed a real order.
+1. **Implemented on GitHub:** add the missing `/orders-and-picking` admin route using local sample data only.
+2. **Implemented on GitHub:** provide operational queue tabs for all orders, paid review, picking, packing, dispatch, delivery, delivered and exceptions.
+3. **Implemented on GitHub:** add order summary/detail, customer/items and activity timeline prototype.
+4. **Implemented on GitHub:** sample-only review-to-picking action; the page does not call APIs or mutate live orders.
 5. Use the existing staff order list/detail APIs as the later integration contract; do not create duplicate endpoints.
+6. **Pending local validation:** run admin TypeScript, lint for the new page and production build; review the page in the browser at desktop and mobile widths.
 
 ### Phase 2 — Backend operational readiness audit and gaps
 
