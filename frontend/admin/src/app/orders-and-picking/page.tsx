@@ -16,6 +16,7 @@ type DemoOrder = {
   reviewedBy?: string;
   approvedBy?: string;
   cancelled?: boolean;
+  overdueForReview?: boolean;
   placedAt: string; total: number; payment: "Paid" | "Pending"; orderStatus: string;
   fulfillment: FulfillmentStage; delivery: DeliveryStage;
   paymentReference?: string;
@@ -100,7 +101,7 @@ const initialOrders: DemoOrder[] = [
     id: "o-1006", number: "CCB-10468", customer: "Ifeoma Eze", email: "ifeoma.eze@example.com", phone: "+234 807 330 5501",
     address: "Customer address requires confirmation", placedAt: "05 Dec 2026, 11:20", total: 78500,
     payment: "Paid", orderStatus: "Confirmed", fulfillment: "Awaiting review", delivery: "Not dispatched",
-    assignedTo: "Unassigned",
+    assignedTo: "Unassigned", overdueForReview: true,
     paymentReference: "PSK-CCB-10468-9C27", paidAt: "05 Dec 2026 · 11:22", internalNotes: [],
     items: [{ name: "Minimalist Wristwatch", variant: "Gold", sku: "ACC-MWW-GLD", quantity: 1 }],
     activity: [
@@ -171,7 +172,7 @@ export default function OrdersAndPickingPage() {
         : savedView === "Orders awaiting picking" ? ["Ready to pick", "Picking", "Picked"].includes(order.fulfillment)
         : savedView === "Orders held for customer confirmation" ? Boolean(order.held) || hasAddressIssue(order)
         : savedView === "Orders waiting for dispatch" ? order.delivery === "Ready for dispatch"
-        : savedView === "Orders overdue for review" ? order.fulfillment === "Awaiting review" && order.payment === "Paid" && order.id === "o-1006"
+        : savedView === "Orders overdue for review" ? order.fulfillment === "Awaiting review" && order.payment === "Paid" && Boolean(order.overdueForReview)
         : true;
       return inWorkspace && (workspace !== "active" || belongsToQueue(order, queue)) && savedViewMatch &&
         (assigneeFilter === "All staff" || order.assignedTo === assigneeFilter) &&
@@ -292,9 +293,8 @@ export default function OrdersAndPickingPage() {
                 return <button key={item.key} type="button" onClick={() => setQueue(item.key)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${active ? "bg-[#0D62F1] text-white" : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"}`}><Icon size={13}/>{item.label}<span className={`rounded-md px-1.5 py-0.5 text-[10px] ${active ? "bg-white/15" : "bg-background"}`}>{count}</span></button>;
               })}
             </div>}
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              <div className="relative"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search all orders, customer, phone or SKU" className="h-10 w-full rounded-xl bg-muted/60 pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></div>
-              <select value={assigneeFilter} onChange={(event) => { setAssigneeFilter(event.target.value); setPage(1); }} className="h-10 rounded-xl bg-muted/60 px-3 text-xs"><option>All staff</option>{DEMO_STAFF.map((staff) => <option key={staff}>{staff}</option>)}</select>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <div className="relative"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search orders, customer, phone or SKU" className="h-10 w-full rounded-xl bg-muted/60 pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></div>
               <select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as typeof sortOrder); setPage(1); }} className="h-10 rounded-xl bg-muted/60 px-3 text-xs"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="highest">Highest value</option></select>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -303,12 +303,12 @@ export default function OrdersAndPickingPage() {
               </select>
               <select aria-label="Assigned staff filter" value={assigneeFilter} onChange={(event) => { setAssigneeFilter(event.target.value); setPage(1); }} className="h-9 rounded-lg bg-muted/60 px-3 text-xs"><option>All staff</option>{DEMO_STAFF.map((staff) => <option key={staff}>{staff}</option>)}</select>
             </div>
-            <p className="mt-2 text-[10px] text-muted-foreground">Orders are assigned by an order manager or authorised supervisor. Staff can see their own, unassigned and team queues according to their access.</p>
+            <p className="mt-2 text-[10px] text-muted-foreground">Order managers or authorised supervisors assign orders. Staff can filter their own, unassigned or team orders.</p>
           </div>
           <div className="divide-y divide-border/60">
             {visibleOrders.map((order) => <button key={order.id} type="button" onClick={() => setSelectedId(order.id)} className={`w-full p-4 text-left transition-colors hover:bg-muted/30 ${selectedId === order.id ? "bg-[#0D62F1]/5" : ""}`}>
               <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-semibold">{order.number}</p><p className="mt-1 truncate text-sm">{order.customer}</p><p className="mt-1 text-[11px] text-muted-foreground">{order.placedAt} · {order.items.reduce((sum, item) => sum + item.quantity, 0)} item(s)</p></div><div className="shrink-0 text-right"><p className="text-xs font-semibold tabular-nums">{money(order.total)}</p><span className="mt-2 inline-flex rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-medium text-emerald-600">{order.payment}</span></div></div>
-              <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-md bg-muted px-2 py-1 text-[10px] text-muted-foreground">{order.fulfillment}</span><span className="rounded-md bg-muted px-2 py-1 text-[10px] text-muted-foreground">{order.delivery}</span>{isException(order) && <span className="rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-600">{order.held ? "On hold" : "Needs attention"}</span>}</div>
+              <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-md bg-muted px-2 py-1 text-[10px] text-muted-foreground">{order.fulfillment}</span><span className="rounded-md bg-muted px-2 py-1 text-[10px] text-muted-foreground">{order.delivery}</span>{(isException(order) || order.overdueForReview) && <span className="rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-600">{order.held ? "On hold" : order.overdueForReview ? "Overdue" : "Needs attention"}</span>}</div>
             </button>)}
             {visibleOrders.length === 0 && <div className="p-10 text-center text-sm text-muted-foreground">No sample orders in this queue.</div>}
           </div>
