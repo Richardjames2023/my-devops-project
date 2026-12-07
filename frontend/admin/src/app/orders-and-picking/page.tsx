@@ -155,6 +155,7 @@ export default function OrdersAndPickingPage() {
   const [search, setSearch] = useState("");
   const [assigneeFilter, setAssigneeFilter] = useState("All staff");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "highest">("newest");
+  const [savedView, setSavedView] = useState("All orders");
   const [page, setPage] = useState(1);
   const pageSize = 25;
   const [selectedId, setSelectedId] = useState(initialOrders[0].id);
@@ -165,11 +166,18 @@ export default function OrdersAndPickingPage() {
     const term = search.trim().toLowerCase();
     return orders.filter((order) => {
       const inWorkspace = workspace === "completed" ? order.delivery === "Delivered" : workspace === "cancelled" ? Boolean(order.cancelled) : order.delivery !== "Delivered" && !order.cancelled;
-      return inWorkspace && (workspace !== "active" || belongsToQueue(order, queue)) &&
+      const savedViewMatch = savedView === "My orders awaiting review" ? order.assignedTo === "Richard James" && order.fulfillment === "Awaiting review"
+        : savedView === "Unassigned paid orders" ? order.assignedTo === "Unassigned" && order.payment === "Paid"
+        : savedView === "Orders awaiting picking" ? ["Ready to pick", "Picking", "Picked"].includes(order.fulfillment)
+        : savedView === "Orders held for customer confirmation" ? Boolean(order.held) || hasAddressIssue(order)
+        : savedView === "Orders waiting for dispatch" ? order.delivery === "Ready for dispatch"
+        : savedView === "Orders overdue for review" ? order.fulfillment === "Awaiting review" && order.payment === "Paid" && order.id === "o-1006"
+        : true;
+      return inWorkspace && (workspace !== "active" || belongsToQueue(order, queue)) && savedViewMatch &&
         (assigneeFilter === "All staff" || order.assignedTo === assigneeFilter) &&
         (!term || [order.number, order.customer, order.email, order.phone, ...order.items.map((item) => item.sku)].some((value) => value.toLowerCase().includes(term)));
     }).sort((a,b) => sortOrder === "highest" ? b.total-a.total : sortOrder === "oldest" ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id));
-  }, [orders, queue, search, workspace, assigneeFilter, sortOrder]);
+  }, [orders, queue, search, workspace, assigneeFilter, sortOrder, savedView]);
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
   const visibleOrders = filteredOrders.slice((page-1)*pageSize, page*pageSize);
 
@@ -180,12 +188,14 @@ export default function OrdersAndPickingPage() {
   };
 
   const returnToReview = () => {
-    if (selected.fulfillment !== "Ready to pick" || selected.held) return;
-    const reason = window.prompt("Why is this order being returned to review?");
+    if (!["Ready to pick", "Picking"].includes(selected.fulfillment) || selected.held) return;
+    const reason = window.prompt("Explain why this order must return to review. This correction will be recorded in its activity.");
     if (!reason?.trim()) return;
+    const confirmReturn = window.confirm("Return this order to Paid to review? Confirm that no picked items need to be put back or reconciled.");
+    if (!confirmReturn) return;
     setOrders((current) => current.map((order) => order.id === selected.id
       ? { ...order, fulfillment: "Awaiting review", orderStatus: "Confirmed", reviewedBy: undefined, approvedBy: undefined,
-          activity: [{ title: "Returned to review", detail: `Reason: ${reason.trim()} · By current demo user`, time: "Just now", kind: "warning" as const }, ...order.activity] }
+          activity: [{ title: "Returned to review", detail: `Reason: ${reason.trim()} · Reversed by current demo operator`, time: "Just now", kind: "warning" as const }, ...order.activity] }
       : order));
   };
 
@@ -259,19 +269,11 @@ export default function OrdersAndPickingPage() {
           <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Orders and picking</h1><span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-600">Preview mode</span></div>
           <p className="mt-1 text-sm text-muted-foreground">Review every paid order before releasing it to the warehouse.</p>
         </div>
-        <div className="inline-flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground"><Clock3 size={14}/> Sample data · local preview only</div>
+        <div className="inline-flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground"><Clock3 size={14}/> Preview mode</div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => <div key={stat.label} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground"><stat.icon size={18}/></div><div><p className="text-xs text-muted-foreground">{stat.label}</p><p className="mt-0.5 text-xl font-semibold tabular-nums">{stat.value}</p></div></div>)}
-      </div>
-
-      <div className="rounded-2xl border border-border/60 bg-card/60 p-4">
-        <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0D62F1]/10 text-[#0D62F1]"><ClipboardCheck size={15}/></span><h2 className="text-sm font-semibold">How this workflow works</h2></div>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">Payment and fulfillment are different. A successful payment puts an order into review; staff approval releases it to picking. Picking and packing happen in the warehouse. Dispatch and delivery happen afterwards.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {stages.map((stage, index) => <div key={stage} className="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-background text-[10px] font-semibold text-muted-foreground">{index + 1}</span><span className="text-xs font-medium">{stage}</span></div>)}
-        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-3">
@@ -279,8 +281,8 @@ export default function OrdersAndPickingPage() {
         <span className="ml-auto text-[10px] text-muted-foreground">{filteredOrders.length} matching sample orders</span>
       </div>
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
-        <section className="min-w-0 overflow-hidden rounded-2xl bg-card shadow-sm">
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
+        <section className="min-w-0 self-start overflow-hidden rounded-2xl bg-card shadow-sm">
           <div className="border-b border-border/60 p-4">
             {workspace === "active" && <div className="flex flex-wrap gap-2">
               {queues.map((item) => {
@@ -295,9 +297,13 @@ export default function OrdersAndPickingPage() {
               <select value={assigneeFilter} onChange={(event) => { setAssigneeFilter(event.target.value); setPage(1); }} className="h-10 rounded-xl bg-muted/60 px-3 text-xs"><option>All staff</option>{DEMO_STAFF.map((staff) => <option key={staff}>{staff}</option>)}</select>
               <select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as typeof sortOrder); setPage(1); }} className="h-10 rounded-xl bg-muted/60 px-3 text-xs"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="highest">Highest value</option></select>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {["All orders", "Assigned to me", "Unassigned"].map((filter) => <button key={filter} type="button" onClick={() => { setAssigneeFilter(filter === "Assigned to me" ? "Richard James" : filter === "Unassigned" ? "Unassigned" : "All staff"); setPage(1); }} className="rounded-full bg-muted px-2.5 py-1.5 text-[10px] text-muted-foreground hover:text-foreground">{filter}</button>)}
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <select aria-label="Saved order views" value={savedView} onChange={(event) => { setSavedView(event.target.value); setPage(1); }} className="h-9 rounded-lg bg-muted/60 px-3 text-xs">
+                {["All orders", "My orders awaiting review", "Unassigned paid orders", "Orders awaiting picking", "Orders held for customer confirmation", "Orders waiting for dispatch", "Orders overdue for review"].map((view) => <option key={view}>{view}</option>)}
+              </select>
+              <select aria-label="Assigned staff filter" value={assigneeFilter} onChange={(event) => { setAssigneeFilter(event.target.value); setPage(1); }} className="h-9 rounded-lg bg-muted/60 px-3 text-xs"><option>All staff</option>{DEMO_STAFF.map((staff) => <option key={staff}>{staff}</option>)}</select>
             </div>
+            <p className="mt-2 text-[10px] text-muted-foreground">Orders are assigned by an order manager or authorised supervisor. Staff can see their own, unassigned and team queues according to their access.</p>
           </div>
           <div className="divide-y divide-border/60">
             {visibleOrders.map((order) => <button key={order.id} type="button" onClick={() => setSelectedId(order.id)} className={`w-full p-4 text-left transition-colors hover:bg-muted/30 ${selectedId === order.id ? "bg-[#0D62F1]/5" : ""}`}>
@@ -349,13 +355,13 @@ export default function OrdersAndPickingPage() {
               <label className="mt-3 block text-[10px] text-muted-foreground" htmlFor="order-assignee">Assigned staff member</label>
               <select id="order-assignee" value={selected.assignedTo} onChange={(event) => assignOrder(event.target.value)} className="mt-1 h-9 w-full rounded-lg bg-background px-3 text-xs">{DEMO_STAFF.map((staff) => <option key={staff}>{staff}</option>)}</select>
               <div className="mt-3 grid grid-cols-2 gap-3"><div><p className="text-[10px] text-muted-foreground">Reviewed by</p><p className="mt-1 text-xs font-medium">{selected.reviewedBy || "Not reviewed yet"}</p></div><div><p className="text-[10px] text-muted-foreground">Approved by</p><p className="mt-1 text-xs font-medium">{selected.approvedBy || "Not approved yet"}</p></div></div>
-              <p className="mt-2 text-[10px] text-muted-foreground">Demo staff identities only. Real user identity and permissions require backend integration.</p>
-              {selected.fulfillment === "Ready to pick" && !selected.held && <button type="button" onClick={returnToReview} className="mt-3 w-full rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-600">Return to review</button>}
-              {selected.fulfillment === "Picking" && <p className="mt-3 text-[10px] text-amber-600">Picking has started. Use a controlled warehouse reversal before returning this order to review.</p>}
+
+              {(selected.fulfillment === "Ready to pick" || selected.fulfillment === "Picking") && !selected.held && <button type="button" onClick={returnToReview} className="mt-3 w-full rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-600">Return to review</button>}
+              {selected.fulfillment === "Picking" && <p className="mt-2 text-[10px] text-amber-600">Confirm that no picked stock needs reconciliation before reversing this stage.</p>}
             </div>
             <div className="mt-5"><h3 className="text-xs font-semibold">Customer</h3><p className="mt-2 text-sm font-medium">{selected.customer}</p><p className="mt-1 text-xs text-muted-foreground">{selected.email} · {selected.phone}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{selected.address}</p></div>
             <div className="mt-5"><h3 className="text-xs font-semibold">Items to fulfil</h3><div className="mt-2 space-y-2">{selected.items.map((item) => <div key={item.sku} className="flex items-start justify-between gap-3 rounded-xl bg-muted/40 p-3"><div className="min-w-0"><p className="text-xs font-medium">{item.name}</p><p className="mt-1 text-[10px] text-muted-foreground">{item.variant} · {item.sku}</p></div><span className="shrink-0 text-xs font-semibold">×{item.quantity}</span></div>)}</div></div>
-            <p className="mt-3 text-[10px] text-muted-foreground">Preview actions update only this page's sample data. Refreshing resets the demo.</p>
+
           </div>
 
           <div className="rounded-2xl bg-card p-4 shadow-sm sm:p-5">
