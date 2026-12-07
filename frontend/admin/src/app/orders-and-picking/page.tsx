@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import {
-  AlertCircle, ArrowRight, Check, CheckCircle2, ChevronRight, Clock3,
-  Package, PackageCheck, Search, Truck, WalletCards, ClipboardCheck,
+  AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock3,
+  Package, PackageCheck, Search, Truck, WalletCards, ClipboardCheck, X,
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type QueueKey = "all" | "review" | "picking" | "packing" | "dispatch" | "delivery" | "delivered" | "exceptions";
 type FulfillmentStage = "Awaiting review" | "Ready to pick" | "Picking" | "Picked" | "Packing" | "Packed" | "Fulfilled";
@@ -158,7 +159,10 @@ export default function OrdersAndPickingPage() {
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "highest">("newest");
   const [savedView, setSavedView] = useState("All orders");
   const [page, setPage] = useState(1);
-  const pageSize = 25;
+  const [pageSize, setPageSize] = useState("5");
+  const [returnDialogOpen, setReturnDialogOpen] = useState(false);
+  const [returnReason, setReturnReason] = useState("");
+  const [returnError, setReturnError] = useState("");
   const [selectedId, setSelectedId] = useState(initialOrders[0].id);
   const [noteDraft, setNoteDraft] = useState("");
   const [holdReasonDraft, setHoldReasonDraft] = useState("");
@@ -179,8 +183,9 @@ export default function OrdersAndPickingPage() {
         (!term || [order.number, order.customer, order.email, order.phone, ...order.items.map((item) => item.sku)].some((value) => value.toLowerCase().includes(term)));
     }).sort((a,b) => sortOrder === "highest" ? b.total-a.total : sortOrder === "oldest" ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id));
   }, [orders, queue, search, workspace, assigneeFilter, sortOrder, savedView]);
-  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
-  const visibleOrders = filteredOrders.slice((page-1)*pageSize, page*pageSize);
+  const numericPageSize = Number(pageSize);
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / numericPageSize));
+  const visibleOrders = filteredOrders.slice((page-1)*numericPageSize, page*numericPageSize);
 
   const assignOrder = (staff: string) => {
     setOrders((current) => current.map((order) => order.id === selected.id
@@ -190,14 +195,20 @@ export default function OrdersAndPickingPage() {
 
   const returnToReview = () => {
     if (!["Ready to pick", "Picking"].includes(selected.fulfillment) || selected.held) return;
-    const reason = window.prompt("Explain why this order must return to review. This correction will be recorded in its activity.");
-    if (!reason?.trim()) return;
-    const confirmReturn = window.confirm("Return this order to Paid to review? Confirm that no picked items need to be put back or reconciled.");
-    if (!confirmReturn) return;
+    setReturnError("");
+    setReturnDialogOpen(true);
+  };
+
+  const confirmReturnToReview = () => {
+    const reason = returnReason.trim();
+    if (!reason) { setReturnError("Enter a reason before returning this order to review."); return; }
     setOrders((current) => current.map((order) => order.id === selected.id
       ? { ...order, fulfillment: "Awaiting review", orderStatus: "Confirmed", reviewedBy: undefined, approvedBy: undefined,
-          activity: [{ title: "Returned to review", detail: `Reason: ${reason.trim()} · Reversed by current demo operator`, time: "Just now", kind: "warning" as const }, ...order.activity] }
+          activity: [{ title: "Returned to review", detail: `Reason: ${reason} · Reversed by current demo operator`, time: "Just now", kind: "warning" as const }, ...order.activity] }
       : order));
+    setReturnDialogOpen(false);
+    setReturnReason("");
+    setReturnError("");
   };
 
   const addInternalNote = () => {
@@ -295,13 +306,11 @@ export default function OrdersAndPickingPage() {
             </div>}
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <div className="relative"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search orders, customer, phone or SKU" className="h-10 w-full rounded-xl bg-muted/60 pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></div>
-              <select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as typeof sortOrder); setPage(1); }} className="h-10 rounded-xl bg-muted/60 px-3 text-xs"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="highest">Highest value</option></select>
+              <Select value={sortOrder} onValueChange={(value) => { setSortOrder(value as typeof sortOrder); setPage(1); }}><SelectTrigger className="h-10 w-full rounded-xl border-0 bg-muted/60 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="newest">Newest first</SelectItem><SelectItem value="oldest">Oldest first</SelectItem><SelectItem value="highest">Highest value</SelectItem></SelectContent></Select>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <select aria-label="Saved order views" value={savedView} onChange={(event) => { setSavedView(event.target.value); setPage(1); }} className="h-9 rounded-lg bg-muted/60 px-3 text-xs">
-                {["All orders", "My orders awaiting review", "Unassigned paid orders", "Orders awaiting picking", "Orders held for customer confirmation", "Orders waiting for dispatch", "Orders overdue for review"].map((view) => <option key={view}>{view}</option>)}
-              </select>
-              <select aria-label="Assigned staff filter" value={assigneeFilter} onChange={(event) => { setAssigneeFilter(event.target.value); setPage(1); }} className="h-9 rounded-lg bg-muted/60 px-3 text-xs"><option>All staff</option>{DEMO_STAFF.map((staff) => <option key={staff}>{staff}</option>)}</select>
+              <Select value={savedView} onValueChange={(value) => { setSavedView(value); setPage(1); }}><SelectTrigger aria-label="Saved order views" className="h-10 w-full rounded-lg border-0 bg-muted/60 text-sm"><SelectValue /></SelectTrigger><SelectContent>{["All orders", "My orders awaiting review", "Unassigned paid orders", "Orders awaiting picking", "Orders held for customer confirmation", "Orders waiting for dispatch", "Orders overdue for review"].map((view) => <SelectItem key={view} value={view}>{view}</SelectItem>)}</SelectContent></Select>
+              <Select value={assigneeFilter} onValueChange={(value) => { setAssigneeFilter(value); setPage(1); }}><SelectTrigger aria-label="Assigned staff filter" className="h-10 w-full rounded-lg border-0 bg-muted/60 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="All staff">All staff</SelectItem>{DEMO_STAFF.map((staff) => <SelectItem key={staff} value={staff}>{staff}</SelectItem>)}</SelectContent></Select>
             </div>
             <p className="mt-2 text-[10px] text-muted-foreground">Order managers or authorised supervisors assign orders. Staff can filter their own, unassigned or team orders.</p>
           </div>
@@ -312,9 +321,16 @@ export default function OrdersAndPickingPage() {
             </button>)}
             {visibleOrders.length === 0 && <div className="p-10 text-center text-sm text-muted-foreground">No sample orders in this queue.</div>}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-4 py-3">
-            <p className="text-[10px] text-muted-foreground">Showing {filteredOrders.length === 0 ? 0 : (page-1)*pageSize+1}–{Math.min(page*pageSize, filteredOrders.length)} of {filteredOrders.length} sample orders · Preview only</p>
-            <div className="flex items-center gap-2"><button type="button" disabled={page<=1} onClick={() => setPage((value) => Math.max(1,value-1))} className="rounded-md bg-muted px-2.5 py-1.5 text-[10px] disabled:opacity-40">Previous</button><span className="text-[10px] text-muted-foreground">Page {page} of {totalPages}</span><button type="button" disabled={page>=totalPages} onClick={() => setPage((value) => Math.min(totalPages,value+1))} className="rounded-md bg-muted px-2.5 py-1.5 text-[10px] disabled:opacity-40">Next</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 px-4 py-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm font-medium tabular-nums text-foreground">Showing {filteredOrders.length === 0 ? 0 : (page-1)*numericPageSize+1}–{Math.min(page*numericPageSize, filteredOrders.length)} of {filteredOrders.length} orders</p>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground"><span>Rows</span><Select value={pageSize} onValueChange={(value) => { setPageSize(value); setPage(1); }}><SelectTrigger aria-label="Rows per page" className="h-9 w-[76px] border-0 bg-muted/60 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="5">5</SelectItem><SelectItem value="10">10</SelectItem><SelectItem value="25">25</SelectItem><SelectItem value="50">50</SelectItem></SelectContent></Select><span>per page</span></div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={page<=1} onClick={() => setPage((value) => Math.max(1,value-1))} className="inline-flex h-10 items-center gap-1 rounded-lg bg-muted px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft size={16}/>Previous</button>
+              <span className="min-w-[100px] text-center text-sm font-semibold tabular-nums">Page {page} of {totalPages}</span>
+              <button type="button" disabled={page>=totalPages} onClick={() => setPage((value) => Math.min(totalPages,value+1))} className="inline-flex h-10 items-center gap-1 rounded-lg bg-muted px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40">Next<ChevronRight size={16}/></button>
+            </div>
           </div>
         </section>
 
@@ -353,7 +369,7 @@ export default function OrdersAndPickingPage() {
             <div className="mt-5 rounded-xl bg-muted/30 p-3">
               <h3 className="text-xs font-semibold">Staff ownership & review accountability</h3>
               <label className="mt-3 block text-[10px] text-muted-foreground" htmlFor="order-assignee">Assigned staff member</label>
-              <select id="order-assignee" value={selected.assignedTo} onChange={(event) => assignOrder(event.target.value)} className="mt-1 h-9 w-full rounded-lg bg-background px-3 text-xs">{DEMO_STAFF.map((staff) => <option key={staff}>{staff}</option>)}</select>
+              <Select value={selected.assignedTo} onValueChange={assignOrder}><SelectTrigger id="order-assignee" className="mt-1 h-10 w-full border-0 bg-background text-sm"><SelectValue /></SelectTrigger><SelectContent>{DEMO_STAFF.map((staff) => <SelectItem key={staff} value={staff}>{staff}</SelectItem>)}</SelectContent></Select>
               <div className="mt-3 grid grid-cols-2 gap-3"><div><p className="text-[10px] text-muted-foreground">Reviewed by</p><p className="mt-1 text-xs font-medium">{selected.reviewedBy || "Not reviewed yet"}</p></div><div><p className="text-[10px] text-muted-foreground">Approved by</p><p className="mt-1 text-xs font-medium">{selected.approvedBy || "Not approved yet"}</p></div></div>
 
               {(selected.fulfillment === "Ready to pick" || selected.fulfillment === "Picking") && !selected.held && <button type="button" onClick={returnToReview} className="mt-3 w-full rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-600">Return to review</button>}
@@ -370,6 +386,16 @@ export default function OrdersAndPickingPage() {
           </div>
         </section>
       </div>
+      {returnDialogOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setReturnDialogOpen(false); }}>
+        <div role="dialog" aria-modal="true" aria-labelledby="return-review-title" className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-2xl">
+          <div className="flex items-start justify-between gap-4"><div><h2 id="return-review-title" className="text-lg font-semibold">Return order to review</h2><p className="mt-1 text-sm text-muted-foreground">Move {selected.number} back to Paid to review.</p></div><button type="button" aria-label="Close dialog" onClick={() => setReturnDialogOpen(false)} className="rounded-lg p-2 text-muted-foreground hover:bg-muted"><X size={18}/></button></div>
+          <div className="mt-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">Before continuing, confirm that any items already picked have been returned to stock or reconciled.</div>
+          <label htmlFor="return-review-reason" className="mt-4 block text-sm font-medium">Reason for correction <span className="text-destructive">*</span></label>
+          <textarea id="return-review-reason" value={returnReason} onChange={(event) => { setReturnReason(event.target.value); setReturnError(""); }} rows={4} autoFocus placeholder="Explain why this order needs to return to review…" className="mt-2 w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus:border-[#0D62F1] focus:ring-2 focus:ring-[#0D62F1]/15"/>
+          {returnError && <p role="alert" className="mt-2 text-sm text-destructive">{returnError}</p>}
+          <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setReturnDialogOpen(false)} className="h-10 rounded-lg border border-border px-4 text-sm font-medium hover:bg-muted">Cancel</button><button type="button" onClick={confirmReturnToReview} disabled={!returnReason.trim()} className="h-10 rounded-lg bg-[#0D62F1] px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Confirm return to review</button></div>
+        </div>
+      </div>}
     </div>
   );
 }
