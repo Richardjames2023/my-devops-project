@@ -184,15 +184,25 @@ Rules:
 5. Use the existing staff order list/detail APIs as the later integration contract; do not create duplicate endpoints.
 6. **Pending local validation:** run admin TypeScript, lint for the new page and production build; review the page in the browser at desktop and mobile widths.
 
-### Phase 2 — Backend operational readiness audit and gaps
+### Phase 2 — Warehouse operations (frontend preview implemented)
 
-1. Verify payment-to-fulfillment handoff and reservation confirmation against current source/tests.
-2. Verify staff permissions for each fulfillment/package/delivery action.
-3. Review order hold/release semantics. Do not add `ON_HOLD` to OrderStatus until cancellation, reservation expiry, payment reconciliation and fulfillment interaction are specified.
-4. Verify picking confirmation/discrepancy support and whether a durable pick record is required.
-5. Verify proof-of-delivery evidence requirements and storage/access controls.
-6. Verify partial shipments, remaining quantities and order completion rules.
-7. Add targeted tests before extending existing APIs or schema.
+1. **Implemented on GitHub:** add a dedicated Warehouse fulfilment workspace, separate from inbound goods receiving and inspection.
+2. **Implemented on GitHub:** provide ready-to-pick, picking, picked, packing and packed queues with order search and staff assignment.
+3. **Implemented on GitHub:** demonstrate per-order-line pick quantity confirmation and discrepancy capture for missing, damaged, wrong-item and variant-mismatch cases.
+4. **Implemented on GitHub:** require a discrepancy resolution before pick completion. Re-pick must reach the ordered quantity; approved partial fulfilment and cancelled-line outcomes may proceed with the reconciled picked quantity.
+5. **Implemented on GitHub:** support multiple packages per order and quantity allocation across packages, constrained by the picked and not-yet-allocated quantities.
+6. **Implemented on GitHub:** provide package packing checks for item/quantity verification, condition, seal and delivery address.
+7. **Implemented on GitHub:** provide printable packing-slip and package-label previews. Carrier/tracking barcode assignment remains a dispatch-stage dependency.
+8. **Preview only:** all actions use local sample state. No API calls, backend writes, Prisma changes or migrations were introduced.
+
+#### Verified backend boundary for Phase 2
+
+- Existing fulfillment APIs can list confirmed orders without fulfillment, create a fulfillment, allocate package quantities and move packages through PENDING → PACKING → PACKED → HANDED_TO_COURIER.
+- Package allocation is transactional and prevents allocations exceeding ordered quantities.
+- There is not yet a durable pick-confirmation record or discrepancy-resolution workflow in the audited fulfillment module.
+- Packing verification checklist data and packing-slip/label generation are not persisted or exposed by the current fulfillment endpoints.
+- Before live integration, define the durable pick/discrepancy model, staff attribution and permitted partial/cancelled-line outcomes; add tests and endpoints only after those rules are approved.
+- Reuse the existing fulfillment and package APIs rather than creating duplicate package-allocation endpoints.
 
 ### Phase 3 — Warehouse and dispatch integration
 
@@ -293,3 +303,16 @@ The static admin preview has been extended to demonstrate the following operatio
 - **Persistence boundary:** All of these behaviours remain local React state. Refresh resets the preview. Search, filtering, sorting and pagination operate only on the seeded sample orders; production-scale queries, immutable audit records, authenticated staff identity, permissions, durable order history and safe transactional reversals require backend implementation.
 
 This is a workflow and interaction prototype, not a production-ready audit or order-management implementation.
+
+
+### Phase 2 frontend preview milestone
+
+The new admin route `/warehouse-fulfillment` is linked from the Operations sidebar. It is intentionally distinct from the existing inbound `/warehouse-workflow` (goods receiving, inspection and putaway) page.
+
+- The warehouse queue demonstrates order selection, search, queue filtering and staff assignment.
+- Pick quantities are captured per order line; discrepancies require a recorded type, quantity, explanation and explicit resolution before completion.
+- Packages can be split across multiple parcels. The preview prevents allocating more than the picked, unallocated quantity for each order line.
+- Each package has a packing checklist. A package cannot be marked Packed until all checks are complete.
+- Packing slips and package labels render print-ready previews. The label does not invent a courier or tracking barcode; those details are assigned during dispatch.
+- All data and actions are local sample state and reset on refresh. The workspace is not connected to live orders, inventory, users, package records or printers.
+- Local lint, TypeScript, production build and browser validation remain pending.
