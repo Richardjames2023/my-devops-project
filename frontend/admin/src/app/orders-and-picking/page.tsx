@@ -301,7 +301,7 @@ export default function OrdersAndPickingPage() {
                 const Icon = item.icon;
                 const active = queue === item.key;
                 const count = orders.filter((order) => belongsToQueue(order, item.key)).length;
-                return <button key={item.key} type="button" onClick={() => setQueue(item.key)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${active ? "bg-[#0D62F1] text-white" : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"}`}><Icon size={13}/>{item.label}<span className={`rounded-md px-1.5 py-0.5 text-[10px] ${active ? "bg-white/15" : "bg-background"}`}>{count}</span></button>;
+                return <button key={item.key} type="button" onClick={() => { setQueue(item.key); setPage(1); }} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${active ? "bg-[#0D62F1] text-white" : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"}`}><Icon size={13}/>{item.label}<span className={`rounded-md px-1.5 py-0.5 text-[10px] ${active ? "bg-white/15" : "bg-background"}`}>{count}</span></button>;
               })}
             </div>}
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
