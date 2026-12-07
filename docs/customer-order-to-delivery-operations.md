@@ -277,3 +277,19 @@ The static admin preview now also demonstrates the remaining Phase 1 controls:
 - All payment details, holds, releases, notes and workflow actions remain in local React state and reset on refresh. No backend endpoint, persistence, schema or migration is involved.
 
 This completes the Phase 1 **frontend preview scope** for payment visibility, review, hold/release, customer details and internal notes. It does not mean the production backend integration or live payment verification is complete.
+
+
+## 13. Order operations at scale — frontend preview
+
+The static admin preview has been extended to demonstrate the following operational concepts with sample records:
+
+- **Workspace separation:** Active orders, completed history and cancelled orders are separate views. Delivered orders leave the active queue but remain available in completed history. The cancelled view is present for the future workflow; no cancelled sample record is currently seeded.
+- **Queue discovery:** Search covers order number, customer name, email, phone and SKU. Sample filters support queue, assigned staff and sort order (newest, oldest, highest value).
+- **Pagination:** The interface uses 25 records per page. The current six-record fixture does not demonstrate a 1,000-record dataset; pagination behaviour is wired to the filtered result count and can be exercised when more fixtures are added.
+- **Ownership:** Each sample order has an assigned staff owner or Unassigned state. Staff assignment changes add an activity entry.
+- **Review accountability:** The preview shows reviewed-by and approved-by fields and records the current demo operator on approval actions. Seeded staff identities and attributions are illustrative, not authenticated identities.
+- **Correction path:** An order can be returned from Ready to pick to Awaiting review only before picking has started, with a required reason. Once picking is underway, the preview explains that a controlled warehouse reversal is required instead of silently rolling the order back.
+- **Activity history:** Sample actions such as assignment, hold/release, notes, approval and correction add entries to the selected order's activity timeline.
+- **Persistence boundary:** All of these behaviours remain local React state. Refresh resets the preview. Search, filtering, sorting and pagination operate only on the seeded sample orders; production-scale queries, immutable audit records, authenticated staff identity, permissions, durable order history and safe transactional reversals require backend implementation.
+
+This is a workflow and interaction prototype, not a production-ready audit or order-management implementation.
