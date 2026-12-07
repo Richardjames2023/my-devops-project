@@ -312,7 +312,6 @@ export default function OrdersAndPickingPage() {
               <Select value={savedView} onValueChange={(value) => { setSavedView(value); setPage(1); }}><SelectTrigger aria-label="Saved order views" className="h-10 w-full rounded-lg border-0 bg-muted/60 text-sm"><SelectValue /></SelectTrigger><SelectContent>{["All orders", "My orders awaiting review", "Unassigned paid orders", "Orders awaiting picking", "Orders held for customer confirmation", "Orders waiting for dispatch", "Orders overdue for review"].map((view) => <SelectItem key={view} value={view}>{view}</SelectItem>)}</SelectContent></Select>
               <Select value={assigneeFilter} onValueChange={(value) => { setAssigneeFilter(value); setPage(1); }}><SelectTrigger aria-label="Assigned staff filter" className="h-10 w-full rounded-lg border-0 bg-muted/60 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="All staff">All staff</SelectItem>{DEMO_STAFF.map((staff) => <SelectItem key={staff} value={staff}>{staff}</SelectItem>)}</SelectContent></Select>
             </div>
-            <p className="mt-2 text-[10px] text-muted-foreground">Order managers or authorised supervisors assign orders. Staff can filter their own, unassigned or team orders.</p>
           </div>
           <div className="divide-y divide-border/60">
             {visibleOrders.map((order) => <button key={order.id} type="button" onClick={() => setSelectedId(order.id)} className={`w-full p-4 text-left transition-colors hover:bg-muted/30 ${selectedId === order.id ? "bg-[#0D62F1]/5" : ""}`}>
@@ -321,15 +320,16 @@ export default function OrdersAndPickingPage() {
             </button>)}
             {visibleOrders.length === 0 && <div className="p-10 text-center text-sm text-muted-foreground">No sample orders in this queue.</div>}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 px-4 py-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="text-sm font-medium tabular-nums text-foreground">Showing {filteredOrders.length === 0 ? 0 : (page-1)*numericPageSize+1}–{Math.min(page*numericPageSize, filteredOrders.length)} of {filteredOrders.length} orders</p>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground"><span>Rows</span><Select value={pageSize} onValueChange={(value) => { setPageSize(value); setPage(1); }}><SelectTrigger aria-label="Rows per page" className="h-9 w-[76px] border-0 bg-muted/60 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="5">5</SelectItem><SelectItem value="10">10</SelectItem><SelectItem value="25">25</SelectItem><SelectItem value="50">50</SelectItem></SelectContent></Select><span>per page</span></div>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-border/60 px-3 py-3 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <p className="whitespace-nowrap text-xs font-medium tabular-nums text-foreground sm:text-sm">{filteredOrders.length === 0 ? 0 : (page-1)*numericPageSize+1}–{Math.min(page*numericPageSize, filteredOrders.length)} <span className="text-muted-foreground">of {filteredOrders.length}</span></p>
+              <Select value={pageSize} onValueChange={(value) => { setPageSize(value); setPage(1); }}><SelectTrigger aria-label="Rows per page" className="h-9 w-[64px] shrink-0 border-0 bg-muted/60 px-2 text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="5">5</SelectItem><SelectItem value="10">10</SelectItem><SelectItem value="25">25</SelectItem><SelectItem value="50">50</SelectItem></SelectContent></Select>
+              <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:inline">per page</span>
             </div>
-            <div className="flex items-center gap-2">
-              <button type="button" disabled={page<=1} onClick={() => setPage((value) => Math.max(1,value-1))} className="inline-flex h-10 items-center gap-1 rounded-lg bg-muted px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft size={16}/>Previous</button>
-              <span className="min-w-[100px] text-center text-sm font-semibold tabular-nums">Page {page} of {totalPages}</span>
-              <button type="button" disabled={page>=totalPages} onClick={() => setPage((value) => Math.min(totalPages,value+1))} className="inline-flex h-10 items-center gap-1 rounded-lg bg-muted px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40">Next<ChevronRight size={16}/></button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button type="button" aria-label="Previous page" disabled={page<=1} onClick={() => setPage((value) => Math.max(1,value-1))} className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-sm disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft size={17}/></button>
+              <span className="whitespace-nowrap px-1 text-xs font-semibold tabular-nums sm:text-sm">{page}/{totalPages}</span>
+              <button type="button" aria-label="Next page" disabled={page>=totalPages} onClick={() => setPage((value) => Math.min(totalPages,value+1))} className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-sm disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight size={17}/></button>
             </div>
           </div>
         </section>
@@ -346,14 +346,12 @@ export default function OrdersAndPickingPage() {
                 <div><p className="text-[10px] text-muted-foreground">Payment reference</p><p className="mt-1 break-all text-xs font-medium">{selected.paymentReference || "Not available in preview"}</p></div>
                 <div><p className="text-[10px] text-muted-foreground">Confirmed at</p><p className="mt-1 text-xs font-medium">{selected.paidAt || "Not available"}</p></div>
               </div>
-              <p className="mt-3 text-[10px] text-muted-foreground">Illustrative payment details for this sample order; not a live Paystack verification.</p>
             </div>
             <div className="mt-5"><h3 className="text-xs font-semibold">Workflow progress</h3><div className="mt-3 grid grid-cols-5 gap-1.5">{stages.map((stage, index) => <div key={stage}><div className={`h-1.5 rounded-full ${index < activeStage ? "bg-emerald-500" : index === activeStage ? "bg-[#0D62F1]" : "bg-muted"}`}/><p className={`mt-1.5 text-[9px] sm:text-[10px] ${index === activeStage ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{stage}</p></div>)}</div></div>
             <div className={`mt-5 rounded-xl border p-3 ${nextAction.blocked ? "border-amber-500/20 bg-amber-500/5" : "border-[#0D62F1]/20 bg-[#0D62F1]/5"}`}>
               <div className="flex items-center gap-2">{nextAction.blocked ? <AlertCircle size={15} className="text-amber-600"/> : <ArrowRight size={15} className="text-[#0D62F1]"/>}<p className="text-xs font-semibold">Next step · {nextAction.label}</p></div>
               <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{nextAction.detail}</p>
               {!nextAction.blocked && <button type="button" onClick={runNextAction} className="mt-3 inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-4 text-xs font-semibold text-white hover:bg-blue-700">{nextAction.label}<ArrowRight size={13}/></button>}
-              {isException(selected) && <p className="mt-2 text-[10px] text-amber-700">This sample order is held out of the normal workflow until its delivery details are corrected.</p>}
             </div>
             <div className={`mt-4 rounded-xl border p-3 ${selected.held ? "border-amber-500/30 bg-amber-500/5" : "border-border/60 bg-muted/20"}`}>
               <div className="flex items-center justify-between gap-2"><h3 className="text-xs font-semibold">Order controls</h3>{selected.held && <span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-600">On hold</span>}</div>
@@ -362,7 +360,6 @@ export default function OrdersAndPickingPage() {
             </div>
             <div className="mt-5 rounded-xl bg-muted/30 p-3">
               <h3 className="text-xs font-semibold">Internal notes</h3>
-              <p className="mt-1 text-[10px] text-muted-foreground">Visible to staff only. These are not sent to the customer.</p>
               <div className="mt-3 flex gap-2"><input value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} placeholder="Add an internal note…" className="h-9 min-w-0 flex-1 rounded-lg bg-muted/60 px-3 text-[11px] outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/><button type="button" onClick={addInternalNote} disabled={!noteDraft.trim()} className="rounded-lg bg-[#0D62F1] px-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Add note</button></div>
               {selected.internalNotes.length > 0 ? <div className="mt-3 space-y-2">{selected.internalNotes.map((note, index) => <div key={`${note.time}-${index}`} className="rounded-lg bg-background p-3"><p className="text-xs">{note.text}</p><p className="mt-1 text-[10px] text-muted-foreground">{note.author} · {note.time} · Internal</p></div>)}</div> : <p className="mt-3 text-[10px] text-muted-foreground">No internal notes yet.</p>}
             </div>
@@ -373,7 +370,6 @@ export default function OrdersAndPickingPage() {
               <div className="mt-3 grid grid-cols-2 gap-3"><div><p className="text-[10px] text-muted-foreground">Reviewed by</p><p className="mt-1 text-xs font-medium">{selected.reviewedBy || "Not reviewed yet"}</p></div><div><p className="text-[10px] text-muted-foreground">Approved by</p><p className="mt-1 text-xs font-medium">{selected.approvedBy || "Not approved yet"}</p></div></div>
 
               {(selected.fulfillment === "Ready to pick" || selected.fulfillment === "Picking") && !selected.held && <button type="button" onClick={returnToReview} className="mt-3 w-full rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-600">Return to review</button>}
-              {selected.fulfillment === "Picking" && <p className="mt-2 text-[10px] text-amber-600">Confirm that no picked stock needs reconciliation before reversing this stage.</p>}
             </div>
             <div className="mt-5"><h3 className="text-xs font-semibold">Customer</h3><p className="mt-2 text-sm font-medium">{selected.customer}</p><p className="mt-1 text-xs text-muted-foreground">{selected.email} · {selected.phone}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{selected.address}</p></div>
             <div className="mt-5"><h3 className="text-xs font-semibold">Items to fulfil</h3><div className="mt-2 space-y-2">{selected.items.map((item) => <div key={item.sku} className="flex items-start justify-between gap-3 rounded-xl bg-muted/40 p-3"><div className="min-w-0"><p className="text-xs font-medium">{item.name}</p><p className="mt-1 text-[10px] text-muted-foreground">{item.variant} · {item.sku}</p></div><span className="shrink-0 text-xs font-semibold">×{item.quantity}</span></div>)}</div></div>
