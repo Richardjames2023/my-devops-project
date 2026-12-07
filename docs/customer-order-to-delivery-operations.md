@@ -234,7 +234,7 @@ Track order review time, pick time, pack time, dispatch delay, delivery success,
 ## 10. Decisions to confirm before operational backend changes
 
 1. **Delivery model:** support both internal delivery agents and external courier providers; provider integrations must be implemented explicitly.
-2. **Order release:** recommend automatic warehouse eligibility when verified payment, reservation and address checks pass; manual review only for exceptions.
+2. **Order release:** every paid order enters a staff review queue. Staff verifies the order, stock availability, quantities and delivery details, then explicitly approves it before it becomes eligible for picking.
 3. **Delivery interface:** recommend a separate restricted delivery-agent interface, not access to the full admin dashboard.
 4. **Order hold:** define reasons, permissions, customer messaging, reservation behaviour, expiry and release rules before adding a hold state.
 5. **Picking discrepancies:** decide which resolutions are allowed (re-pick, partial fulfillment, cancellation/refund, customer approval).
@@ -251,3 +251,16 @@ Track order review time, pick time, pack time, dispatch delay, delivery success,
 - Customers receive accurate updates without internal notes or sensitive tokens leaking.
 - Returns and refunds reuse existing lifecycle safeguards.
 - Backend/frontend tests, lint, TypeScript and production builds pass; browser workflow is verified before release.
+
+
+## 12. Frontend workflow preview milestone
+
+The admin `/orders-and-picking` page now demonstrates the agreed review-first process using local sample data only:
+
+- Paid orders enter **Paid to review** and are not eligible for picking until staff approves them.
+- Approval releases an order to **Ready to pick**; the next actions guide staff through picking, packing, dispatch handover and delivery confirmation.
+- Each selected order shows its current payment, order, fulfillment and delivery statuses separately, together with its next available action.
+- Queue counts are derived from the sample orders and update as preview actions progress.
+- Orders with unresolved delivery details are held in Exceptions and cannot be approved.
+- All actions are local React state only. No backend API, database, Prisma schema or migration is connected or changed.
+- Local lint, type-check and production build validation remain pending after pulling the branch.
