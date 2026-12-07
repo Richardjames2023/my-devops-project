@@ -12,6 +12,10 @@ type DeliveryStage = "Not dispatched" | "Ready for dispatch" | "In delivery" | "
 type Activity = { title: string; detail: string; time: string; kind: "success" | "info" | "warning" };
 type DemoOrder = {
   id: string; number: string; customer: string; email: string; phone: string; address: string;
+  assignedTo: string;
+  reviewedBy?: string;
+  approvedBy?: string;
+  cancelled?: boolean;
   placedAt: string; total: number; payment: "Paid" | "Pending"; orderStatus: string;
   fulfillment: FulfillmentStage; delivery: DeliveryStage;
   paymentReference?: string;
@@ -23,11 +27,13 @@ type DemoOrder = {
   activity: Activity[];
 };
 
+const DEMO_STAFF = ["Unassigned", "Richard James", "Ada Okafor", "Samuel Eze", "Fatima Bello"];
 const initialOrders: DemoOrder[] = [
   {
     id: "o-1001", number: "CCB-10482", customer: "Amara Okafor", email: "amara.okafor@example.com", phone: "+234 803 555 0142",
     address: "12 Aminu Kano Crescent, Wuse 2, Abuja", placedAt: "07 Dec 2026, 10:42", total: 62500,
     payment: "Paid", orderStatus: "Confirmed", fulfillment: "Awaiting review", delivery: "Not dispatched",
+    assignedTo: "Unassigned",
     paymentReference: "PSK-CCB-10482-7F3A", paidAt: "07 Dec 2026 · 10:44", internalNotes: [],
     items: [{ name: "Classic Court Sneakers", variant: "White / EU 38", sku: "SHO-CCS-WHT-38", quantity: 1 }],
     activity: [
@@ -39,6 +45,7 @@ const initialOrders: DemoOrder[] = [
     id: "o-1002", number: "CCB-10481", customer: "Daniel Ibrahim", email: "daniel.ibrahim@example.com", phone: "+234 809 222 0188",
     address: "4 Gana Street, Maitama, Abuja", placedAt: "07 Dec 2026, 09:18", total: 118000,
     payment: "Paid", orderStatus: "Processing", fulfillment: "Picking", delivery: "Not dispatched",
+    assignedTo: "Ada Okafor", reviewedBy: "Richard James", approvedBy: "Richard James",
     paymentReference: "PSK-CCB-10481-2B91", paidAt: "07 Dec 2026 · 09:20", internalNotes: [],
     items: [
       { name: "Everyday Leather Tote", variant: "Black / Standard", sku: "BAG-ELT-BLK", quantity: 1 },
@@ -54,6 +61,7 @@ const initialOrders: DemoOrder[] = [
     id: "o-1003", number: "CCB-10479", customer: "Zainab Bello", email: "zainab.bello@example.com", phone: "+234 706 111 9004",
     address: "18 Adetokunbo Ademola Crescent, Wuse 2, Abuja", placedAt: "06 Dec 2026, 16:05", total: 39500,
     payment: "Paid", orderStatus: "Processing", fulfillment: "Packed", delivery: "Ready for dispatch",
+    assignedTo: "Samuel Eze", reviewedBy: "Richard James", approvedBy: "Richard James",
     paymentReference: "PSK-CCB-10479-8D42", paidAt: "06 Dec 2026 · 16:07", internalNotes: [],
     items: [{ name: "Studio Crossbody Bag", variant: "Cream", sku: "BAG-SCB-CRM", quantity: 1 }],
     activity: [
@@ -66,6 +74,7 @@ const initialOrders: DemoOrder[] = [
     id: "o-1004", number: "CCB-10476", customer: "Tunde Adeyemi", email: "tunde.adeyemi@example.com", phone: "+234 812 444 1033",
     address: "22 Usuma Street, Maitama, Abuja", placedAt: "06 Dec 2026, 12:31", total: 84000,
     payment: "Paid", orderStatus: "Fulfilled", fulfillment: "Fulfilled", delivery: "In delivery",
+    assignedTo: "Fatima Bello", reviewedBy: "Richard James", approvedBy: "Richard James",
     paymentReference: "PSK-CCB-10476-1A55", paidAt: "06 Dec 2026 · 12:34", internalNotes: [],
     items: [{ name: "Wireless Noise-Cancelling Headphones", variant: "Midnight Black", sku: "AUD-HDP-001", quantity: 1 }],
     activity: [
@@ -78,6 +87,7 @@ const initialOrders: DemoOrder[] = [
     id: "o-1005", number: "CCB-10470", customer: "Chika Nwosu", email: "chika.nwosu@example.com", phone: "+234 803 909 1180",
     address: "7 Kado Estate Road, Kado, Abuja", placedAt: "05 Dec 2026, 14:10", total: 24500,
     payment: "Paid", orderStatus: "Completed", fulfillment: "Fulfilled", delivery: "Delivered",
+    assignedTo: "Fatima Bello", reviewedBy: "Richard James", approvedBy: "Richard James",
     paymentReference: "PSK-CCB-10470-4E10", paidAt: "05 Dec 2026 · 14:12", internalNotes: [],
     items: [{ name: "Essential Cotton Shirt", variant: "White / Medium", sku: "APP-ECS-WHT-M", quantity: 1 }],
     activity: [
@@ -90,6 +100,7 @@ const initialOrders: DemoOrder[] = [
     id: "o-1006", number: "CCB-10468", customer: "Ifeoma Eze", email: "ifeoma.eze@example.com", phone: "+234 807 330 5501",
     address: "Customer address requires confirmation", placedAt: "05 Dec 2026, 11:20", total: 78500,
     payment: "Paid", orderStatus: "Confirmed", fulfillment: "Awaiting review", delivery: "Not dispatched",
+    assignedTo: "Unassigned",
     paymentReference: "PSK-CCB-10468-9C27", paidAt: "05 Dec 2026 · 11:22", internalNotes: [],
     items: [{ name: "Minimalist Wristwatch", variant: "Gold", sku: "ACC-MWW-GLD", quantity: 1 }],
     activity: [
@@ -114,6 +125,7 @@ const money = (amount: number) => new Intl.NumberFormat("en-NG", { style: "curre
 const hasAddressIssue = (order: DemoOrder) => order.address.toLowerCase().includes("requires");
 function isException(order: DemoOrder) { return Boolean(order.held) || hasAddressIssue(order) || order.delivery === "Failed"; }
 function belongsToQueue(order: DemoOrder, queue: QueueKey) {
+  if (order.cancelled || order.delivery === "Delivered") return queue === "delivered";
   if (queue === "all") return true;
   if (queue === "review") return order.payment === "Paid" && order.fulfillment === "Awaiting review" && !isException(order);
   if (queue === "picking") return ["Ready to pick", "Picking", "Picked"].includes(order.fulfillment);
@@ -140,15 +152,43 @@ function getNextAction(order: DemoOrder) {
 export default function OrdersAndPickingPage() {
   const [orders, setOrders] = useState(initialOrders);
   const [queue, setQueue] = useState<QueueKey>("all");
+  const [workspace, setWorkspace] = useState<"active" | "completed" | "cancelled">("active");
   const [search, setSearch] = useState("");
+  const [assigneeFilter, setAssigneeFilter] = useState("All staff");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "highest">("newest");
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
   const [selectedId, setSelectedId] = useState(initialOrders[0].id);
   const [noteDraft, setNoteDraft] = useState("");
   const [holdReasonDraft, setHoldReasonDraft] = useState("");
   const selected = orders.find((order) => order.id === selectedId) ?? orders[0];
-  const visibleOrders = useMemo(() => {
+  const filteredOrders = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return orders.filter((order) => belongsToQueue(order, queue) && (!term || [order.number, order.customer, order.email, order.phone, ...order.items.map((item) => item.sku)].some((value) => value.toLowerCase().includes(term))));
-  }, [orders, queue, search]);
+    return orders.filter((order) => {
+      const inWorkspace = workspace === "completed" ? order.delivery === "Delivered" : workspace === "cancelled" ? Boolean(order.cancelled) : order.delivery !== "Delivered" && !order.cancelled;
+      return inWorkspace && (workspace !== "active" || belongsToQueue(order, queue)) &&
+        (assigneeFilter === "All staff" || order.assignedTo === assigneeFilter) &&
+        (!term || [order.number, order.customer, order.email, order.phone, ...order.items.map((item) => item.sku)].some((value) => value.toLowerCase().includes(term)));
+    }).sort((a,b) => sortOrder === "highest" ? b.total-a.total : sortOrder === "oldest" ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id));
+  }, [orders, queue, search, workspace, assigneeFilter, sortOrder]);
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
+  const visibleOrders = filteredOrders.slice((page-1)*pageSize, page*pageSize);
+
+  const assignOrder = (staff: string) => {
+    setOrders((current) => current.map((order) => order.id === selected.id
+      ? { ...order, assignedTo: staff, activity: [{ title: "Order assignment changed", detail: `Assigned to ${staff} by current demo user.`, time: "Just now", kind: "info" as const }, ...order.activity] }
+      : order));
+  };
+
+  const returnToReview = () => {
+    if (selected.fulfillment !== "Ready to pick" || selected.held) return;
+    const reason = window.prompt("Why is this order being returned to review?");
+    if (!reason?.trim()) return;
+    setOrders((current) => current.map((order) => order.id === selected.id
+      ? { ...order, fulfillment: "Awaiting review", orderStatus: "Confirmed", reviewedBy: undefined, approvedBy: undefined,
+          activity: [{ title: "Returned to review", detail: `Reason: ${reason.trim()} · By current demo user`, time: "Just now", kind: "warning" as const }, ...order.activity] }
+      : order));
+  };
 
   const addInternalNote = () => {
     const text = noteDraft.trim();
@@ -165,7 +205,7 @@ export default function OrdersAndPickingPage() {
     if (!reason || selected.held || selected.delivery === "Delivered") return;
     setOrders((current) => current.map((order) => order.id === selected.id
       ? { ...order, held: true, holdReason: reason,
-          activity: [{ title: "Order placed on hold", detail: reason, time: "Just now", kind: "warning" as const }, ...order.activity] }
+          activity: [{ title: "Order placed on hold", detail: `${reason} · By current demo user`, time: "Just now", kind: "warning" as const }, ...order.activity] }
       : order));
     setHoldReasonDraft("");
   };
@@ -189,14 +229,17 @@ export default function OrdersAndPickingPage() {
       let orderStatus = order.orderStatus;
       let title = action.label;
       let detail = "Sample order updated locally in preview mode.";
-      if (fulfillment === "Awaiting review") { fulfillment = "Ready to pick"; orderStatus = "Processing"; detail = "Staff review completed; order released to the picking queue."; }
+      if (fulfillment === "Awaiting review") { fulfillment = "Ready to pick"; orderStatus = "Processing"; detail = "Reviewed and approved by current demo user; released to picking."; }
       else if (fulfillment === "Ready to pick") { fulfillment = "Picking"; detail = "Warehouse picking started."; }
       else if (fulfillment === "Picking") { fulfillment = "Picked"; detail = "All sample order items and quantities confirmed as picked."; }
       else if (fulfillment === "Picked") { fulfillment = "Packing"; detail = "Packing started after item verification."; }
       else if (fulfillment === "Packing") { fulfillment = "Packed"; delivery = "Ready for dispatch"; detail = "Package sealed and moved to the dispatch queue."; }
       else if (delivery === "Ready for dispatch") { delivery = "In delivery"; fulfillment = "Fulfilled"; orderStatus = "Fulfilled"; detail = "Courier handover recorded in this local preview."; }
       else if (delivery === "In delivery") { delivery = "Delivered"; orderStatus = "Completed"; detail = "Delivery confirmed in this local preview."; }
-      return { ...order, fulfillment, delivery, orderStatus, activity: [{ title, detail, time: "Just now", kind: "success" as const }, ...order.activity] };
+      return { ...order, fulfillment, delivery, orderStatus,
+        reviewedBy: fulfillment !== order.fulfillment && order.fulfillment === "Awaiting review" ? "Current demo user" : order.reviewedBy,
+        approvedBy: fulfillment !== order.fulfillment && order.fulfillment === "Ready to pick" ? "Current demo user" : order.approvedBy,
+        activity: [{ title, detail: `${detail} · By current demo user`, time: "Just now", kind: "success" as const }, ...order.activity] };
     }));
   };
 
@@ -232,16 +275,29 @@ export default function OrdersAndPickingPage() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-3">
+        {(["active", "completed", "cancelled"] as const).map((view) => <button key={view} type="button" onClick={() => { setWorkspace(view); setPage(1); if (view !== "active") setQueue("all"); }} className={`rounded-lg px-3 py-2 text-xs font-medium capitalize ${workspace === view ? "bg-[#0D62F1] text-white" : "bg-muted text-muted-foreground"}`}>{view === "active" ? "Active orders" : view === "completed" ? "Completed history" : "Cancelled orders"}</button>)}
+        <span className="ml-auto text-[10px] text-muted-foreground">{filteredOrders.length} matching sample orders</span>
+      </div>
+
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
         <section className="min-w-0 overflow-hidden rounded-2xl bg-card shadow-sm">
           <div className="border-b border-border/60 p-4">
-            <div className="flex flex-wrap gap-2">
+            {workspace === "active" && <div className="flex flex-wrap gap-2">
               {queues.map((item) => {
                 const Icon = item.icon;
                 const active = queue === item.key;
                 const count = orders.filter((order) => belongsToQueue(order, item.key)).length;
                 return <button key={item.key} type="button" onClick={() => setQueue(item.key)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${active ? "bg-[#0D62F1] text-white" : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"}`}><Icon size={13}/>{item.label}<span className={`rounded-md px-1.5 py-0.5 text-[10px] ${active ? "bg-white/15" : "bg-background"}`}>{count}</span></button>;
               })}
+            </div>}
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              <div className="relative"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search all orders, customer, phone or SKU" className="h-10 w-full rounded-xl bg-muted/60 pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></div>
+              <select value={assigneeFilter} onChange={(event) => { setAssigneeFilter(event.target.value); setPage(1); }} className="h-10 rounded-xl bg-muted/60 px-3 text-xs"><option>All staff</option>{DEMO_STAFF.map((staff) => <option key={staff}>{staff}</option>)}</select>
+              <select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as typeof sortOrder); setPage(1); }} className="h-10 rounded-xl bg-muted/60 px-3 text-xs"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="highest">Highest value</option></select>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {["All orders", "Assigned to me", "Unassigned", "My overdue queue"].map((filter) => <button key={filter} type="button" onClick={() => { setAssigneeFilter(filter === "Assigned to me" || filter === "My overdue queue" ? "Richard James" : filter === "Unassigned" ? "Unassigned" : "All staff"); setPage(1); }} className="rounded-full bg-muted px-2.5 py-1.5 text-[10px] text-muted-foreground hover:text-foreground">{filter}</button>)}
             </div>
             <div className="relative mt-4"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search order, customer, phone or SKU" className="h-10 w-full rounded-xl bg-muted/60 pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></div>
           </div>
@@ -252,7 +308,10 @@ export default function OrdersAndPickingPage() {
             </button>)}
             {visibleOrders.length === 0 && <div className="p-10 text-center text-sm text-muted-foreground">No sample orders in this queue.</div>}
           </div>
-          <div className="border-t border-border/60 px-4 py-3 text-[10px] text-muted-foreground">{visibleOrders.length} sample order(s) shown · Not connected to live store data.</div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-4 py-3">
+            <p className="text-[10px] text-muted-foreground">Showing {filteredOrders.length === 0 ? 0 : (page-1)*pageSize+1}–{Math.min(page*pageSize, filteredOrders.length)} of {filteredOrders.length} sample orders · Preview only</p>
+            <div className="flex items-center gap-2"><button type="button" disabled={page<=1} onClick={() => setPage((value) => Math.max(1,value-1))} className="rounded-md bg-muted px-2.5 py-1.5 text-[10px] disabled:opacity-40">Previous</button><span className="text-[10px] text-muted-foreground">Page {page} of {totalPages}</span><button type="button" disabled={page>=totalPages} onClick={() => setPage((value) => Math.min(totalPages,value+1))} className="rounded-md bg-muted px-2.5 py-1.5 text-[10px] disabled:opacity-40">Next</button></div>
+          </div>
         </section>
 
         <section className="min-w-0 space-y-4">
@@ -286,6 +345,15 @@ export default function OrdersAndPickingPage() {
               <p className="mt-1 text-[10px] text-muted-foreground">Visible to staff only. These are not sent to the customer.</p>
               <div className="mt-3 flex gap-2"><input value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} placeholder="Add an internal note…" className="h-9 min-w-0 flex-1 rounded-lg bg-muted/60 px-3 text-[11px] outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/><button type="button" onClick={addInternalNote} disabled={!noteDraft.trim()} className="rounded-lg bg-[#0D62F1] px-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Add note</button></div>
               {selected.internalNotes.length > 0 ? <div className="mt-3 space-y-2">{selected.internalNotes.map((note, index) => <div key={`${note.time}-${index}`} className="rounded-lg bg-background p-3"><p className="text-xs">{note.text}</p><p className="mt-1 text-[10px] text-muted-foreground">{note.author} · {note.time} · Internal</p></div>)}</div> : <p className="mt-3 text-[10px] text-muted-foreground">No internal notes yet.</p>}
+            </div>
+            <div className="mt-5 rounded-xl bg-muted/30 p-3">
+              <h3 className="text-xs font-semibold">Staff ownership & review accountability</h3>
+              <label className="mt-3 block text-[10px] text-muted-foreground" htmlFor="order-assignee">Assigned staff member</label>
+              <select id="order-assignee" value={selected.assignedTo} onChange={(event) => assignOrder(event.target.value)} className="mt-1 h-9 w-full rounded-lg bg-background px-3 text-xs">{DEMO_STAFF.map((staff) => <option key={staff}>{staff}</option>)}</select>
+              <div className="mt-3 grid grid-cols-2 gap-3"><div><p className="text-[10px] text-muted-foreground">Reviewed by</p><p className="mt-1 text-xs font-medium">{selected.reviewedBy || "Not reviewed yet"}</p></div><div><p className="text-[10px] text-muted-foreground">Approved by</p><p className="mt-1 text-xs font-medium">{selected.approvedBy || "Not approved yet"}</p></div></div>
+              <p className="mt-2 text-[10px] text-muted-foreground">Demo staff identities only. Real user identity and permissions require backend integration.</p>
+              {selected.fulfillment === "Ready to pick" && !selected.held && <button type="button" onClick={returnToReview} className="mt-3 w-full rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-600">Return to review</button>}
+              {selected.fulfillment === "Picking" && <p className="mt-3 text-[10px] text-amber-600">Picking has started. Use a controlled warehouse reversal before returning this order to review.</p>}
             </div>
             <div className="mt-5"><h3 className="text-xs font-semibold">Customer</h3><p className="mt-2 text-sm font-medium">{selected.customer}</p><p className="mt-1 text-xs text-muted-foreground">{selected.email} · {selected.phone}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{selected.address}</p></div>
             <div className="mt-5"><h3 className="text-xs font-semibold">Items to fulfil</h3><div className="mt-2 space-y-2">{selected.items.map((item) => <div key={item.sku} className="flex items-start justify-between gap-3 rounded-xl bg-muted/40 p-3"><div className="min-w-0"><p className="text-xs font-medium">{item.name}</p><p className="mt-1 text-[10px] text-muted-foreground">{item.variant} · {item.sku}</p></div><span className="shrink-0 text-xs font-semibold">×{item.quantity}</span></div>)}</div></div>
