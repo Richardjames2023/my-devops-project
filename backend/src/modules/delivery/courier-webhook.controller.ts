@@ -35,8 +35,10 @@ export async function receiveCourierWebhook(req: Request, res: Response): Promis
   });
   if (!provider) throw new AppError("Courier webhook provider is not enabled", 404);
 
-  const adapter = getCourierAdapter(providerCode) ?? getCourierAdapter("generic");
-  if (!adapter) throw new AppError("Courier adapter is not configured", 503);
+  // A provider must have its own registered adapter. The generic adapter is
+  // available only when the provider is explicitly configured with code "generic".
+  const adapter = getCourierAdapter(providerCode);
+  if (!adapter) throw new AppError("Courier adapter is not configured for this provider", 503);
   const secret = getProviderWebhookSecret(providerCode);
   if (!secret) throw new AppError("Courier webhook secret is not configured", 503);
 
@@ -56,7 +58,7 @@ export async function receiveCourierWebhook(req: Request, res: Response): Promis
   res.status(200).json({
     received: true,
     duplicate: result.duplicate,
-    ...( "statusApplied" in result ? { statusApplied: result.statusApplied } : {}),
-    ...( "deliveryStatus" in result ? { deliveryStatus: result.deliveryStatus } : {}),
+    ...("statusApplied" in result ? { statusApplied: result.statusApplied } : {}),
+    ...("deliveryStatus" in result ? { deliveryStatus: result.deliveryStatus } : {}),
   });
 }
