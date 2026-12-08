@@ -2077,6 +2077,7 @@ enum CourierShipmentStatus {
   CREATING
   CREATED
   CREATION_UNKNOWN
+  RECONCILING
   CANCEL_PENDING
   CANCELLED
   FAILED
@@ -2086,6 +2087,7 @@ enum CourierShipmentOperationType {
   CREATE
   TRACK
   CANCEL
+  RECONCILE
 }
 
 enum CourierShipmentOperationStatus {
