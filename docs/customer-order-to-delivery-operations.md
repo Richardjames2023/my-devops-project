@@ -315,7 +315,10 @@ The new admin route `/warehouse-fulfillment` is linked from the Operations sideb
 - Each package has a packing checklist. A package cannot be marked Packed until all checks are complete.
 - Packing slips and package labels render print-ready previews. The label does not invent a courier or tracking barcode; those details are assigned during dispatch.
 - All data and actions are local sample state and reset on refresh. The workspace is not connected to live orders, inventory, users, package records or printers.
-- The picking workspace now includes a scan-entry station that matches a scanned/entered SKU against the selected order, increments the picked quantity, and reports unknown or already-complete items. This is a keyboard-wedge/manual-entry preview; a physical scanner and product barcode data are not connected.
+- The picking workspace includes a scan-entry station that matches an entered SKU against the selected order, increments the picked quantity, records a scan activity entry and identifies the next unpicked item/location. The preview explicitly distinguishes an order number from a product SKU. This is a keyboard-wedge/manual-entry preview; physical scanner hardware and product barcode mappings are not connected.
+- Added an order-details modal accessible from each queue row, with customer/address, item/variant/SKU, picked quantities, discrepancies, packages and activity. Staff can open the selected order in the main workspace without losing their queue context.
+- Added client-side queue pagination with 10/25/50/100 rows per page, result counts and previous/next controls. This proves the interaction with the sample records only. Production handling of 1,000+ orders must use backend filtering, sorting and server-side pagination (cursor or page-based), not download all orders to the browser.
+- Fixed the discrepancy Select menu stacking order so its options render above the modal.
 - Sample pick lines show illustrative warehouse aisle/shelf/bin locations. These are preview values, not verified inventory locations.
 - Added All tasks, My tasks and Unassigned views, direct quantity entry, and stronger branded Radix Select trigger styling.
 - Local lint, TypeScript, production build and browser validation remain pending.
