@@ -2,6 +2,10 @@ import { z } from "zod";
 
 const providerCode = z.string().trim().min(2).max(64).regex(/^[a-z0-9][a-z0-9_-]*$/i);
 const deliveryId = z.uuid("Invalid delivery ID");
+const providerConfiguration = z.record(z.string(), z.unknown()).refine(
+  (value) => !Object.keys(value).some((key) => /secret|token|password|api[-_]?key|credential|authorization/i.test(key)),
+  "Do not store secrets in provider configuration; use the encrypted credentials endpoint",
+);
 
 export const createCourierProviderSchema = z.object({
   code: providerCode,
@@ -9,7 +13,7 @@ export const createCourierProviderSchema = z.object({
   coverageAreas: z.array(z.string().trim().min(1).max(120)).max(250).default([]),
   supportsWebhooks: z.boolean().default(false),
   supportsLiveTrack: z.boolean().default(false),
-  configuration: z.record(z.string(), z.unknown()).optional(),
+  configuration: providerConfiguration.optional(),
 });
 
 export const updateCourierProviderSchema = z.object({
