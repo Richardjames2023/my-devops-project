@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
+import { encryptCourierCredentials } from "./courier-credential-encryption";
 import type {
   CreateCourierProviderInput,
   UpdateCourierProviderInput,
@@ -144,4 +145,49 @@ export async function recordDeliveryTrackingEvent(
 
     throw error;
   }
+}
+
+
+export async function saveCourierProviderCredentials(
+  providerCode: string,
+  credentials: Record<string, string>,
+) {
+  const provider = await prisma.courierProvider.findUnique({
+    where: { code: providerCode },
+    select: { code: true },
+  });
+  if (!provider) throw new AppError("Courier provider not found", 404);
+
+  let encryptedCredentials: ReturnType<typeof encryptCourierCredentials>;
+  try {
+    encryptedCredentials = encryptCourierCredentials(credentials);
+  } catch {
+    throw new AppError("Courier credential encryption is not configured correctly", 503);
+  }
+
+  const saved = await prisma.courierProviderCredential.upsert({
+    where: { providerCode },
+    create: { providerCode, encryptedCredentials },
+    update: { encryptedCredentials },
+    select: { providerCode: true, updatedAt: true },
+  });
+  return { ...saved, isConfigured: true };
+}
+
+export async function getCourierProviderCredentialStatus(providerCode: string) {
+  const provider = await prisma.courierProvider.findUnique({
+    where: { code: providerCode },
+    select: { code: true },
+  });
+  if (!provider) throw new AppError("Courier provider not found", 404);
+
+  const credential = await prisma.courierProviderCredential.findUnique({
+    where: { providerCode },
+    select: { updatedAt: true },
+  });
+  return {
+    providerCode,
+    isConfigured: Boolean(credential),
+    updatedAt: credential?.updatedAt ?? null,
+  };
 }
