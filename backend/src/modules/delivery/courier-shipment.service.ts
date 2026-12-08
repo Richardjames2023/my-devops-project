@@ -242,7 +242,7 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
     orderReference: order.orderNumber,
     recipient: parseRecipient(order.shippingAddress, order.customerEmail),
     parcel: {
-      ...(pkg.weight !== null ? { weightKg: Number(pkg.weight) } : {}),
+      ...(pkg.weight !== null ? { weight: Number(pkg.weight) } : {}),
       ...(dimensions ? { dimensions } : {}),
       description: pkg.items.map(({ orderItem }) =>
         orderItem.variantName ? orderItem.productName + " - " + orderItem.variantName : orderItem.productName,
