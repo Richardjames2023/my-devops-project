@@ -110,7 +110,10 @@ export async function processCourierWebhook(
               ? { status: "CREATED" }
               : {}),
             ...(event.trackingNumber && !matchingShipment.trackingNumber
-              ? { trackingNumber: event.trackingNumber }
+              ? {
+                  trackingNumber: event.trackingNumber,
+                  trackingNumberSource: source === "COURIER_API" ? "COURIER_API" : "COURIER_WEBHOOK",
+                }
               : {}),
           },
         });
