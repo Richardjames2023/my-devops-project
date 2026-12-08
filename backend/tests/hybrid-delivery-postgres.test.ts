@@ -224,7 +224,9 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     }
 
     await pool.query(
-      `UPDATE deliveries SET channel = 'EXTERNAL', "providerCode" = 'sandbox' WHERE id = $1`,
+      `UPDATE deliveries SET channel = 'EXTERNAL', "providerCode" = 'sandbox',
+        "externalReference" = 'MANUAL-REFERENCE', "externalReferenceSource" = 'MANUAL'
+       WHERE id = $1`,
       [fixture.deliveryId],
     );
     const idempotencyKey = "sandbox-create-" + randomUUID();
@@ -262,6 +264,10 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     expect((await prisma.courierShipment.findUnique({ where: { id: queued.shipment.id } }))?.status)
       .toBe("CREATED");
 
+    await prisma.courierShipment.update({
+      where: { id: queued.shipment.id },
+      data: { status: "CANCEL_UNKNOWN" },
+    });
     const trackingQuery = await requestCourierTracking(queued.shipment.id);
     expect(trackingQuery.operation.status).toBe("PENDING");
     const trackingBatch = await processCourierShipmentOperationsBatch();
