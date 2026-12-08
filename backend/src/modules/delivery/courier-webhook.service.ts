@@ -5,11 +5,11 @@ import { completeDelivery } from "./delivery-completion.service";
 import type { CourierWebhookEvent, NormalizedCourierStatus } from "./courier-adapter";
 
 const transitions: Record<string, string[]> = {
-  PENDING: ["ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"],
-  ASSIGNED: ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"],
-  PICKED_UP: ["IN_TRANSIT", "OUT_FOR_DELIVERY"],
-  IN_TRANSIT: ["OUT_FOR_DELIVERY"],
-  OUT_FOR_DELIVERY: ["DELIVERED", "FAILED"],
+  PENDING: ["ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "CANCELLED"],
+  ASSIGNED: ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "CANCELLED"],
+  PICKED_UP: ["IN_TRANSIT", "OUT_FOR_DELIVERY", "FAILED", "RETURNED"],
+  IN_TRANSIT: ["OUT_FOR_DELIVERY", "FAILED", "RETURNED"],
+  OUT_FOR_DELIVERY: ["DELIVERED", "FAILED", "RETURNED"],
   FAILED: ["IN_TRANSIT", "OUT_FOR_DELIVERY", "RETURNED"],
   DELIVERED: [],
   CANCELLED: [],
