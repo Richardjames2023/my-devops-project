@@ -84,7 +84,8 @@ async function getAdapterAndCredentials(providerCode: string): Promise<{
 }
 
 export async function requestCourierShipment(deliveryId: string, idempotencyKey: string) {
-  return prisma.$transaction(async (tx) => {
+  try {
+    return await prisma.$transaction(async (tx) => {
     await tx.$queryRaw(Prisma.sql`SELECT id FROM deliveries WHERE id = ${deliveryId}::uuid FOR UPDATE`);
     const delivery = await tx.delivery.findUnique({
       where: { id: deliveryId },
@@ -137,7 +138,22 @@ export async function requestCourierShipment(deliveryId: string, idempotencyKey:
       include: { operations: true },
     });
     return { duplicate: false, shipment };
-  });
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const existing = await prisma.courierShipment.findUnique({
+        where: { idempotencyKey },
+        include: { operations: { orderBy: { createdAt: "asc" } } },
+      });
+      if (existing) {
+        if (existing.deliveryId !== deliveryId) {
+          throw new AppError("Idempotency key has already been used", 409);
+        }
+        return { duplicate: true, shipment: existing };
+      }
+    }
+    throw error;
+  }
 }
 
 export async function requestCourierTracking(shipmentId: string) {
