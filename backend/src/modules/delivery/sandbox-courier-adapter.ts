@@ -17,6 +17,8 @@ import {
  * It never makes network requests and must not be configured as a production courier.
  */
 export class SandboxCourierAdapter extends GenericHmacCourierAdapter {
+  private readonly createdShipments = new Map<string, CreateCourierShipmentResult>();
+
   constructor() {
     super("sandbox");
   }
@@ -27,12 +29,14 @@ export class SandboxCourierAdapter extends GenericHmacCourierAdapter {
   ): Promise<CreateCourierShipmentResult> {
     void context;
     const digest = createHash("sha256").update(input.idempotencyKey).digest("hex").slice(0, 20);
-    return {
+    const result = {
       shipmentReference: "SBX-SHIP-" + digest,
       trackingNumber: "SBX-TRACK-" + digest,
       trackingUrl: "https://sandbox.invalid/track/" + digest,
       rawStatus: "shipment_created",
     };
+    this.createdShipments.set(input.idempotencyKey, result);
+    return result;
   }
 
   async reconcileShipment(
@@ -40,13 +44,7 @@ export class SandboxCourierAdapter extends GenericHmacCourierAdapter {
     context: CourierAdapterContext,
   ): Promise<CreateCourierShipmentResult | null> {
     void context;
-    const digest = createHash("sha256").update(input.idempotencyKey).digest("hex").slice(0, 20);
-    return {
-      shipmentReference: "SBX-SHIP-" + digest,
-      trackingNumber: "SBX-TRACK-" + digest,
-      trackingUrl: "https://sandbox.invalid/track/" + digest,
-      rawStatus: "shipment_created",
-    };
+    return this.createdShipments.get(input.idempotencyKey) ?? null;
   }
 
   async getTracking(
