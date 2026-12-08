@@ -28,6 +28,7 @@ const {
   requestCourierShipment,
   requestCourierTracking,
   requestCourierCancellation,
+  requestCourierReconciliation,
   processCourierShipmentOperationsBatch,
 } = await import("../src/modules/delivery/courier-shipment.service");
 await import("../src/modules/delivery/sandbox-courier-adapter");
@@ -248,6 +249,17 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     expect(created?.providerShipmentReference).toMatch(/^SBX-SHIP-/);
     expect(created?.trackingNumber).toMatch(/^SBX-TRACK-/);
     expect(created?.operations[0]?.status).toBe("SUCCEEDED");
+
+    await prisma.courierShipment.update({
+      where: { id: queued.shipment.id },
+      data: { status: "CREATION_UNKNOWN" },
+    });
+    const reconciliation = await requestCourierReconciliation(queued.shipment.id);
+    expect(reconciliation.operation.operation).toBe("RECONCILE");
+    const reconciliationBatch = await processCourierShipmentOperationsBatch();
+    expect(reconciliationBatch).toMatchObject({ claimed: 1, succeeded: 1, failed: 0 });
+    expect((await prisma.courierShipment.findUnique({ where: { id: queued.shipment.id } }))?.status)
+      .toBe("CREATED");
 
     const trackingQuery = await requestCourierTracking(queued.shipment.id);
     expect(trackingQuery.operation.status).toBe("PENDING");
