@@ -128,7 +128,6 @@ async function findOrderDeliveryTracking(where: {
                       trackingNumber: true,
                       trackingNumberSource: true,
                       trackingUrl: true,
-                      labelUrl: true,
                       status: true,
                       lastKnownRawStatus: true,
                       createdAt: true,
