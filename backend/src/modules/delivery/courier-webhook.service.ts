@@ -21,7 +21,7 @@ export async function processCourierWebhook(
   event: CourierWebhookEvent,
   normalizedStatus: NormalizedCourierStatus | undefined,
 ) {
-  const delivery = await prisma.delivery.findFirst({
+  const matches = await prisma.delivery.findMany({
     where: {
       channel: "EXTERNAL",
       providerCode,
@@ -31,8 +31,11 @@ export async function processCourierWebhook(
       ],
     },
     select: { id: true },
+    take: 2,
   });
-  if (!delivery) throw new AppError("Courier tracking reference was not found", 404);
+  if (matches.length === 0) throw new AppError("Courier tracking reference was not found", 404);
+  if (matches.length > 1) throw new AppError("Courier tracking reference is ambiguous", 409);
+  const delivery = matches[0];
 
   try {
     return await prisma.$transaction(async (tx) => {
