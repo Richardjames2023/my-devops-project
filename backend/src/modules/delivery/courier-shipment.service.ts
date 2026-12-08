@@ -279,7 +279,7 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
       data: {
         status: "CREATED",
         providerShipmentReference: result.shipmentReference,
-        ...(result.trackingNumber ? { trackingNumber: result.trackingNumber } : {}),
+        ...(result.trackingNumber ? { trackingNumber: result.trackingNumber, trackingNumberSource: "COURIER_API" } : {}),
         ...(result.trackingUrl ? { trackingUrl: result.trackingUrl } : {}),
         ...(result.labelUrl ? { labelUrl: result.labelUrl } : {}),
         ...(result.rawStatus ? { lastKnownRawStatus: result.rawStatus } : {}),
@@ -302,7 +302,7 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
         payload: {
           shipmentId: shipment.id,
           providerShipmentReference: result.shipmentReference,
-          ...(result.trackingNumber ? { trackingNumber: result.trackingNumber } : {}),
+          ...(result.trackingNumber ? { trackingNumber: result.trackingNumber, trackingNumberSource: "COURIER_API" } : {}),
         } as Prisma.InputJsonValue,
       }],
       skipDuplicates: true,
@@ -317,7 +317,7 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
         lastError: null,
         resultPayload: {
           shipmentReference: result.shipmentReference,
-          ...(result.trackingNumber ? { trackingNumber: result.trackingNumber } : {}),
+          ...(result.trackingNumber ? { trackingNumber: result.trackingNumber, trackingNumberSource: "COURIER_API" } : {}),
           ...(result.trackingUrl ? { trackingUrl: result.trackingUrl } : {}),
           ...(result.labelUrl ? { labelUrl: result.labelUrl } : {}),
         } as Prisma.InputJsonValue,
@@ -494,7 +494,7 @@ async function processReconcileOperation(
       data: {
         status: "CREATED",
         providerShipmentReference: result.shipmentReference,
-        ...(result.trackingNumber ? { trackingNumber: result.trackingNumber } : {}),
+        ...(result.trackingNumber ? { trackingNumber: result.trackingNumber, trackingNumberSource: "COURIER_API" } : {}),
         ...(result.trackingUrl ? { trackingUrl: result.trackingUrl } : {}),
         ...(result.labelUrl ? { labelUrl: result.labelUrl } : {}),
         ...(result.rawStatus ? { lastKnownRawStatus: result.rawStatus } : {}),
@@ -515,7 +515,7 @@ async function processReconcileOperation(
         payload: {
           shipmentId: shipment.id,
           providerShipmentReference: result.shipmentReference,
-          ...(result.trackingNumber ? { trackingNumber: result.trackingNumber } : {}),
+          ...(result.trackingNumber ? { trackingNumber: result.trackingNumber, trackingNumberSource: "COURIER_API" } : {}),
         } as Prisma.InputJsonValue,
       }],
       skipDuplicates: true,
@@ -531,7 +531,7 @@ async function processReconcileOperation(
         resultPayload: {
           found: true,
           shipmentReference: result.shipmentReference,
-          ...(result.trackingNumber ? { trackingNumber: result.trackingNumber } : {}),
+          ...(result.trackingNumber ? { trackingNumber: result.trackingNumber, trackingNumberSource: "COURIER_API" } : {}),
         } as Prisma.InputJsonValue,
       },
     });
