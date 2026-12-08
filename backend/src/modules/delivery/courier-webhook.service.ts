@@ -22,15 +22,24 @@ export async function processCourierWebhook(
   normalizedStatus: NormalizedCourierStatus | undefined,
   source: "COURIER_WEBHOOK" | "COURIER_API" = "COURIER_WEBHOOK",
 ) {
+  if (!event.trackingNumber && !event.shipmentReference) {
+    throw new AppError("Courier event must include a tracking number or shipment reference", 400);
+  }
   const matches = await prisma.delivery.findMany({
     where: {
       channel: "EXTERNAL",
       providerCode,
       OR: [
-        { externalReference: event.trackingNumber },
-        { package: { is: { trackingNumber: event.trackingNumber } } },
-        { shipments: { some: { trackingNumber: event.trackingNumber } } },
-        { shipments: { some: { providerShipmentReference: event.trackingNumber } } },
+        ...(event.trackingNumber ? [
+          { externalReference: event.trackingNumber },
+          { package: { is: { trackingNumber: event.trackingNumber } } },
+          { shipments: { some: { trackingNumber: event.trackingNumber } } },
+          { shipments: { some: { providerShipmentReference: event.trackingNumber } } },
+        ] : []),
+        ...(event.shipmentReference ? [
+          { externalReference: event.shipmentReference },
+          { shipments: { some: { providerShipmentReference: event.shipmentReference } } },
+        ] : []),
       ],
     },
     select: { id: true },
@@ -66,9 +75,49 @@ export async function processCourierWebhook(
           ...(normalizedStatus ? { normalizedStatus } : {}),
           occurredAt: event.occurredAt ? new Date(event.occurredAt) : new Date(),
           ...(event.location ? { location: event.location as Prisma.InputJsonValue } : {}),
-          payload: { metadata: event.metadata ?? {} } as Prisma.InputJsonValue,
+          payload: {
+          ...(event.trackingNumber ? { trackingNumber: event.trackingNumber } : {}),
+          ...(event.shipmentReference ? { shipmentReference: event.shipmentReference } : {}),
+          metadata: event.metadata ?? {},
+        } as Prisma.InputJsonValue,
         },
       });
+
+      const matchingShipment = await tx.courierShipment.findFirst({
+        where: {
+          deliveryId: current.id,
+          providerCode,
+          OR: [
+            ...(event.trackingNumber ? [
+              { trackingNumber: event.trackingNumber },
+              { providerShipmentReference: event.trackingNumber },
+            ] : []),
+            ...(event.shipmentReference ? [{ providerShipmentReference: event.shipmentReference }] : []),
+          ],
+        },
+      });
+      if (matchingShipment) {
+        await tx.courierShipment.update({
+          where: { id: matchingShipment.id },
+          data: {
+            lastKnownRawStatus: event.status,
+            ...(event.trackingNumber && !matchingShipment.trackingNumber
+              ? { trackingNumber: event.trackingNumber }
+              : {}),
+          },
+        });
+        // Preserve an existing manual package number; otherwise record the
+        // courier-supplied number with explicit webhook provenance.
+        if (event.trackingNumber && !current.package.trackingNumber) {
+          await tx.package.update({
+            where: { id: current.packageId },
+            data: {
+              trackingNumber: event.trackingNumber,
+              trackingNumberSource: "COURIER_WEBHOOK",
+            },
+          });
+        }
+      }
 
       if (!normalizedStatus) {
         return { duplicate: false, event: trackingEvent, deliveryStatus: current.status, statusApplied: false };
