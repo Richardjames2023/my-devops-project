@@ -20,6 +20,7 @@ export async function processCourierWebhook(
   providerCode: string,
   event: CourierWebhookEvent,
   normalizedStatus: NormalizedCourierStatus | undefined,
+  source: "COURIER_WEBHOOK" | "COURIER_API" = "COURIER_WEBHOOK",
 ) {
   const matches = await prisma.delivery.findMany({
     where: {
@@ -28,6 +29,8 @@ export async function processCourierWebhook(
       OR: [
         { externalReference: event.trackingNumber },
         { package: { is: { trackingNumber: event.trackingNumber } } },
+        { shipments: { some: { trackingNumber: event.trackingNumber } } },
+        { shipments: { some: { providerShipmentReference: event.trackingNumber } } },
       ],
     },
     select: { id: true },
@@ -50,14 +53,14 @@ export async function processCourierWebhook(
       }
 
       const existing = await tx.deliveryTrackingEvent.findFirst({
-        where: { deliveryId: current.id, source: "COURIER_WEBHOOK", externalEventId: event.eventId },
+        where: { deliveryId: current.id, source, externalEventId: event.eventId },
       });
       if (existing) return { duplicate: true, event: existing, deliveryStatus: current.status };
 
       const trackingEvent = await tx.deliveryTrackingEvent.create({
         data: {
           deliveryId: current.id,
-          source: "COURIER_WEBHOOK",
+          source,
           externalEventId: event.eventId,
           rawStatus: event.status,
           ...(normalizedStatus ? { normalizedStatus } : {}),
@@ -108,7 +111,7 @@ export async function processCourierWebhook(
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const duplicate = await prisma.deliveryTrackingEvent.findFirst({
-        where: { deliveryId: delivery.id, source: "COURIER_WEBHOOK", externalEventId: event.eventId },
+        where: { deliveryId: delivery.id, source, externalEventId: event.eventId },
       });
       if (duplicate) return { duplicate: true, event: duplicate };
     }
