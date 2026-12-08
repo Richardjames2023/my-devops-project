@@ -52,7 +52,7 @@ export async function updateDeliveryTracking(
 
     const pkg = await tx.package.update({
       where: { id: delivery.packageId },
-      data: { trackingNumber: input.trackingNumber },
+      data: { trackingNumber: input.trackingNumber, trackingNumberSource: "MANUAL" },
     });
 
     const updatedDelivery = await tx.delivery.update({
@@ -63,7 +63,7 @@ export async function updateDeliveryTracking(
         ...(input.providerCode !== undefined ? { providerCode: input.providerCode } : {}),
         ...(input.channel === "INTERNAL" ? { providerCode: null } : {}),
         ...(input.externalReference !== undefined
-          ? { externalReference: input.externalReference }
+          ? { externalReference: input.externalReference, externalReferenceSource: "MANUAL" }
           : {}),
       },
     });
@@ -105,6 +105,21 @@ async function findOrderDeliveryTracking(where: {
                   status: true,
                   shippedAt: true,
                   deliveredAt: true,
+                  shipments: {
+                    orderBy: { createdAt: "desc" },
+                    select: {
+                      id: true,
+                      providerCode: true,
+                      providerShipmentReference: true,
+                      trackingNumber: true,
+                      trackingUrl: true,
+                      labelUrl: true,
+                      status: true,
+                      lastKnownRawStatus: true,
+                      createdAt: true,
+                      updatedAt: true,
+                    },
+                  },
                   trackingEvents: {
                     orderBy: { occurredAt: "desc" },
                     select: {
