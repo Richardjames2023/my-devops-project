@@ -62,6 +62,13 @@ export interface CreateCourierShipmentResult {
   rawStatus?: string;
 }
 
+export interface ReconcileCourierShipmentInput {
+  idempotencyKey: string;
+  deliveryId: string;
+  packageId: string;
+  orderReference: string;
+}
+
 export interface GetCourierTrackingInput {
   shipmentReference?: string;
   trackingNumber?: string;
@@ -122,6 +129,8 @@ export interface CourierAdapter {
    */
   createShipment?(input: CreateCourierShipmentInput, context: CourierAdapterContext): Promise<CreateCourierShipmentResult>;
   getTracking?(input: GetCourierTrackingInput, context: CourierAdapterContext): Promise<GetCourierTrackingResult>;
+  /** Look up a possibly-created shipment by the original client idempotency key. */
+  reconcileShipment?(input: ReconcileCourierShipmentInput, context: CourierAdapterContext): Promise<CreateCourierShipmentResult | null>;
   cancelShipment?(input: CancelCourierShipmentInput, context: CourierAdapterContext): Promise<CancelCourierShipmentResult>;
 }
 
