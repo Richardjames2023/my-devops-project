@@ -94,6 +94,21 @@ export interface CancelCourierShipmentResult {
   rawStatus?: string;
 }
 
+export interface CourierAdapterContext {
+  /** Decrypted only in memory immediately before an outbound provider request. */
+  credentials: Record<string, string>;
+}
+
+export class CourierAdapterError extends Error {
+  constructor(
+    message: string,
+    readonly options: { retryable: boolean; outcomeUnknown?: boolean; code?: string },
+  ) {
+    super(message);
+    this.name = "CourierAdapterError";
+  }
+}
+
 export interface CourierAdapter {
   readonly code: string;
   verifyWebhook(rawBody: Buffer, signature: string | undefined, secret: string): boolean;
@@ -105,9 +120,9 @@ export interface CourierAdapter {
    * webhooks or tracking. Callers must check for the capability explicitly;
    * they must never silently substitute another provider's adapter.
    */
-  createShipment?(input: CreateCourierShipmentInput): Promise<CreateCourierShipmentResult>;
-  getTracking?(input: GetCourierTrackingInput): Promise<GetCourierTrackingResult>;
-  cancelShipment?(input: CancelCourierShipmentInput): Promise<CancelCourierShipmentResult>;
+  createShipment?(input: CreateCourierShipmentInput, context: CourierAdapterContext): Promise<CreateCourierShipmentResult>;
+  getTracking?(input: GetCourierTrackingInput, context: CourierAdapterContext): Promise<GetCourierTrackingResult>;
+  cancelShipment?(input: CancelCourierShipmentInput, context: CourierAdapterContext): Promise<CancelCourierShipmentResult>;
 }
 
 const statusAliases: Record<string, NormalizedCourierStatus> = {
