@@ -352,6 +352,20 @@ Before live hybrid dispatch, add or explicitly design:
 - Dispatch/assignment/reassignment audit records and role-specific permissions.
 - Provider webhook authentication, signature verification, replay protection, retry handling and reconciliation for missed events.
 
+### Backend foundation implementation milestone
+
+The first hybrid-delivery backend foundation has been added on the feature branch:
+
+- `Delivery.channel` now distinguishes `INTERNAL` and `EXTERNAL` while preserving the existing delivery status lifecycle.
+- `CourierProvider` stores provider code, display name, active state, coverage-area labels and declared webhook/live-tracking capabilities. It deliberately does not store API credentials.
+- `DeliveryTrackingEvent` stores source, raw provider/agent status, optional normalized status, event/receipt timestamps, optional location/payload and deduplication identifiers.
+- Staff assignment is rejected for external-channel deliveries.
+- Tracking updates can select a channel and active registered provider; internal channel selection clears provider association.
+- Customer tracking responses include a minimal tracking-event history (source, raw status, normalized status and event time).
+- Authenticated provider-registry and tracking-event endpoints are mounted under `/api/v1/deliveries`.
+
+These endpoints are an authenticated foundation, not a live courier integration. Provider webhooks are not exposed publicly yet: signature verification, provider-specific adapters, replay protection, retries and reconciliation must be implemented before accepting external provider callbacks. No credentials or API keys are stored by this change.
+
 ### Implementation sequence
 
 - **Preview redesign:** replace the basic dispatch list with a logistics control-tower layout using clearly labelled sample data. Show both internal and external channels, a shipment overview, staff/provider panels, and an illustrative map area. Do not represent fixture locations, ETAs, fleet capacity or courier tracking as live facts.
