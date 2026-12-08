@@ -80,6 +80,12 @@ describe("sandbox courier adapter", () => {
     expect(first).toEqual(second);
     expect(first.shipmentReference).toMatch(/^SBX-SHIP-/);
     expect(first.trackingNumber).toMatch(/^SBX-TRACK-/);
+    await expect(sandbox.reconcileShipment({
+      idempotencyKey: input.idempotencyKey,
+      deliveryId: input.deliveryId,
+      packageId: input.packageId,
+      orderReference: input.orderReference,
+    }, { credentials: {} })).resolves.toEqual(first);
   });
 
   it("returns a sandbox tracking event and accepts cancellation", async () => {
