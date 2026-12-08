@@ -2,7 +2,7 @@
 
 ## Existing delivery foundation
 
-The existing fulfillment and delivery modules remain the source of truth for package allocation, split shipments, delivery creation, internal staff assignment, customer tracking, delivery completion, and webhook event history.
+The existing fulfillment and delivery modules remain the source of truth for package allocation, split shipments, delivery creation, internal staff assignment, customer tracking, delivery completion, and webhook event history. The shared recipient contract carries the checkout snapshot fields (full name, phone, address, city, state, postal code, apartment/suite, area, nearest landmark, delivery note, and standard/express speed preference) without requiring provider-specific address mapping in the order domain.
 
 Courier operations extend the existing `CourierAdapter` contract. They do not replace package allocation or create a second delivery lifecycle.
 
