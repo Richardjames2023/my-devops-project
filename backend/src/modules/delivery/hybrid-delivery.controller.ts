@@ -7,6 +7,7 @@ import {
   updateCourierProviderSchema,
   staffRecordTrackingEventSchema,
   deliveryEventsParamsSchema,
+  courierProviderCredentialsSchema,
 } from "./hybrid-delivery.validation";
 import {
   createCourierProvider,
@@ -14,6 +15,8 @@ import {
   updateCourierProvider,
   listDeliveryTrackingEvents,
   recordDeliveryTrackingEvent,
+  saveCourierProviderCredentials,
+  getCourierProviderCredentialStatus,
 } from "./hybrid-delivery.service";
 
 const providerCodeSchema = z.object({
@@ -79,5 +82,36 @@ export async function postDeliveryTrackingEvent(req: AuthenticatedRequest, res: 
   res.status(result.duplicate ? 200 : 201).json({
     message: result.duplicate ? "Tracking event already recorded" : "Tracking event recorded successfully",
     ...result,
+  });
+}
+
+
+export async function putCourierProviderCredentials(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = providerCodeSchema.safeParse(req.params);
+  const body = courierProviderCredentialsSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: {
+        ...(!params.success ? { code: ["Invalid provider code"] } : {}),
+        ...(body.success ? {} : z.flattenError(body.error).fieldErrors),
+      },
+    });
+    return;
+  }
+  const credential = await saveCourierProviderCredentials(params.data.code.toLowerCase(), body.data.credentials);
+  res.status(200).json({
+    message: "Courier provider credentials encrypted and saved successfully",
+    credential,
+  });
+}
+
+export async function getCourierProviderCredentialsStatus(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = providerCodeSchema.safeParse(req.params);
+  if (!params.success) throw new AppError("Invalid provider code", 400);
+  const credential = await getCourierProviderCredentialStatus(params.data.code.toLowerCase());
+  res.status(200).json({
+    message: "Courier provider credential status retrieved successfully",
+    credential,
   });
 }
