@@ -174,8 +174,8 @@ export async function saveCourierProviderCredentials(
 
   const saved = await prisma.courierProviderCredential.upsert({
     where: { providerCode },
-    create: { providerCode, encryptedCredentials },
-    update: { encryptedCredentials },
+    create: { providerCode, encryptedCredentials: encryptedCredentials as Prisma.InputJsonValue },
+    update: { encryptedCredentials: encryptedCredentials as Prisma.InputJsonValue },
     select: { providerCode: true, updatedAt: true },
   });
   return { ...saved, isConfigured: true };
