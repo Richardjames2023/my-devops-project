@@ -180,9 +180,15 @@ export async function requestCourierTracking(shipmentId: string) {
 export async function requestCourierCancellation(shipmentId: string, reason?: string) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw(Prisma.sql`SELECT id FROM courier_shipments WHERE id = ${shipmentId}::uuid FOR UPDATE`);
-    const shipment = await tx.courierShipment.findUnique({ where: { id: shipmentId } });
+    const shipment = await tx.courierShipment.findUnique({
+      where: { id: shipmentId },
+      include: { delivery: { select: { status: true } } },
+    });
     if (!shipment) throw new AppError("Courier shipment not found", 404);
     if (shipment.status === "CANCELLED") throw new AppError("Courier shipment is already cancelled", 409);
+    if (["DELIVERED", "CANCELLED", "RETURNED"].includes(shipment.delivery.status)) {
+      throw new AppError("A delivered, cancelled, or returned delivery cannot be cancelled with the courier", 409);
+    }
     if (shipment.status !== "CREATED") throw new AppError("Only a created courier shipment can be cancelled", 409);
     const adapter = getCourierAdapter(shipment.providerCode);
     if (!adapter?.cancelShipment) throw new AppError("This courier adapter does not support cancellation", 503);
@@ -243,6 +249,12 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
     },
   });
   if (!shipment) throw new Error("Courier shipment not found");
+  if (["DELIVERED", "CANCELLED", "RETURNED"].includes(shipment.delivery.status)) {
+    throw new CourierAdapterError("Delivery is already closed; courier shipment creation was not attempted", {
+      retryable: false,
+      outcomeUnknown: false,
+    });
+  }
   const { adapter, credentials, configuration } = await getAdapterAndCredentials(shipment.providerCode);
   if (!adapter.createShipment) throw new CourierAdapterError("Shipment creation is not supported", { retryable: false });
   await prisma.courierShipment.updateMany({
@@ -385,6 +397,12 @@ async function processCancelOperation(
     include: { delivery: true },
   });
   if (!shipment) throw new Error("Courier shipment not found");
+  if (["DELIVERED", "RETURNED", "CANCELLED"].includes(shipment.delivery.status)) {
+    throw new CourierAdapterError("Delivery is already closed; courier cancellation was not attempted", {
+      retryable: false,
+      outcomeUnknown: false,
+    });
+  }
   const { adapter, credentials, configuration } = await getAdapterAndCredentials(shipment.providerCode);
   if (!adapter.cancelShipment) throw new CourierAdapterError("Shipment cancellation is not supported", { retryable: false });
   const reason = isRecord(requestPayload) && typeof requestPayload.reason === "string"
