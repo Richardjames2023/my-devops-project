@@ -160,7 +160,8 @@ export async function updateDeliveryStatus(
       throw new AppError("Internal delivery status updates cannot be used for external deliveries", 409);
     }
     assertDeliveryAssignment(delivery, actor);
-    if (actor &&
+    if (
+      actor &&
       !actor.canManageAllDeliveries &&
       !["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "FAILED"].includes(status)
     ) {
