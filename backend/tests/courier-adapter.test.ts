@@ -90,6 +90,12 @@ describe("sandbox courier adapter", () => {
       },
       parcel: { weightKg: 1.25 },
     };
+    await expect(sandbox.reconcileShipment({
+      idempotencyKey: input.idempotencyKey,
+      deliveryId: input.deliveryId,
+      packageId: input.packageId,
+      orderReference: input.orderReference,
+    }, { credentials: {}, configuration: {} })).resolves.toBeNull();
     const first = await sandbox.createShipment(input, { credentials: {}, configuration: {} });
     const second = await sandbox.createShipment(input, { credentials: {}, configuration: {} });
     expect(first).toEqual(second);
