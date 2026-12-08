@@ -141,6 +141,7 @@ async function findOrderDeliveryTracking(where: {
                       rawStatus: true,
                       normalizedStatus: true,
                       occurredAt: true,
+                      location: true,
                     },
                   },
                   attempts: {
