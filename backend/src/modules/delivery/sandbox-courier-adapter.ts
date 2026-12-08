@@ -75,5 +75,8 @@ export class SandboxCourierAdapter extends GenericHmacCourierAdapter {
 }
 
 if (process.env.NODE_ENV !== "production") {
+  // Keep the deterministic test adapter out of production processes.
+if (process.env.NODE_ENV !== "production") {
   registerCourierAdapter(new SandboxCourierAdapter());
+}
 }
