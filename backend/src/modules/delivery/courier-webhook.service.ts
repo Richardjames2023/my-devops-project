@@ -101,6 +101,7 @@ export async function processCourierWebhook(
           where: { id: matchingShipment.id },
           data: {
             lastKnownRawStatus: event.status,
+            ...(normalizedStatus === "CANCELLED" ? { status: "CANCELLED" } : {}),
             ...(event.trackingNumber && !matchingShipment.trackingNumber
               ? { trackingNumber: event.trackingNumber }
               : {}),
