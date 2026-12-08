@@ -309,16 +309,20 @@ async function processTrackOperation(operationId: string, lockedBy: string, ship
     ...(shipment.providerShipmentReference ? { shipmentReference: shipment.providerShipmentReference } : {}),
     ...(shipment.trackingNumber ? { trackingNumber: shipment.trackingNumber } : {}),
   }, { credentials });
-  const lookupReference = shipment.trackingNumber ?? shipment.providerShipmentReference ?? shipment.delivery.externalReference;
-  if (!lookupReference && result.events.length) throw new Error("Courier shipment has no reference for event matching");
+  const trackingNumber = shipment.trackingNumber ?? undefined;
+  const shipmentReference = shipment.providerShipmentReference ?? shipment.delivery.externalReference ?? undefined;
+  if (!trackingNumber && !shipmentReference && result.events.length) {
+    throw new Error("Courier shipment has no reference for event matching");
+  }
   for (const event of result.events) {
-    if (!lookupReference) break;
+    if (!trackingNumber && !shipmentReference) break;
     const eventId = event.eventId ?? "poll:" + shipment.id + ":" + event.occurredAt + ":" + event.status;
     await processCourierWebhook(
       shipment.providerCode,
       {
         eventId,
-        trackingNumber: lookupReference,
+        ...(trackingNumber ? { trackingNumber } : {}),
+        ...(shipmentReference ? { shipmentReference } : {}),
         status: event.status,
         occurredAt: event.occurredAt,
         ...(event.location ? { location: event.location } : {}),
