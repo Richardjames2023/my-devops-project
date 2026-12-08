@@ -27,6 +27,7 @@ import {
   requestCourierTracking,
   requestCourierCancellation,
   requestCourierReconciliation,
+  getCourierShipmentOperations,
 } from "./courier-shipment.service";
 
 const providerCodeSchema = z.object({
@@ -177,4 +178,15 @@ export async function postCourierShipmentReconciliation(req: AuthenticatedReques
   if (!params.success) throw new AppError("Invalid courier shipment ID", 400);
   const result = await requestCourierReconciliation(params.data.shipmentId);
   res.status(202).json({ message: "Courier shipment reconciliation queued", ...result });
+}
+
+
+export async function getCourierShipmentOperationsController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = courierShipmentIdParamsSchema.safeParse(req.params);
+  if (!params.success) throw new AppError("Invalid courier shipment ID", 400);
+  const shipment = await getCourierShipmentOperations(params.data.shipmentId);
+  res.status(200).json({
+    message: "Courier shipment and operation history retrieved successfully",
+    shipment,
+  });
 }
