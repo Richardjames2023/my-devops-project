@@ -674,6 +674,7 @@ export async function getCourierShipmentOperations(shipmentId: string) {
       providerCode: true,
       providerShipmentReference: true,
       trackingNumber: true,
+      trackingNumberSource: true,
       trackingUrl: true,
       labelUrl: true,
       status: true,
