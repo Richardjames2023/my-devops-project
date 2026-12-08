@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { GenericHmacCourierAdapter } from "../src/modules/delivery/courier-adapter";
+import { GenericHmacCourierAdapter, getCourierAdapter } from "../src/modules/delivery/courier-adapter";
 
 const adapter = new GenericHmacCourierAdapter("test-courier");
 const secret = "test-webhook-secret-that-is-at-least-32-characters";
@@ -41,5 +41,16 @@ describe("generic courier webhook adapter", () => {
     expect(adapter.normalizeStatus("collected")).toBe("PICKED_UP");
     expect(adapter.normalizeStatus("success")).toBeUndefined();
     expect(adapter.normalizeStatus("provider-specific-state")).toBeUndefined();
+  });
+
+  it("does not resolve an unregistered provider to the generic adapter", () => {
+    expect(getCourierAdapter("provider-without-an-adapter")).toBeUndefined();
+    expect(getCourierAdapter("generic")).toBeDefined();
+  });
+
+  it("exposes optional outbound capabilities without pretending the generic adapter supports them", () => {
+    expect(adapter.createShipment).toBeUndefined();
+    expect(adapter.getTracking).toBeUndefined();
+    expect(adapter.cancelShipment).toBeUndefined();
   });
 });
