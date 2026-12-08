@@ -305,6 +305,30 @@ The static admin preview has been extended to demonstrate the following operatio
 This is a workflow and interaction prototype, not a production-ready audit or order-management implementation.
 
 
+### Phase 3 — Shipping and delivery (frontend preview implemented)
+
+A new admin route `/dispatch-delivery` is linked in the Operations sidebar. It demonstrates the shipping and delivery workflow using local sample data only.
+
+- **Dispatch queue:** separate package-level delivery tasks with filters for ready for dispatch, assigned, in transit, out for delivery, delivered and failed; search by order, tracking reference, customer, area and agent.
+- **Delivery staff assignment:** assign an internal delivery agent and choose an illustrative delivery method. Dispatch cannot be confirmed while the task is unassigned.
+- **Task progression:** demonstrate dispatch confirmation, pickup, in-transit and out-for-delivery transitions with activity entries.
+- **Tracking information:** each sample package has an illustrative tracking reference and a chronological event history. No carrier API, live map or customer tracking page is connected.
+- **Proof of delivery:** require a recipient name and evidence reference before marking a task delivered. The preview stores a typed reference only; it does not capture, upload or securely retain photographs, signatures, GPS or identity evidence.
+- **Failed delivery:** record a structured failure reason, increment the attempt count and capture a proposed reschedule date. A failed task can be rescheduled back into the assigned workflow.
+- **Delivery detail modal:** inspect address, customer contact, package, tracking reference, assigned agent, proof/failure outcome and event history without leaving the queue.
+- Each package is represented as its own delivery task so split shipments can be tracked independently.
+- All sample data and actions are local React state and reset on refresh. No delivery API, database, Prisma schema, migration, courier integration or customer notification is connected.
+
+#### Backend and policy boundary before live integration
+
+- Reuse the existing delivery assignment, agent task-list, delivery status update and delivery-attempt capabilities; do not create duplicate delivery lifecycle APIs without auditing their exact contracts.
+- Confirm that dispatch handover updates the existing package and delivery records consistently and transactionally.
+- Confirm permitted status transitions and authorization for each role; delivery agents should only access tasks assigned to them.
+- Define proof-of-delivery requirements, secure evidence storage, access controls, retention and customer privacy before accepting photos, signatures or location data.
+- Define failed-attempt limits, rescheduling authority, customer notification, delivery-fee handling and return-to-sender rules.
+- Tracking references shown in the preview are not carrier-generated tracking numbers. External courier integrations require explicit provider contracts and status mapping.
+- Server-side filtering and pagination are required for large dispatch queues; the preview currently uses a small local fixture.
+
 ### Phase 2 frontend preview milestone
 
 The new admin route `/warehouse-fulfillment` is linked from the Operations sidebar. It is intentionally distinct from the existing inbound `/warehouse-workflow` (goods receiving, inspection and putaway) page.
