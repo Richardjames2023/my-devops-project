@@ -2002,7 +2002,8 @@ enum DeliveryChannel {
   INTERNAL
   EXTERNAL
 }
-\nenum DeliveryStatus {
+
+enum DeliveryStatus {
   PENDING
   ASSIGNED
   PICKED_UP
