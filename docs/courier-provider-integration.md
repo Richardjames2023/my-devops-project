@@ -82,7 +82,8 @@ An uncertain shipment creation moves the shipment to `CREATION_UNKNOWN`. This is
 ## Shipment and tracking reference provenance
 
 The system distinguishes:
-- Package tracking number source: manual entry or courier API.
+- Package tracking number source: manual entry, courier API, or courier webhook.
+- Courier shipment tracking number source: courier API or courier webhook, stored on the shipment record.
 - Delivery external-reference source: manual entry or courier API.
 - Courier shipment reference: the provider's shipment identifier, stored separately from the tracking number.
 - Shipment operation history: create, tracking, and cancellation requests with attempts and outcomes.
