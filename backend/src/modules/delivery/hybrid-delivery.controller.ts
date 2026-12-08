@@ -26,6 +26,7 @@ import {
   requestCourierShipment,
   requestCourierTracking,
   requestCourierCancellation,
+  requestCourierReconciliation,
 } from "./courier-shipment.service";
 
 const providerCodeSchema = z.object({
@@ -168,4 +169,12 @@ export async function postCourierShipmentCancellation(req: AuthenticatedRequest,
   }
   const result = await requestCourierCancellation(params.data.shipmentId, body.data.reason);
   res.status(202).json({ message: "Courier shipment cancellation queued", ...result });
+}
+
+
+export async function postCourierShipmentReconciliation(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = courierShipmentIdParamsSchema.safeParse(req.params);
+  if (!params.success) throw new AppError("Invalid courier shipment ID", 400);
+  const result = await requestCourierReconciliation(params.data.shipmentId);
+  res.status(202).json({ message: "Courier shipment reconciliation queued", ...result });
 }
