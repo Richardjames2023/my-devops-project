@@ -1,0 +1,245 @@
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
+const parsedUrl = new URL(databaseUrl);
+if (parsedUrl.pathname !== "/shop_db_test") {
+  throw new Error("Safety check failed: hybrid delivery tests may only use shop_db_test");
+}
+process.env.DATABASE_URL = databaseUrl;
+
+const pool = new Pool({ connectionString: databaseUrl, max: 2 });
+const { default: prisma, disconnectDatabase } = await import("../src/infrastructure/prisma/client");
+const {
+  createCourierProvider,
+  listCourierProviders,
+  updateCourierProvider,
+  recordDeliveryTrackingEvent,
+  listDeliveryTrackingEvents,
+} = await import("../src/modules/delivery/hybrid-delivery.service");
+const { getGuestOrderDeliveryTracking } = await import("../src/modules/delivery/delivery-tracking.service");
+const { hashGuestOrderAccessToken } = await import("../src/modules/orders/guest-order-access");
+const { assignDelivery } = await import("../src/modules/delivery/delivery.service");
+
+const fixture = {
+  categoryId: randomUUID(),
+  productId: randomUUID(),
+  variantId: randomUUID(),
+  orderId: randomUUID(),
+  orderItemId: randomUUID(),
+  fulfillmentId: randomUUID(),
+  packageId: randomUUID(),
+  deliveryId: randomUUID(),
+  secondPackageId: randomUUID(),
+  secondDeliveryId: randomUUID(),
+};
+
+const providerCode = `test-courier-${randomUUID().slice(0, 8)}`;
+
+async function createFixture() {
+  await pool.query(
+    `INSERT INTO categories (id, name, slug, "createdAt", "updatedAt")
+     VALUES ($1, $2, $3, NOW(), NOW())`,
+    [fixture.categoryId, "Hybrid Delivery Test", `hybrid-delivery-${fixture.categoryId}`],
+  );
+  await pool.query(
+    `INSERT INTO products (id, "categoryId", name, slug, "basePrice", "createdAt", "updatedAt")
+     VALUES ($1, $2, 'Hybrid Test Product', $3, 10000, NOW(), NOW())`,
+    [fixture.productId, fixture.categoryId, `hybrid-product-${fixture.productId}`],
+  );
+  await pool.query(
+    `INSERT INTO product_variants (id, "productId", sku, name, price, "createdAt", "updatedAt")
+     VALUES ($1, $2, $3, 'Test Variant', 10000, NOW(), NOW())`,
+    [fixture.variantId, fixture.productId, `HYBRID-${fixture.variantId}`],
+  );
+  await pool.query(
+    `INSERT INTO orders (id, "orderNumber", status, subtotal, "totalAmount", "shippingAddress", "createdAt", "updatedAt")
+     VALUES ($1, $2, 'CONFIRMED', 20000, 20000, $3, NOW(), NOW())`,
+    [fixture.orderId, `HYBRID-${fixture.orderId}`, JSON.stringify({ fullName: "Hybrid Test Customer" })],
+  );
+  await pool.query(
+    `INSERT INTO order_items (id, "orderId", "productVariantId", "productName", "variantName", sku,
+       quantity, "unitPrice", "totalPrice", "createdAt")
+     VALUES ($1, $2, $3, 'Hybrid Test Product', 'Test Variant', $4, 2, 10000, 20000, NOW())`,
+    [fixture.orderItemId, fixture.orderId, fixture.variantId, `HYBRID-${fixture.variantId}`],
+  );
+  await pool.query(
+    `INSERT INTO fulfillments (id, "orderId", status, "createdAt", "updatedAt")
+     VALUES ($1, $2, 'PROCESSING', NOW(), NOW())`,
+    [fixture.fulfillmentId, fixture.orderId],
+  );
+  for (const [packageId, deliveryId] of [
+    [fixture.packageId, fixture.deliveryId],
+    [fixture.secondPackageId, fixture.secondDeliveryId],
+  ]) {
+    await pool.query(
+      `INSERT INTO packages (id, "fulfillmentId", status, "createdAt", "updatedAt")
+       VALUES ($1, $2, 'IN_TRANSIT', NOW(), NOW())`,
+      [packageId, fixture.fulfillmentId],
+    );
+    await pool.query(
+      `INSERT INTO package_items (id, "packageId", "orderItemId", quantity, "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, 1, NOW(), NOW())`,
+      [randomUUID(), packageId, fixture.orderItemId],
+    );
+    await pool.query(
+      `INSERT INTO deliveries (id, "packageId", status, channel)
+       VALUES ($1, $2, 'IN_TRANSIT', 'INTERNAL')`,
+      [deliveryId, packageId],
+    );
+  }
+}
+
+async function cleanupFixture() {
+  await pool.query(`DELETE FROM delivery_tracking_events WHERE "deliveryId" = ANY($1::uuid[])`, [
+    [fixture.deliveryId, fixture.secondDeliveryId],
+  ]);
+  await pool.query(`DELETE FROM deliveries WHERE id = ANY($1::uuid[])`, [
+    [fixture.deliveryId, fixture.secondDeliveryId],
+  ]);
+  await pool.query(`DELETE FROM package_items WHERE "packageId" = ANY($1::uuid[])`, [
+    [fixture.packageId, fixture.secondPackageId],
+  ]);
+  await pool.query(`DELETE FROM packages WHERE id = ANY($1::uuid[])`, [
+    [fixture.packageId, fixture.secondPackageId],
+  ]);
+  await pool.query(`DELETE FROM fulfillments WHERE id = $1`, [fixture.fulfillmentId]);
+  await pool.query(`DELETE FROM order_items WHERE id = $1`, [fixture.orderItemId]);
+  await pool.query(`DELETE FROM orders WHERE id = $1`, [fixture.orderId]);
+  await pool.query(`DELETE FROM product_variants WHERE id = $1`, [fixture.variantId]);
+  await pool.query(`DELETE FROM products WHERE id = $1`, [fixture.productId]);
+  await pool.query(`DELETE FROM categories WHERE id = $1`, [fixture.categoryId]);
+  await pool.query(`DELETE FROM courier_providers WHERE code = $1`, [providerCode]);
+}
+
+describe("PostgreSQL hybrid delivery foundation", () => {
+  beforeAll(async () => {
+    const result = await pool.query("SELECT current_database() AS name");
+    if (result.rows[0]?.name !== "shop_db_test") {
+      throw new Error("Safety check failed: connected to the wrong database");
+    }
+    await createFixture();
+  });
+
+  afterAll(async () => {
+    try {
+      await cleanupFixture();
+    } finally {
+      await disconnectDatabase();
+      await pool.end();
+    }
+  });
+
+  it("creates, lists, and updates courier providers", async () => {
+    const created = await createCourierProvider({
+      code: providerCode,
+      displayName: "Hybrid Test Courier",
+      coverageAreas: ["Lagos", "Abuja"],
+      supportsWebhooks: true,
+      supportsLiveTrack: false,
+    });
+    expect(created.code).toBe(providerCode);
+    expect((await listCourierProviders()).some((provider) => provider.code === providerCode)).toBe(true);
+
+    const updated = await updateCourierProvider(providerCode, {
+      isActive: false,
+      supportsLiveTrack: true,
+    });
+    expect(updated.isActive).toBe(false);
+    expect(updated.supportsLiveTrack).toBe(true);
+    expect((await listCourierProviders()).some((provider) => provider.code === providerCode)).toBe(false);
+    expect((await listCourierProviders(true)).some((provider) => provider.code === providerCode)).toBe(true);
+  });
+
+  it("prevents internal staff assignment to an external delivery", async () => {
+    await pool.query(`UPDATE deliveries SET channel = 'EXTERNAL' WHERE id = $1`, [fixture.deliveryId]);
+    await expect(assignDelivery(fixture.deliveryId, randomUUID())).rejects.toMatchObject({
+      statusCode: 409,
+      message: "Internal staff can only be assigned to internal deliveries",
+    });
+    await pool.query(`UPDATE deliveries SET channel = 'INTERNAL' WHERE id = $1`, [fixture.deliveryId]);
+  });
+
+  it("rejects tracking event sources that do not match the delivery channel", async () => {
+    await expect(recordDeliveryTrackingEvent(fixture.deliveryId, {
+      source: "COURIER_WEBHOOK",
+      rawStatus: "picked_up",
+      occurredAt: new Date().toISOString(),
+    })).rejects.toMatchObject({ statusCode: 409 });
+
+    await pool.query(`UPDATE deliveries SET channel = 'EXTERNAL' WHERE id = $1`, [fixture.deliveryId]);
+    await expect(recordDeliveryTrackingEvent(fixture.deliveryId, {
+      source: "INTERNAL_AGENT",
+      rawStatus: "picked_up",
+      occurredAt: new Date().toISOString(),
+    })).rejects.toMatchObject({ statusCode: 409 });
+    await pool.query(`UPDATE deliveries SET channel = 'INTERNAL' WHERE id = $1`, [fixture.deliveryId]);
+  });
+
+  it("deduplicates tracking events by external event ID and deduplication key", async () => {
+    await pool.query(`UPDATE deliveries SET channel = 'EXTERNAL' WHERE id = $1`, [fixture.deliveryId]);
+    const input = {
+      source: "COURIER_WEBHOOK" as const,
+      externalEventId: "provider-event-001",
+      deduplicationKey: `hybrid-event-${randomUUID()}`,
+      rawStatus: "in_transit",
+      normalizedStatus: "IN_TRANSIT" as const,
+      occurredAt: new Date().toISOString(),
+      payload: { source: "integration-test" },
+    };
+    const first = await recordDeliveryTrackingEvent(fixture.deliveryId, input);
+    const duplicate = await recordDeliveryTrackingEvent(fixture.deliveryId, input);
+    expect(first.duplicate).toBe(false);
+    expect(duplicate.duplicate).toBe(true);
+    expect(duplicate.event.id).toBe(first.event.id);
+
+    const events = await listDeliveryTrackingEvents(fixture.deliveryId);
+    expect(events.filter((event) => event.externalEventId === input.externalEventId)).toHaveLength(1);
+    await pool.query(`UPDATE deliveries SET channel = 'INTERNAL' WHERE id = $1`, [fixture.deliveryId]);
+  });
+
+  it("rejects reuse of a deduplication key across different deliveries", async () => {
+    const key = `cross-delivery-${randomUUID()}`;
+    await recordDeliveryTrackingEvent(fixture.deliveryId, {
+      source: "INTERNAL_AGENT",
+      deduplicationKey: key,
+      rawStatus: "driver_assigned",
+      occurredAt: new Date().toISOString(),
+    });
+    await expect(recordDeliveryTrackingEvent(fixture.secondDeliveryId, {
+      source: "INTERNAL_AGENT",
+      deduplicationKey: key,
+      rawStatus: "driver_assigned",
+      occurredAt: new Date().toISOString(),
+    })).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("includes tracking event history in guest order tracking only with valid guest access", async () => {
+    const token = randomUUID().replace(/-/g, "").repeat(2);
+    await pool.query(
+      `UPDATE orders SET "guestAccessTokenHash" = $2,
+        "guestAccessTokenExpiresAt" = NOW() + INTERVAL '1 day'
+       WHERE id = $1`,
+      [fixture.orderId, hashGuestOrderAccessToken(token)],
+    );
+    await recordDeliveryTrackingEvent(fixture.deliveryId, {
+      source: "INTERNAL_AGENT",
+      rawStatus: "package_received",
+      normalizedStatus: "IN_TRANSIT",
+      occurredAt: new Date().toISOString(),
+    });
+
+    const tracking = await getGuestOrderDeliveryTracking(fixture.orderId, token);
+    const delivery = tracking.fulfillment?.packages.find((pkg) => pkg.id === fixture.packageId)?.delivery;
+    expect(delivery?.trackingEvents).toHaveLength(1);
+    expect(delivery?.trackingEvents[0]).toMatchObject({
+      source: "INTERNAL_AGENT",
+      rawStatus: "package_received",
+      normalizedStatus: "IN_TRANSIT",
+    });
+
+    await expect(getGuestOrderDeliveryTracking(fixture.orderId, "0".repeat(64))).rejects.toThrow("Order not found");
+  });
+});
