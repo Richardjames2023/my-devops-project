@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const providerCode = z.string().trim().min(2).max(64).regex(/^[a-z0-9][a-z0-9_-]*$/i);
+const providerCode = z.string().trim().min(2).max(64).regex(/^[a-z0-9][a-z0-9_-]*$/i).transform((value) => value.toLowerCase());
 const deliveryId = z.uuid("Invalid delivery ID");
 function containsSecretLikeKey(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
