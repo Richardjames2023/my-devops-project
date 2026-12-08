@@ -161,14 +161,18 @@ describe("PostgreSQL hybrid delivery foundation", () => {
       coverageAreas: ["Lagos", "Abuja"],
       supportsWebhooks: true,
       supportsLiveTrack: false,
+      configuration: { pickupAddress: { city: "Abuja", state: "FCT" }, serviceLevel: "standard" },
     });
     expect(created.code).toBe(providerCode);
+    expect(created.configuration).toMatchObject({ serviceLevel: "standard" });
     expect((await listCourierProviders()).some((provider) => provider.code === providerCode)).toBe(true);
 
     const updated = await updateCourierProvider(providerCode, {
       isActive: false,
       supportsLiveTrack: true,
+      configuration: { pickupAddress: { city: "Lagos", state: "Lagos" } },
     });
+    expect(updated.configuration).toMatchObject({ pickupAddress: { city: "Lagos" } });
     expect(updated.isActive).toBe(false);
     expect(updated.supportsLiveTrack).toBe(true);
     expect((await listCourierProviders()).some((provider) => provider.code === providerCode)).toBe(false);
