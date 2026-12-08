@@ -35,6 +35,21 @@ export async function updateDeliveryTracking(
       throw new AppError("Tracking details cannot be changed for a closed delivery", 409);
     }
 
+    const nextChannel = input.channel ?? delivery.channel;
+    if (nextChannel === "INTERNAL" && input.providerCode) {
+      throw new AppError("Internal deliveries cannot use an external courier provider", 400);
+    }
+    if (input.providerCode) {
+      const provider = await tx.courierProvider.findFirst({
+        where: { code: input.providerCode, isActive: true },
+        select: { code: true },
+      });
+      if (!provider) throw new AppError("Active courier provider not found", 404);
+      if (nextChannel !== "EXTERNAL") {
+        throw new AppError("Courier providers can only be assigned to external deliveries", 400);
+      }
+    }
+
     const pkg = await tx.package.update({
       where: { id: delivery.packageId },
       data: { trackingNumber: input.trackingNumber },
@@ -44,6 +59,9 @@ export async function updateDeliveryTracking(
       where: { id: delivery.id },
       data: {
         ...(input.provider !== undefined ? { provider: input.provider } : {}),
+        ...(input.channel !== undefined ? { channel: input.channel } : {}),
+        ...(input.providerCode !== undefined ? { providerCode: input.providerCode } : {}),
+        ...(input.channel === "INTERNAL" ? { providerCode: null } : {}),
         ...(input.externalReference !== undefined
           ? { externalReference: input.externalReference }
           : {}),
