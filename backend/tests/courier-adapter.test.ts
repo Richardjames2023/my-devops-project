@@ -32,9 +32,24 @@ describe("generic courier webhook adapter", () => {
     });
   });
 
+  it("accepts a courier shipment reference when a tracking number is not yet assigned", () => {
+    expect(adapter.parseWebhook(Buffer.from(JSON.stringify({
+      eventId: "evt_shipment_ref",
+      shipmentReference: "SHIP-123",
+      status: "picked_up",
+    })))).toMatchObject({
+      eventId: "evt_shipment_ref",
+      shipmentReference: "SHIP-123",
+    });
+  });
+
   it("rejects malformed webhook payloads", () => {
     expect(() => adapter.parseWebhook(Buffer.from("{not-json"))).toThrow();
     expect(() => adapter.parseWebhook(Buffer.from(JSON.stringify({ eventId: "missing-fields" })))).toThrow();
+    expect(() => adapter.parseWebhook(Buffer.from(JSON.stringify({
+      eventId: "missing-reference",
+      status: "picked_up",
+    })))).toThrow();
   });
 
   it("normalizes common courier status aliases without guessing unknown statuses", () => {
