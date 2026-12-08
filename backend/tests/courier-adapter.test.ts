@@ -88,7 +88,7 @@ describe("sandbox courier adapter", () => {
         city: "Abuja",
         state: "FCT",
       },
-      parcel: { weightKg: 1.25 },
+      parcel: { weight: 1.25 },
     };
     await expect(sandbox.reconcileShipment({
       idempotencyKey: input.idempotencyKey,
