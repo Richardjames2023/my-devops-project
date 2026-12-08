@@ -19,6 +19,13 @@ export const updateCourierProviderSchema = z.object({
   supportsLiveTrack: z.boolean().optional(),
 }).refine((value) => Object.keys(value).length > 0, "At least one field is required");
 
+export const courierProviderCredentialsSchema = z.object({
+  credentials: z.record(
+    z.string().trim().min(1).max(80),
+    z.string().min(1).max(4096),
+  ).refine((value) => Object.keys(value).length > 0, "At least one credential is required"),
+});
+
 export const recordTrackingEventSchema = z.object({
   source: z.enum(["INTERNAL_AGENT", "COURIER_WEBHOOK", "STAFF", "SYSTEM"]),
   externalEventId: z.string().trim().min(1).max(191).optional(),
