@@ -17,7 +17,13 @@ export function listCourierProviders(includeInactive = false) {
 
 export async function createCourierProvider(input: CreateCourierProviderInput) {
   try {
-    return await prisma.courierProvider.create({ data: input });
+    const { configuration, ...providerData } = input;
+    return await prisma.courierProvider.create({
+      data: {
+        ...providerData,
+        ...(configuration ? { configuration: configuration as Prisma.InputJsonValue } : {}),
+      },
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       throw new AppError("A courier provider with this code already exists", 409);
@@ -33,6 +39,7 @@ export async function updateCourierProvider(code: string, input: UpdateCourierPr
   if (input.coverageAreas !== undefined) data.coverageAreas = input.coverageAreas;
   if (input.supportsWebhooks !== undefined) data.supportsWebhooks = input.supportsWebhooks;
   if (input.supportsLiveTrack !== undefined) data.supportsLiveTrack = input.supportsLiveTrack;
+  if (input.configuration !== undefined) data.configuration = input.configuration as Prisma.InputJsonValue;
 
   try {
     return await prisma.courierProvider.update({ where: { code }, data });
