@@ -80,6 +80,11 @@ export default function DispatchDeliveryPage() {
   const assignAgent = (id:string,agent:string)=>update(id,r=>({...r,agent,status:r.status==="Ready for dispatch"&&agent!=="Unassigned"?"Assigned":r.status,timeline:[{title:agent==="Unassigned"?"Agent unassigned":"Internal agent assigned",detail:agent,time:"Just now"},...r.timeline]}));
   const addEvent = (id:string,title:string,detailText:string,status?:Status)=>update(id,r=>({...r,status:status??r.status,updated:"Just now",timeline:[{title,detail:detailText,time:"Just now"},...r.timeline]}));
   const openTab = (tab:Tab)=>{setActiveTab(tab);setPage(1);setStatusFilter("All statuses");setQuery("");};
+  const recordTrackingUpdate = ()=>{
+    if(!detailId||!trackingNote.trim())return;
+    addEvent(detailId,"Manual tracking note",trackingNote.trim());
+    setTrackingNote("");
+  };
   const registerBooking = ()=>{
     const shipment=rows.find(r=>r.id===bookingId);
     if(!shipment)return;
