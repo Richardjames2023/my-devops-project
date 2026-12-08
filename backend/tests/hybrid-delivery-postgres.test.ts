@@ -232,6 +232,9 @@ describe("PostgreSQL hybrid delivery foundation", () => {
   });
 
   it("includes tracking event history in guest order tracking only with valid guest access", async () => {
+    // Earlier tests deliberately create tracking events for this shared fixture.
+    // Isolate this assertion to the event created below.
+    await pool.query(`DELETE FROM delivery_tracking_events WHERE "deliveryId" = $1`, [fixture.deliveryId]);
     const token = randomUUID().replace(/-/g, "").repeat(2);
     await pool.query(
       `UPDATE orders SET "guestAccessTokenHash" = $2,
