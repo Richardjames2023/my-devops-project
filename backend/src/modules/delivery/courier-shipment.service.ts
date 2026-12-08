@@ -54,22 +54,33 @@ function parseDimensions(value: Prisma.JsonValue | null): Record<string, number>
 async function getAdapterAndCredentials(providerCode: string): Promise<{
   adapter: CourierAdapter;
   credentials: Record<string, string>;
+  configuration: Record<string, unknown>;
 }> {
   const adapter = getCourierAdapter(providerCode);
   if (!adapter) throw new CourierAdapterError("Courier adapter is not registered for this provider", { retryable: false });
-  const stored = await prisma.courierProviderCredential.findUnique({
-    where: { providerCode },
-    select: { encryptedCredentials: true },
+  const provider = await prisma.courierProvider.findUnique({
+    where: { code: providerCode },
+    select: {
+      configuration: true,
+      credential: { select: { encryptedCredentials: true } },
+    },
   });
-  if (!stored) return { adapter, credentials: {} };
-  try {
-    return {
-      adapter,
-      credentials: decryptCourierCredentials(stored.encryptedCredentials as unknown as EncryptedCourierCredentialEnvelope),
-    };
-  } catch {
-    throw new CourierAdapterError("Courier provider credentials could not be decrypted", { retryable: false });
+  if (!provider) throw new CourierAdapterError("Courier provider configuration was not found", { retryable: false });
+  let credentials: Record<string, string> = {};
+  if (provider.credential) {
+    try {
+      credentials = decryptCourierCredentials(
+        provider.credential.encryptedCredentials as unknown as EncryptedCourierCredentialEnvelope,
+      );
+    } catch {
+      throw new CourierAdapterError("Courier provider credentials could not be decrypted", { retryable: false });
+    }
   }
+  return {
+    adapter,
+    credentials,
+    configuration: isRecord(provider.configuration) ? provider.configuration : {},
+  };
 }
 
 export async function requestCourierShipment(deliveryId: string, idempotencyKey: string) {
@@ -214,7 +225,7 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
     },
   });
   if (!shipment) throw new Error("Courier shipment not found");
-  const { adapter, credentials } = await getAdapterAndCredentials(shipment.providerCode);
+  const { adapter, credentials, configuration } = await getAdapterAndCredentials(shipment.providerCode);
   if (!adapter.createShipment) throw new CourierAdapterError("Shipment creation is not supported", { retryable: false });
   await prisma.courierShipment.updateMany({
     where: { id: shipment.id, status: { in: ["REQUESTED", "CREATING"] } },
@@ -237,7 +248,7 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
         orderItem.variantName ? orderItem.productName + " - " + orderItem.variantName : orderItem.productName,
       ).join(", ").slice(0, 500),
     },
-  }, { credentials });
+  }, { credentials, configuration });
 
   if (!result.shipmentReference?.trim()) {
     throw new CourierAdapterError("Courier response did not include a shipment reference", { retryable: false, outcomeUnknown: true });
