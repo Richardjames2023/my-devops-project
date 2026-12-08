@@ -93,7 +93,7 @@ export async function processCourierWebhook(
           where: { id: current.id },
           data: {
             status: nextStatus,
-            ...(nextStatus === "PICKED_UP" && !current.shippedAt
+            ...(["PICKED_UP", "IN_TRANSIT"].includes(nextStatus) && !current.shippedAt
               ? { shippedAt: event.occurredAt ? new Date(event.occurredAt) : new Date() }
               : {}),
           },
