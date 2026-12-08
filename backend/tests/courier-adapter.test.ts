@@ -90,8 +90,8 @@ describe("sandbox courier adapter", () => {
       },
       parcel: { weightKg: 1.25 },
     };
-    const first = await sandbox.createShipment(input, { credentials: {} });
-    const second = await sandbox.createShipment(input, { credentials: {} });
+    const first = await sandbox.createShipment(input, { credentials: {}, configuration: {} });
+    const second = await sandbox.createShipment(input, { credentials: {}, configuration: {} });
     expect(first).toEqual(second);
     expect(first.shipmentReference).toMatch(/^SBX-SHIP-/);
     expect(first.trackingNumber).toMatch(/^SBX-TRACK-/);
@@ -100,17 +100,17 @@ describe("sandbox courier adapter", () => {
       deliveryId: input.deliveryId,
       packageId: input.packageId,
       orderReference: input.orderReference,
-    }, { credentials: {} })).resolves.toEqual(first);
+    }, { credentials: {}, configuration: {} })).resolves.toEqual(first);
   });
 
   it("returns a sandbox tracking event and accepts cancellation", async () => {
-    const tracking = await sandbox.getTracking({ trackingNumber: "SBX-TRACK-123" }, { credentials: {} });
+    const tracking = await sandbox.getTracking({ trackingNumber: "SBX-TRACK-123" }, { credentials: {}, configuration: {} });
     expect(tracking.events).toHaveLength(1);
     expect(tracking.events[0]).toMatchObject({
       status: "in_transit",
       metadata: { environment: "sandbox" },
     });
-    await expect(sandbox.cancelShipment({ shipmentReference: "SBX-SHIP-123" }, { credentials: {} }))
+    await expect(sandbox.cancelShipment({ shipmentReference: "SBX-SHIP-123" }, { credentials: {}, configuration: {} }))
       .resolves.toMatchObject({ cancelled: true, rawStatus: "cancelled" });
   });
 
