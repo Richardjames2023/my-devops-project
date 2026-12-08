@@ -24,11 +24,90 @@ export type NormalizedCourierStatus =
   | "CANCELLED"
   | "RETURNED";
 
+export interface CourierRecipient {
+  fullName: string;
+  phone: string;
+  email?: string;
+  address: string;
+  city: string;
+  state: string;
+  postalCode?: string;
+  country?: string;
+  nearestLandmark?: string;
+  deliveryNote?: string;
+}
+
+export interface CourierParcel {
+  weightKg?: number;
+  dimensions?: Record<string, number>;
+  description?: string;
+}
+
+export interface CreateCourierShipmentInput {
+  /** Stable key reused for every retry of the same logical shipment request. */
+  idempotencyKey: string;
+  /** Internal references are useful for provider-side reconciliation. */
+  deliveryId: string;
+  packageId: string;
+  orderReference: string;
+  recipient: CourierRecipient;
+  parcel: CourierParcel;
+}
+
+export interface CreateCourierShipmentResult {
+  shipmentReference: string;
+  trackingNumber?: string;
+  trackingUrl?: string;
+  labelUrl?: string;
+  rawStatus?: string;
+}
+
+export interface GetCourierTrackingInput {
+  shipmentReference?: string;
+  trackingNumber?: string;
+}
+
+export interface CourierTrackingSnapshotEvent {
+  eventId?: string;
+  status: string;
+  occurredAt: string;
+  location?: {
+    latitude: number;
+    longitude: number;
+    accuracyMeters?: number;
+  };
+  metadata?: Record<string, unknown>;
+}
+
+export interface GetCourierTrackingResult {
+  events: CourierTrackingSnapshotEvent[];
+}
+
+export interface CancelCourierShipmentInput {
+  shipmentReference: string;
+  trackingNumber?: string;
+  reason?: string;
+}
+
+export interface CancelCourierShipmentResult {
+  cancelled: boolean;
+  rawStatus?: string;
+}
+
 export interface CourierAdapter {
   readonly code: string;
   verifyWebhook(rawBody: Buffer, signature: string | undefined, secret: string): boolean;
   parseWebhook(rawBody: Buffer): CourierWebhookEvent;
   normalizeStatus(rawStatus: string): NormalizedCourierStatus | undefined;
+
+  /**
+   * Outbound capabilities are optional because some providers only support
+   * webhooks or tracking. Callers must check for the capability explicitly;
+   * they must never silently substitute another provider's adapter.
+   */
+  createShipment?(input: CreateCourierShipmentInput): Promise<CreateCourierShipmentResult>;
+  getTracking?(input: GetCourierTrackingInput): Promise<GetCourierTrackingResult>;
+  cancelShipment?(input: CancelCourierShipmentInput): Promise<CancelCourierShipmentResult>;
 }
 
 const statusAliases: Record<string, NormalizedCourierStatus> = {
@@ -90,5 +169,5 @@ export function getCourierAdapter(code: string): CourierAdapter | undefined {
 }
 
 // This generic adapter is a transport contract for sandbox/mock providers.
-// Real courier adapters should be registered with their own signature and payload rules.
+// Real courier adapters must be registered with their own signature and payload rules.
 registerCourierAdapter(new GenericHmacCourierAdapter("generic"));
