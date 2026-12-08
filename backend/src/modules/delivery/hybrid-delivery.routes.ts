@@ -12,6 +12,7 @@ import {
   postCourierShipment,
   postCourierTrackingQuery,
   postCourierShipmentCancellation,
+  postCourierShipmentReconciliation,
 } from "./hybrid-delivery.controller";
 
 const router = Router();
@@ -26,5 +27,6 @@ router.post("/:deliveryId/tracking-events", authenticate, authorize("deliveries.
 router.post("/:deliveryId/courier-shipments", authenticate, authorize("deliveries.manage"), postCourierShipment);
 router.post("/courier-shipments/:shipmentId/tracking-queries", authenticate, authorize("deliveries.manage"), postCourierTrackingQuery);
 router.post("/courier-shipments/:shipmentId/cancellation", authenticate, authorize("deliveries.manage"), postCourierShipmentCancellation);
+router.post("/courier-shipments/:shipmentId/reconciliation", authenticate, authorize("deliveries.manage"), postCourierShipmentReconciliation);
 
 export default router;
