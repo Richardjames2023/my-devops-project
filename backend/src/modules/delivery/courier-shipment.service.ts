@@ -320,8 +320,6 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
         resultPayload: {
           shipmentReference: result.shipmentReference,
           ...(result.trackingNumber ? { trackingNumber: result.trackingNumber, trackingNumberSource: "COURIER_API" } : {}),
-          ...(result.trackingUrl ? { trackingUrl: result.trackingUrl } : {}),
-          ...(result.labelUrl ? { labelUrl: result.labelUrl } : {}),
         } as Prisma.InputJsonValue,
       },
     });
@@ -685,7 +683,6 @@ export async function getCourierShipmentOperations(shipmentId: string) {
       trackingNumber: true,
       trackingNumberSource: true,
       trackingUrl: true,
-      labelUrl: true,
       status: true,
       lastKnownRawStatus: true,
       createdAt: true,
