@@ -171,6 +171,32 @@ export async function requestCourierCancellation(shipmentId: string, reason?: st
   });
 }
 
+
+export async function requestCourierReconciliation(shipmentId: string) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM courier_shipments WHERE id = ${shipmentId}::uuid FOR UPDATE`);
+    const shipment = await tx.courierShipment.findUnique({ where: { id: shipmentId } });
+    if (!shipment) throw new AppError("Courier shipment not found", 404);
+    if (shipment.status !== "CREATION_UNKNOWN") {
+      throw new AppError("Only a shipment with an unknown creation outcome can be reconciled", 409);
+    }
+    const adapter = getCourierAdapter(shipment.providerCode);
+    if (!adapter?.reconcileShipment) {
+      throw new AppError("This courier adapter does not support shipment reconciliation", 503);
+    }
+    const operation = await tx.courierShipmentOperation.create({
+      data: {
+        shipmentId,
+        operation: "RECONCILE",
+        status: "PENDING",
+        requestKey: "RECONCILE:" + shipment.id + ":" + randomUUID(),
+      },
+    });
+    await tx.courierShipment.update({ where: { id: shipment.id }, data: { status: "RECONCILING" } });
+    return { operation };
+  });
+}
+
 async function processCreateOperation(operationId: string, lockedBy: string, shipmentId: string): Promise<void> {
   const shipment = await prisma.courierShipment.findUnique({
     where: { id: shipmentId },
@@ -379,10 +405,134 @@ async function processCancelOperation(
   });
 }
 
+async function processReconcileOperation(
+  operationId: string,
+  lockedBy: string,
+  shipmentId: string,
+): Promise<void> {
+  const shipment = await prisma.courierShipment.findUnique({
+    where: { id: shipmentId },
+    include: {
+      delivery: {
+        include: {
+          package: {
+            include: {
+              items: { include: { orderItem: true } },
+              fulfillment: { include: { order: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!shipment) throw new Error("Courier shipment not found");
+  const { adapter, credentials } = await getAdapterAndCredentials(shipment.providerCode);
+  if (!adapter.reconcileShipment) {
+    throw new CourierAdapterError("Shipment reconciliation is not supported", { retryable: false });
+  }
+
+  const pkg = shipment.delivery.package;
+  const order = pkg.fulfillment.order;
+  const result = await adapter.reconcileShipment({
+    idempotencyKey: shipment.idempotencyKey,
+    deliveryId: shipment.deliveryId,
+    packageId: pkg.id,
+    orderReference: order.orderNumber,
+  }, { credentials });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM courier_shipments WHERE id = ${shipment.id}::uuid FOR UPDATE`);
+    if (!result) {
+      await tx.courierShipment.update({
+        where: { id: shipment.id },
+        data: { status: "FAILED", lastKnownRawStatus: "reconciliation_not_found" },
+      });
+      await tx.courierShipmentOperation.updateMany({
+        where: { id: operationId, status: "PROCESSING", lockedBy },
+        data: {
+          status: "SUCCEEDED",
+          completedAt: new Date(),
+          lockedAt: null,
+          lockedBy: null,
+          lastError: null,
+          resultPayload: { found: false } as Prisma.InputJsonValue,
+        },
+      });
+      return;
+    }
+
+    if (!result.shipmentReference?.trim()) {
+      throw new CourierAdapterError("Reconciliation response did not include a shipment reference", {
+        retryable: false,
+        outcomeUnknown: true,
+      });
+    }
+
+    await tx.courierShipment.update({
+      where: { id: shipment.id },
+      data: {
+        status: "CREATED",
+        providerShipmentReference: result.shipmentReference,
+        ...(result.trackingNumber ? { trackingNumber: result.trackingNumber } : {}),
+        ...(result.trackingUrl ? { trackingUrl: result.trackingUrl } : {}),
+        ...(result.labelUrl ? { labelUrl: result.labelUrl } : {}),
+        ...(result.rawStatus ? { lastKnownRawStatus: result.rawStatus } : {}),
+      },
+    });
+    await tx.delivery.update({
+      where: { id: shipment.deliveryId },
+      data: { externalReference: result.shipmentReference, externalReferenceSource: "COURIER_API" },
+    });
+    if (result.trackingNumber) {
+      const duplicateTrackingNumber = await tx.package.findFirst({
+        where: { trackingNumber: result.trackingNumber, id: { not: pkg.id } },
+        select: { id: true },
+      });
+      if (!duplicateTrackingNumber) {
+        await tx.package.update({
+          where: { id: pkg.id },
+          data: { trackingNumber: result.trackingNumber, trackingNumberSource: "COURIER_API" },
+        });
+      }
+    }
+    await tx.deliveryTrackingEvent.createMany({
+      data: [{
+        deliveryId: shipment.deliveryId,
+        source: "COURIER_API",
+        externalEventId: "shipment-reconciled:" + shipment.id,
+        deduplicationKey: "courier-shipment-reconciled:" + shipment.id,
+        rawStatus: result.rawStatus ?? "shipment_reconciled",
+        occurredAt: new Date(),
+        payload: {
+          shipmentId: shipment.id,
+          providerShipmentReference: result.shipmentReference,
+          ...(result.trackingNumber ? { trackingNumber: result.trackingNumber } : {}),
+        } as Prisma.InputJsonValue,
+      }],
+      skipDuplicates: true,
+    });
+    await tx.courierShipmentOperation.updateMany({
+      where: { id: operationId, status: "PROCESSING", lockedBy },
+      data: {
+        status: "SUCCEEDED",
+        completedAt: new Date(),
+        lockedAt: null,
+        lockedBy: null,
+        lastError: null,
+        resultPayload: {
+          found: true,
+          shipmentReference: result.shipmentReference,
+          ...(result.trackingNumber ? { trackingNumber: result.trackingNumber } : {}),
+        } as Prisma.InputJsonValue,
+      },
+    });
+  });
+}
+
 async function recordOperationFailure(
   operation: ClaimedOperation,
   shipmentId: string,
-  operationType: "CREATE" | "TRACK" | "CANCEL",
+  operationType: "CREATE" | "TRACK" | "CANCEL" | "RECONCILE",
   error: unknown,
 ): Promise<void> {
   const adapterError = error instanceof CourierAdapterError ? error : undefined;
@@ -410,10 +560,10 @@ async function recordOperationFailure(
         lastError: safeMessage,
       },
     });
-    if (operationType === "CREATE" && (status === "UNKNOWN" || status === "DEAD")) {
+    if (["CREATE", "RECONCILE"].includes(operationType) && (status === "UNKNOWN" || status === "DEAD")) {
       await tx.courierShipment.update({
         where: { id: shipmentId },
-        data: { status: status === "UNKNOWN" ? "CREATION_UNKNOWN" : "FAILED" },
+        data: { status: status === "UNKNOWN" || operationType === "RECONCILE" ? "CREATION_UNKNOWN" : "FAILED" },
       });
     }
   });
@@ -434,7 +584,7 @@ export async function processCourierShipmentOperationsBatch(): Promise<{
 
   // A stale create/cancel request may have reached the courier before the
   // process died. Never replay it automatically: mark it unknown for reconciliation.
-  const staleOperations = await prisma.$queryRaw<Array<{ shipmentId: string; operation: "CREATE" | "CANCEL" }>>`
+  const staleOperations = await prisma.$queryRaw<Array<{ shipmentId: string; operation: "CREATE" | "CANCEL" | "RECONCILE" }>>`
     UPDATE courier_shipment_operations
     SET status = 'UNKNOWN',
         "lockedAt" = NULL,
@@ -442,12 +592,12 @@ export async function processCourierShipmentOperationsBatch(): Promise<{
         "lastError" = 'Worker lease expired; provider outcome requires reconciliation',
         "updatedAt" = NOW()
     WHERE status = 'PROCESSING'
-      AND operation IN ('CREATE', 'CANCEL')
+      AND operation IN ('CREATE', 'CANCEL', 'RECONCILE')
       AND "lockedAt" <= NOW() - (${LEASE_MS} * INTERVAL '1 millisecond')
     RETURNING "shipmentId", operation
   `;
   for (const stale of staleOperations) {
-    if (stale.operation === "CREATE") {
+    if (stale.operation === "CREATE" || stale.operation === "RECONCILE") {
       await prisma.courierShipment.update({
         where: { id: stale.shipmentId },
         data: { status: "CREATION_UNKNOWN" },
@@ -491,8 +641,10 @@ export async function processCourierShipmentOperationsBatch(): Promise<{
         await processCreateOperation(operation.id, operation.lockedBy, record.shipmentId);
       } else if (record.operation === "TRACK") {
         await processTrackOperation(operation.id, operation.lockedBy, record.shipmentId);
-      } else {
+      } else if (record.operation === "CANCEL") {
         await processCancelOperation(operation.id, operation.lockedBy, record.shipmentId, record.requestPayload ?? {});
+      } else {
+        await processReconcileOperation(operation.id, operation.lockedBy, record.shipmentId);
       }
       succeeded += 1;
     } catch (error) {
