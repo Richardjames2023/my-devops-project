@@ -2,6 +2,10 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { GenericHmacCourierAdapter, getCourierAdapter } from "../src/modules/delivery/courier-adapter";
 import { SandboxCourierAdapter } from "../src/modules/delivery/sandbox-courier-adapter";
+import {
+  createCourierProviderSchema,
+  updateCourierProviderSchema,
+} from "../src/modules/delivery/hybrid-delivery.validation";
 
 const adapter = new GenericHmacCourierAdapter("test-courier");
 const secret = "test-webhook-secret-that-is-at-least-32-characters";
@@ -123,5 +127,36 @@ describe("sandbox courier adapter", () => {
   it("registers only the explicit sandbox provider code", () => {
     expect(getCourierAdapter("sandbox")).toBeDefined();
     expect(getCourierAdapter("unselected-real-provider")).toBeUndefined();
+  });
+});
+
+
+describe("courier provider configuration validation", () => {
+  it("accepts non-secret provider settings", () => {
+    expect(createCourierProviderSchema.safeParse({
+      code: "provider-one",
+      displayName: "Provider One",
+      configuration: {
+        pickupLocationId: "pickup-001",
+        serviceLevel: "standard",
+        options: { fragileHandling: true },
+      },
+    }).success).toBe(true);
+  });
+
+  it("rejects secret-like keys at every nesting level", () => {
+    for (const configuration of [
+      { apiKey: "secret" },
+      { authentication: { password: "secret" } },
+      { options: [{ accessToken: "secret" }] },
+      { headers: { Authorization: "Bearer secret" } },
+    ]) {
+      expect(createCourierProviderSchema.safeParse({
+        code: "provider-one",
+        displayName: "Provider One",
+        configuration,
+      }).success).toBe(false);
+      expect(updateCourierProviderSchema.safeParse({ configuration }).success).toBe(false);
+    }
   });
 });
