@@ -59,7 +59,8 @@ export async function recordDeliveryTrackingEvent(
   deliveryId: string,
   input: RecordTrackingEventInput,
 ) {
-  return prisma.$transaction(async (tx) => {
+  try {
+    return await prisma.$transaction(async (tx) => {
     const delivery = await tx.delivery.findUnique({
       where: { id: deliveryId },
       select: { id: true, channel: true, status: true },
@@ -110,5 +111,37 @@ export async function recordDeliveryTrackingEvent(
       },
     });
     return { event, duplicate: false };
-  });
+    });
+  } catch (error) {
+    // Unique constraints are the final concurrency guard. Resolve a competing
+    // insert as an idempotent duplicate instead of leaking Prisma P2002.
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
+      throw error;
+    }
+
+    if (input.deduplicationKey) {
+      const existing = await prisma.deliveryTrackingEvent.findUnique({
+        where: { deduplicationKey: input.deduplicationKey },
+      });
+      if (existing) {
+        if (existing.deliveryId !== deliveryId) {
+          throw new AppError("Tracking event deduplication key has already been used", 409);
+        }
+        return { event: existing, duplicate: true };
+      }
+    }
+
+    if (input.externalEventId) {
+      const existing = await prisma.deliveryTrackingEvent.findFirst({
+        where: {
+          deliveryId,
+          source: input.source,
+          externalEventId: input.externalEventId,
+        },
+      });
+      if (existing) return { event: existing, duplicate: true };
+    }
+
+    throw error;
+  }
 }
