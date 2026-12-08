@@ -104,7 +104,7 @@ export async function requestCourierShipment(deliveryId: string, idempotencyKey:
     const activeShipment = await tx.courierShipment.findFirst({
       where: {
         deliveryId,
-        status: { in: ["REQUESTED", "CREATING", "CREATED", "CREATION_UNKNOWN", "CANCEL_PENDING"] },
+        status: { in: ["REQUESTED", "CREATING", "CREATED", "CREATION_UNKNOWN", "RECONCILING", "CANCEL_PENDING"] },
       },
     });
     if (activeShipment) throw new AppError("An active courier shipment already exists for this delivery", 409);
