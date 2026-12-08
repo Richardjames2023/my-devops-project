@@ -61,56 +61,56 @@ export async function recordDeliveryTrackingEvent(
 ) {
   try {
     return await prisma.$transaction(async (tx) => {
-    const delivery = await tx.delivery.findUnique({
-      where: { id: deliveryId },
-      select: { id: true, channel: true, status: true },
-    });
-    if (!delivery) throw new AppError("Delivery not found", 404);
-
-    if (input.source === "COURIER_WEBHOOK" && delivery.channel !== "EXTERNAL") {
-      throw new AppError("Courier webhook events can only be recorded for external deliveries", 409);
-    }
-    if (input.source === "INTERNAL_AGENT" && delivery.channel !== "INTERNAL") {
-      throw new AppError("Agent location/events can only be recorded for internal deliveries", 409);
-    }
-
-    if (input.deduplicationKey) {
-      const existing = await tx.deliveryTrackingEvent.findUnique({
-        where: { deduplicationKey: input.deduplicationKey },
+      const delivery = await tx.delivery.findUnique({
+        where: { id: deliveryId },
+        select: { id: true, channel: true, status: true },
       });
-      if (existing) {
-        if (existing.deliveryId !== deliveryId) {
-          throw new AppError("Tracking event deduplication key has already been used", 409);
-        }
-        return { event: existing, duplicate: true };
+      if (!delivery) throw new AppError("Delivery not found", 404);
+  
+      if (input.source === "COURIER_WEBHOOK" && delivery.channel !== "EXTERNAL") {
+        throw new AppError("Courier webhook events can only be recorded for external deliveries", 409);
       }
-    }
-
-    if (input.externalEventId) {
-      const existing = await tx.deliveryTrackingEvent.findFirst({
-        where: {
+      if (input.source === "INTERNAL_AGENT" && delivery.channel !== "INTERNAL") {
+        throw new AppError("Agent location/events can only be recorded for internal deliveries", 409);
+      }
+  
+      if (input.deduplicationKey) {
+        const existing = await tx.deliveryTrackingEvent.findUnique({
+          where: { deduplicationKey: input.deduplicationKey },
+        });
+        if (existing) {
+          if (existing.deliveryId !== deliveryId) {
+            throw new AppError("Tracking event deduplication key has already been used", 409);
+          }
+          return { event: existing, duplicate: true };
+        }
+      }
+  
+      if (input.externalEventId) {
+        const existing = await tx.deliveryTrackingEvent.findFirst({
+          where: {
+            deliveryId,
+            source: input.source,
+            externalEventId: input.externalEventId,
+          },
+        });
+        if (existing) return { event: existing, duplicate: true };
+      }
+  
+      const event = await tx.deliveryTrackingEvent.create({
+        data: {
           deliveryId,
           source: input.source,
-          externalEventId: input.externalEventId,
+          ...(input.externalEventId !== undefined ? { externalEventId: input.externalEventId } : {}),
+          ...(input.deduplicationKey !== undefined ? { deduplicationKey: input.deduplicationKey } : {}),
+          rawStatus: input.rawStatus,
+          ...(input.normalizedStatus !== undefined ? { normalizedStatus: input.normalizedStatus } : {}),
+          occurredAt: new Date(input.occurredAt),
+          ...(input.location !== undefined ? { location: input.location as Prisma.InputJsonValue } : {}),
+          ...(input.payload !== undefined ? { payload: input.payload as Prisma.InputJsonValue } : {}),
         },
       });
-      if (existing) return { event: existing, duplicate: true };
-    }
-
-    const event = await tx.deliveryTrackingEvent.create({
-      data: {
-        deliveryId,
-        source: input.source,
-        ...(input.externalEventId !== undefined ? { externalEventId: input.externalEventId } : {}),
-        ...(input.deduplicationKey !== undefined ? { deduplicationKey: input.deduplicationKey } : {}),
-        rawStatus: input.rawStatus,
-        ...(input.normalizedStatus !== undefined ? { normalizedStatus: input.normalizedStatus } : {}),
-        occurredAt: new Date(input.occurredAt),
-        ...(input.location !== undefined ? { location: input.location as Prisma.InputJsonValue } : {}),
-        ...(input.payload !== undefined ? { payload: input.payload as Prisma.InputJsonValue } : {}),
-      },
-    });
-    return { event, duplicate: false };
+      return { event, duplicate: false };
     });
   } catch (error) {
     // Unique constraints are the final concurrency guard. Resolve a competing
