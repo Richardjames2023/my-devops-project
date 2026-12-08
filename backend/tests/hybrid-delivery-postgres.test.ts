@@ -19,6 +19,7 @@ const {
   recordDeliveryTrackingEvent,
   listDeliveryTrackingEvents,
 } = await import("../src/modules/delivery/hybrid-delivery.service");
+const { processCourierWebhook } = await import("../src/modules/delivery/courier-webhook.service");
 const { getGuestOrderDeliveryTracking } = await import("../src/modules/delivery/delivery-tracking.service");
 const { hashGuestOrderAccessToken } = await import("../src/modules/orders/guest-order-access");
 const { assignDelivery, updateDeliveryStatus, createDeliveryAttempt } = await import("../src/modules/delivery/delivery.service");
@@ -152,6 +153,39 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     expect(updated.supportsLiveTrack).toBe(true);
     expect((await listCourierProviders()).some((provider) => provider.code === providerCode)).toBe(false);
     expect((await listCourierProviders(true)).some((provider) => provider.code === providerCode)).toBe(true);
+  });
+
+  it("records courier webhooks and synchronizes external delivery status idempotently", async () => {
+    await updateCourierProvider(providerCode, { isActive: true, supportsWebhooks: true });
+    await pool.query(
+      `UPDATE packages SET "trackingNumber" = $2 WHERE id = $1`,
+      [fixture.packageId, `TRACK-${fixture.deliveryId}`],
+    );
+    await pool.query(
+      `UPDATE deliveries SET channel = 'EXTERNAL', "providerCode" = $2 WHERE id = $1`,
+      [fixture.deliveryId, providerCode],
+    );
+
+    const event = {
+      eventId: `courier-event-${randomUUID()}`,
+      trackingNumber: `TRACK-${fixture.deliveryId}`,
+      status: "out for delivery",
+      occurredAt: new Date().toISOString(),
+    };
+    const first = await processCourierWebhook(providerCode, event, "OUT_FOR_DELIVERY");
+    expect(first).toMatchObject({ duplicate: false, deliveryStatus: "OUT_FOR_DELIVERY", statusApplied: true });
+
+    const duplicate = await processCourierWebhook(providerCode, event, "OUT_FOR_DELIVERY");
+    expect(duplicate.duplicate).toBe(true);
+    const delivery = await prisma.delivery.findUnique({ where: { id: fixture.deliveryId } });
+    expect(delivery?.status).toBe("OUT_FOR_DELIVERY");
+
+    await pool.query(
+      `UPDATE deliveries SET channel = 'INTERNAL', "providerCode" = NULL WHERE id = $1`,
+      [fixture.deliveryId],
+    );
+    await pool.query(`UPDATE packages SET "trackingNumber" = NULL WHERE id = $1`, [fixture.packageId]);
+    await pool.query(`UPDATE deliveries SET status = 'IN_TRANSIT' WHERE id = $1`, [fixture.deliveryId]);
   });
 
   it("prevents internal staff assignment to an external delivery", async () => {
