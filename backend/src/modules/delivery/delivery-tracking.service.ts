@@ -96,12 +96,14 @@ async function findOrderDeliveryTracking(where: {
             select: {
               id: true,
               trackingNumber: true,
+              trackingNumberSource: true,
               status: true,
               createdAt: true,
               delivery: {
                 select: {
                   provider: true,
                   externalReference: true,
+                  externalReferenceSource: true,
                   status: true,
                   shippedAt: true,
                   deliveredAt: true,
