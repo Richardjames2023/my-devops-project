@@ -40,6 +40,7 @@ All routes below are mounted under `/api/v1/deliveries` and require the relevant
 | Create shipment | `POST /:deliveryId/courier-shipments` | Queue shipment creation using a caller-supplied idempotency key |
 | Query tracking | `POST /courier-shipments/:shipmentId/tracking-queries` | Queue an active tracking query |
 | Cancel shipment | `POST /courier-shipments/:shipmentId/cancellation` | Queue courier cancellation |
+| Reconcile unknown creation | `POST /courier-shipments/:shipmentId/reconciliation` | Ask the provider to look up the original idempotency key |
 
 Example shipment request:
 
@@ -75,7 +76,7 @@ Known retryable failures use exponential backoff, capped at one hour, with a max
 - `outcomeUnknown: true` means the request may have reached the courier. The operation is moved to `UNKNOWN` and is not automatically replayed.
 - A stale worker lease for a create or cancel operation is also quarantined as `UNKNOWN`; it is never blindly replayed.
 
-An uncertain shipment creation moves the shipment to `CREATION_UNKNOWN`. This is intentional protection against duplicate bookings. It requires provider-specific reconciliation before another create request is issued. The database preserves each operation and its outcome for that follow-up.
+An uncertain shipment creation moves the shipment to `CREATION_UNKNOWN`. This is intentional protection against duplicate bookings. An authorized staff member can queue the reconciliation endpoint; the provider adapter must look up the original client idempotency key. If the provider confirms the shipment exists, the existing shipment record is repaired to `CREATED`. If the provider confirms it does not exist, the record becomes `FAILED` and a new create request may be issued with a new idempotency key. Providers without a safe lookup capability remain in the unknown state for manual investigation. The database preserves each operation and its outcome for that follow-up.
 
 ## Shipment and tracking reference provenance
 
