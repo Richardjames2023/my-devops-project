@@ -1,0 +1,83 @@
+import type { Response } from "express";
+import { z } from "zod";
+import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
+import { AppError } from "../../common/errors/AppError";
+import {
+  createCourierProviderSchema,
+  updateCourierProviderSchema,
+  recordTrackingEventSchema,
+  deliveryEventsParamsSchema,
+} from "./hybrid-delivery.validation";
+import {
+  createCourierProvider,
+  listCourierProviders,
+  updateCourierProvider,
+  listDeliveryTrackingEvents,
+  recordDeliveryTrackingEvent,
+} from "./hybrid-delivery.service";
+
+const providerCodeSchema = z.object({
+  code: z.string().trim().min(2).max(64).regex(/^[a-z0-9][a-z0-9_-]*$/i),
+});
+
+export async function getCourierProviders(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const includeInactive = req.query.includeInactive === "true";
+  res.status(200).json({
+    message: "Courier providers retrieved successfully",
+    providers: await listCourierProviders(includeInactive),
+  });
+}
+
+export async function postCourierProvider(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const parsed = createCourierProviderSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const provider = await createCourierProvider(parsed.data);
+  res.status(201).json({ message: "Courier provider created successfully", provider });
+}
+
+export async function patchCourierProvider(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = providerCodeSchema.safeParse(req.params);
+  const body = updateCourierProviderSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: {
+        ...(!params.success ? { code: ["Invalid provider code"] } : {}),
+        ...(body.success ? {} : z.flattenError(body.error).fieldErrors),
+      },
+    });
+    return;
+  }
+  const provider = await updateCourierProvider(params.data.code, body.data);
+  res.status(200).json({ message: "Courier provider updated successfully", provider });
+}
+
+export async function getDeliveryTrackingEvents(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = deliveryEventsParamsSchema.safeParse(req.params);
+  if (!params.success) throw new AppError("Invalid delivery ID", 400);
+  const events = await listDeliveryTrackingEvents(params.data.deliveryId);
+  res.status(200).json({ message: "Delivery tracking events retrieved successfully", events });
+}
+
+export async function postDeliveryTrackingEvent(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = deliveryEventsParamsSchema.safeParse(req.params);
+  const body = recordTrackingEventSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: {
+        ...(!params.success ? { deliveryId: ["Invalid delivery ID"] } : {}),
+        ...(body.success ? {} : z.flattenError(body.error).fieldErrors),
+      },
+    });
+    return;
+  }
+  const result = await recordDeliveryTrackingEvent(params.data.deliveryId, body.data);
+  res.status(result.duplicate ? 200 : 201).json({
+    message: result.duplicate ? "Tracking event already recorded" : "Tracking event recorded successfully",
+    ...result,
+  });
+}
