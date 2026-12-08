@@ -34,6 +34,18 @@ export async function updateDeliveryTracking(
     if (["CANCELLED", "DELIVERED", "RETURNED"].includes(delivery.status)) {
       throw new AppError("Tracking details cannot be changed for a closed delivery", 409);
     }
+    if (delivery.channel === "EXTERNAL") {
+      const activeShipment = await tx.courierShipment.findFirst({
+        where: {
+          deliveryId,
+          status: { in: ["REQUESTED", "CREATING", "CREATED", "CREATION_UNKNOWN", "RECONCILING", "CANCEL_PENDING"] },
+        },
+        select: { id: true },
+      });
+      if (activeShipment) {
+        throw new AppError("Courier-managed tracking cannot be overwritten manually", 409);
+      }
+    }
 
     const nextChannel = input.channel ?? delivery.channel;
     if (nextChannel === "INTERNAL" && input.providerCode) {
