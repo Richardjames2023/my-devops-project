@@ -55,7 +55,6 @@ export async function processCourierWebhook(
           deliveryId: current.id,
           source: "COURIER_WEBHOOK",
           externalEventId: event.eventId,
-          deduplicationKey: `courier:${providerCode}:${event.eventId}`,
           rawStatus: event.status,
           ...(normalizedStatus ? { normalizedStatus } : {}),
           occurredAt: event.occurredAt ? new Date(event.occurredAt) : new Date(),
