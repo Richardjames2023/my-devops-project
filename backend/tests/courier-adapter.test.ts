@@ -132,6 +132,13 @@ describe("sandbox courier adapter", () => {
 
 
 describe("courier provider configuration validation", () => {
+  it("normalizes provider codes to lowercase", () => {
+    expect(createCourierProviderSchema.parse({
+      code: "Provider-One",
+      displayName: "Provider One",
+    }).code).toBe("provider-one");
+  });
+
   it("accepts non-secret provider settings", () => {
     expect(createCourierProviderSchema.safeParse({
       code: "provider-one",
