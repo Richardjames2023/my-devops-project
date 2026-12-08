@@ -38,8 +38,13 @@ function parseRecipient(value: Prisma.JsonValue, email: string | null): CourierR
     state: value.state as string,
     ...(email ? { email } : {}),
     ...(typeof value.postalCode === "string" ? { postalCode: value.postalCode } : {}),
+    ...(typeof value.flatSuite === "string" ? { flatSuite: value.flatSuite } : {}),
+    ...(typeof value.area === "string" ? { area: value.area } : {}),
     ...(typeof value.nearestLandmark === "string" ? { nearestLandmark: value.nearestLandmark } : {}),
     ...(typeof value.deliveryNote === "string" ? { deliveryNote: value.deliveryNote } : {}),
+    ...(value.deliverySpeed === "standard" || value.deliverySpeed === "express"
+      ? { deliverySpeed: value.deliverySpeed }
+      : {}),
   };
 }
 
