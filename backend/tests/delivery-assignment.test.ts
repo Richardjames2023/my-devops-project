@@ -192,6 +192,7 @@ describe("delivery staff assignment", () => {
   it("assigns a delivery to an active Delivery Agent and moves it to ASSIGNED", async () => {
     mocks.findDelivery.mockResolvedValue({
       id: deliveryId,
+      channel: "INTERNAL",
       status: "PENDING",
       assignedStaffAccountId: null,
     });
@@ -220,6 +221,7 @@ describe("delivery staff assignment", () => {
   it("only assigns deliveries to active staff members with the DELIVERY_AGENT role", async () => {
     mocks.findDelivery.mockResolvedValue({
       id: deliveryId,
+      channel: "INTERNAL",
       status: "PENDING",
       assignedStaffAccountId: null,
     });
