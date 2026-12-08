@@ -1251,6 +1251,7 @@ model Package {
   id             String        @id @default(uuid()) @db.Uuid
   fulfillmentId  String        @db.Uuid
   trackingNumber String?       @unique
+  trackingNumberSource TrackingReferenceSource @default(MANUAL)
   status         PackageStatus @default(PENDING)
   weight         Decimal?      @db.Decimal(10, 3)
   dimensions     Json?
@@ -1298,7 +1299,7 @@ model Delivery {
   attempts               DeliveryAttempt[]
   trackingEvents         DeliveryTrackingEvent[]
   shipments              CourierShipment[]
-  trackingReferenceSource TrackingReferenceSource @default(MANUAL)
+  externalReferenceSource TrackingReferenceSource @default(MANUAL)
 
   @@index([status])
   @@index([channel, status])
