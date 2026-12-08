@@ -43,7 +43,7 @@ export default function DispatchDeliveryPage() {
   const visible = useMemo(()=>tasks.filter(t=>(filter==="All" || t.status===filter) && (!query.trim() || [t.order,t.packageRef,t.customer,t.phone,t.area,t.agent,t.tracking].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())))),[tasks,filter,query]);
   const update = (id:string, fn:(task:DeliveryTask)=>DeliveryTask)=>setTasks(current=>current.map(t=>t.id===id?fn(t):t));
   const log = (title:string,detailText:string)=>({title,detail:detailText,time:"Just now"});
-  const assign = (agent:string)=>update(selected.id,t=>({...t,agent,status:t.status==="Ready for dispatch" && agent!=="Unassigned"?"Assigned":t.status,timeline:[log("Delivery assigned",agent),...t.timeline]}));
+  const assign = (agent:string)=>update(selected.id,t=>({...t,agent,timeline:[log("Delivery agent assigned",agent),...t.timeline]}));
   const transition = (status:DeliveryStatus,title:string,detailText:string)=>update(selected.id,t=>({...t,status,timeline:[log(title,detailText),...t.timeline]}));
   const markDelivered = ()=>{
     if(!proofRecipient.trim() || !proofReference.trim()){setActionError("Enter the recipient name and proof reference before confirming delivery.");return;}
