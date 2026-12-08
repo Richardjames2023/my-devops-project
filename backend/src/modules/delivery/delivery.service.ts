@@ -156,9 +156,11 @@ export async function updateDeliveryStatus(
     if (!delivery) {
       throw new AppError("Delivery not found", 404);
     }
+    if (delivery.channel !== "INTERNAL") {
+      throw new AppError("Internal delivery status updates cannot be used for external deliveries", 409);
+    }
     assertDeliveryAssignment(delivery, actor);
-    if (
-      actor &&
+    if (actor &&
       !actor.canManageAllDeliveries &&
       !["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "FAILED"].includes(status)
     ) {
@@ -249,6 +251,9 @@ export async function createDeliveryAttempt(
 
     if (!delivery) {
       throw new AppError("Delivery not found", 404);
+    }
+    if (delivery.channel !== "INTERNAL") {
+      throw new AppError("Internal delivery attempts cannot be recorded for external deliveries", 409);
     }
     assertDeliveryAssignment(delivery, actor);
 
