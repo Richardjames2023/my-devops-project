@@ -1297,6 +1297,8 @@ model Delivery {
   courierProvider        CourierProvider?          @relation(fields: [providerCode], references: [code], onDelete: SetNull)
   attempts               DeliveryAttempt[]
   trackingEvents         DeliveryTrackingEvent[]
+  shipments              CourierShipment[]
+  trackingReferenceSource TrackingReferenceSource @default(MANUAL)
 
   @@index([status])
   @@index([channel, status])
@@ -1317,6 +1319,8 @@ model CourierProvider {
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
   deliveries        Delivery[]
+  credential       CourierProviderCredential?
+  shipments        CourierShipment[]
 
   @@index([isActive])
   @@map("courier_providers")
@@ -1341,6 +1345,64 @@ model DeliveryTrackingEvent {
   @@index([source, receivedAt])
   @@index([normalizedStatus])
   @@map("delivery_tracking_events")
+}
+
+model CourierProviderCredential {
+  id                   String         @id @default(uuid()) @db.Uuid
+  providerCode         String         @unique @db.VarChar(64)
+  encryptedCredentials Json
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  provider             CourierProvider @relation(fields: [providerCode], references: [code], onDelete: Cascade)
+
+  @@map("courier_provider_credentials")
+}
+
+model CourierShipment {
+  id                        String                @id @default(uuid()) @db.Uuid
+  deliveryId                String                @db.Uuid
+  providerCode              String                @db.VarChar(64)
+  idempotencyKey            String                @unique @db.VarChar(191)
+  providerShipmentReference String?               @db.VarChar(191)
+  trackingNumber            String?               @db.VarChar(191)
+  trackingUrl               String?
+  labelUrl                  String?
+  status                    CourierShipmentStatus @default(REQUESTED)
+  lastKnownRawStatus        String?               @db.VarChar(100)
+  createdAt                 DateTime              @default(now())
+  updatedAt                 DateTime              @updatedAt
+  delivery                  Delivery              @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  provider                  CourierProvider       @relation(fields: [providerCode], references: [code], onDelete: Restrict)
+  operations                CourierShipmentOperation[]
+
+  @@unique([providerCode, providerShipmentReference])
+  @@index([deliveryId, createdAt])
+  @@index([providerCode, status, updatedAt])
+  @@index([trackingNumber])
+  @@map("courier_shipments")
+}
+
+model CourierShipmentOperation {
+  id             String                        @id @default(uuid()) @db.Uuid
+  shipmentId     String                        @db.Uuid
+  operation      CourierShipmentOperationType
+  status         CourierShipmentOperationStatus @default(PENDING)
+  requestKey     String                        @unique @db.VarChar(191)
+  attemptCount   Int                           @default(0)
+  availableAt    DateTime                      @default(now())
+  lockedAt       DateTime?
+  lockedBy       String?                       @db.VarChar(64)
+  lastError      String?
+  requestPayload Json?
+  resultPayload  Json?
+  completedAt    DateTime?
+  createdAt      DateTime                      @default(now())
+  updatedAt      DateTime                      @updatedAt
+  shipment       CourierShipment               @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([status, availableAt, createdAt])
+  @@index([shipmentId, createdAt])
+  @@map("courier_shipment_operations")
 }
 
 model DeliveryAttempt {
@@ -2001,6 +2063,37 @@ enum PackageStatus {
 enum DeliveryChannel {
   INTERNAL
   EXTERNAL
+}
+
+enum TrackingReferenceSource {
+  MANUAL
+  COURIER_API
+  COURIER_WEBHOOK
+}
+
+enum CourierShipmentStatus {
+  REQUESTED
+  CREATING
+  CREATED
+  CREATION_UNKNOWN
+  CANCEL_PENDING
+  CANCELLED
+  FAILED
+}
+
+enum CourierShipmentOperationType {
+  CREATE
+  TRACK
+  CANCEL
+}
+
+enum CourierShipmentOperationStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  RETRY
+  UNKNOWN
+  DEAD
 }
 
 enum DeliveryStatus {
