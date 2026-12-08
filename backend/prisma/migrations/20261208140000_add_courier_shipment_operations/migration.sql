@@ -46,6 +46,7 @@ CREATE TABLE "courier_shipments" (
   "idempotencyKey" VARCHAR(191) NOT NULL,
   "providerShipmentReference" VARCHAR(191),
   "trackingNumber" VARCHAR(191),
+  "trackingNumberSource" "TrackingReferenceSource",
   "trackingUrl" TEXT,
   "labelUrl" TEXT,
   "status" "CourierShipmentStatus" NOT NULL DEFAULT 'REQUESTED',
