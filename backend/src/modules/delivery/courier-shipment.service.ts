@@ -116,7 +116,7 @@ export async function requestCourierShipment(deliveryId: string, idempotencyKey:
     const activeShipment = await tx.courierShipment.findFirst({
       where: {
         deliveryId,
-        status: { in: ["REQUESTED", "CREATING", "CREATED", "CREATION_UNKNOWN", "RECONCILING", "CANCEL_PENDING"] },
+        status: { in: ["REQUESTED", "CREATING", "CREATED", "CREATION_UNKNOWN", "RECONCILING", "CANCEL_PENDING", "CANCEL_UNKNOWN"] },
       },
     });
     if (activeShipment) throw new AppError("An active courier shipment already exists for this delivery", 409);
@@ -160,7 +160,7 @@ export async function requestCourierTracking(shipmentId: string) {
   return prisma.$transaction(async (tx) => {
     const shipment = await tx.courierShipment.findUnique({ where: { id: shipmentId } });
     if (!shipment) throw new AppError("Courier shipment not found", 404);
-    if (!["CREATED", "CANCEL_PENDING"].includes(shipment.status)) {
+    if (!["CREATED", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(shipment.status)) {
       throw new AppError("Tracking can only be queried for a created or cancellation-pending shipment", 409);
     }
     const adapter = getCourierAdapter(shipment.providerCode);
@@ -285,10 +285,12 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
         ...(result.rawStatus ? { lastKnownRawStatus: result.rawStatus } : {}),
       },
     });
-    await tx.delivery.update({
-      where: { id: shipment.deliveryId },
-      data: { externalReference: result.shipmentReference, externalReferenceSource: "COURIER_API" },
-    });
+    if (!shipment.delivery.externalReference || shipment.delivery.externalReferenceSource !== "MANUAL") {
+      await tx.delivery.update({
+        where: { id: shipment.deliveryId },
+        data: { externalReference: result.shipmentReference, externalReferenceSource: "COURIER_API" },
+      });
+    }
 
 
     await tx.deliveryTrackingEvent.createMany({
@@ -500,10 +502,12 @@ async function processReconcileOperation(
         ...(result.rawStatus ? { lastKnownRawStatus: result.rawStatus } : {}),
       },
     });
-    await tx.delivery.update({
-      where: { id: shipment.deliveryId },
-      data: { externalReference: result.shipmentReference, externalReferenceSource: "COURIER_API" },
-    });
+    if (!shipment.delivery.externalReference || shipment.delivery.externalReferenceSource !== "MANUAL") {
+      await tx.delivery.update({
+        where: { id: shipment.deliveryId },
+        data: { externalReference: result.shipmentReference, externalReferenceSource: "COURIER_API" },
+      });
+    }
     await tx.deliveryTrackingEvent.createMany({
       data: [{
         deliveryId: shipment.deliveryId,
@@ -574,6 +578,11 @@ async function recordOperationFailure(
         where: { id: shipmentId },
         data: { status: status === "UNKNOWN" || operationType === "RECONCILE" ? "CREATION_UNKNOWN" : "FAILED" },
       });
+    } else if (operationType === "CANCEL" && (status === "UNKNOWN" || status === "DEAD")) {
+      await tx.courierShipment.update({
+        where: { id: shipmentId },
+        data: { status: status === "UNKNOWN" ? "CANCEL_UNKNOWN" : "CREATED" },
+      });
     }
   });
   logger.warn("Courier shipment operation did not complete", {
@@ -606,10 +615,10 @@ export async function processCourierShipmentOperationsBatch(): Promise<{
     RETURNING "shipmentId", operation
   `;
   for (const stale of staleOperations) {
-    if (stale.operation === "CREATE" || stale.operation === "RECONCILE") {
+    if (stale.operation === "CREATE" || stale.operation === "RECONCILE" || stale.operation === "CANCEL") {
       await prisma.courierShipment.update({
         where: { id: stale.shipmentId },
-        data: { status: "CREATION_UNKNOWN" },
+        data: { status: stale.operation === "CANCEL" ? "CANCEL_UNKNOWN" : "CREATION_UNKNOWN" },
       });
     }
   }
