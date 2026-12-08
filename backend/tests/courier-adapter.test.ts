@@ -1,0 +1,45 @@
+import { createHmac } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { GenericHmacCourierAdapter } from "../src/modules/delivery/courier-adapter";
+
+const adapter = new GenericHmacCourierAdapter("test-courier");
+const secret = "test-webhook-secret-that-is-at-least-32-characters";
+const body = Buffer.from(JSON.stringify({
+  eventId: "evt_123",
+  trackingNumber: "TRACK-123",
+  status: "out for delivery",
+  occurredAt: "2026-12-08T10:00:00.000Z",
+}));
+
+function signatureFor(payload: Buffer): string {
+  return `sha256=${createHmac("sha256", secret).update(payload).digest("hex")}`;
+}
+
+describe("generic courier webhook adapter", () => {
+  it("verifies HMAC signatures against the exact raw request body", () => {
+    expect(adapter.verifyWebhook(body, signatureFor(body), secret)).toBe(true);
+    expect(adapter.verifyWebhook(body, signatureFor(Buffer.from("different body")), secret)).toBe(false);
+    expect(adapter.verifyWebhook(body, undefined, secret)).toBe(false);
+    expect(adapter.verifyWebhook(body, "sha256=invalid", secret)).toBe(false);
+  });
+
+  it("parses the provider-neutral courier event envelope", () => {
+    expect(adapter.parseWebhook(body)).toMatchObject({
+      eventId: "evt_123",
+      trackingNumber: "TRACK-123",
+      status: "out for delivery",
+    });
+  });
+
+  it("rejects malformed webhook payloads", () => {
+    expect(() => adapter.parseWebhook(Buffer.from("{not-json"))).toThrow();
+    expect(() => adapter.parseWebhook(Buffer.from(JSON.stringify({ eventId: "missing-fields" })))).toThrow();
+  });
+
+  it("normalizes common courier status aliases without guessing unknown statuses", () => {
+    expect(adapter.normalizeStatus("out for delivery")).toBe("OUT_FOR_DELIVERY");
+    expect(adapter.normalizeStatus("collected")).toBe("PICKED_UP");
+    expect(adapter.normalizeStatus("success")).toBeUndefined();
+    expect(adapter.normalizeStatus("provider-specific-state")).toBeUndefined();
+  });
+});
