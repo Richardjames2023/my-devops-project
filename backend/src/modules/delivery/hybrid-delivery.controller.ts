@@ -5,7 +5,7 @@ import { AppError } from "../../common/errors/AppError";
 import {
   createCourierProviderSchema,
   updateCourierProviderSchema,
-  recordTrackingEventSchema,
+  staffRecordTrackingEventSchema,
   deliveryEventsParamsSchema,
 } from "./hybrid-delivery.validation";
 import {
@@ -64,7 +64,7 @@ export async function getDeliveryTrackingEvents(req: AuthenticatedRequest, res: 
 
 export async function postDeliveryTrackingEvent(req: AuthenticatedRequest, res: Response): Promise<void> {
   const params = deliveryEventsParamsSchema.safeParse(req.params);
-  const body = recordTrackingEventSchema.safeParse(req.body);
+  const body = staffRecordTrackingEventSchema.safeParse(req.body);
   if (!params.success || !body.success) {
     res.status(400).json({
       message: "Validation failed",
