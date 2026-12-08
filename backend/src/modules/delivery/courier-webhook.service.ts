@@ -91,7 +91,12 @@ export async function processCourierWebhook(
       } else {
         await tx.delivery.update({
           where: { id: current.id },
-          data: { status: nextStatus },
+          data: {
+            status: nextStatus,
+            ...(nextStatus === "PICKED_UP" && !current.shippedAt
+              ? { shippedAt: event.occurredAt ? new Date(event.occurredAt) : new Date() }
+              : {}),
+          },
         });
         if (["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(nextStatus)) {
           await tx.package.update({
