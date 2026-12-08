@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import {
-  Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bike, Building2,
-  CheckCircle2, Clock3, ExternalLink, MapPin, Package, Plus, Search,
-  ShieldCheck, Truck, Users, X, Zap,
+  Activity, AlertTriangle, ArrowUpRight, Bike, Building2,
+  Clock3, ExternalLink, MapPin, Package, Plus, Search,
+  ShieldCheck, Truck, X,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -58,7 +58,6 @@ export default function DispatchDeliveryPage() {
   const [activeTab,setActiveTab] = useState<Tab>("overview");
   const [query,setQuery] = useState("");
   const [statusFilter,setStatusFilter] = useState("All statuses");
-  const [selectedId,setSelectedId] = useState(seed[0].id);
   const [detailId,setDetailId] = useState<string|null>(null);
   const [page,setPage] = useState(1);
   const [pageSize,setPageSize] = useState("10");
@@ -66,7 +65,6 @@ export default function DispatchDeliveryPage() {
   const [bookingPartner,setBookingPartner] = useState("Partner courier · manual");
   const [trackingNote,setTrackingNote] = useState("");
   const [agentAvailability,setAgentAvailability] = useState<Record<string,string>>({});
-  const selected = rows.find(r=>r.id===selectedId) ?? rows[0];
   const detail = rows.find(r=>r.id===detailId) ?? null;
   const internalRows = rows.filter(r=>r.channel==="Internal");
   const externalRows = rows.filter(r=>r.channel==="External");
@@ -85,15 +83,9 @@ export default function DispatchDeliveryPage() {
   const registerBooking = ()=>{
     const shipment=rows.find(r=>r.id===bookingId);
     if(!shipment)return;
-    update(shipment.id,r=>({...r,channel:"External",provider:bookingPartner,agent:"—",status:"Assigned",updated:"Booking reference pending",timeline:[{title:"Sample courier booking created",detail:\`\${bookingPartner} · booking is simulated and no provider was contacted\`,time:"Just now\"},...r.timeline]}));
+    update(shipment.id,r=>({...r,channel:"External",provider:bookingPartner,agent:"—",status:"Assigned",updated:"Booking reference pending",timeline:[{title:"Sample courier booking created",detail:\`\${bookingPartner} · booking is simulated and no provider was contacted\`,time:"Just now"},...r.timeline]}));
     setActiveTab("external");
   };
-  const recordTrackingUpdate = ()=>{
-    if(!trackingNote.trim())return;
-    addEvent(selected.id,"Manual tracking note",trackingNote.trim());
-    setTrackingNote("");
-  };
-
   const tabs: {id:Tab;label:string;icon:React.ReactNode;count?:number}[]=[
     {id:"overview",label:"Overview",icon:<Activity size={15}/>},
     {id:"internal",label:"Internal delivery",icon:<Bike size={15}/>,count:internalRows.length},
@@ -139,7 +131,7 @@ export default function DispatchDeliveryPage() {
         <section className="rounded-2xl bg-card p-4"><SectionHeading title="Internal delivery snapshot" description="Our own delivery staff and their workload" action={<button onClick={()=>openTab("internal")} className="text-xs font-medium text-[#0D62F1]">Open workspace <ArrowUpRight size={13} className="ml-1 inline"/></button>}/><div className="mt-4 grid grid-cols-2 gap-3">{[{label:"Agents",value:"4"},{label:"Assigned tasks",value:String(internalRows.filter(r=>r.agent!=="Unassigned").length)},{label:"Unassigned",value:String(internalRows.filter(r=>r.agent==="Unassigned").length)},{label:"Completed",value:String(internalRows.filter(r=>r.status==="Delivered").length)}].map(x=><div key={x.label} className="rounded-xl bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">{x.label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{x.value}</p></div>)}</div></section>
         <section className="rounded-2xl bg-card p-4"><SectionHeading title="External courier snapshot" description="Partner bookings and tracking exceptions" action={<button onClick={()=>openTab("external")} className="text-xs font-medium text-[#0D62F1]">Open workspace <ArrowUpRight size={13} className="ml-1 inline"/></button>}/><div className="mt-4 grid grid-cols-2 gap-3">{[{label:"Partners configured",value:"2"},{label:"External shipments",value:String(externalRows.length)},{label:"Awaiting booking",value:String(externalRows.filter(r=>r.status==="Ready for dispatch").length)},{label:"Partner exceptions",value:String(externalRows.filter(r=>r.status==="Failed").length)}].map(x=><div key={x.label} className="rounded-xl bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">{x.label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{x.value}</p></div>)}</div></section>
       </div>
-      <section className="rounded-2xl bg-card p-4"><SectionHeading title="Needs attention" description="Shipments waiting for action"/><div className="mt-3 grid gap-3 md:grid-cols-2">{rows.filter(r=>r.status==="Failed"||r.status==="Ready for dispatch").map(r=><button key={r.id} onClick={()=>{setSelectedId(r.id);setDetailId(r.id);}} className="flex items-start gap-3 rounded-xl bg-muted/30 p-3 text-left hover:bg-muted/60"><span className={\`mt-1 h-2 w-2 rounded-full \${r.status==="Failed"?"bg-rose-500":"bg-amber-500"}\`}/><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{r.order} · {r.status}</span><span className="mt-1 block text-[10px] text-muted-foreground">{r.channel} · {r.status==="Failed"?r.timeline[0].detail:"Awaiting dispatch assignment"}</span></span><ArrowUpRight size={14} className="text-muted-foreground"/></button>)}</div></section>
+      <section className="rounded-2xl bg-card p-4"><SectionHeading title="Needs attention" description="Shipments waiting for action"/><div className="mt-3 grid gap-3 md:grid-cols-2">{rows.filter(r=>r.status==="Failed"||r.status==="Ready for dispatch").map(r=><button key={r.id} onClick={()=>{setDetailId(r.id);}} className="flex items-start gap-3 rounded-xl bg-muted/30 p-3 text-left hover:bg-muted/60"><span className={\`mt-1 h-2 w-2 rounded-full \${r.status==="Failed"?"bg-rose-500":"bg-amber-500"}\`}/><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{r.order} · {r.status}</span><span className="mt-1 block text-[10px] text-muted-foreground">{r.channel} · {r.status==="Failed"?r.timeline[0].detail:"Awaiting dispatch assignment"}</span></span><ArrowUpRight size={14} className="text-muted-foreground"/></button>)}</div></section>
     </>}
 
     {activeTab==="internal"&&<>
@@ -150,7 +142,7 @@ export default function DispatchDeliveryPage() {
         <SectionHeading title="Delivery staff roster" description="Sample team profiles · availability controls are local preview state"/>
         <div className="mt-4 grid gap-3 md:grid-cols-2 2xl:grid-cols-4">{agentsSeed.map(a=>{const state=agentAvailability[a.name]??a.status;return <div key={a.name} className="rounded-xl bg-muted/30 p-4"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-500/10 text-xs font-semibold text-cyan-700">{a.initials}</div><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{a.name}</p><p className="text-[10px] text-muted-foreground">{a.phone}</p></div><span className={\`h-2 w-2 rounded-full \${state==="Available"?"bg-emerald-500":state==="On delivery"?"bg-cyan-500":"bg-muted-foreground"}\`}/></div><p className="mt-3 text-[10px] text-muted-foreground"><MapPin size={11} className="mr-1 inline"/>{a.area}</p><div className="mt-3 flex justify-between text-[10px]"><span className="text-muted-foreground">Active tasks <strong className="ml-1 text-foreground">{a.tasks}</strong></span><span className="text-muted-foreground">Completed <strong className="ml-1 text-foreground">{a.completed}</strong></span></div><Select value={state} onValueChange={v=>setAgentAvailability(current=>({...current,[a.name]:v}))}><SelectTrigger className="mt-3 h-8 bg-background text-[11px]"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Available">Available</SelectItem><SelectItem value="On delivery">On delivery</SelectItem><SelectItem value="Offline">Offline</SelectItem></SelectContent></Select></div>})}</div>
       </section>
-      <section className="rounded-2xl bg-card p-4"><SectionHeading title="Internal dispatch queue" description="Assign and manage ClickClickBuy delivery tasks"/><ShipmentTable rows={internalRows} onSelect={id=>{setSelectedId(id);setDetailId(id);}} onAssign={assignAgent}/></section>
+      <section className="rounded-2xl bg-card p-4"><SectionHeading title="Internal dispatch queue" description="Assign and manage ClickClickBuy delivery tasks"/><ShipmentTable rows={internalRows} onSelect={id=>{setDetailId(id);}} onAssign={assignAgent}/></section>
       <section className="rounded-2xl bg-card p-4"><SectionHeading title="Internal delivery workflow" description="Operational steps represented in this preview"/><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[{n:"01",t:"Ready for dispatch",d:"Packed packages awaiting staff assignment"},{n:"02",t:"Assign agent",d:"Allocate a delivery task to an available team member"},{n:"03",t:"Pickup & handover",d:"Record package collection by the assigned agent"},{n:"04",t:"In transit",d:"Track progress and delivery updates"},{n:"05",t:"Delivery outcome",d:"Capture recipient confirmation or a failed attempt"}].map(s=><div key={s.n} className="rounded-xl bg-muted/30 p-3"><p className="text-[10px] font-semibold text-[#0D62F1]">{s.n}</p><p className="mt-2 text-xs font-semibold">{s.t}</p><p className="mt-1 text-[10px] leading-5 text-muted-foreground">{s.d}</p></div>)}</div></section>
     </>}
 
@@ -162,7 +154,7 @@ export default function DispatchDeliveryPage() {
       <section className="rounded-2xl bg-card p-4"><SectionHeading title="Create sample courier booking" description="Demonstrates the handover workflow; does not contact a courier"/>
         <div className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_auto]"><div><label className="mb-1.5 block text-[10px] text-muted-foreground">Shipment awaiting courier</label><Select value={bookingId} onValueChange={setBookingId}><SelectTrigger className="h-10 text-xs"><SelectValue/></SelectTrigger><SelectContent>{rows.filter(r=>r.channel==="External"||r.status==="Ready for dispatch").map(r=><SelectItem key={r.id} value={r.id}>{r.order} · {r.area}</SelectItem>)}</SelectContent></Select></div><div><label className="mb-1.5 block text-[10px] text-muted-foreground">Courier partner</label><Select value={bookingPartner} onValueChange={setBookingPartner}><SelectTrigger className="h-10 text-xs"><SelectValue/></SelectTrigger><SelectContent>{partners.map(p=><SelectItem key={p.name} value={p.name}>{p.name}</SelectItem>)}</SelectContent></Select></div><button onClick={registerBooking} className="mt-auto inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-4 text-xs font-semibold text-white hover:bg-[#0b55d0]"><Plus size={14}/>Create sample booking</button></div><p className="mt-2 text-[10px] text-muted-foreground">This only updates the local preview shipment and adds a sample activity event. No real booking reference is generated.</p>
       </section>
-      <section className="rounded-2xl bg-card p-4"><SectionHeading title="External shipment queue" description="Partner shipment references, status and tracking history"/><ShipmentTable rows={externalRows} onSelect={id=>{setSelectedId(id);setDetailId(id);}}/></section>
+      <section className="rounded-2xl bg-card p-4"><SectionHeading title="External shipment queue" description="Partner shipment references, status and tracking history"/><ShipmentTable rows={externalRows} onSelect={id=>{setDetailId(id);}}/></section>
       <section className="rounded-2xl bg-card p-4"><SectionHeading title="Partner exceptions & reconciliation" description="Operational checks to resolve before considering an external shipment complete"/><div className="mt-4 grid gap-3 md:grid-cols-3">{[{icon:<Clock3 size={16}/>,title:"Stale tracking",detail:"Identify bookings with no recent courier update."},{icon:<AlertTriangle size={16}/>,title:"Delivery exceptions",detail:"Review failed, delayed or disputed partner events."},{icon:<ShieldCheck size={16}/>,title:"Status reconciliation",detail:"Compare partner events with our delivery record before closing."}].map(x=><div key={x.title} className="rounded-xl bg-muted/30 p-3"><div className="flex items-center gap-2 text-amber-600">{x.icon}<p className="text-xs font-semibold text-foreground">{x.title}</p></div><p className="mt-2 text-[10px] leading-5 text-muted-foreground">{x.detail}</p></div>)}</div></section>
     </>}
 
