@@ -24,6 +24,15 @@ const { getGuestOrderDeliveryTracking } = await import("../src/modules/delivery/
 const { hashGuestOrderAccessToken } = await import("../src/modules/orders/guest-order-access");
 const { assignDelivery, updateDeliveryStatus, createDeliveryAttempt } = await import("../src/modules/delivery/delivery.service");
 const { staffRecordTrackingEventSchema } = await import("../src/modules/delivery/hybrid-delivery.validation");
+const {
+  requestCourierShipment,
+  requestCourierTracking,
+  requestCourierCancellation,
+  processCourierShipmentOperationsBatch,
+} = await import("../src/modules/delivery/courier-shipment.service");
+await import("../src/modules/delivery/sandbox-courier-adapter");
+
+let sandboxProviderCreated = false;
 
 const fixture = {
   categoryId: randomUUID(),
@@ -59,7 +68,14 @@ async function createFixture() {
   await pool.query(
     `INSERT INTO orders (id, "orderNumber", status, subtotal, "totalAmount", "shippingAddress", "createdAt", "updatedAt")
      VALUES ($1, $2, 'CONFIRMED', 20000, 20000, $3, NOW(), NOW())`,
-    [fixture.orderId, `HYBRID-${fixture.orderId}`, JSON.stringify({ fullName: "Hybrid Test Customer" })],
+    [fixture.orderId, `HYBRID-${fixture.orderId}`, JSON.stringify({
+      fullName: "Hybrid Test Customer",
+      phone: "+2348000000000",
+      address: "1 Test Street",
+      city: "Abuja",
+      state: "FCT",
+      postalCode: "900001",
+    })],
   );
   await pool.query(
     `INSERT INTO order_items (id, "orderId", "productVariantId", "productName", "variantName", sku,
@@ -114,6 +130,9 @@ async function cleanupFixture() {
   await pool.query(`DELETE FROM products WHERE id = $1`, [fixture.productId]);
   await pool.query(`DELETE FROM categories WHERE id = $1`, [fixture.categoryId]);
   await pool.query(`DELETE FROM courier_providers WHERE code = $1`, [providerCode]);
+  if (sandboxProviderCreated) {
+    await pool.query(`DELETE FROM courier_providers WHERE code = 'sandbox'`);
+  }
 }
 
 describe("PostgreSQL hybrid delivery foundation", () => {
@@ -186,6 +205,69 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     );
     await pool.query(`UPDATE packages SET "trackingNumber" = NULL WHERE id = $1`, [fixture.packageId]);
     await pool.query(`UPDATE deliveries SET status = 'IN_TRANSIT' WHERE id = $1`, [fixture.deliveryId]);
+  });
+
+  it("queues, creates, tracks, and cancels a sandbox courier shipment", async () => {
+    const existingSandbox = await prisma.courierProvider.findUnique({ where: { code: "sandbox" } });
+    if (!existingSandbox) {
+      await createCourierProvider({
+        code: "sandbox",
+        displayName: "Sandbox Courier",
+        coverageAreas: ["Abuja"],
+        supportsWebhooks: true,
+        supportsLiveTrack: true,
+      });
+      sandboxProviderCreated = true;
+    } else {
+      await updateCourierProvider("sandbox", { isActive: true, supportsWebhooks: true, supportsLiveTrack: true });
+    }
+
+    await pool.query(
+      `UPDATE deliveries SET channel = 'EXTERNAL', "providerCode" = 'sandbox' WHERE id = $1`,
+      [fixture.deliveryId],
+    );
+    const queued = await requestCourierShipment(
+      fixture.deliveryId,
+      "sandbox-create-" + randomUUID(),
+    );
+    expect(queued.duplicate).toBe(false);
+    expect(queued.shipment.status).toBe("REQUESTED");
+
+    const createdBatch = await processCourierShipmentOperationsBatch();
+    expect(createdBatch).toMatchObject({ claimed: 1, succeeded: 1, failed: 0 });
+    const created = await prisma.courierShipment.findUnique({
+      where: { id: queued.shipment.id },
+      include: { operations: true },
+    });
+    expect(created).toMatchObject({
+      status: "CREATED",
+      providerCode: "sandbox",
+    });
+    expect(created?.providerShipmentReference).toMatch(/^SBX-SHIP-/);
+    expect(created?.trackingNumber).toMatch(/^SBX-TRACK-/);
+    expect(created?.operations[0]?.status).toBe("SUCCEEDED");
+
+    const trackingQuery = await requestCourierTracking(queued.shipment.id);
+    expect(trackingQuery.operation.status).toBe("PENDING");
+    const trackingBatch = await processCourierShipmentOperationsBatch();
+    expect(trackingBatch).toMatchObject({ claimed: 1, succeeded: 1, failed: 0 });
+    expect(await prisma.deliveryTrackingEvent.findFirst({
+      where: { deliveryId: fixture.deliveryId, source: "COURIER_API", rawStatus: "in_transit" },
+    })).not.toBeNull();
+
+    const cancellation = await requestCourierCancellation(queued.shipment.id, "Integration test");
+    expect(cancellation.operation.status).toBe("PENDING");
+    const cancellationBatch = await processCourierShipmentOperationsBatch();
+    expect(cancellationBatch).toMatchObject({ claimed: 1, succeeded: 1, failed: 0 });
+    const cancelled = await prisma.courierShipment.findUnique({ where: { id: queued.shipment.id } });
+    expect(cancelled?.status).toBe("CANCELLED");
+    const delivery = await prisma.delivery.findUnique({ where: { id: fixture.deliveryId } });
+    expect(delivery?.status).toBe("CANCELLED");
+
+    await pool.query(
+      `UPDATE deliveries SET channel = 'INTERNAL', "providerCode" = NULL, status = 'IN_TRANSIT' WHERE id = $1`,
+      [fixture.deliveryId],
+    );
   });
 
   it("prevents internal staff assignment to an external delivery", async () => {
