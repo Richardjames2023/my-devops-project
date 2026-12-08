@@ -18,7 +18,7 @@ const seedOrders: WarehouseOrder[] = [
     { id: "li-2", name: "Everyday Leather Tote", sku: "BAG-ELT-BLK", variant: "Black / Standard", location: "B-01 · Shelf 1 · Bin 04", ordered: 1, picked: 0 },
   ], packages: [], activity: ["Order released from review"] },
   { id: "wh-2", number: "CCB-10481", customer: "Daniel Ibrahim", address: "4 Gana Street, Maitama, Abuja", placedAt: "07 Dec · 09:18", assignedTo: "Ada Okafor", status: "Picking", lines: [
-    { id: "li-3", name: "Everyday Leather Tote", sku: "BAG-ELT-BLK", variant: "Black / Standard", ordered: 1, picked: 1 },
+    { id: "li-3", name: "Everyday Leather Tote", sku: "BAG-ELT-BLK", variant: "Black / Standard", location: "B-01 · Shelf 1 · Bin 04", ordered: 1, picked: 1 },
     { id: "li-4", name: "Minimalist Wristwatch", sku: "ACC-MWW-SLV", variant: "Silver", location: "C-02 · Shelf 3 · Bin 11", ordered: 1, picked: 0 },
   ], packages: [], activity: ["Picking started · Ada Okafor"] },
   { id: "wh-3", number: "CCB-10479", customer: "Zainab Bello", address: "18 Adetokunbo Ademola Crescent, Wuse 2, Abuja", placedAt: "06 Dec · 16:05", assignedTo: "Samuel Eze", status: "Packing", lines: [
