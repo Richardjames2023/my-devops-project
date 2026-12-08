@@ -36,6 +36,7 @@ export async function processCourierWebhook(
   if (matches.length === 0) throw new AppError("Courier tracking reference was not found", 404);
   if (matches.length > 1) throw new AppError("Courier tracking reference is ambiguous", 409);
   const delivery = matches[0];
+  if (!delivery) throw new AppError("Courier tracking reference was not found", 404);
 
   try {
     return await prisma.$transaction(async (tx) => {
