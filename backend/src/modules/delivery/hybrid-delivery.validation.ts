@@ -2,8 +2,17 @@ import { z } from "zod";
 
 const providerCode = z.string().trim().min(2).max(64).regex(/^[a-z0-9][a-z0-9_-]*$/i);
 const deliveryId = z.uuid("Invalid delivery ID");
+function containsSecretLikeKey(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  if (Array.isArray(value)) return value.some(containsSecretLikeKey);
+  return Object.entries(value).some(([key, nested]) =>
+    /secret|token|password|api[-_]?key|credential|authorization/i.test(key) ||
+    containsSecretLikeKey(nested),
+  );
+}
+
 const providerConfiguration = z.record(z.string(), z.unknown()).refine(
-  (value) => !Object.keys(value).some((key) => /secret|token|password|api[-_]?key|credential|authorization/i.test(key)),
+  (value) => !containsSecretLikeKey(value),
   "Do not store secrets in provider configuration; use the encrypted credentials endpoint",
 );
 
