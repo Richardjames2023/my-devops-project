@@ -109,13 +109,19 @@ export async function processCourierWebhook(
         // Preserve an existing manual package number; otherwise record the
         // courier-supplied number with explicit webhook provenance.
         if (event.trackingNumber && !current.package.trackingNumber) {
-          await tx.package.update({
-            where: { id: current.packageId },
-            data: {
-              trackingNumber: event.trackingNumber,
-              trackingNumberSource: "COURIER_WEBHOOK",
-            },
+          const duplicatePackageNumber = await tx.package.findFirst({
+            where: { trackingNumber: event.trackingNumber, id: { not: current.packageId } },
+            select: { id: true },
           });
+          if (!duplicatePackageNumber) {
+            await tx.package.update({
+              where: { id: current.packageId },
+              data: {
+                trackingNumber: event.trackingNumber,
+                trackingNumberSource: "COURIER_WEBHOOK",
+              },
+            });
+          }
         }
       }
 
