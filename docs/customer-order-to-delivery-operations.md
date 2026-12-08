@@ -305,6 +305,65 @@ The static admin preview has been extended to demonstrate the following operatio
 This is a workflow and interaction prototype, not a production-ready audit or order-management implementation.
 
 
+## 14. Hybrid delivery operating model — architecture decision
+
+**Decision confirmed:** ClickClickBuy will use a hybrid delivery model: internal ClickClickBuy delivery staff in locations we serve directly, and external courier companies in locations or circumstances where a partner is more suitable.
+
+### Unified control tower
+
+The admin shipping and delivery workspace is the central operational view for both channels. It must not imply that external courier personnel are ClickClickBuy employees or that external vehicles provide live GPS when they do not.
+
+- **Internal channel:** assign an active staff account with the `DELIVERY_AGENT` role; the agent uses a restricted delivery workspace and reports pickup, progress, delivery outcome and (with permission) location.
+- **External channel:** select a configured courier provider, create/confirm a partner shipment through an approved integration or controlled manual process, persist the partner reference, and synchronize partner tracking events.
+- **Shared lifecycle:** both channels map to the existing internal delivery statuses. Provider-specific statuses are retained as source events and mapped into the common lifecycle; unmapped/unknown events must be visible for review rather than silently changing delivery state.
+- **Package-level tracking:** each package remains its own delivery task, supporting split shipments and different delivery channels for packages belonging to one order.
+
+### Dispatch decision and controls
+
+The first release is staff-controlled. The dispatcher chooses internal or external delivery after reviewing destination coverage, agent/provider availability, service promise and known cost. The interface may explain available options, but it must not claim automated route/cost optimization until reliable coverage, capacity, pricing and ETA data exist.
+
+- Internal assignment must validate an active delivery agent and preserve the existing authorization boundary.
+- External provider selection must use a configured provider registry, supported service/coverage and an auditable booking/reference result. A provider name typed into a free-form field is not a production integration.
+- Confirming handover must update package and delivery state consistently and idempotently.
+- Reassignment, provider changes and cancellation after booking require explicit permission and audit history.
+
+### Dashboard architecture
+
+1. KPI summary: ready for dispatch, in progress, delivered, delayed/failed.
+2. Live operations map: internal agent positions only when location permission and fresh location data exist; external courier locations only when supplied by that provider. Show last-updated time and stale/unavailable states.
+3. Staff and courier capacity: internal agent availability/workload separately from provider service/coverage/capacity information.
+4. Exceptions: failed attempts, overdue shipments, stale tracking, provider synchronization errors and unassigned packages.
+5. Shipment table: server-side search, filters, sorting and pagination for order/package, tracking reference, destination, channel, agent/provider, status and ETA.
+6. Shipment detail: package/order context, assignment/booking, tracking event history, attempts, evidence, staff actions and audit trail.
+
+### Backend gaps and implementation boundaries
+
+The existing `Delivery` model already stores package relation, provider, external reference, status, timestamps and optional assigned staff account. Existing services support internal staff assignment, assigned-agent task listing, delivery status updates, delivery attempts and customer/guest tracking. The `Package` model stores the tracking number. These are foundations to extend, not reasons to create a parallel delivery lifecycle.
+
+Before live hybrid dispatch, add or explicitly design:
+
+- A typed delivery channel (internal/external) and a configured courier-provider/service registry with coverage and capability metadata.
+- Provider booking/cancellation adapters, idempotency keys and secure credential handling; manual booking must be explicitly marked as such.
+- Durable, deduplicated tracking event history with raw provider event, normalized status, event time, received time and source.
+- Paginated admin dispatch query and aggregate metrics with server-side filters, sorting and stable cursor/page pagination.
+- ETA/delivery-window data and an overdue policy.
+- Internal-agent location ingestion and retention controls; do not infer or fabricate GPS positions.
+- Dedicated proof-of-delivery evidence records and secure private object storage, access control, audit and retention policy.
+- Dispatch/assignment/reassignment audit records and role-specific permissions.
+- Provider webhook authentication, signature verification, replay protection, retry handling and reconciliation for missed events.
+
+### Implementation sequence
+
+- **Preview redesign:** replace the basic dispatch list with a logistics control-tower layout using clearly labelled sample data. Show both internal and external channels, a shipment overview, staff/provider panels, and an illustrative map area. Do not represent fixture locations, ETAs, fleet capacity or courier tracking as live facts.
+- **Backend foundation:** extend current delivery records and add provider configuration, tracking events, dispatch query/metrics, audit and secure proof-of-delivery storage after schema/API review.
+- **Internal delivery workspace:** restricted assigned-task experience and location reporting.
+- **Courier integrations:** implement one provider at a time against documented API/webhook contracts.
+- **Live operations:** map, ETA, alerts and performance analytics after data quality and privacy controls are in place.
+
+### Explicitly deferred
+
+Automatic courier selection, dynamic rate comparison, route optimization, external courier live GPS, and automated booking are not part of the initial preview. They require real provider coverage, pricing, capacity and integration contracts.
+
 ### Phase 3 — Shipping and delivery (frontend preview implemented)
 
 A new admin route `/dispatch-delivery` is linked in the Operations sidebar. It demonstrates the shipping and delivery workflow using local sample data only.
