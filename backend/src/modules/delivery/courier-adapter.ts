@@ -3,7 +3,8 @@ import { z } from "zod";
 
 export const courierWebhookEnvelopeSchema = z.object({
   eventId: z.string().trim().min(1).max(191),
-  trackingNumber: z.string().trim().min(1).max(191),
+  trackingNumber: z.string().trim().min(1).max(191).optional(),
+  shipmentReference: z.string().trim().min(1).max(191).optional(),
   status: z.string().trim().min(1).max(100),
   occurredAt: z.iso.datetime({ offset: true }).optional(),
   location: z.object({
@@ -12,6 +13,8 @@ export const courierWebhookEnvelopeSchema = z.object({
     accuracyMeters: z.number().nonnegative().optional(),
   }).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
+}).refine((event) => Boolean(event.trackingNumber || event.shipmentReference), {
+  message: "A tracking number or courier shipment reference is required",
 });
 
 export type CourierWebhookEvent = z.infer<typeof courierWebhookEnvelopeSchema>;
