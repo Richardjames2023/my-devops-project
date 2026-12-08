@@ -248,6 +248,7 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     });
     expect(created?.providerShipmentReference).toMatch(/^SBX-SHIP-/);
     expect(created?.trackingNumber).toMatch(/^SBX-TRACK-/);
+    expect(created?.trackingNumberSource).toBe("COURIER_API");
     expect(created?.operations[0]?.status).toBe("SUCCEEDED");
 
     await prisma.courierShipment.update({
@@ -268,6 +269,8 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     expect(await prisma.deliveryTrackingEvent.findFirst({
       where: { deliveryId: fixture.deliveryId, source: "COURIER_API", rawStatus: "in_transit" },
     })).not.toBeNull();
+    const packageAfterTracking = await prisma.package.findUnique({ where: { id: fixture.packageId } });
+    expect(packageAfterTracking?.trackingNumberSource).toBe("COURIER_API");
 
     const cancellation = await requestCourierCancellation(queued.shipment.id, "Integration test");
     expect(cancellation.operation.status).toBe("PENDING");
