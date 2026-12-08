@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createCipheriv, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 const keyV1 = randomBytes(32).toString("base64");
@@ -30,9 +30,20 @@ describe("courier credential encryption", () => {
   });
 
   it("decrypts older envelopes during key rotation", () => {
-    process.env.COURIER_CREDENTIAL_ENCRYPTION_ACTIVE_KEY_ID = "v1";
-    const oldEnvelope = encryptCourierCredentials({ apiKey: "old-provider-key" });
-    process.env.COURIER_CREDENTIAL_ENCRYPTION_ACTIVE_KEY_ID = "v2";
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", Buffer.from(keyV1, "base64"), nonce);
+    const ciphertext = Buffer.concat([
+      cipher.update(JSON.stringify({ apiKey: "old-provider-key" }), "utf8"),
+      cipher.final(),
+    ]);
+    const oldEnvelope = {
+      version: 1 as const,
+      algorithm: "aes-256-gcm" as const,
+      keyId: "v1",
+      nonce: nonce.toString("base64"),
+      authTag: cipher.getAuthTag().toString("base64"),
+      ciphertext: ciphertext.toString("base64"),
+    };
 
     expect(decryptCourierCredentials(oldEnvelope)).toEqual({ apiKey: "old-provider-key" });
   });
