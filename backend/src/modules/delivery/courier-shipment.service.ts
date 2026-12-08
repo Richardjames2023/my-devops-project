@@ -175,7 +175,7 @@ export async function requestCourierCancellation(shipmentId: string, reason?: st
         shipmentId,
         operation: "CANCEL",
         status: "PENDING",
-        requestKey: "CANCEL:" + shipment.id,
+        requestKey: "CANCEL:" + shipment.id + ":" + randomUUID(),
         ...(reason ? { requestPayload: { reason } as Prisma.InputJsonValue } : {}),
       },
     });
