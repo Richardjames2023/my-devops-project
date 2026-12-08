@@ -110,6 +110,7 @@ const envSchema = z.object({
     .default("false")
     .transform((value) => value === "true"),
   RESEND_WEBHOOK_SECRET: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  COURIER_WEBHOOK_SECRETS: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
   RESEND_API_KEY: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
   EMAIL_FROM: z.preprocess((value) => value === "" ? undefined : value, z.string().min(3).refine((value) => {
     const normalized = value.trim();
