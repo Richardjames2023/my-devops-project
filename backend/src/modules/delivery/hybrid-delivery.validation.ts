@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+const providerCode = z.string().trim().min(2).max(64).regex(/^[a-z0-9][a-z0-9_-]*$/i);
+const deliveryId = z.uuid("Invalid delivery ID");
+
+export const createCourierProviderSchema = z.object({
+  code: providerCode,
+  displayName: z.string().trim().min(2).max(120),
+  coverageAreas: z.array(z.string().trim().min(1).max(120)).max(250).default([]),
+  supportsWebhooks: z.boolean().default(false),
+  supportsLiveTrack: z.boolean().default(false),
+});
+
+export const updateCourierProviderSchema = z.object({
+  displayName: z.string().trim().min(2).max(120).optional(),
+  isActive: z.boolean().optional(),
+  coverageAreas: z.array(z.string().trim().min(1).max(120)).max(250).optional(),
+  supportsWebhooks: z.boolean().optional(),
+  supportsLiveTrack: z.boolean().optional(),
+}).refine((value) => Object.keys(value).length > 0, "At least one field is required");
+
+export const recordTrackingEventSchema = z.object({
+  source: z.enum(["INTERNAL_AGENT", "COURIER_WEBHOOK", "STAFF", "SYSTEM"]),
+  externalEventId: z.string().trim().min(1).max(191).optional(),
+  deduplicationKey: z.string().trim().min(1).max(191).optional(),
+  rawStatus: z.string().trim().min(1).max(100),
+  normalizedStatus: z.enum([
+    "PENDING", "ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY",
+    "DELIVERED", "FAILED", "CANCELLED", "RETURNED",
+  ]).optional(),
+  occurredAt: z.iso.datetime({ offset: true }),
+  location: z.object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    accuracyMeters: z.number().nonnegative().optional(),
+  }).optional(),
+  payload: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const deliveryEventsParamsSchema = z.object({ deliveryId });
+
+export type CreateCourierProviderInput = z.infer<typeof createCourierProviderSchema>;
+export type UpdateCourierProviderInput = z.infer<typeof updateCourierProviderSchema>;
+export type RecordTrackingEventInput = z.infer<typeof recordTrackingEventSchema>;
