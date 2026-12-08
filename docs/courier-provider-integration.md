@@ -64,7 +64,7 @@ COURIER_CREDENTIAL_ENCRYPTION_KEYRING={"v1":"<base64-encoded-32-byte-key>"}
 COURIER_CREDENTIAL_ENCRYPTION_ACTIVE_KEY_ID=v1
 ```
 
-Generate a key with `openssl rand -base64 32`. Keep old key IDs in the keyring during rotation until stored credentials have been re-encrypted. Do not reuse the JWT, Paystack, webhook, or staff-invitation encryption secrets. Never commit real keys or provider credentials.
+Generate a key with `openssl rand -base64 32`. Keep old key IDs in the keyring for as long as any stored credential envelope references them. Re-save each provider's credentials with the new active key before retiring an old key. Do not reuse the JWT, Paystack, webhook, or staff-invitation encryption secrets. Never commit real keys or provider credentials.
 
 Provider webhook secrets remain separately configured through `COURIER_WEBHOOK_SECRETS`. Each provider must have its own secret entry.
 
