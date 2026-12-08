@@ -111,6 +111,8 @@ const envSchema = z.object({
     .transform((value) => value === "true"),
   RESEND_WEBHOOK_SECRET: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
   COURIER_WEBHOOK_SECRETS: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  COURIER_CREDENTIAL_ENCRYPTION_KEYRING: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  COURIER_CREDENTIAL_ENCRYPTION_ACTIVE_KEY_ID: z.string().min(1).default("v1"),
   RESEND_API_KEY: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
   EMAIL_FROM: z.preprocess((value) => value === "" ? undefined : value, z.string().min(3).refine((value) => {
     const normalized = value.trim();
@@ -186,6 +188,36 @@ const envSchema = z.object({
       path: ["PAYSTACK_SECRET_KEY"],
       message: "PAYSTACK_SECRET_KEY is required in production",
     });
+  }
+
+  if (value.COURIER_CREDENTIAL_ENCRYPTION_KEYRING) {
+    let courierKeys: Record<string, string> = {};
+    try {
+      const parsed: unknown = JSON.parse(value.COURIER_CREDENTIAL_ENCRYPTION_KEYRING);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid keyring");
+      courierKeys = parsed as Record<string, string>;
+      for (const [id, key] of Object.entries(courierKeys)) {
+        const decoded = typeof key === "string" && /^[A-Za-z0-9+/]{43}=$/.test(key)
+          ? Buffer.from(key, "base64")
+          : Buffer.alloc(0);
+        if (!/^[A-Za-z0-9._-]{1,64}$/.test(id) || decoded.length !== 32 || decoded.toString("base64") !== key) {
+          throw new Error("invalid key");
+        }
+      }
+    } catch {
+      context.addIssue({
+        code: "custom",
+        path: ["COURIER_CREDENTIAL_ENCRYPTION_KEYRING"],
+        message: "COURIER_CREDENTIAL_ENCRYPTION_KEYRING must map key IDs to canonical base64-encoded 32-byte keys",
+      });
+    }
+    if (!courierKeys[value.COURIER_CREDENTIAL_ENCRYPTION_ACTIVE_KEY_ID]) {
+      context.addIssue({
+        code: "custom",
+        path: ["COURIER_CREDENTIAL_ENCRYPTION_ACTIVE_KEY_ID"],
+        message: "The active courier credential encryption key ID must exist in the configured keyring",
+      });
+    }
   }
 
   if (value.EMAIL_DELIVERY_ENABLED && !value.RESEND_API_KEY) {
