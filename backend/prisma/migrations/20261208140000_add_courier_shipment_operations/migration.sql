@@ -5,11 +5,12 @@ CREATE TYPE "CourierShipmentStatus" AS ENUM (
   'CREATING',
   'CREATED',
   'CREATION_UNKNOWN',
+  'RECONCILING',
   'CANCEL_PENDING',
   'CANCELLED',
   'FAILED'
 );
-CREATE TYPE "CourierShipmentOperationType" AS ENUM ('CREATE', 'TRACK', 'CANCEL');
+CREATE TYPE "CourierShipmentOperationType" AS ENUM ('CREATE', 'TRACK', 'CANCEL', 'RECONCILE');
 CREATE TYPE "CourierShipmentOperationStatus" AS ENUM (
   'PENDING',
   'PROCESSING',
