@@ -20,6 +20,9 @@ CREATE TYPE "CourierShipmentOperationStatus" AS ENUM (
   'DEAD'
 );
 
+ALTER TABLE "courier_providers"
+  ADD COLUMN "configuration" JSONB;
+
 ALTER TABLE "deliveries"
   ADD COLUMN "externalReferenceSource" "TrackingReferenceSource" NOT NULL DEFAULT 'MANUAL';
 
