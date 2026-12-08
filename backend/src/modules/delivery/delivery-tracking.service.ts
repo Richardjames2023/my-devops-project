@@ -105,6 +105,15 @@ async function findOrderDeliveryTracking(where: {
                   status: true,
                   shippedAt: true,
                   deliveredAt: true,
+                  trackingEvents: {
+                    orderBy: { occurredAt: "desc" },
+                    select: {
+                      source: true,
+                      rawStatus: true,
+                      normalizedStatus: true,
+                      occurredAt: true,
+                    },
+                  },
                   attempts: {
                     orderBy: { attemptedAt: "desc" },
                     select: {
