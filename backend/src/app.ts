@@ -19,6 +19,7 @@ import paymentRoutes from "./modules/payment/payment.routes";
 import fulfillmentRoutes from "./modules/fulfillment/fulfillment.routes";
 import deliveryRoutes from "./modules/delivery/delivery.routes";
 import hybridDeliveryRoutes from "./modules/delivery/hybrid-delivery.routes";
+import courierWebhookRoutes from "./modules/delivery/courier-webhook.routes";
 import returnRoutes from "./modules/return/return.routes";
 import { paystackWebhook } from "./modules/payment/payment.controller";
 import refundRoutes from "./modules/refund/refund.routes";
@@ -80,6 +81,12 @@ app.post(
     limit: "100kb",
   }),
   paystackWebhook,
+);
+
+app.use(
+  "/api/v1/deliveries/webhooks",
+  express.raw({ type: "application/json", limit: "100kb" }),
+  courierWebhookRoutes,
 );
 
 app.post(
