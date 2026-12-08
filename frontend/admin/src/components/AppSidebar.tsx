@@ -88,6 +88,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
       { title: "Scan and receive", url: "/scan-and-receive", icon: ScanLine },
       { title: "Orders and picking", url: "/orders-and-picking", icon: ClipboardList },
       { title: "Warehouse fulfilment", url: "/warehouse-fulfillment", icon: PackageCheck },
+      { title: "Dispatch & delivery", url: "/dispatch-delivery", icon: Truck },
       { title: "Point of sale", url: "/point-of-sale", icon: Store },
       { title: "Add Order", action: "add-order", icon: Plus },
     ],
