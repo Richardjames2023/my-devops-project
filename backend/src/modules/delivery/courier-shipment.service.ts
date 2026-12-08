@@ -332,7 +332,7 @@ async function processTrackOperation(operationId: string, lockedBy: string, ship
     include: { delivery: true },
   });
   if (!shipment) throw new Error("Courier shipment not found");
-  const { adapter, credentials } = await getAdapterAndCredentials(shipment.providerCode);
+  const { adapter, credentials, configuration } = await getAdapterAndCredentials(shipment.providerCode);
   if (!adapter.getTracking) throw new CourierAdapterError("Tracking queries are not supported", { retryable: false });
   const result = await adapter.getTracking({
     ...(shipment.providerShipmentReference ? { shipmentReference: shipment.providerShipmentReference } : {}),
@@ -385,7 +385,7 @@ async function processCancelOperation(
     include: { delivery: true },
   });
   if (!shipment) throw new Error("Courier shipment not found");
-  const { adapter, credentials } = await getAdapterAndCredentials(shipment.providerCode);
+  const { adapter, credentials, configuration } = await getAdapterAndCredentials(shipment.providerCode);
   if (!adapter.cancelShipment) throw new CourierAdapterError("Shipment cancellation is not supported", { retryable: false });
   const reason = isRecord(requestPayload) && typeof requestPayload.reason === "string"
     ? requestPayload.reason
@@ -447,7 +447,7 @@ async function processReconcileOperation(
     },
   });
   if (!shipment) throw new Error("Courier shipment not found");
-  const { adapter, credentials } = await getAdapterAndCredentials(shipment.providerCode);
+  const { adapter, credentials, configuration } = await getAdapterAndCredentials(shipment.providerCode);
   if (!adapter.reconcileShipment) {
     throw new CourierAdapterError("Shipment reconciliation is not supported", { retryable: false });
   }
