@@ -37,6 +37,11 @@ export const recordTrackingEventSchema = z.object({
   payload: z.record(z.string(), z.unknown()).optional(),
 });
 
+// Trusted integration/system sources are accepted by the service, but not by the staff HTTP endpoint.
+export const staffRecordTrackingEventSchema = recordTrackingEventSchema.extend({
+  source: z.enum(["INTERNAL_AGENT", "STAFF"]),
+});
+
 export const deliveryEventsParamsSchema = z.object({ deliveryId });
 
 export type CreateCourierProviderInput = z.infer<typeof createCourierProviderSchema>;
