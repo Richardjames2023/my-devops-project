@@ -279,6 +279,8 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     expect(await prisma.deliveryTrackingEvent.findFirst({
       where: { deliveryId: fixture.deliveryId, source: "COURIER_API", rawStatus: "in_transit" },
     })).not.toBeNull();
+    expect((await prisma.courierShipment.findUnique({ where: { id: queued.shipment.id } }))?.status)
+      .toBe("CREATED");
     const packageAfterTracking = await prisma.package.findUnique({ where: { id: fixture.packageId } });
     expect(packageAfterTracking?.trackingNumberSource).toBe("COURIER_API");
 
