@@ -38,7 +38,7 @@ export async function updateDeliveryTracking(
       const activeShipment = await tx.courierShipment.findFirst({
         where: {
           deliveryId,
-          status: { in: ["REQUESTED", "CREATING", "CREATED", "CREATION_UNKNOWN", "RECONCILING", "CANCEL_PENDING"] },
+          status: { in: ["REQUESTED", "CREATING", "CREATED", "CREATION_UNKNOWN", "RECONCILING", "CANCEL_PENDING", "CANCEL_UNKNOWN"] },
         },
         select: { id: true },
       });
