@@ -9,7 +9,7 @@ import type {
 
 export function listCourierProviders(includeInactive = false) {
   return prisma.courierProvider.findMany({
-    where: includeInactive ? undefined : { isActive: true },
+    ...(includeInactive ? {} : { where: { isActive: true } }),
     orderBy: [{ isActive: "desc" }, { displayName: "asc" }],
   });
 }
@@ -26,8 +26,15 @@ export async function createCourierProvider(input: CreateCourierProviderInput) {
 }
 
 export async function updateCourierProvider(code: string, input: UpdateCourierProviderInput) {
+  const data: Prisma.CourierProviderUpdateInput = {};
+  if (input.displayName !== undefined) data.displayName = input.displayName;
+  if (input.isActive !== undefined) data.isActive = input.isActive;
+  if (input.coverageAreas !== undefined) data.coverageAreas = input.coverageAreas;
+  if (input.supportsWebhooks !== undefined) data.supportsWebhooks = input.supportsWebhooks;
+  if (input.supportsLiveTrack !== undefined) data.supportsLiveTrack = input.supportsLiveTrack;
+
   try {
-    return await prisma.courierProvider.update({ where: { code }, data: input });
+    return await prisma.courierProvider.update({ where: { code }, data });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       throw new AppError("Courier provider not found", 404);
@@ -93,13 +100,13 @@ export async function recordDeliveryTrackingEvent(
       data: {
         deliveryId,
         source: input.source,
-        externalEventId: input.externalEventId,
-        deduplicationKey: input.deduplicationKey,
+        ...(input.externalEventId !== undefined ? { externalEventId: input.externalEventId } : {}),
+        ...(input.deduplicationKey !== undefined ? { deduplicationKey: input.deduplicationKey } : {}),
         rawStatus: input.rawStatus,
-        normalizedStatus: input.normalizedStatus,
+        ...(input.normalizedStatus !== undefined ? { normalizedStatus: input.normalizedStatus } : {}),
         occurredAt: new Date(input.occurredAt),
-        location: input.location as Prisma.InputJsonValue | undefined,
-        payload: input.payload as Prisma.InputJsonValue | undefined,
+        ...(input.location !== undefined ? { location: input.location as Prisma.InputJsonValue } : {}),
+        ...(input.payload !== undefined ? { payload: input.payload as Prisma.InputJsonValue } : {}),
       },
     });
     return { event, duplicate: false };
