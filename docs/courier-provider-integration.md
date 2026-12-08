@@ -41,6 +41,7 @@ All routes below are mounted under `/api/v1/deliveries` and require the relevant
 | Query tracking | `POST /courier-shipments/:shipmentId/tracking-queries` | Queue an active tracking query |
 | Cancel shipment | `POST /courier-shipments/:shipmentId/cancellation` | Queue courier cancellation |
 | Reconcile unknown creation | `POST /courier-shipments/:shipmentId/reconciliation` | Ask the provider to look up the original idempotency key |
+| Shipment and operation history | `GET /courier-shipments/:shipmentId/operations` | Read shipment state and sanitized operation outcomes |
 
 Example shipment request:
 
