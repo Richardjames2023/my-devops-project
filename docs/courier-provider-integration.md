@@ -1,65 +1,104 @@
 # Courier provider integration
 
-## Current foundation
+## Existing delivery foundation
 
-ClickClickBuy accepts courier webhook events through a provider-neutral contract. No real courier API is enabled by this foundation. A real provider must have its own adapter registered before production use; the generic adapter is intended for controlled sandbox and automated tests.
+The existing fulfillment and delivery modules remain the source of truth for package allocation, split shipments, delivery creation, internal staff assignment, customer tracking, delivery completion, and webhook event history.
 
-Webhook endpoint:
+Courier operations extend the existing `CourierAdapter` contract. They do not replace package allocation or create a second delivery lifecycle.
+
+## Provider adapter registration
+
+Every provider code must resolve to its own registered adapter. The webhook controller does not fall back to the generic adapter when a provider-specific adapter is missing.
+
+A provider adapter implements the provider's actual:
+- Webhook signature verification and payload parsing.
+- Status normalization.
+- Shipment creation, when supported.
+- Tracking queries, when supported.
+- Shipment cancellation, when supported.
+
+Outbound methods are optional capabilities. The API rejects an operation with `503` when the selected provider adapter does not implement that capability. It never sends one provider's payload to another provider's adapter.
+
+The generic adapter is a provider-neutral HMAC webhook contract only. It is not a real courier integration.
+
+## Sandbox adapter
+
+The `sandbox` adapter is registered for development and automated testing. It makes no network requests and returns deterministic shipment references from the supplied idempotency key.
+
+Create a `CourierProvider` row with code `sandbox` to exercise the queued create, tracking, and cancellation flow. Do not enable this adapter as a production courier and do not represent its tracking results as real delivery data.
+
+No real courier has been selected or integrated. A provider-specific adapter must be implemented against the selected courier's official API documentation and sandbox before production use.
+
+## Outbound operation API
+
+All routes below are mounted under `/api/v1/deliveries` and require the relevant delivery permissions.
+
+| Operation | Route | Purpose |
+| --- | --- | --- |
+| Save provider credentials | `PUT /courier-providers/:code/credentials` | Encrypt and persist provider API credentials |
+| Credential status | `GET /courier-providers/:code/credentials` | Return configured status only; never returns secret values |
+| Create shipment | `POST /:deliveryId/courier-shipments` | Queue shipment creation using a caller-supplied idempotency key |
+| Query tracking | `POST /courier-shipments/:shipmentId/tracking-queries` | Queue an active tracking query |
+| Cancel shipment | `POST /courier-shipments/:shipmentId/cancellation` | Queue courier cancellation |
+
+Example shipment request:
+
+```json
+{
+  "idempotencyKey": "order-package-create-00000001"
+}
+```
+
+A delivery must already be marked `EXTERNAL`, assigned to an active provider, and associated with a package. Internal deliveries cannot enter courier operations.
+
+## Credential protection
+
+Courier API credentials are encrypted with AES-256-GCM before they are stored in `courier_provider_credentials`. Plaintext credentials are decrypted only in memory immediately before an outbound adapter call. The credential-status endpoint returns only whether credentials are configured and when they were updated.
+
+Configure a dedicated keyring through deployment secrets:
+
+```dotenv
+COURIER_CREDENTIAL_ENCRYPTION_KEYRING={"v1":"<base64-encoded-32-byte-key>"}
+COURIER_CREDENTIAL_ENCRYPTION_ACTIVE_KEY_ID=v1
+```
+
+Generate a key with `openssl rand -base64 32`. Keep old key IDs in the keyring during rotation until stored credentials have been re-encrypted. Do not reuse the JWT, Paystack, webhook, or staff-invitation encryption secrets. Never commit real keys or provider credentials.
+
+Provider webhook secrets remain separately configured through `COURIER_WEBHOOK_SECRETS`. Each provider must have its own secret entry.
+
+## Durable operation processing
+
+Shipment creation, tracking queries, and cancellation are written to `courier_shipment_operations` and processed by a background worker. The worker claims work with PostgreSQL row locks and `SKIP LOCKED`, so multiple application instances do not claim the same operation concurrently.
+
+Known retryable failures use exponential backoff, capped at one hour, with a maximum of eight attempts. Provider adapters must classify failures accurately:
+- `retryable: true, outcomeUnknown: false` means the provider definitively did not complete the operation and a retry is safe.
+- `outcomeUnknown: true` means the request may have reached the courier. The operation is moved to `UNKNOWN` and is not automatically replayed.
+- A stale worker lease for a create or cancel operation is also quarantined as `UNKNOWN`; it is never blindly replayed.
+
+An uncertain shipment creation moves the shipment to `CREATION_UNKNOWN`. This is intentional protection against duplicate bookings. It requires provider-specific reconciliation before another create request is issued. The database preserves each operation and its outcome for that follow-up.
+
+## Shipment and tracking reference provenance
+
+The system distinguishes:
+- Package tracking number source: manual entry or courier API.
+- Delivery external-reference source: manual entry or courier API.
+- Courier shipment reference: the provider's shipment identifier, stored separately from the tracking number.
+- Shipment operation history: create, tracking, and cancellation requests with attempts and outcomes.
+
+Existing manual tracking remains marked `MANUAL`. API-created references are marked `COURIER_API`. A courier response does not overwrite a manually entered package tracking number when that number is already assigned elsewhere.
+
+Tracking queries are normalized through the same delivery event-processing path as webhooks, but are stored with source `COURIER_API`. Delivery completion continues to use the existing shared completion service, preserving package, fulfillment, order, warranty, and notification synchronization.
+
+## Webhook endpoint
 
 `POST /api/v1/deliveries/webhooks/:providerCode`
 
 The route accepts a raw JSON request body (maximum 100 KB) and requires:
-
 - An active `CourierProvider` record with `supportsWebhooks = true`.
+- A registered adapter matching the exact provider code.
 - A provider-specific secret configured in `COURIER_WEBHOOK_SECRETS`.
-- An `x-courier-signature` header containing `sha256=<hex HMAC-SHA256>` over the exact raw request bytes.
+- A valid provider signature over the exact raw request bytes.
 
-Example development configuration (use a unique random secret of at least 32 characters):
+The generic adapter accepts `x-courier-signature: sha256=<hex HMAC-SHA256>`. Real providers must implement their documented signature, timestamp, and replay-protection rules.
 
-```dotenv
-COURIER_WEBHOOK_SECRETS={"generic":"replace-with-a-random-secret-of-at-least-32-characters"}
-```
-
-Do not commit real secrets. Configure production secrets through the deployment secret manager. Each provider code must have its own secret entry.
-
-## Generic webhook envelope
-
-The generic adapter accepts this JSON shape:
-
-```json
-{
-  "eventId": "provider-event-123",
-  "trackingNumber": "TRACK-123",
-  "status": "out for delivery",
-  "occurredAt": "2026-12-08T10:00:00.000Z",
-  "location": {
-    "latitude": 6.5244,
-    "longitude": 3.3792,
-    "accuracyMeters": 30
-  },
-  "metadata": {
-    "optional": "provider-specific non-secret event data"
-  }
-}
-```
-
-The delivery must already be assigned to the same provider and be marked `EXTERNAL`. The tracking number is matched against the package tracking number or delivery external reference.
-
-Recognized status aliases normalize to the internal delivery lifecycle: `PICKED_UP`, `IN_TRANSIT`, `OUT_FOR_DELIVERY`, `DELIVERED`, `FAILED`, `CANCELLED`, and `RETURNED`. Unknown statuses are retained as tracking events but do not change operational status. Invalid lifecycle transitions are also retained for audit but do not regress or overwrite the delivery state.
-
-Webhook event IDs are idempotent per delivery. A duplicate returns success without creating another tracking event.
-
-## Provider-specific adapters
-
-Implement a provider-specific `CourierAdapter` for each selected courier. Its responsibilities are:
-
-1. Verify the provider's actual signature scheme and timestamp/replay requirements.
-2. Parse the provider's real payload into the canonical event envelope.
-3. Normalize the provider's documented statuses.
-4. Add API methods for shipment creation, tracking queries and cancellation only when the provider supports them.
-
-Register the adapter during application startup. Do not route a real courier to the generic adapter in production without confirming that its signature and payload contract exactly match this generic contract.
-
-## Operational limitations
-
-The current implementation processes authenticated webhooks synchronously. It does not yet create courier shipments, poll courier APIs, retry transient provider API calls, store encrypted API credentials, or provide provider-specific onboarding. Those capabilities should be implemented against the selected courier's official API documentation and sandbox.
+Webhook event IDs are idempotent per delivery and source. Unknown statuses and invalid lifecycle transitions are retained for audit without regressing the delivery state.
