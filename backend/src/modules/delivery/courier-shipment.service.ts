@@ -190,6 +190,10 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
   if (!shipment) throw new Error("Courier shipment not found");
   const { adapter, credentials } = await getAdapterAndCredentials(shipment.providerCode);
   if (!adapter.createShipment) throw new CourierAdapterError("Shipment creation is not supported", { retryable: false });
+  await prisma.courierShipment.updateMany({
+    where: { id: shipment.id, status: { in: ["REQUESTED", "CREATING"] } },
+    data: { status: "CREATING" },
+  });
 
   const pkg = shipment.delivery.package;
   const order = pkg.fulfillment.order;
@@ -427,13 +431,37 @@ export async function processCourierShipmentOperationsBatch(): Promise<{
   failed: number;
 }> {
   const workerId = randomUUID();
+
+  // A stale create/cancel request may have reached the courier before the
+  // process died. Never replay it automatically: mark it unknown for reconciliation.
+  const staleOperations = await prisma.$queryRaw<Array<{ shipmentId: string; operation: "CREATE" | "CANCEL" }>>`
+    UPDATE courier_shipment_operations
+    SET status = 'UNKNOWN',
+        "lockedAt" = NULL,
+        "lockedBy" = NULL,
+        "lastError" = 'Worker lease expired; provider outcome requires reconciliation',
+        "updatedAt" = NOW()
+    WHERE status = 'PROCESSING'
+      AND operation IN ('CREATE', 'CANCEL')
+      AND "lockedAt" <= NOW() - (${LEASE_MS} * INTERVAL '1 millisecond')
+    RETURNING "shipmentId", operation
+  `;
+  for (const stale of staleOperations) {
+    if (stale.operation === "CREATE") {
+      await prisma.courierShipment.update({
+        where: { id: stale.shipmentId },
+        data: { status: "CREATION_UNKNOWN" },
+      });
+    }
+  }
+
   const operations = await prisma.$queryRaw<ClaimedOperation[]>`
     WITH candidates AS (
       SELECT id
       FROM courier_shipment_operations
       WHERE (
         (status IN ('PENDING', 'RETRY') AND "availableAt" <= NOW())
-        OR (status = 'PROCESSING' AND "lockedAt" <= NOW() - (${LEASE_MS} * INTERVAL '1 millisecond'))
+        OR (status = 'PROCESSING' AND operation = 'TRACK' AND "lockedAt" <= NOW() - (${LEASE_MS} * INTERVAL '1 millisecond'))
       )
       ORDER BY "availableAt" ASC, "createdAt" ASC
       FOR UPDATE SKIP LOCKED
