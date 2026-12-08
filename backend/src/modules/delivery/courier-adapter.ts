@@ -107,6 +107,8 @@ export interface CancelCourierShipmentResult {
 export interface CourierAdapterContext {
   /** Decrypted only in memory immediately before an outbound provider request. */
   credentials: Record<string, string>;
+  /** Non-secret provider settings such as pickup location and service options. */
+  configuration: Record<string, unknown>;
 }
 
 export class CourierAdapterError extends Error {
