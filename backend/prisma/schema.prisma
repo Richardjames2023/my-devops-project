@@ -1317,6 +1317,7 @@ model CourierProvider {
   coverageAreas     String[]   @default([])
   supportsWebhooks  Boolean    @default(false)
   supportsLiveTrack Boolean    @default(false)
+  configuration     Json?
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
   deliveries        Delivery[]
