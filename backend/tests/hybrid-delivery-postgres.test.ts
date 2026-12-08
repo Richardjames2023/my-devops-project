@@ -226,11 +226,13 @@ describe("PostgreSQL hybrid delivery foundation", () => {
       `UPDATE deliveries SET channel = 'EXTERNAL', "providerCode" = 'sandbox' WHERE id = $1`,
       [fixture.deliveryId],
     );
-    const queued = await requestCourierShipment(
-      fixture.deliveryId,
-      "sandbox-create-" + randomUUID(),
-    );
-    expect(queued.duplicate).toBe(false);
+    const idempotencyKey = "sandbox-create-" + randomUUID();
+    const [queued, duplicateRequest] = await Promise.all([
+      requestCourierShipment(fixture.deliveryId, idempotencyKey),
+      requestCourierShipment(fixture.deliveryId, idempotencyKey),
+    ]);
+    expect([queued.duplicate, duplicateRequest.duplicate].sort()).toEqual([false, true]);
+    expect(queued.shipment.id).toBe(duplicateRequest.shipment.id);
     expect(queued.shipment.status).toBe("REQUESTED");
 
     const createdBatch = await processCourierShipmentOperationsBatch();
