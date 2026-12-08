@@ -21,7 +21,8 @@ const {
 } = await import("../src/modules/delivery/hybrid-delivery.service");
 const { getGuestOrderDeliveryTracking } = await import("../src/modules/delivery/delivery-tracking.service");
 const { hashGuestOrderAccessToken } = await import("../src/modules/orders/guest-order-access");
-const { assignDelivery } = await import("../src/modules/delivery/delivery.service");
+const { assignDelivery, updateDeliveryStatus, createDeliveryAttempt } = await import("../src/modules/delivery/delivery.service");
+const { staffRecordTrackingEventSchema } = await import("../src/modules/delivery/hybrid-delivery.validation");
 
 const fixture = {
   categoryId: randomUUID(),
@@ -162,6 +163,21 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     await pool.query(`UPDATE deliveries SET channel = 'INTERNAL' WHERE id = $1`, [fixture.deliveryId]);
   });
 
+  it("does not allow staff requests to impersonate courier or system events", () => {
+    const base = { rawStatus: "picked_up", occurredAt: new Date().toISOString() };
+    expect(staffRecordTrackingEventSchema.safeParse({ ...base, source: "INTERNAL_AGENT" }).success).toBe(true);
+    expect(staffRecordTrackingEventSchema.safeParse({ ...base, source: "STAFF" }).success).toBe(true);
+    expect(staffRecordTrackingEventSchema.safeParse({ ...base, source: "COURIER_WEBHOOK" }).success).toBe(false);
+    expect(staffRecordTrackingEventSchema.safeParse({ ...base, source: "SYSTEM" }).success).toBe(false);
+  });
+
+  it("prevents internal status updates and attempts on external deliveries", async () => {
+    await pool.query("UPDATE deliveries SET channel = 'EXTERNAL' WHERE id = $1", [fixture.deliveryId]);
+    await expect(updateDeliveryStatus(fixture.deliveryId, "OUT_FOR_DELIVERY")).rejects.toMatchObject({ statusCode: 409 });
+    await expect(createDeliveryAttempt(fixture.deliveryId, { status: "CUSTOMER_UNAVAILABLE" })).rejects.toMatchObject({ statusCode: 409 });
+    await pool.query("UPDATE deliveries SET channel = 'INTERNAL' WHERE id = $1", [fixture.deliveryId]);
+  });
+
   it("rejects tracking event sources that do not match the delivery channel", async () => {
     await expect(recordDeliveryTrackingEvent(fixture.deliveryId, {
       source: "COURIER_WEBHOOK",
@@ -213,6 +229,25 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     expect(events.filter((event) => event.externalEventId === input.externalEventId)).toHaveLength(1);
     expect(events.filter((event) => event.externalEventId === "provider-event-002")).toHaveLength(1);
     await pool.query(`UPDATE deliveries SET channel = 'INTERNAL' WHERE id = $1`, [fixture.deliveryId]);
+  });
+
+  it("returns duplicate results when concurrent requests race on event uniqueness", async () => {
+    await pool.query("UPDATE deliveries SET channel = 'EXTERNAL' WHERE id = $1", [fixture.deliveryId]);
+    const input = {
+      source: "COURIER_WEBHOOK" as const,
+      externalEventId: `concurrent-${randomUUID()}`,
+      deduplicationKey: `concurrent-key-${randomUUID()}`,
+      rawStatus: "in_transit",
+      occurredAt: new Date().toISOString(),
+    };
+    const results = await Promise.all([
+      recordDeliveryTrackingEvent(fixture.deliveryId, input),
+      recordDeliveryTrackingEvent(fixture.deliveryId, input),
+    ]);
+    expect(results.filter((result) => !result.duplicate)).toHaveLength(1);
+    expect(results.filter((result) => result.duplicate)).toHaveLength(1);
+    expect(results[0].event.id).toBe(results[1].event.id);
+    await pool.query("UPDATE deliveries SET channel = 'INTERNAL' WHERE id = $1", [fixture.deliveryId]);
   });
 
   it("rejects reuse of a deduplication key across different deliveries", async () => {
