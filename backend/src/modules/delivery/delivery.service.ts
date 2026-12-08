@@ -59,6 +59,9 @@ export async function assignDelivery(
 
     const delivery = await tx.delivery.findUnique({ where: { id: deliveryId } });
     if (!delivery) throw new AppError("Delivery not found", 404);
+    if (delivery.channel !== "INTERNAL") {
+      throw new AppError("Internal staff can only be assigned to internal deliveries", 409);
+    }
     if (["DELIVERED", "CANCELLED", "RETURNED"].includes(delivery.status)) {
       throw new AppError("A closed delivery cannot be assigned", 409);
     }
