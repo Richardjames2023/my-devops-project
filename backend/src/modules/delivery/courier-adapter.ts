@@ -41,7 +41,7 @@ export interface CourierRecipient {
 }
 
 export interface CourierParcel {
-  weightKg?: number;
+  weight?: number;
   dimensions?: Record<string, number>;
   description?: string;
 }
