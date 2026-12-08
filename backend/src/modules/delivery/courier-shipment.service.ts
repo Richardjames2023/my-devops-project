@@ -261,18 +261,6 @@ async function processCreateOperation(operationId: string, lockedBy: string, shi
       data: { externalReference: result.shipmentReference, externalReferenceSource: "COURIER_API" },
     });
 
-    if (result.trackingNumber) {
-      const duplicateTrackingNumber = await tx.package.findFirst({
-        where: { trackingNumber: result.trackingNumber, id: { not: pkg.id } },
-        select: { id: true },
-      });
-      if (!duplicateTrackingNumber) {
-        await tx.package.update({
-          where: { id: pkg.id },
-          data: { trackingNumber: result.trackingNumber, trackingNumberSource: "COURIER_API" },
-        });
-      }
-    }
 
     await tx.deliveryTrackingEvent.createMany({
       data: [{
@@ -483,18 +471,6 @@ async function processReconcileOperation(
       where: { id: shipment.deliveryId },
       data: { externalReference: result.shipmentReference, externalReferenceSource: "COURIER_API" },
     });
-    if (result.trackingNumber) {
-      const duplicateTrackingNumber = await tx.package.findFirst({
-        where: { trackingNumber: result.trackingNumber, id: { not: pkg.id } },
-        select: { id: true },
-      });
-      if (!duplicateTrackingNumber) {
-        await tx.package.update({
-          where: { id: pkg.id },
-          data: { trackingNumber: result.trackingNumber, trackingNumberSource: "COURIER_API" },
-        });
-      }
-    }
     await tx.deliveryTrackingEvent.createMany({
       data: [{
         deliveryId: shipment.deliveryId,
