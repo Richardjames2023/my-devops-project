@@ -9,6 +9,7 @@ import {
   type CreateCourierShipmentResult,
   type GetCourierTrackingInput,
   type GetCourierTrackingResult,
+  type ReconcileCourierShipmentInput,
 } from "./courier-adapter";
 
 /**
@@ -24,6 +25,20 @@ export class SandboxCourierAdapter extends GenericHmacCourierAdapter {
     input: CreateCourierShipmentInput,
     context: CourierAdapterContext,
   ): Promise<CreateCourierShipmentResult> {
+    void context;
+    const digest = createHash("sha256").update(input.idempotencyKey).digest("hex").slice(0, 20);
+    return {
+      shipmentReference: "SBX-SHIP-" + digest,
+      trackingNumber: "SBX-TRACK-" + digest,
+      trackingUrl: "https://sandbox.invalid/track/" + digest,
+      rawStatus: "shipment_created",
+    };
+  }
+
+  async reconcileShipment(
+    input: ReconcileCourierShipmentInput,
+    context: CourierAdapterContext,
+  ): Promise<CreateCourierShipmentResult | null> {
     void context;
     const digest = createHash("sha256").update(input.idempotencyKey).digest("hex").slice(0, 20);
     return {
