@@ -1,6 +1,12 @@
 name: Courier delivery backend validation
 
 on:
+  push:
+    branches: [fix/customer-email-verification-flow]
+    paths:
+      - "backend/**"
+      - "docs/courier-provider-integration.md"
+      - ".github/workflows/courier-delivery-validation.yml"
   pull_request:
     branches: [dev]
     paths:
