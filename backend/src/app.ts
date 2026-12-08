@@ -20,6 +20,9 @@ import fulfillmentRoutes from "./modules/fulfillment/fulfillment.routes";
 import deliveryRoutes from "./modules/delivery/delivery.routes";
 import hybridDeliveryRoutes from "./modules/delivery/hybrid-delivery.routes";
 import courierWebhookRoutes from "./modules/delivery/courier-webhook.routes";
+// Register the explicit development/test sandbox adapter; production providers
+// must register their own adapter implementations.
+import "./modules/delivery/sandbox-courier-adapter";
 import returnRoutes from "./modules/return/return.routes";
 import { paystackWebhook } from "./modules/payment/payment.controller";
 import refundRoutes from "./modules/refund/refund.routes";
