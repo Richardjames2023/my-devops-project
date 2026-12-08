@@ -319,7 +319,7 @@ async function processTrackOperation(operationId: string, lockedBy: string, ship
   const result = await adapter.getTracking({
     ...(shipment.providerShipmentReference ? { shipmentReference: shipment.providerShipmentReference } : {}),
     ...(shipment.trackingNumber ? { trackingNumber: shipment.trackingNumber } : {}),
-  }, { credentials });
+  }, { credentials, configuration });
   const trackingNumber = shipment.trackingNumber ?? undefined;
   const shipmentReference = shipment.providerShipmentReference ?? shipment.delivery.externalReference ?? undefined;
   if (!trackingNumber && !shipmentReference && result.events.length) {
@@ -376,7 +376,7 @@ async function processCancelOperation(
     shipmentReference: shipment.providerShipmentReference ?? shipment.delivery.externalReference ?? "",
     ...(shipment.trackingNumber ? { trackingNumber: shipment.trackingNumber } : {}),
     ...(reason ? { reason } : {}),
-  }, { credentials });
+  }, { credentials, configuration });
   if (!result.cancelled) {
     throw new CourierAdapterError("Courier has not confirmed cancellation", { retryable: false, outcomeUnknown: true });
   }
@@ -441,7 +441,7 @@ async function processReconcileOperation(
     deliveryId: shipment.deliveryId,
     packageId: pkg.id,
     orderReference: order.orderNumber,
-  }, { credentials });
+  }, { credentials, configuration });
 
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw(Prisma.sql`SELECT id FROM courier_shipments WHERE id = ${shipment.id}::uuid FOR UPDATE`);
