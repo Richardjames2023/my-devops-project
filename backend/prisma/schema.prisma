@@ -1282,22 +1282,65 @@ model PackageItem {
 }
 
 model Delivery {
-  id                     String            @id @default(uuid()) @db.Uuid
-  packageId              String            @unique @db.Uuid
+  id                     String                    @id @default(uuid()) @db.Uuid
+  packageId              String                    @unique @db.Uuid
+  channel                DeliveryChannel            @default(INTERNAL)
   provider               String?
+  providerCode            String?                   @db.VarChar(64)
   externalReference      String?
-  status                 DeliveryStatus    @default(PENDING)
+  status                 DeliveryStatus            @default(PENDING)
   shippedAt              DateTime?
   deliveredAt            DateTime?
-  assignedStaffAccountId String?           @db.Uuid
-  package                Package           @relation(fields: [packageId], references: [id])
-  assignedStaff          StaffAccount?     @relation("DeliveryAssignedStaff", fields: [assignedStaffAccountId], references: [id], onDelete: SetNull)
+  assignedStaffAccountId String?                   @db.Uuid
+  package                Package                   @relation(fields: [packageId], references: [id])
+  assignedStaff          StaffAccount?             @relation("DeliveryAssignedStaff", fields: [assignedStaffAccountId], references: [id], onDelete: SetNull)
+  courierProvider        CourierProvider?          @relation(fields: [providerCode], references: [code], onDelete: SetNull)
   attempts               DeliveryAttempt[]
+  trackingEvents         DeliveryTrackingEvent[]
 
   @@index([status])
+  @@index([channel, status])
   @@index([provider])
+  @@index([providerCode])
   @@index([assignedStaffAccountId])
   @@map("deliveries")
+}
+
+model CourierProvider {
+  id                String     @id @default(uuid()) @db.Uuid
+  code              String     @unique @db.VarChar(64)
+  displayName       String
+  isActive          Boolean    @default(true)
+  coverageAreas     String[]   @default([])
+  supportsWebhooks  Boolean    @default(false)
+  supportsLiveTrack Boolean    @default(false)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  deliveries        Delivery[]
+
+  @@index([isActive])
+  @@map("courier_providers")
+}
+
+model DeliveryTrackingEvent {
+  id                String         @id @default(uuid()) @db.Uuid
+  deliveryId        String         @db.Uuid
+  source            String         @db.VarChar(32)
+  externalEventId   String?        @db.VarChar(191)
+  deduplicationKey  String?        @unique @db.VarChar(191)
+  rawStatus         String         @db.VarChar(100)
+  normalizedStatus DeliveryStatus?
+  occurredAt        DateTime
+  receivedAt        DateTime       @default(now())
+  location          Json?
+  payload           Json?
+  delivery          Delivery       @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@unique([deliveryId, source, externalEventId])
+  @@index([deliveryId, occurredAt])
+  @@index([source, receivedAt])
+  @@index([normalizedStatus])
+  @@map("delivery_tracking_events")
 }
 
 model DeliveryAttempt {
@@ -1955,7 +1998,7 @@ enum PackageStatus {
   RETURNED
 }
 
-enum DeliveryStatus {
+enum DeliveryChannel {\n  INTERNAL\n  EXTERNAL\n}\n\nenum DeliveryStatus {
   PENDING
   ASSIGNED
   PICKED_UP
