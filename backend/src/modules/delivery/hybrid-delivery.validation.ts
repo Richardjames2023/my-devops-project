@@ -51,6 +51,16 @@ export const staffRecordTrackingEventSchema = recordTrackingEventSchema.extend({
 
 export const deliveryEventsParamsSchema = z.object({ deliveryId });
 
+export const courierShipmentParamsSchema = z.object({ deliveryId });
+export const courierShipmentIdParamsSchema = z.object({ shipmentId: z.uuid("Invalid courier shipment ID") });
+export const requestCourierShipmentSchema = z.object({
+  // Keep the prefixed operation key within the database's 191-character limit.
+  idempotencyKey: z.string().trim().min(16).max(150),
+});
+export const cancelCourierShipmentSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
 export type CreateCourierProviderInput = z.infer<typeof createCourierProviderSchema>;
 export type UpdateCourierProviderInput = z.infer<typeof updateCourierProviderSchema>;
 export type RecordTrackingEventInput = z.infer<typeof recordTrackingEventSchema>;
