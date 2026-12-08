@@ -1367,6 +1367,7 @@ model CourierShipment {
   idempotencyKey            String                @unique @db.VarChar(191)
   providerShipmentReference String?               @db.VarChar(191)
   trackingNumber            String?               @db.VarChar(191)
+  trackingNumberSource      TrackingReferenceSource?
   trackingUrl               String?
   labelUrl                  String?
   status                    CourierShipmentStatus @default(REQUESTED)
