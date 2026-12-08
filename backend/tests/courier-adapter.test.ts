@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { GenericHmacCourierAdapter, getCourierAdapter } from "../src/modules/delivery/courier-adapter";
+import { SandboxCourierAdapter } from "../src/modules/delivery/sandbox-courier-adapter";
 
 const adapter = new GenericHmacCourierAdapter("test-courier");
 const secret = "test-webhook-secret-that-is-at-least-32-characters";
@@ -52,5 +53,48 @@ describe("generic courier webhook adapter", () => {
     expect(adapter.createShipment).toBeUndefined();
     expect(adapter.getTracking).toBeUndefined();
     expect(adapter.cancelShipment).toBeUndefined();
+  });
+});
+
+
+describe("sandbox courier adapter", () => {
+  const sandbox = new SandboxCourierAdapter();
+
+  it("creates a deterministic shipment reference for the same idempotency key", async () => {
+    const input = {
+      idempotencyKey: "sandbox-idempotency-key-0001",
+      deliveryId: "delivery-1",
+      packageId: "package-1",
+      orderReference: "ORDER-1",
+      recipient: {
+        fullName: "Test Customer",
+        phone: "+2348000000000",
+        address: "1 Test Street",
+        city: "Abuja",
+        state: "FCT",
+      },
+      parcel: { weightKg: 1.25 },
+    };
+    const first = await sandbox.createShipment(input, { credentials: {} });
+    const second = await sandbox.createShipment(input, { credentials: {} });
+    expect(first).toEqual(second);
+    expect(first.shipmentReference).toMatch(/^SBX-SHIP-/);
+    expect(first.trackingNumber).toMatch(/^SBX-TRACK-/);
+  });
+
+  it("returns a sandbox tracking event and accepts cancellation", async () => {
+    const tracking = await sandbox.getTracking({ trackingNumber: "SBX-TRACK-123" }, { credentials: {} });
+    expect(tracking.events).toHaveLength(1);
+    expect(tracking.events[0]).toMatchObject({
+      status: "in_transit",
+      metadata: { environment: "sandbox" },
+    });
+    await expect(sandbox.cancelShipment({ shipmentReference: "SBX-SHIP-123" }, { credentials: {} }))
+      .resolves.toMatchObject({ cancelled: true, rawStatus: "cancelled" });
+  });
+
+  it("registers only the explicit sandbox provider code", () => {
+    expect(getCourierAdapter("sandbox")).toBeDefined();
+    expect(getCourierAdapter("unselected-real-provider")).toBeUndefined();
   });
 });
