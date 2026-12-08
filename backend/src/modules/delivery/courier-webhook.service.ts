@@ -118,7 +118,7 @@ export async function processCourierWebhook(
               where: { id: current.packageId },
               data: {
                 trackingNumber: event.trackingNumber,
-                trackingNumberSource: "COURIER_WEBHOOK",
+                trackingNumberSource: source === "COURIER_API" ? "COURIER_API" : "COURIER_WEBHOOK",
               },
             });
           }
