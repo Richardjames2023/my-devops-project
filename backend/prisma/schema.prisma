@@ -1998,7 +1998,11 @@ enum PackageStatus {
   RETURNED
 }
 
-enum DeliveryChannel {\n  INTERNAL\n  EXTERNAL\n}\n\nenum DeliveryStatus {
+enum DeliveryChannel {
+  INTERNAL
+  EXTERNAL
+}
+\nenum DeliveryStatus {
   PENDING
   ASSIGNED
   PICKED_UP
