@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { env } from "../../config/env";
 import {
   GenericHmacCourierAdapter,
   registerCourierAdapter,
@@ -74,4 +75,6 @@ export class SandboxCourierAdapter extends GenericHmacCourierAdapter {
   }
 }
 
-registerCourierAdapter(new SandboxCourierAdapter());
+if (env.NODE_ENV !== "production") {
+  registerCourierAdapter(new SandboxCourierAdapter());
+}
