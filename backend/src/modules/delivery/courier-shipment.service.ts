@@ -144,7 +144,9 @@ export async function requestCourierTracking(shipmentId: string) {
   return prisma.$transaction(async (tx) => {
     const shipment = await tx.courierShipment.findUnique({ where: { id: shipmentId } });
     if (!shipment) throw new AppError("Courier shipment not found", 404);
-    if (shipment.status !== "CREATED") throw new AppError("Tracking can only be queried for a created shipment", 409);
+    if (!["CREATED", "CANCEL_PENDING"].includes(shipment.status)) {
+      throw new AppError("Tracking can only be queried for a created or cancellation-pending shipment", 409);
+    }
     const adapter = getCourierAdapter(shipment.providerCode);
     if (!adapter?.getTracking) throw new AppError("This courier adapter does not support tracking queries", 503);
     const operation = await tx.courierShipmentOperation.create({
