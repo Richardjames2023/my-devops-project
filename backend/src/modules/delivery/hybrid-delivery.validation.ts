@@ -9,6 +9,7 @@ export const createCourierProviderSchema = z.object({
   coverageAreas: z.array(z.string().trim().min(1).max(120)).max(250).default([]),
   supportsWebhooks: z.boolean().default(false),
   supportsLiveTrack: z.boolean().default(false),
+  configuration: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const updateCourierProviderSchema = z.object({
@@ -17,6 +18,7 @@ export const updateCourierProviderSchema = z.object({
   coverageAreas: z.array(z.string().trim().min(1).max(120)).max(250).optional(),
   supportsWebhooks: z.boolean().optional(),
   supportsLiveTrack: z.boolean().optional(),
+  configuration: z.record(z.string(), z.unknown()).optional(),
 }).refine((value) => Object.keys(value).length > 0, "At least one field is required");
 
 export const courierProviderCredentialsSchema = z.object({
