@@ -105,6 +105,7 @@ export async function processCourierWebhook(
               ? { status: "CANCELLED" }
               : {}),
             ...(["CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(matchingShipment.status) &&
+                !["DELIVERED", "CANCELLED", "RETURNED"].includes(current.status) &&
                 normalizedStatus !== undefined &&
                 ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "FAILED"].includes(normalizedStatus)
               ? { status: "CREATED" }
