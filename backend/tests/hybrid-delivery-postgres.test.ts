@@ -195,8 +195,23 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     expect(duplicate.duplicate).toBe(true);
     expect(duplicate.event.id).toBe(first.event.id);
 
+    const externalIdOnly = {
+      ...input,
+      externalEventId: "provider-event-002",
+      deduplicationKey: `hybrid-event-${randomUUID()}`,
+    };
+    const externalIdFirst = await recordDeliveryTrackingEvent(fixture.deliveryId, externalIdOnly);
+    const externalIdDuplicate = await recordDeliveryTrackingEvent(fixture.deliveryId, {
+      ...externalIdOnly,
+      deduplicationKey: `hybrid-event-${randomUUID()}`,
+    });
+    expect(externalIdFirst.duplicate).toBe(false);
+    expect(externalIdDuplicate.duplicate).toBe(true);
+    expect(externalIdDuplicate.event.id).toBe(externalIdFirst.event.id);
+
     const events = await listDeliveryTrackingEvents(fixture.deliveryId);
     expect(events.filter((event) => event.externalEventId === input.externalEventId)).toHaveLength(1);
+    expect(events.filter((event) => event.externalEventId === "provider-event-002")).toHaveLength(1);
     await pool.query(`UPDATE deliveries SET channel = 'INTERNAL' WHERE id = $1`, [fixture.deliveryId]);
   });
 
