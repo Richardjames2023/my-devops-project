@@ -9,6 +9,7 @@ import { startNotificationOutboxJob } from "./infrastructure/jobs/notification-o
 import { startNotificationEmailJob } from "./infrastructure/jobs/notification-email.job";
 import { startCloudinaryCleanupJob } from "./infrastructure/jobs/cloudinary-cleanup.job";
 import { startCustomerAccountDeletionJob } from "./infrastructure/jobs/customer-account-deletion.job";
+import { startCourierShipmentOperationsJob } from "./infrastructure/jobs/courier-shipment-operations.job";
 import { runGracefulShutdown } from "./infrastructure/shutdown/graceful-shutdown";
 import { createChatRealtimeServer } from "./modules/chat/chat-realtime.server";
 import { setChatRealtimeServer } from "./modules/chat/chat-realtime.events";
@@ -24,6 +25,7 @@ async function startServer(): Promise<void> {
       startNotificationEmailJob(),
       startCloudinaryCleanupJob(),
       startCustomerAccountDeletionJob(),
+      startCourierShipmentOperationsJob(),
     ];
 
     const server = createServer(app);
