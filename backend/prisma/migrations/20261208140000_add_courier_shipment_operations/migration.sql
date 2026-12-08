@@ -20,7 +20,10 @@ CREATE TYPE "CourierShipmentOperationStatus" AS ENUM (
 );
 
 ALTER TABLE "deliveries"
-  ADD COLUMN "trackingReferenceSource" "TrackingReferenceSource" NOT NULL DEFAULT 'MANUAL';
+  ADD COLUMN "externalReferenceSource" "TrackingReferenceSource" NOT NULL DEFAULT 'MANUAL';
+
+ALTER TABLE "packages"
+  ADD COLUMN "trackingNumberSource" "TrackingReferenceSource" NOT NULL DEFAULT 'MANUAL';
 
 CREATE TABLE "courier_provider_credentials" (
   "id" UUID NOT NULL,
