@@ -8,6 +8,10 @@ import {
   staffRecordTrackingEventSchema,
   deliveryEventsParamsSchema,
   courierProviderCredentialsSchema,
+  courierShipmentParamsSchema,
+  courierShipmentIdParamsSchema,
+  requestCourierShipmentSchema,
+  cancelCourierShipmentSchema,
 } from "./hybrid-delivery.validation";
 import {
   createCourierProvider,
@@ -18,6 +22,11 @@ import {
   saveCourierProviderCredentials,
   getCourierProviderCredentialStatus,
 } from "./hybrid-delivery.service";
+import {
+  requestCourierShipment,
+  requestCourierTracking,
+  requestCourierCancellation,
+} from "./courier-shipment.service";
 
 const providerCodeSchema = z.object({
   code: z.string().trim().min(2).max(64).regex(/^[a-z0-9][a-z0-9_-]*$/i),
@@ -114,4 +123,49 @@ export async function getCourierProviderCredentialsStatus(req: AuthenticatedRequ
     message: "Courier provider credential status retrieved successfully",
     credential,
   });
+}
+
+
+export async function postCourierShipment(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = courierShipmentParamsSchema.safeParse(req.params);
+  const body = requestCourierShipmentSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: {
+        ...(!params.success ? { deliveryId: ["Invalid delivery ID"] } : {}),
+        ...(body.success ? {} : z.flattenError(body.error).fieldErrors),
+      },
+    });
+    return;
+  }
+  const result = await requestCourierShipment(params.data.deliveryId, body.data.idempotencyKey);
+  res.status(result.duplicate ? 200 : 202).json({
+    message: result.duplicate ? "Courier shipment request already exists" : "Courier shipment creation queued",
+    ...result,
+  });
+}
+
+export async function postCourierTrackingQuery(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = courierShipmentIdParamsSchema.safeParse(req.params);
+  if (!params.success) throw new AppError("Invalid courier shipment ID", 400);
+  const result = await requestCourierTracking(params.data.shipmentId);
+  res.status(202).json({ message: "Courier tracking query queued", ...result });
+}
+
+export async function postCourierShipmentCancellation(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = courierShipmentIdParamsSchema.safeParse(req.params);
+  const body = cancelCourierShipmentSchema.safeParse(req.body ?? {});
+  if (!params.success || !body.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: {
+        ...(!params.success ? { shipmentId: ["Invalid courier shipment ID"] } : {}),
+        ...(body.success ? {} : z.flattenError(body.error).fieldErrors),
+      },
+    });
+    return;
+  }
+  const result = await requestCourierCancellation(params.data.shipmentId, body.data.reason);
+  res.status(202).json({ message: "Courier shipment cancellation queued", ...result });
 }
