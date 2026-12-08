@@ -634,3 +634,40 @@ export async function processCourierShipmentOperationsBatch(): Promise<{
   }
   return { claimed: operations.length, succeeded, failed };
 }
+
+
+export async function getCourierShipmentOperations(shipmentId: string) {
+  const shipment = await prisma.courierShipment.findUnique({
+    where: { id: shipmentId },
+    select: {
+      id: true,
+      deliveryId: true,
+      providerCode: true,
+      providerShipmentReference: true,
+      trackingNumber: true,
+      trackingUrl: true,
+      labelUrl: true,
+      status: true,
+      lastKnownRawStatus: true,
+      createdAt: true,
+      updatedAt: true,
+      operations: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          operation: true,
+          status: true,
+          attemptCount: true,
+          availableAt: true,
+          lastError: true,
+          resultPayload: true,
+          completedAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
+    },
+  });
+  if (!shipment) throw new AppError("Courier shipment not found", 404);
+  return shipment;
+}
