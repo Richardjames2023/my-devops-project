@@ -36,8 +36,11 @@ export interface CourierRecipient {
   state: string;
   postalCode?: string;
   country?: string;
+  flatSuite?: string;
+  area?: string;
   nearestLandmark?: string;
   deliveryNote?: string;
+  deliverySpeed?: "standard" | "express";
 }
 
 export interface CourierParcel {
