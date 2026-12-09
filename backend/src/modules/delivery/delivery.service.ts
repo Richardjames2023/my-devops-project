@@ -191,7 +191,6 @@ export async function listDeliveryAgents() {
       lastName: true,
       email: true,
       status: true,
-      phone: true,
       deliveryAgentProfile: {
         include: {
           hubAssignments: {
