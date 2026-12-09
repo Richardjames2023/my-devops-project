@@ -56,3 +56,14 @@ export const dispatchQueueQuerySchema = z.object({
   ]).optional(),
   channel: z.enum(["INTERNAL", "EXTERNAL"]).optional(),
 });
+
+
+export const updateDeliveryAgentProfileSchema = z.object({
+  phone: z.string().trim().min(7).max(30).nullable().optional(),
+  photoUrl: z.url().nullable().optional(),
+  emergencyContactName: z.string().trim().min(2).max(160).nullable().optional(),
+  emergencyContactPhone: z.string().trim().min(7).max(30).nullable().optional(),
+  emergencyContactRelationship: z.string().trim().max(80).nullable().optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, {
+  message: "At least one profile field must be provided",
+});
