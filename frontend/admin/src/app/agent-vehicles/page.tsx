@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle, ArrowDownUp, ArrowLeft, ArrowRight, BadgeCheck, Check,
-  CheckCircle2, Clock3, Eye, FileCheck2, FileText, Filter, Search,
+  AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Check,
+  Clock3, Eye, FileCheck2, FileText, Filter, Search,
   ShieldAlert, ShieldCheck, Truck, X,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
