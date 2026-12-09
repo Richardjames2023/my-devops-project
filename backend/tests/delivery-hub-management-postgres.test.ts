@@ -123,7 +123,7 @@ describe("PostgreSQL delivery hub management", () => {
     const repeated = await assignDeliveryAgentToHub(first.id, agentId, managerId);
     expect(repeated.id).toBe(initial.id);
     expect(await prisma.deliveryAgentHubAssignment.count({
-      where: { deliveryAgentProfile: { staffAccountId: agentId }, unassignedAt: null },
+      where: { deliveryAgentProfileId: initial.deliveryAgentProfileId, unassignedAt: null },
     })).toBe(1);
 
     const transferred = await assignDeliveryAgentToHub(second.id, agentId, managerId);
@@ -135,16 +135,16 @@ describe("PostgreSQL delivery hub management", () => {
     });
     expect(previousAssignment?.unassignedAt).toBeTruthy();
     expect(await prisma.deliveryAgentHubAssignment.count({
-      where: { deliveryAgentProfile: { staffAccountId: agentId } },
+      where: { deliveryAgentProfileId: initial.deliveryAgentProfileId },
     })).toBe(2);
     expect(await prisma.deliveryAgentHubAssignment.count({
-      where: { deliveryAgentProfile: { staffAccountId: agentId }, unassignedAt: null },
+      where: { deliveryAgentProfileId: initial.deliveryAgentProfileId, unassignedAt: null },
     })).toBe(1);
 
     const unassigned = await unassignDeliveryAgentFromHub(second.id, agentId);
     expect(unassigned.unassignedAt).toBeTruthy();
     expect(await prisma.deliveryAgentHubAssignment.count({
-      where: { deliveryAgentProfile: { staffAccountId: agentId }, unassignedAt: null },
+      where: { deliveryAgentProfileId: initial.deliveryAgentProfileId, unassignedAt: null },
     })).toBe(0);
   });
 
