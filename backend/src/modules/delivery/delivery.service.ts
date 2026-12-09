@@ -105,6 +105,103 @@ export async function assignDelivery(
   });
 }
 
+export type DispatchQueueFilters = {
+  page: number;
+  pageSize: number;
+  search?: string;
+  status?: "PENDING" | "ASSIGNED" | "PICKED_UP" | "IN_TRANSIT" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FAILED" | "CANCELLED" | "RETURNED";
+  channel?: "INTERNAL" | "EXTERNAL";
+};
+
+export async function listDispatchDeliveries(filters: DispatchQueueFilters) {
+  const search = filters.search?.trim();
+  const where: Prisma.DeliveryWhereInput = {
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.channel ? { channel: filters.channel } : {}),
+    ...(search ? {
+      package: {
+        is: {
+          fulfillment: {
+            is: {
+              order: {
+                is: {
+                  OR: [
+                    { orderNumber: { contains: search, mode: "insensitive" } },
+                    { customerName: { contains: search, mode: "insensitive" } },
+                    { customerEmail: { contains: search, mode: "insensitive" } },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+    } : {}),
+  };
+
+  const [items, total] = await prisma.$transaction([
+    prisma.delivery.findMany({
+      where,
+      orderBy: { package: { fulfillment: { order: { createdAt: "desc" } } } },
+      skip: (filters.page - 1) * filters.pageSize,
+      take: filters.pageSize,
+      include: {
+        assignedStaff: { select: { id: true, firstName: true, lastName: true, email: true, status: true } },
+        package: {
+          include: {
+            fulfillment: {
+              include: {
+                order: {
+                  select: {
+                    id: true, orderNumber: true, status: true, customerName: true,
+                    customerEmail: true, shippingAddress: true, createdAt: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        attempts: { orderBy: { attemptedAt: "desc" }, take: 3 },
+      },
+    }),
+    prisma.delivery.count({ where }),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      page: filters.page,
+      pageSize: filters.pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / filters.pageSize)),
+    },
+  };
+}
+
+export async function listDeliveryAgents() {
+  return prisma.staffAccount.findMany({
+    where: {
+      status: "ACTIVE",
+      roles: { some: { role: { name: "DELIVERY_AGENT" } } },
+    },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      status: true,
+      _count: {
+        select: {
+          assignedDeliveries: {
+            where: { status: { in: ["ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"] } },
+          },
+        },
+      },
+    },
+    orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+  });
+}
+
 export async function listAssignedDeliveries(staffAccountId: string) {
   return prisma.delivery.findMany({
     where: { assignedStaffAccountId: staffAccountId },
