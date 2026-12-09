@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Check,
-  Clock3, Eye, FileCheck2, FileText, Filter, Search,
-  ShieldAlert, ShieldCheck, Truck, X, ChevronLeft, ChevronRight,
+  Clock3, Eye, FileCheck2, FileText, Search,
+  ShieldAlert, ShieldCheck, X, ChevronLeft, ChevronRight,
   ArrowUpDown, CarFront,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -48,7 +48,12 @@ export default function AgentVehicleReviewPage() {
   const counts = useMemo(()=>({PENDING:records.filter(r=>r.status==="PENDING").length,VERIFIED:records.filter(r=>r.status==="VERIFIED").length,REJECTED:records.filter(r=>r.status==="REJECTED").length,EXPIRED:records.filter(r=>r.status==="EXPIRED").length}),[records]);
   const filtered = records
     .filter(r=>(filter==="ALL"||r.status===filter) && [r.agent,r.registration,r.make,r.model,r.id,r.hub].join(" ").toLowerCase().includes(query.toLowerCase()))
-    .sort((a,b)=>sortOrder==="oldest"?a.submitted.localeCompare(b.submitted):sortOrder==="agent"?a.agent.localeCompare(b.agent):b.submitted.localeCompare(a.submitted));
+    .sort((a,b)=>{
+      if(sortOrder==="agent") return a.agent.localeCompare(b.agent);
+      const dateA = new Date(a.submitted.replace(" · "," ")).getTime();
+      const dateB = new Date(b.submitted.replace(" · "," ")).getTime();
+      return sortOrder==="oldest" ? dateA-dateB : dateB-dateA;
+    });
   const pageCount = Math.max(1,Math.ceil(filtered.length/Number(pageSize)));
   const safePage = Math.min(currentPage,pageCount);
   const pageRecords = filtered.slice((safePage-1)*Number(pageSize),safePage*Number(pageSize));
