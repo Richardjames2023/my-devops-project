@@ -224,3 +224,16 @@
     animation: none !important;
   }
 }
+
+@layer utilities {
+  .agent-map-enter {
+    animation: agent-map-enter 620ms cubic-bezier(.2,.75,.25,1) both;
+  }
+}
+@keyframes agent-map-enter {
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-map-enter { animation: none !important; }
+}
