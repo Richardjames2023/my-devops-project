@@ -5,6 +5,8 @@ import {
   listAssignedDeliveriesController,
   updateStatus,
   createDeliveryAttemptController,
+  listDispatchDeliveriesController,
+  listDeliveryAgentsController,
 } from "./delivery.controller";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize, requireCustomer } from "../../common/middleware/authorize";
@@ -25,6 +27,20 @@ router.get(
   "/guest/orders/:orderId/tracking",
   guestOrderRetrievalLimiter,
   getGuestTracking,
+);
+
+router.get(
+  "/dispatch",
+  authenticate,
+  authorize("deliveries.read"),
+  listDispatchDeliveriesController,
+);
+
+router.get(
+  "/agents",
+  authenticate,
+  authorize("deliveries.manage"),
+  listDeliveryAgentsController,
 );
 
 router.get(
