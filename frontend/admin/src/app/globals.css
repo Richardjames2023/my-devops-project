@@ -359,3 +359,64 @@
     outline-offset: 3px;
   }
 }
+
+
+/* Delivery-agent palette: warm peach canvas, retained ClickClickBuy blue,
+   and the approved orange action colour. Scoped to this workspace only. */
+.delivery-agent-workspace#delivery-agent-app {
+  --agent-peach: #FFF1E8;
+  --agent-peach-deep: #FCE2D3;
+  --agent-blue: #0D62F1;
+  --agent-orange: #FD6800;
+  background-color: var(--agent-peach) !important;
+}
+
+/* Keep the main workspace warm while cards and overlays stay clean white. */
+.delivery-agent-workspace :is(header, aside > div > div, main article, main section > div, main .bg-white) {
+  color-scheme: light;
+}
+.delivery-agent-workspace :is(.bg-emerald-50, .bg-amber-50, .bg-rose-50) {
+  background-color: var(--agent-peach) !important;
+}
+.delivery-agent-workspace :is(.text-emerald-700, .text-emerald-600, .text-amber-700, .text-amber-600, .text-rose-700) {
+  color: #173B73 !important;
+}
+.delivery-agent-workspace :is(.bg-emerald-500, .bg-amber-500) {
+  background-color: var(--agent-blue) !important;
+}
+
+/* Orange is reserved for actions, not navigation or brand identity. */
+.delivery-agent-workspace button[class*="bg-[#1767f5]"],
+.delivery-agent-workspace button[class*="bg-[#0d62f1]"],
+.delivery-agent-workspace button[class*="bg-blue-600"],
+.delivery-agent-workspace button[class*="bg-blue-700"] {
+  background-color: var(--agent-orange) !important;
+  color: #FFFFFF !important;
+  border-color: var(--agent-orange) !important;
+}
+.delivery-agent-workspace button[class*="bg-[#1767f5]"]:hover,
+.delivery-agent-workspace button[class*="bg-[#0d62f1]"]:hover,
+.delivery-agent-workspace button[class*="bg-blue-600"]:hover,
+.delivery-agent-workspace button[class*="bg-blue-700"]:hover {
+  background-color: #E85D00 !important;
+  border-color: #E85D00 !important;
+}
+
+/* Preserve blue for navigation, selected states, links and focus indicators. */
+.delivery-agent-workspace :is(.bg-[#e7efff], .bg-[#eaf1ff], .bg-blue-50, .bg-blue-100) {
+  background-color: #EAF1FF !important;
+}
+.delivery-agent-workspace :is(.text-[#0d62f1], .text-[#1767f5], .text-blue-700, .text-blue-800, .text-blue-900) {
+  color: var(--agent-blue) !important;
+}
+.delivery-agent-workspace :is(.border-blue-100, .border-blue-200) {
+  border-color: #C9D9F8 !important;
+}
+
+/* Remove unrelated purple/green/amber status styling while preserving meaning. */
+.delivery-agent-workspace :is(.bg-emerald-100, .bg-amber-100) {
+  background-color: #FCE2D3 !important;
+}
+.delivery-agent-workspace :is(.text-emerald-800, .text-amber-800) {
+  color: #173B73 !important;
+}
