@@ -200,7 +200,7 @@ export default function CustomerOrderDetailsPage() {
     }] : []),
     ...(tracking?.fulfillment?.packages ?? []).map((pkg) => ({
       key: "package-created-" + pkg.id,
-      label: "Package prepared",
+      label: "Package created",
       at: pkg.createdAt,
       detail: pkg.trackingNumber ? "Tracking number: " + pkg.trackingNumber : "A package was created for your order.",
       kind: "package",
