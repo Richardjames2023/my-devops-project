@@ -416,7 +416,7 @@ describe("PostgreSQL delivery and warranty activation", () => {
         staffAccountId: staffId,
         category: "DELIVERY",
         title: "New delivery assigned",
-        actionUrl: `/agent/deliveries/${fixture.deliveryIds[0]}`,
+        actionUrl: "/dispatch-delivery",
       });
 
       const queue = await listDispatchDeliveries({
