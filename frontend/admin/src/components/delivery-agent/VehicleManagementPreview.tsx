@@ -20,6 +20,7 @@ type Vehicle = {
   status: "Verified" | "Pending review" | "Rejected";
   expiry: string;
   documents: Record<DocumentKind, VehicleDocument>;
+  reviewNotes?: string;
 };
 
 const initialVehicles: Vehicle[] = [
@@ -55,6 +56,24 @@ const initialVehicles: Vehicle[] = [
       Registration: { name: "Vehicle registration", fileName: "toyota-registration.pdf", uploadedAt: "Uploaded 09 Dec 2026" },
       Insurance: { name: "Insurance certificate" },
       Roadworthiness: { name: "Roadworthiness certificate", fileName: "roadworthiness-2026.pdf", uploadedAt: "Uploaded 09 Dec 2026" },
+    },
+  },
+  {
+    id: "VH-003",
+    type: "Motorcycle",
+    make: "Bajaj",
+    model: "Boxer 150",
+    year: "2020",
+    colour: "Red",
+    registration: "ABC-515-JB",
+    ownership: "Personal",
+    status: "Rejected",
+    expiry: "30 Nov 2026",
+    reviewNotes: "The insurance certificate has expired. Upload a current certificate before resubmitting this vehicle.",
+    documents: {
+      Registration: { name: "Vehicle registration", fileName: "bajaj-registration.pdf", uploadedAt: "Uploaded 07 Dec 2026" },
+      Insurance: { name: "Insurance certificate", fileName: "insurance-expired.pdf", uploadedAt: "Uploaded 07 Dec 2026" },
+      Roadworthiness: { name: "Roadworthiness certificate", fileName: "inspection.pdf", uploadedAt: "Uploaded 07 Dec 2026" },
     },
   },
 ];
@@ -102,7 +121,7 @@ export default function VehicleManagementPreview() {
       return;
     }
     if (editingId) {
-      setVehicles((current) => current.map((vehicle) => vehicle.id === editingId ? { ...vehicle, ...form, registration: form.registration.toUpperCase(), status: "Pending review" } : vehicle));
+      setVehicles((current) => current.map((vehicle) => vehicle.id === editingId ? { ...vehicle, ...form, registration: form.registration.toUpperCase(), status: vehicle.status === "Rejected" ? "Rejected" : "Pending review" } : vehicle));
       setSelectedId(editingId);
       setNotice("Vehicle details updated. Verification is required again after a change.");
     } else {
@@ -126,8 +145,20 @@ export default function VehicleManagementPreview() {
       setNotice("Use a PDF, JPG or PNG document.");
       return;
     }
-    setVehicles((current) => current.map((vehicle) => vehicle.id === vehicleId ? { ...vehicle, documents: { ...vehicle.documents, [kind]: { name: kind, fileName: file.name, uploadedAt: "Selected in this session" } }, status: "Pending review" } : vehicle));
+    setVehicles((current) => current.map((vehicle) => vehicle.id === vehicleId ? { ...vehicle, documents: { ...vehicle.documents, [kind]: { name: kind, fileName: file.name, uploadedAt: "Selected in this session" } }, status: vehicle.status === "Rejected" ? "Rejected" : "Pending review" } : vehicle));
     setNotice(`${kind} document selected. It has not been uploaded.`);
+  };
+
+  const resubmitVehicle = (vehicle: Vehicle) => {
+    const missing = documentKinds.filter((kind) => !vehicle.documents[kind].fileName);
+    if (missing.length) {
+      setNotice(`Add the ${missing.join(", ")} document${missing.length > 1 ? "s" : ""} before resubmitting.`);
+      return;
+    }
+    setVehicles((current) => current.map((item) => item.id === vehicle.id
+      ? { ...item, status: "Pending review" }
+      : item));
+    setNotice("Vehicle resubmitted. It is back in the verification queue.");
   };
 
   const removeVehicle = (vehicle: Vehicle) => {
@@ -188,7 +219,7 @@ export default function VehicleManagementPreview() {
                 </div>;
               })}
             </div>
-            {selected.status === "Rejected" && <div className="mt-4 flex gap-2 rounded-xl bg-rose-50 p-3 text-rose-700"><AlertTriangle size={15} className="mt-0.5 shrink-0"/><p className="text-[10px] leading-5">This vehicle needs an update before it can be reviewed again. Check the review notes and replace any rejected documents.</p></div>}
+            {selected.status === "Rejected" && <div className="mt-4 space-y-3 rounded-xl bg-rose-50 p-3 text-rose-800"><div className="flex gap-2"><AlertTriangle size={15} className="mt-0.5 shrink-0"/><div><p className="text-xs font-bold">Changes required before approval</p><p className="mt-1 text-[11px] leading-5">{selected.reviewNotes || "Review the documents and replace any items that did not meet the requirements."}</p></div></div><button onClick={() => resubmitVehicle(selected)} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0d62f1] px-4 text-xs font-bold text-white transition hover:bg-[#0b55d0]"><ShieldCheck size={15}/> Resubmit for review</button><p className="text-[10px] leading-4 text-rose-700">All three supporting documents must be present. Your previous review outcome remains on record.</p></div>}
             {selected.status === "Pending review" && <div className="mt-4 flex gap-2 rounded-xl bg-amber-50 p-3 text-amber-800"><Clock3 size={15} className="mt-0.5 shrink-0"/><p className="text-[10px] leading-5">Your vehicle is awaiting an operations review. You can still update its details or replace a document.</p></div>}
             {selected.status === "Verified" && <div className="mt-4 flex gap-2 rounded-xl bg-emerald-50 p-3 text-emerald-800"><ShieldCheck size={15} className="mt-0.5 shrink-0"/><p className="text-[10px] leading-5">This vehicle has been verified and is available for delivery assignments.</p></div>}
           </div>}
