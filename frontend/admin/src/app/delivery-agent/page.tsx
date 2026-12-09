@@ -303,6 +303,18 @@ export default function DeliveryAgentWorkspace() {
           <div className="sticky top-24">
             <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"><div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e7efff] text-sm font-bold text-[#0d62f1]">AO</div><div className="min-w-0"><p className="truncate text-sm font-semibold">Ada Okafor</p><p className="text-[11px] text-slate-500">Delivery agent</p></div></div><button onClick={() => setOnline((value) => !value)} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${online ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />{online ? "You're online" : "You're offline"}</button></div>
             <nav aria-label="Agent workspace sections" className="mt-5 space-y-1">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} aria-current={tab === item.id ? "page" : undefined} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${tab === item.id ? "bg-[#eaf1ff] text-[#0d62f1]" : "text-slate-500 hover:bg-white hover:text-slate-900"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="ml-auto rounded-full bg-blue-100 px-2 py-0.5 text-[10px] text-blue-700">{offered.length + accepted.length}</span>}</button>)}</nav>
+            <section aria-label="Shift overview" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_-20px_rgba(15,23,42,.28)]">
+              <div className="flex items-center justify-between"><h2 className="text-xs font-bold text-slate-900">Shift overview</h2><span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[9px] font-semibold ${online ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}><span className={`h-1.5 w-1.5 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`}/>{online ? "On duty" : "Offline"}</span></div>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div><p className="text-[10px] text-slate-500">New offers</p><p className="mt-1 text-xl font-bold tracking-tight text-slate-900">{offered.length}</p></div>
+                <div><p className="text-[10px] text-slate-500">Active jobs</p><p className="mt-1 text-xl font-bold tracking-tight text-slate-900">{accepted.length}</p></div>
+              </div>
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-semibold text-slate-600">Today's route</p><p className="text-[10px] font-bold text-[#173b73]">6 of 8 complete</p></div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full w-3/4 rounded-full bg-[#0d62f1]"/></div>
+                <p className="mt-2 text-[9px] leading-4 text-slate-400">2 deliveries remaining on your planned route.</p>
+              </div>
+            </section>
           </div>
         </aside>
 
@@ -416,10 +428,7 @@ export default function DeliveryAgentWorkspace() {
                 </article>)}</div> : <div className="rounded-2xl bg-white p-8 text-center ring-1 ring-slate-100"><CheckCircle2 className="mx-auto text-emerald-500" /><p className="mt-2 text-sm font-semibold">You're all caught up</p><p className="mt-1 text-xs text-slate-500">New assignment offers will appear here.</p></div>}
               </section>
 
-              <section aria-label="Delivery reminder" className="flex items-center gap-3 rounded-xl border border-[#f3d9c8] bg-[#fff8f2] px-3.5 py-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#ffeadb] text-[#d95b12]"><ShieldCheck size={16}/></span>
-                <p className="text-[11px] leading-[1.5] text-slate-600"><span className="font-bold text-slate-800">A quick reminder:</span> Keep each delivery status up to date so customers know what to expect.</p>
-              </section>
+
             </div>
           ) : tab === "tasks" ? (
             <div className="agent-screen-enter space-y-5 pb-2">
