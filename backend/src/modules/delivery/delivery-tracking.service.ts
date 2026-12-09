@@ -100,6 +100,45 @@ async function findOrderDeliveryTracking(where: {
       id: true,
       orderNumber: true,
       status: true,
+      createdAt: true,
+      payments: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          provider: true,
+          status: true,
+          amount: true,
+          currency: true,
+          createdAt: true,
+          paidAt: true,
+          failedAt: true,
+          reconciliationAt: true,
+          reconciledAt: true,
+          reconciliationRequired: true,
+        },
+      },
+      returnRequests: {
+        orderBy: { requestedAt: "asc" },
+        select: {
+          id: true,
+          status: true,
+          requestedAt: true,
+          reviewedAt: true,
+          updatedAt: true,
+        },
+      },
+      refunds: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          reference: true,
+          status: true,
+          amount: true,
+          currency: true,
+          createdAt: true,
+          processedAt: true,
+        },
+      },
       fulfillment: {
         select: {
           status: true,
@@ -135,8 +174,9 @@ async function findOrderDeliveryTracking(where: {
                     },
                   },
                   trackingEvents: {
-                    orderBy: { occurredAt: "desc" },
+                    orderBy: { occurredAt: "asc" },
                     select: {
+                      id: true,
                       source: true,
                       rawStatus: true,
                       normalizedStatus: true,
