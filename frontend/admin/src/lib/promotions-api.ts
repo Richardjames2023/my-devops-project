@@ -66,8 +66,6 @@ export type PromotionPreview = {
   note: string;
 };
 
-type ApiEnvelope<T> = { message?: string; [key: string]: unknown } & T;
-
 async function parseResponse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => ({})) as { message?: string; error?: string };
   if (!response.ok) {
