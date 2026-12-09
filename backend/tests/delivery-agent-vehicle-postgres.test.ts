@@ -18,6 +18,7 @@ const {
   listMyAgentVehicles,
   updateMyAgentVehicle,
   deactivateMyAgentVehicle,
+  resubmitMyAgentVehicle,
   listAgentVehiclesForReview,
   reviewAgentVehicle,
 } = deliveryService;
@@ -111,6 +112,35 @@ describe("PostgreSQL delivery agent vehicle registration and verification", () =
       verifiedAt: null,
     });
     await expect(reviewAgentVehicle(vehicle.id, reviewerId, "VERIFIED")).rejects.toMatchObject({ statusCode: 409 });
+
+    // Editing a rejected record must not silently bypass the explicit resubmission step.
+    const rejectedEdit = await updateMyAgentVehicle(agentId, vehicle.id, { model: "Cargo Mk II" });
+    expect(rejectedEdit).toMatchObject({
+      id: vehicle.id,
+      verificationStatus: "REJECTED",
+      verificationNotes: "Insurance document is unreadable",
+    });
+    await expect(resubmitMyAgentVehicle(agentId, vehicle.id)).rejects.toMatchObject({ statusCode: 400 });
+
+    await prisma.agentVehicle.update({
+      where: { id: vehicle.id },
+      data: {
+        registrationDocumentPublicId: `vehicle-documents/${suffix}/registration.pdf`,
+        insuranceDocumentPublicId: `vehicle-documents/${suffix}/insurance.pdf`,
+        roadworthinessDocumentPublicId: `vehicle-documents/${suffix}/roadworthiness.pdf`,
+      },
+    });
+    const resubmitted = await resubmitMyAgentVehicle(agentId, vehicle.id);
+    expect(resubmitted).toMatchObject({
+      id: vehicle.id,
+      registrationNumber,
+      verificationStatus: "PENDING",
+      verifiedAt: null,
+      verifiedByStaffAccountId: null,
+      verificationNotes: "Insurance document is unreadable",
+    });
+    expect(await prisma.agentVehicleReview.count({ where: { agentVehicleId: vehicle.id } })).toBe(1);
+    await expect(resubmitMyAgentVehicle(agentId, vehicle.id)).rejects.toMatchObject({ statusCode: 409 });
   });
 
   it("filters review queues and soft-deactivates only the owner's vehicle", async () => {
