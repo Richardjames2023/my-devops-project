@@ -43,8 +43,8 @@ describe("PostgreSQL delivery agent vehicle registration and verification", () =
     });
     await prisma.staffAccount.createMany({
       data: [
-        { id: agentId, email: `vehicle-agent-${suffix}@test.local`, firstName: "Vehicle", lastName: "Agent", status: "ACTIVE" },
-        { id: reviewerId, email: `vehicle-reviewer-${suffix}@test.local`, firstName: "Vehicle", lastName: "Reviewer", status: "ACTIVE" },
+        { id: agentId, email: `vehicle-agent-${suffix.toLowerCase()}@test.local`, firstName: "Vehicle", lastName: "Agent", status: "ACTIVE" },
+        { id: reviewerId, email: `vehicle-reviewer-${suffix.toLowerCase()}@test.local`, firstName: "Vehicle", lastName: "Reviewer", status: "ACTIVE" },
       ],
     });
     await prisma.staffAccountRole.createMany({
