@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2, BadgeCheck,
-  ChevronRight, ClipboardCheck, Compass, Package, PackageCheck, Route,
+  ChevronRight, ClipboardCheck, ClipboardList, Compass, Package, PackageCheck, Route,
   Phone, ShieldCheck, Truck, UserRound, X, Navigation, MessageCircle, MapPin,
 } from "lucide-react";
 
