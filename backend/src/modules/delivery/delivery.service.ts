@@ -78,7 +78,7 @@ export async function assignDelivery(
       throw new AppError("An active staff member with the DELIVERY_AGENT role is required", 400);
     }
 
-    return tx.delivery.update({
+    const updated = await tx.delivery.update({
       where: { id: delivery.id },
       data: {
         assignedStaffAccountId: agent.id,
@@ -87,6 +87,21 @@ export async function assignDelivery(
           : {}),
       },
     });
+
+    // Persist the actionable agent alert in the same transaction as assignment.
+    await publishNotificationEvent(tx, {
+      eventType: "delivery.assigned",
+      aggregateType: "DELIVERY",
+      aggregateId: delivery.id,
+      deduplicationKey: randomUUID(),
+      payload: {
+        deliveryId: delivery.id,
+        assignedStaffAccountId: agent.id,
+        previousStaffAccountId: delivery.assignedStaffAccountId,
+      },
+    });
+
+    return updated;
   });
 }
 
