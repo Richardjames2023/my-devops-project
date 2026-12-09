@@ -5,6 +5,7 @@ import {
   updateDeliveryStatusSchema,
   assignDeliverySchema,
   createDeliveryAttemptSchema,
+  dispatchQueueQuerySchema,
 } from "./delivery.validation";
 import {
   createDelivery,
@@ -12,12 +13,44 @@ import {
   listAssignedDeliveries,
   updateDeliveryStatus,
   createDeliveryAttempt,
+  listDispatchDeliveries,
+  listDeliveryAgents,
 } from "./delivery.service";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 
 const deliveryIdSchema = z.object({
   deliveryId: z.uuid("Invalid delivery ID"),
 });
+
+export async function listDispatchDeliveriesController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const parsed = dispatchQueueQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: z.flattenError(parsed.error).fieldErrors,
+    });
+    return;
+  }
+
+  const result = await listDispatchDeliveries(parsed.data);
+  res.status(200).json({
+    message: "Dispatch queue retrieved successfully",
+    ...result,
+  });
+}
+
+export async function listDeliveryAgentsController(
+  _req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  res.status(200).json({
+    message: "Delivery agents retrieved successfully",
+    agents: await listDeliveryAgents(),
+  });
+}
 
 export async function listAssignedDeliveriesController(
   req: AuthenticatedRequest,
