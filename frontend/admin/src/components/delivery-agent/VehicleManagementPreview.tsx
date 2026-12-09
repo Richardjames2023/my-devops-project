@@ -104,13 +104,13 @@ export default function VehicleManagementPreview() {
     if (editingId) {
       setVehicles((current) => current.map((vehicle) => vehicle.id === editingId ? { ...vehicle, ...form, registration: form.registration.toUpperCase(), status: "Pending review" } : vehicle));
       setSelectedId(editingId);
-      setNotice("Vehicle details updated. This preview has reset its review status to pending.");
+      setNotice("Vehicle details updated. Verification is required again after a change.");
     } else {
       const id = `VH-${String(vehicles.length + 1).padStart(3, "0")}`;
       const vehicle: Vehicle = { id, ...form, registration: form.registration.toUpperCase(), status: "Pending review", documents: { Registration: { name: "Vehicle registration" }, Insurance: { name: "Insurance certificate" }, Roadworthiness: { name: "Roadworthiness certificate" } } };
       setVehicles((current) => [...current, vehicle]);
       setSelectedId(id);
-      setNotice("Vehicle added to this local preview. It has not been submitted to ClickClickBuy.");
+      setNotice("Vehicle details added. Submission will be available when the delivery service is connected.");
     }
     setShowForm(false);
   };
@@ -126,15 +126,15 @@ export default function VehicleManagementPreview() {
       setNotice("Use a PDF, JPG or PNG document.");
       return;
     }
-    setVehicles((current) => current.map((vehicle) => vehicle.id === vehicleId ? { ...vehicle, documents: { ...vehicle.documents, [kind]: { name: kind, fileName: file.name, uploadedAt: "Added just now · preview only" } }, status: "Pending review" } : vehicle));
-    setNotice(`${kind} document added to the local preview. No file was uploaded to a server.`);
+    setVehicles((current) => current.map((vehicle) => vehicle.id === vehicleId ? { ...vehicle, documents: { ...vehicle.documents, [kind]: { name: kind, fileName: file.name, uploadedAt: "Selected in this session" } }, status: "Pending review" } : vehicle));
+    setNotice(`${kind} document selected. It has not been uploaded.`);
   };
 
   const removeVehicle = (vehicle: Vehicle) => {
     setVehicles((current) => current.filter((item) => item.id !== vehicle.id));
     const next = vehicles.find((item) => item.id !== vehicle.id);
     setSelectedId(next?.id ?? "");
-    setNotice("Vehicle removed from this local preview.");
+    setNotice("Vehicle removed from this session.");
   };
 
   return (
@@ -204,11 +204,11 @@ export default function VehicleManagementPreview() {
             <div className="sm:col-span-2"><label className="mb-1.5 block text-[10px] font-semibold text-slate-600">Vehicle type</label><Select value={form.type} onValueChange={(value) => setForm({ ...form, type: value as VehicleKind })}><SelectTrigger className="h-11 w-full rounded-xl border-slate-200 bg-white text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.04)] focus:ring-4 focus:ring-blue-100"><SelectValue placeholder="Choose vehicle type"/></SelectTrigger><SelectContent className="z-[150]">{["Motorcycle","Car","Van","Bicycle","Truck","Other"].map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
             <label className="text-[10px] font-semibold text-slate-600">Make<input value={form.make} onChange={(event) => setForm({ ...form, make: event.target.value })} placeholder="e.g. Honda" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.04)] outline-none transition placeholder:text-slate-400 focus:border-[#0d62f1] focus:ring-4 focus:ring-blue-100"/></label>
             <label className="text-[10px] font-semibold text-slate-600">Model<input value={form.model} onChange={(event) => setForm({ ...form, model: event.target.value })} placeholder="e.g. CB125F" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.04)] outline-none transition placeholder:text-slate-400 focus:border-[#0d62f1] focus:ring-4 focus:ring-blue-100"/></label>
-            <label className="text-[10px] font-semibold text-slate-600">Year<input value={form.year} onChange={(event) => setForm({ ...form, year: event.target.value })} placeholder="2024" className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-[#0d62f1]"/></label>
-            <label className="text-[10px] font-semibold text-slate-600">Colour<input value={form.colour} onChange={(event) => setForm({ ...form, colour: event.target.value })} placeholder="e.g. Black" className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-[#0d62f1]"/></label>
+            <label className="text-[10px] font-semibold text-slate-600">Year<input value={form.year} onChange={(event) => setForm({ ...form, year: event.target.value })} placeholder="2024" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.04)] outline-none transition placeholder:text-slate-400 focus:border-[#0d62f1] focus:ring-4 focus:ring-blue-100"/></label>
+            <label className="text-[10px] font-semibold text-slate-600">Colour<input value={form.colour} onChange={(event) => setForm({ ...form, colour: event.target.value })} placeholder="e.g. Black" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.04)] outline-none transition placeholder:text-slate-400 focus:border-[#0d62f1] focus:ring-4 focus:ring-blue-100"/></label>
             <label className="text-[10px] font-semibold text-slate-600 sm:col-span-2">Registration number<input value={form.registration} onChange={(event) => setForm({ ...form, registration: event.target.value.toUpperCase() })} placeholder="ABC-123-XY" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-sm uppercase tracking-wide text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.04)] outline-none transition placeholder:text-slate-400 focus:border-[#0d62f1] focus:ring-4 focus:ring-blue-100"/></label>
             <div><label className="mb-1.5 block text-[10px] font-semibold text-slate-600">Ownership</label><Select value={form.ownership} onValueChange={(value) => setForm({ ...form, ownership: value as Ownership })}><SelectTrigger className="h-11 w-full rounded-xl border-slate-200 bg-white text-sm shadow-[0_1px_2px_rgba(15,23,42,.04)] focus:ring-4 focus:ring-blue-100"><SelectValue placeholder="Choose ownership"/></SelectTrigger><SelectContent className="z-[150]">{["Personal","Company","Leased","Other"].map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
-            <label className="text-[10px] font-semibold text-slate-600">Document expiry<input value={form.expiry} onChange={(event) => setForm({ ...form, expiry: event.target.value })} placeholder="e.g. 18 Jun 2027" className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-[#0d62f1]"/></label>
+            <label className="text-[10px] font-semibold text-slate-600">Document expiry<input value={form.expiry} onChange={(event) => setForm({ ...form, expiry: event.target.value })} placeholder="e.g. 18 Jun 2027" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.04)] outline-none transition placeholder:text-slate-400 focus:border-[#0d62f1] focus:ring-4 focus:ring-blue-100"/></label>
           </div></div>
           <div className="mt-4 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end"><button onClick={() => setShowForm(false)} className="h-10 rounded-xl px-4 text-xs font-semibold text-slate-500 hover:bg-slate-50">Cancel</button><button onClick={saveVehicle} className="h-10 rounded-xl bg-[#0d62f1] px-5 text-xs font-bold text-white hover:bg-[#0b55d0]">{editingId ? "Save changes" : "Add vehicle"}</button></div>
         </div>
