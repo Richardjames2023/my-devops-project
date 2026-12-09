@@ -7,6 +7,8 @@ import {
   createDeliveryAttemptSchema,
   dispatchQueueQuerySchema,
   updateDeliveryAgentProfileSchema,
+  createDeliveryHubSchema,
+  updateDeliveryHubSchema,
 } from "./delivery.validation";
 import {
   createDelivery,
@@ -18,11 +20,21 @@ import {
   listDeliveryAgents,
   getDeliveryAgentProfile,
   updateDeliveryAgentProfile,
+  createDeliveryHub,
+  listDeliveryHubs,
+  updateDeliveryHub,
+  assignDeliveryAgentToHub,
+  unassignDeliveryAgentFromHub,
 } from "./delivery.service";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 
 const deliveryIdSchema = z.object({
   deliveryId: z.uuid("Invalid delivery ID"),
+});
+const hubIdSchema = z.object({ hubId: z.uuid("Invalid delivery hub ID") });
+const hubAgentParamsSchema = z.object({
+  hubId: z.uuid("Invalid delivery hub ID"),
+  staffAccountId: z.uuid("Invalid staff account ID"),
 });
 
 export async function listDispatchDeliveriesController(
@@ -288,4 +300,61 @@ export async function updateMyDeliveryAgentProfileController(
     ...(emergencyContactRelationship !== undefined ? { emergencyContactRelationship } : {}),
   });
   res.status(200).json({ message: "Delivery agent profile updated successfully", profile });
+}
+
+
+export async function listDeliveryHubsController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const includeInactive = req.query.includeInactive === "true";
+  res.status(200).json({ message: "Delivery hubs retrieved successfully", hubs: await listDeliveryHubs({ includeInactive }) });
+}
+
+export async function createDeliveryHubController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const parsed = createDeliveryHubSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const hub = await createDeliveryHub(parsed.data);
+  res.status(201).json({ message: "Delivery hub created successfully", hub });
+}
+
+export async function updateDeliveryHubController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = hubIdSchema.safeParse(req.params);
+  const body = updateDeliveryHubSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: {
+        ...(!params.success ? { hubId: ["Invalid delivery hub ID"] } : {}),
+        ...(body.success ? {} : z.flattenError(body.error).fieldErrors),
+      },
+    });
+    return;
+  }
+  const hub = await updateDeliveryHub(params.data.hubId, body.data);
+  res.status(200).json({ message: "Delivery hub updated successfully", hub });
+}
+
+export async function assignDeliveryAgentToHubController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = hubAgentParamsSchema.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(params.error).fieldErrors });
+    return;
+  }
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const assignment = await assignDeliveryAgentToHub(params.data.hubId, params.data.staffAccountId, req.user.id);
+  res.status(200).json({ message: "Delivery agent assigned to hub successfully", assignment });
+}
+
+export async function unassignDeliveryAgentFromHubController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = hubAgentParamsSchema.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(params.error).fieldErrors });
+    return;
+  }
+  const assignment = await unassignDeliveryAgentFromHub(params.data.hubId, params.data.staffAccountId);
+  res.status(200).json({ message: "Delivery agent unassigned from hub successfully", assignment });
 }
