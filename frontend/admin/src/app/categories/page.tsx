@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight,
   FolderTree, GripVertical, Layers3, Package, Pencil, Plus, Search, Archive,
-  Tag, ToggleLeft, ToggleRight, Trash2, X,
+  ToggleLeft, ToggleRight, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -204,7 +204,7 @@ export default function CategoriesPage() {
       return <div key={category.id}>
         <div className={`group flex items-center gap-2 rounded-xl px-2.5 py-2.5 transition-colors ${selectedId===category.id ? "bg-[#0D62F1]/10 shadow-sm" : "bg-muted/20 hover:bg-muted/45"}`} style={{ marginLeft: (depth-1)*18 }}>
           <GripVertical size={13} className="shrink-0 text-muted-foreground/45"/>
-          <button type="button" onClick={()=>setExpanded(current=>{const next=new Set(current);next.has(category.id)?next.delete(category.id):next.add(category.id);return next;})} disabled={!children} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-20" aria-label={children ? (isExpanded?"Collapse":"Expand")+` ${category.name}` : "No subcategories"}>{children?<ChevronDown size={14} className={isExpanded?"":"-rotate-90"}/>:<span className="h-1 w-1 rounded-full bg-muted-foreground/40"/>}</button>
+          <button type="button" onClick={()=>setExpanded(current=>{const next=new Set(current);if(next.has(category.id)){next.delete(category.id);}else{next.add(category.id);}return next;})} disabled={!children} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-20" aria-label={children ? (isExpanded?"Collapse":"Expand")+` ${category.name}` : "No subcategories"}>{children?<ChevronDown size={14} className={isExpanded?"":"-rotate-90"}/>:<span className="h-1 w-1 rounded-full bg-muted-foreground/40"/>}</button>
           <button type="button" onClick={()=>{setSelectedId(category.id);setEditing(false);setError("");}} className="min-w-0 flex-1 text-left">
             <span className="flex flex-wrap items-center gap-2"><span className="truncate text-xs font-semibold">{category.name}</span>{depth===1&&<span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700">Header {category.sortOrder+1}</span>}<span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ${category.isActive?"bg-emerald-500/10 text-emerald-600":"bg-muted text-muted-foreground"}`}>{category.isActive?"Active":"Hidden"}</span></span>
             <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">Level {depth} · {category.productCount} products · {categories.filter(item=>item.parentId===category.id).length} subcategories</span>
