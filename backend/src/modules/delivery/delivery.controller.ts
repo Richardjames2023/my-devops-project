@@ -273,6 +273,19 @@ export async function updateMyDeliveryAgentProfileController(
     });
     return;
   }
-  const profile = await updateDeliveryAgentProfile(req.user.id, parsed.data);
+  const {
+    phone,
+    photoUrl,
+    emergencyContactName,
+    emergencyContactPhone,
+    emergencyContactRelationship,
+  } = parsed.data;
+  const profile = await updateDeliveryAgentProfile(req.user.id, {
+    ...(phone !== undefined ? { phone } : {}),
+    ...(photoUrl !== undefined ? { photoUrl } : {}),
+    ...(emergencyContactName !== undefined ? { emergencyContactName } : {}),
+    ...(emergencyContactPhone !== undefined ? { emergencyContactPhone } : {}),
+    ...(emergencyContactRelationship !== undefined ? { emergencyContactRelationship } : {}),
+  });
   res.status(200).json({ message: "Delivery agent profile updated successfully", profile });
 }
