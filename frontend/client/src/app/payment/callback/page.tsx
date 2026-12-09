@@ -7,7 +7,8 @@ import { AlertCircle, CheckCircle2, Clock3, LoaderCircle, PackageCheck } from "l
 import { verifyCheckoutReturn } from "@/lib/api/checkout";
 
 type Confirmation = {
-  order?: { id?: string; orderNumber?: string; status?: string; totalAmount?: string | number; currency?: string };\n  orderId?: string;
+  order?: { id?: string; orderNumber?: string; status?: string; totalAmount?: string | number; currency?: string };
+  orderId?: string;
   payment?: { status?: string };
   reconciliationRequired?: boolean;
   isGuest?: boolean;
