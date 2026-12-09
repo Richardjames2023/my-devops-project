@@ -383,16 +383,6 @@ describe("PostgreSQL staff invitation lifecycle", () => {
     expect(persisted.rows[0].passwordHash).toBeTruthy();
     expect(persisted.rows[0].acceptedAt).toBeTruthy();
 
-    const agentProfile = await prisma.deliveryAgentProfile.findUnique({
-      where: { staffAccountId: staff.id },
-      select: { staffAccountId: true, agentCode: true, availabilityStatus: true },
-    });
-    expect(agentProfile).toMatchObject({
-      staffAccountId: staff.id,
-      agentCode: `CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`,
-      availabilityStatus: "OFFLINE",
-    });
-
     const acceptanceAudit = await pool.query(
       `SELECT action, "staffAccountId"
        FROM audit_logs
@@ -412,6 +402,46 @@ describe("PostgreSQL staff invitation lifecycle", () => {
         lastName: "Replay",
       }),
     ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+
+  it("provisions a delivery-agent profile when a DELIVERY_AGENT invitation is accepted", async () => {
+    const deliveryAgentRole = await prisma.role.findUnique({
+      where: { name: "DELIVERY_AGENT" },
+      select: { id: true },
+    });
+    if (!deliveryAgentRole) {
+      throw new Error("The DELIVERY_AGENT role must exist in shop_db_test");
+    }
+
+    const email = `delivery-agent-acceptance-${suffix}@test.local`;
+    const created = await createInvitation(email, [deliveryAgentRole.id]);
+    const staff = await acceptStaffInvitation({
+      token: created.invitationToken,
+      password: "A-strong-staff-password-2026",
+      firstName: "Delivery",
+      lastName: "Agent",
+    });
+    acceptedStaffIds.push(staff.id);
+
+    expect(staff).toMatchObject({
+      email,
+      status: "ACTIVE",
+      roles: ["DELIVERY_AGENT"],
+    });
+
+    const profile = await prisma.deliveryAgentProfile.findUnique({
+      where: { staffAccountId: staff.id },
+      select: { staffAccountId: true, agentCode: true, availabilityStatus: true },
+    });
+    expect(profile).toMatchObject({
+      staffAccountId: staff.id,
+      agentCode: `CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`,
+      availabilityStatus: "OFFLINE",
+    });
+    expect(await prisma.deliveryAgentProfile.count({
+      where: { staffAccountId: staff.id },
+    })).toBe(1);
   });
 
   it("revokes a pending invitation and rejects its token", async () => {
