@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2, BadgeCheck,
+  ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2, BadgeCheck, Info, AlertTriangle,
   ChevronRight, Clock3, ClipboardCheck, ClipboardList, Compass, Package, PackageCheck, Route,
   Phone, ShieldCheck, Truck, UserRound, X, Navigation, MessageCircle, MapPin,
 } from "lucide-react";
@@ -260,7 +260,35 @@ export default function DeliveryAgentWorkspace() {
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e7efff] text-xs font-bold text-[#0d62f1]">AO</div>
           </div>
         </div>
-        {showNotifications && <div className="absolute right-4 top-[60px] w-[min(340px,calc(100vw-32px))] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl"><div className="flex items-center justify-between"><p className="text-sm font-semibold">Notifications</p><button onClick={() => setShowNotifications(false)} aria-label="Close notifications"><X size={16} /></button></div><div className="mt-3 rounded-xl bg-blue-50 p-3"><p className="text-xs font-semibold text-blue-900">New delivery assignments</p><p className="mt-1 text-xs leading-5 text-blue-800">You have {offered.length} assignment offers waiting for your response.</p><p className="mt-2 text-[10px] text-blue-600">Preview notification · just now</p></div><p className="mt-3 text-[10px] text-slate-400">Push notifications will be connected in a later phase.</p></div>}
+        {showNotifications && (
+          <div className="absolute right-4 top-[60px] z-50 w-[min(360px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_22px_60px_-24px_rgba(15,23,42,.35)]" role="dialog" aria-label="Notifications">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3.5">
+              <div><p className="text-sm font-bold text-slate-900">Notifications</p><p className="mt-0.5 text-[10px] text-slate-500">Updates for your delivery shift</p></div>
+              <button onClick={() => setShowNotifications(false)} aria-label="Close notifications" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100"><X size={16}/></button>
+            </div>
+            <div className="p-3">
+              {offered.length > 0 ? (
+                <div className="rounded-xl border border-[#f9d8c2] bg-[#fff8f2] p-3.5">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ffeadb] text-[#d95b12]"><PackageCheck size={18}/></span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-slate-900">New delivery requests</p><span className="rounded-full bg-[#ffe5d2] px-2 py-0.5 text-[9px] font-bold text-[#a9470b]">{offered.length} new</span></div>
+                      <p className="mt-1 text-[11px] leading-5 text-slate-600">You have {offered.length} assignment {offered.length === 1 ? "offer" : "offers"} waiting for your response.</p>
+                      <button onClick={() => { setTab("tasks"); setActiveJobId(null); setShowNotifications(false); }} className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0d62f1]">Review requests <ArrowRight size={13}/></button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-slate-50 px-4 py-6 text-center">
+                  <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm"><Bell size={18}/></span>
+                  <p className="mt-2 text-xs font-semibold text-slate-800">You're all caught up</p>
+                  <p className="mt-1 text-[10px] text-slate-500">New delivery updates will appear here.</p>
+                </div>
+              )}
+            </div>
+            <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-2.5"><p className="text-[9px] text-slate-400">Preview inbox · Push notifications are not connected yet</p></div>
+          </div>
+        )}
       </header>
 
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 pb-28 pt-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:pb-10">
@@ -289,7 +317,25 @@ export default function DeliveryAgentWorkspace() {
             </section>
           ) : (
             <>
-          {notice && <div role="status" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2.5 text-xs text-blue-800"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss notice"><X size={14} /></button></div>}
+          {notice && (() => {
+            const isError = /unable|could not|denied|no camera|please choose|enter the recipient|add a delivery photo|capture the recipient/i.test(notice);
+            const isSuccess = /accepted|captured|saved/i.test(notice);
+            const isWarning = /declined|attention|before proceeding/i.test(notice);
+            const tone = isError
+              ? { shell: "border-rose-200 bg-rose-50/95", icon: "bg-rose-100 text-rose-700", title: "Action needed", body: "text-rose-900" }
+              : isSuccess
+                ? { shell: "border-emerald-200 bg-emerald-50/95", icon: "bg-emerald-100 text-emerald-700", title: "Update confirmed", body: "text-emerald-900" }
+                : isWarning
+                  ? { shell: "border-amber-200 bg-amber-50/95", icon: "bg-amber-100 text-amber-700", title: "Please note", body: "text-amber-950" }
+                  : { shell: "border-blue-200 bg-[#f1f6ff]", icon: "bg-blue-100 text-[#0d62f1]", title: "Shift update", body: "text-slate-800" };
+            return (
+              <div role={isError ? "alert" : "status"} aria-live={isError ? "assertive" : "polite"} className={`mb-5 flex items-start gap-3 rounded-2xl border px-3.5 py-3.5 shadow-[0_8px_24px_-20px_rgba(15,23,42,.3)] sm:px-4 ${tone.shell}`}>
+                <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone.icon}`}>{isError ? <AlertTriangle size={18}/> : isSuccess ? <CheckCircle2 size={18}/> : isWarning ? <AlertTriangle size={18}/> : <Info size={18}/>}</span>
+                <div className="min-w-0 flex-1"><p className={`text-[11px] font-bold tracking-wide ${tone.body}`}>{tone.title}</p><p className="mt-1 text-xs leading-[1.55] text-slate-600">{notice}</p></div>
+                <button onClick={() => setNotice("")} aria-label="Dismiss notification" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-black/5 hover:text-slate-700"><X size={15}/></button>
+              </div>
+            );
+          })()}
 
           {activeJob ? (
             <div className="space-y-4">
