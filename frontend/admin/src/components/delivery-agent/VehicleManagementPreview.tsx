@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Bike, Car, Truck, Plus, Upload, FileText, CheckCircle2, Clock3, AlertTriangle, MoreHorizontal, Pencil, X, ShieldCheck, CalendarDays, Trash2 } from "lucide-react";
+import { Bike, Car, Truck, Plus, Upload, FileText, CheckCircle2, Clock3, AlertTriangle, Pencil, X, ShieldCheck, Trash2 } from "lucide-react";
 
 type VehicleKind = "Motorcycle" | "Car" | "Van" | "Bicycle" | "Truck" | "Other";
 type Ownership = "Personal" | "Company" | "Leased" | "Other";
