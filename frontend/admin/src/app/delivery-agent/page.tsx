@@ -241,7 +241,7 @@ export default function DeliveryAgentWorkspace() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+    <div className="delivery-agent-workspace min-h-screen bg-[#f5f7fb] text-slate-900">
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
