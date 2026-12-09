@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import {
-  ArrowDownLeft, ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2,
-  ChevronRight, Clock3, ClipboardList, Compass, MapPin, Menu, Package,
+  ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2,
+  ChevronRight, Clock3, ClipboardList, Compass, Package,
   Phone, ShieldCheck, Truck, UserRound, X, Navigation, MessageCircle,
 } from "lucide-react";
 
