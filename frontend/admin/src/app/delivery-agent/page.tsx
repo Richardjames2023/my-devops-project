@@ -69,7 +69,7 @@ export default function DeliveryAgentWorkspace() {
   const [recipient, setRecipient] = useState("Zainab Bello");
   const [deliveryNote, setDeliveryNote] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
-  const [notice, setNotice] = useState("You're online and ready for deliveries.");
+  const [notice, setNotice] = useState("");
   const [online, setOnline] = useState(true);
 
   const activeJob = jobs.find((job) => job.id === activeJobId) ?? null;
@@ -86,6 +86,13 @@ export default function DeliveryAgentWorkspace() {
     const ready = window.setTimeout(() => setWorkspaceLoading(false), 550);
     return () => window.clearTimeout(ready);
   }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const isUrgent = /unable|could not|denied|no camera|please choose|enter the recipient|add a delivery photo|capture the recipient|attention|declined/i.test(notice);
+    const timeout = window.setTimeout(() => setNotice(""), isUrgent ? 8000 : 4800);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
 
   useEffect(() => () => {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -317,26 +324,6 @@ export default function DeliveryAgentWorkspace() {
             </section>
           ) : (
             <>
-          {notice && (() => {
-            const isError = /unable|could not|denied|no camera|please choose|enter the recipient|add a delivery photo|capture the recipient/i.test(notice);
-            const isSuccess = /accepted|captured|saved/i.test(notice);
-            const isWarning = /declined|attention|before proceeding/i.test(notice);
-            const tone = isError
-              ? { shell: "border-rose-200 bg-rose-50/95", icon: "bg-rose-100 text-rose-700", title: "Action needed", body: "text-rose-900" }
-              : isSuccess
-                ? { shell: "border-emerald-200 bg-emerald-50/95", icon: "bg-emerald-100 text-emerald-700", title: "Update confirmed", body: "text-emerald-900" }
-                : isWarning
-                  ? { shell: "border-amber-200 bg-amber-50/95", icon: "bg-amber-100 text-amber-700", title: "Please note", body: "text-amber-950" }
-                  : { shell: "border-blue-200 bg-[#f1f6ff]", icon: "bg-blue-100 text-[#0d62f1]", title: "Shift update", body: "text-slate-800" };
-            return (
-              <div role={isError ? "alert" : "status"} aria-live={isError ? "assertive" : "polite"} className={`mb-5 flex items-start gap-3 rounded-2xl border px-3.5 py-3.5 shadow-[0_8px_24px_-20px_rgba(15,23,42,.3)] sm:px-4 ${tone.shell}`}>
-                <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone.icon}`}>{isError ? <AlertTriangle size={18}/> : isSuccess ? <CheckCircle2 size={18}/> : isWarning ? <AlertTriangle size={18}/> : <Info size={18}/>}</span>
-                <div className="min-w-0 flex-1"><p className={`text-[11px] font-bold tracking-wide ${tone.body}`}>{tone.title}</p><p className="mt-1 text-xs leading-[1.55] text-slate-600">{notice}</p></div>
-                <button onClick={() => setNotice("")} aria-label="Dismiss notification" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-black/5 hover:text-slate-700"><X size={15}/></button>
-              </div>
-            );
-          })()}
-
           {activeJob ? (
             <div className="space-y-4">
               <button onClick={() => setActiveJobId(null)} className="flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={15} /> Back to my tasks</button>
@@ -507,6 +494,25 @@ export default function DeliveryAgentWorkspace() {
       </div>
 
       <nav aria-label="Primary agent navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden"><div className="mx-auto flex max-w-lg items-center justify-around">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} aria-current={tab === item.id ? "page" : undefined} className={`flex min-w-[64px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold ${tab === item.id ? "text-[#0d62f1]" : "text-slate-400"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="absolute ml-7 -mt-1 rounded-full bg-rose-500 px-1.5 text-[9px] text-white">{offered.length + accepted.length}</span>}</button>)}</div></nav>
+      {notice && (() => {
+        const isError = /unable|could not|denied|no camera|please choose|enter the recipient|add a delivery photo|capture the recipient/i.test(notice);
+        const isSuccess = /accepted|captured|saved/i.test(notice);
+        const isWarning = /declined|attention|before proceeding/i.test(notice);
+        const tone = isError
+          ? { shell: "border-rose-200 bg-white", icon: "bg-rose-50 text-rose-700", title: "Action needed", body: "text-slate-700" }
+          : isSuccess
+            ? { shell: "border-emerald-200 bg-white", icon: "bg-emerald-50 text-emerald-700", title: "Update confirmed", body: "text-slate-700" }
+            : isWarning
+              ? { shell: "border-amber-200 bg-white", icon: "bg-amber-50 text-amber-700", title: "Please note", body: "text-slate-700" }
+              : { shell: "border-blue-200 bg-white", icon: "bg-blue-50 text-[#0d62f1]", title: "Shift update", body: "text-slate-700" };
+        return (
+          <div key={notice} role={isError ? "alert" : "status"} aria-live={isError ? "assertive" : "polite"} className={`fixed bottom-[calc(env(safe-area-inset-bottom)+88px)] left-4 right-4 z-[60] flex items-start gap-3 rounded-2xl border px-3.5 py-3.5 shadow-[0_16px_44px_-18px_rgba(15,23,42,.35)] sm:bottom-6 sm:left-auto sm:right-6 sm:w-[min(400px,calc(100vw-48px))] ${tone.shell}`}>
+            <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone.icon}`}>{isError ? <AlertTriangle size={18}/> : isSuccess ? <CheckCircle2 size={18}/> : isWarning ? <AlertTriangle size={18}/> : <Info size={18}/>}</span>
+            <div className="min-w-0 flex-1"><p className="text-[11px] font-bold tracking-wide text-slate-900">{tone.title}</p><p className={`mt-1 text-xs leading-[1.55] ${tone.body}`}>{notice}</p></div>
+            <button onClick={() => setNotice("")} aria-label="Dismiss notification" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><X size={15}/></button>
+          </div>
+        );
+      })()}
       {cameraOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Take delivery photo"><div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl"><div className="flex items-center justify-between px-4 py-3"><div><p className="text-sm font-bold text-slate-900">Take delivery photo</p><p className="text-[10px] text-slate-500">Position the package clearly in the frame.</p></div><button onClick={stopCamera} aria-label="Close camera" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600"><X size={18}/></button></div><div className="relative aspect-[4/3] bg-black"><video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover"/><div className="pointer-events-none absolute inset-5 rounded-2xl border border-white/50"/></div><div className="flex items-center justify-center gap-3 p-4"><button onClick={stopCamera} className="rounded-xl border border-slate-200 px-5 py-3 text-xs font-semibold text-slate-600">Cancel</button><button onClick={capturePhoto} className="flex items-center gap-2 rounded-xl bg-[#1767f5] px-6 py-3 text-xs font-bold text-white shadow-lg transition-transform active:scale-95"><Camera size={16}/> Capture photo</button></div></div></div>}
       <div className="mx-auto hidden max-w-6xl px-6 pb-5 text-center text-[10px] text-slate-400 lg:block">Agent workspace preview · Sample data only · Not connected to live dispatch services</div>
     </div>
