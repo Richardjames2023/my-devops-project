@@ -32,6 +32,7 @@ import {
   listMyAgentVehicles,
   updateMyAgentVehicle,
   deactivateMyAgentVehicle,
+  resubmitMyAgentVehicle,
   listAgentVehiclesForReview,
   reviewAgentVehicle,
 } from "./delivery.service";
@@ -443,6 +444,20 @@ export async function updateMyAgentVehicleController(req: AuthenticatedRequest, 
     ...(roadworthinessDocumentUrl !== undefined ? { roadworthinessDocumentUrl } : {}),
   });
   res.status(200).json({ message: "Vehicle updated and returned to pending verification", vehicle });
+}
+
+export async function resubmitMyAgentVehicleController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const params = vehicleIdSchema.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(params.error).fieldErrors });
+    return;
+  }
+  const vehicle = await resubmitMyAgentVehicle(req.user.id, params.data.vehicleId);
+  res.status(200).json({ message: "Vehicle resubmitted for verification", vehicle });
 }
 
 export async function deactivateMyAgentVehicleController(req: AuthenticatedRequest, res: Response): Promise<void> {
