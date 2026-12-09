@@ -67,6 +67,17 @@ type DeliveryTracking = {
   id: string;
   orderNumber: string;
   status: string;
+  createdAt: string;
+  payments: Array<{
+    id: string; provider: string; status: string; amount: number | string; currency: string;
+    createdAt: string; paidAt: string | null; failedAt: string | null;
+    reconciliationAt: string | null; reconciledAt: string | null; reconciliationRequired: boolean;
+  }>;
+  returnRequests: Array<{ id: string; status: string; requestedAt: string; reviewedAt: string | null; updatedAt: string }>;
+  refunds: Array<{
+    id: string; reference: string; status: string; amount: number | string; currency: string;
+    createdAt: string; processedAt: string | null;
+  }>;
   fulfillment: null | {
     status: string;
     packages: Array<{
@@ -94,7 +105,7 @@ type DeliveryTracking = {
           createdAt: string;
           updatedAt: string;
         }>;
-        trackingEvents: TrackingEvent[];
+        trackingEvents: Array<TrackingEvent & { id: string }>;
         attempts: DeliveryAttempt[];
       };
     }>;
@@ -180,38 +191,84 @@ export default function CustomerOrderDetailsPage() {
     ? "#087f5b"
     : order?.status === "CANCELLED" ? "#b42318" : "#9a5b08";
 
-  const orderMilestones = order ? [
+    const orderMilestones: Array<{ key: string; label: string; at: string; detail: string; kind: string }> = order ? [
     { key: "order-created", label: "Order placed", at: order.createdAt, detail: order.orderNumber, kind: "order" },
-    ...order.payments
-      .filter((payment) => payment.status === "SUCCESS" && payment.paidAt)
-      .map((payment) => ({
-        key: "payment-" + payment.id,
-        label: "Payment confirmed",
-        at: payment.paidAt as string,
-        detail: payment.provider + " · " + money(payment.amount, payment.currency),
-        kind: "payment",
-      })),
+    ...order.payments.flatMap((payment) => [
+      ...(payment.status === "SUCCESS" && payment.paidAt ? [{
+        key: "payment-success-" + payment.id, label: "Payment confirmed", at: payment.paidAt,
+        detail: payment.provider + " · " + money(payment.amount, payment.currency), kind: "payment",
+      }] : []),
+      ...(payment.status !== "SUCCESS" && payment.failedAt ? [{
+        key: "payment-failed-" + payment.id, label: "Payment attempt failed", at: payment.failedAt,
+        detail: payment.provider + " · " + readable(payment.status), kind: "payment",
+      }] : []),
+      ...(payment.reconciliationAt ? [{
+        key: "payment-reconciliation-" + payment.id, label: "Payment reconciliation required", at: payment.reconciliationAt,
+        detail: "We are verifying this payment.", kind: "payment",
+      }] : []),
+      ...(payment.reconciledAt ? [{
+        key: "payment-reconciled-" + payment.id, label: "Payment reconciliation completed", at: payment.reconciledAt,
+        detail: "Payment verification was completed.", kind: "payment",
+      }] : []),
+    ]),
     ...(order.fulfillment?.startedAt ? [{
-      key: "fulfillment-started",
-      label: "Fulfilment started",
-      at: order.fulfillment.startedAt,
-      detail: "Your order entered warehouse processing.",
-      kind: "fulfillment",
+      key: "fulfillment-started", label: "Fulfilment started", at: order.fulfillment.startedAt,
+      detail: "Your order entered warehouse processing.", kind: "fulfillment",
     }] : []),
-    ...(tracking?.fulfillment?.packages ?? []).map((pkg) => ({
-      key: "package-created-" + pkg.id,
-      label: "Package created",
-      at: pkg.createdAt,
-      detail: pkg.trackingNumber ? "Tracking number: " + pkg.trackingNumber : "A package was created for your order.",
-      kind: "package",
-    })),
+    ...(tracking?.fulfillment?.packages ?? []).flatMap((pkg) => [
+      {
+        key: "package-created-" + pkg.id, label: "Package prepared", at: pkg.createdAt,
+        detail: pkg.trackingNumber ? "Tracking number: " + pkg.trackingNumber : "A package was created for your order.", kind: "package",
+      },
+      ...(pkg.delivery?.shippedAt ? [{
+        key: "delivery-shipped-" + pkg.id, label: "Package dispatched", at: pkg.delivery.shippedAt,
+        detail: pkg.trackingNumber ? "Tracking number: " + pkg.trackingNumber : "Your package has left the warehouse.", kind: "delivery",
+      }] : []),
+      ...(pkg.delivery?.trackingEvents ?? []).map((event) => ({
+        key: "tracking-event-" + event.id,
+        label: readable(event.normalizedStatus ?? event.rawStatus),
+        at: event.occurredAt,
+        detail: [event.source === "COURIER_API" ? "Courier update" : readable(event.source), locationText(event.location)].filter(Boolean).join(" · "),
+        kind: "delivery",
+      })),
+      ...(pkg.delivery?.attempts ?? []).map((attempt, index) => ({
+        key: "delivery-attempt-" + pkg.id + "-" + index + "-" + attempt.attemptedAt,
+        label: "Delivery attempt: " + readable(attempt.status),
+        at: attempt.attemptedAt,
+        detail: locationText(attempt.location) ?? "A delivery attempt was recorded.",
+        kind: "delivery",
+      })),
+      ...(pkg.delivery?.deliveredAt ? [{
+        key: "delivery-delivered-" + pkg.id, label: "Package delivered", at: pkg.delivery.deliveredAt,
+        detail: "This package was marked as delivered.", kind: "delivery",
+      }] : []),
+    ]),
     ...(order.fulfillment?.completedAt ? [{
-      key: "fulfillment-completed",
-      label: "Fulfilment completed",
-      at: order.fulfillment.completedAt,
-      detail: "Warehouse fulfilment was marked complete.",
-      kind: "fulfillment",
+      key: "fulfillment-completed", label: "Fulfilment completed", at: order.fulfillment.completedAt,
+      detail: "All order quantities were marked as fulfilled.", kind: "fulfillment",
     }] : []),
+    ...(tracking?.returnRequests ?? []).flatMap((returnRequest) => [
+      {
+        key: "return-requested-" + returnRequest.id, label: "Return requested", at: returnRequest.requestedAt,
+        detail: "A return request was submitted.", kind: "return",
+      },
+      ...(returnRequest.reviewedAt ? [{
+        key: "return-reviewed-" + returnRequest.id, label: "Return reviewed", at: returnRequest.reviewedAt,
+        detail: "Return status: " + readable(returnRequest.status), kind: "return",
+      }] : []),
+    ]),
+    ...(tracking?.refunds ?? []).flatMap((refund) => [
+      {
+        key: "refund-created-" + refund.id, label: "Refund initiated", at: refund.createdAt,
+        detail: money(refund.amount, refund.currency) + " · " + readable(refund.status), kind: "refund",
+      },
+      ...(refund.processedAt ? [{
+        key: "refund-processed-" + refund.id,
+        label: refund.status === "SUCCESS" ? "Refund completed" : "Refund processing update",
+        at: refund.processedAt,
+        detail: money(refund.amount, refund.currency) + " · " + readable(refund.status), kind: "refund",
+      }] : []),
+    ]),
   ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()) : [];
 
   return (
