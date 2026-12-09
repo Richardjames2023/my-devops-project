@@ -67,3 +67,26 @@ export const updateDeliveryAgentProfileSchema = z.object({
 }).strict().refine((value) => Object.keys(value).length > 0, {
   message: "At least one profile field must be provided",
 });
+
+
+const deliveryHubFields = {
+  code: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9-]+$/, "Hub code may contain letters, numbers, and hyphens only"),
+  name: z.string().trim().min(2).max(160),
+  address: z.string().trim().max(500).nullable().optional(),
+  city: z.string().trim().max(100).nullable().optional(),
+  state: z.string().trim().max(100).nullable().optional(),
+  country: z.string().trim().min(2).max(100).optional(),
+};
+
+export const createDeliveryHubSchema = z.object(deliveryHubFields).strict();
+export const updateDeliveryHubSchema = z.object({
+  code: deliveryHubFields.code.optional(),
+  name: deliveryHubFields.name.optional(),
+  address: deliveryHubFields.address,
+  city: deliveryHubFields.city,
+  state: deliveryHubFields.state,
+  country: deliveryHubFields.country,
+  isActive: z.boolean().optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, {
+  message: "At least one delivery hub field must be provided",
+});
