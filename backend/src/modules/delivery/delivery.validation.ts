@@ -46,3 +46,13 @@ export type UpdateDeliveryStatusInput = z.infer<
 export type CreateDeliveryAttemptInput = z.infer<
   typeof createDeliveryAttemptSchema
 >;
+export const dispatchQueueQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  search: z.string().trim().max(120).optional(),
+  status: z.enum([
+    "PENDING", "ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY",
+    "DELIVERED", "FAILED", "CANCELLED", "RETURNED",
+  ]).optional(),
+  channel: z.enum(["INTERNAL", "EXTERNAL"]).optional(),
+});
