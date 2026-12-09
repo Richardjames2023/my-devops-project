@@ -7,7 +7,7 @@ import { AlertCircle, CheckCircle2, Clock3, LoaderCircle, PackageCheck } from "l
 import { verifyCheckoutReturn } from "@/lib/api/checkout";
 
 type Confirmation = {
-  order?: { orderNumber?: string; status?: string; totalAmount?: string | number; currency?: string };
+  order?: { id?: string; orderNumber?: string; status?: string; totalAmount?: string | number; currency?: string };\n  orderId?: string;
   payment?: { status?: string };
   reconciliationRequired?: boolean;
   isGuest?: boolean;
@@ -55,14 +55,14 @@ function PaymentCallbackContent() {
             <div className="checkout-result-reference"><span>Order number</span><strong>{confirmation?.order?.orderNumber ?? "Confirmed"}</strong></div>
             {confirmation?.order?.totalAmount && <div className="checkout-result-reference"><span>Order total</span><strong>{new Intl.NumberFormat("en-NG", { style: "currency", currency: confirmation?.order?.currency ?? "NGN" }).format(Number(confirmation.order.totalAmount))}</strong></div>}
             <div className="checkout-result-next"><CheckCircle2 size={18}/><span>Payment status: {confirmation?.payment?.status ?? "SUCCESS"}</span></div>
-            <div className="checkout-result-actions">{confirmation?.isGuest ? <Link href="/products">Continue shopping</Link> : <Link href="/account">View your account <PackageCheck size={16}/></Link>}<Link href="/products">Continue shopping</Link></div>
+            <div className="checkout-result-actions">{confirmation?.isGuest ? <Link href={confirmation.orderId ? `/track-order?order=${encodeURIComponent(confirmation.order?.orderNumber ?? "")}` : "/products"}>Track your order <PackageCheck size={16}/></Link> : <Link href="/account">View your account <PackageCheck size={16}/></Link>}<Link href="/products">Continue shopping</Link></div>
           </>
         ) : state === "review" ? (
           <>
             <h1>Payment received — order under review</h1>
             <p>Paystack reported a payment, but ClickClickBuy requires a manual reconciliation before confirming fulfilment. Please contact support and quote the order number below.</p>
             <div className="checkout-result-reference"><span>Order number</span><strong>{confirmation?.order?.orderNumber ?? "Pending review"}</strong></div>
-            <div className="checkout-result-actions"><Link href="/account">View your account</Link><Link href="/products">Continue shopping</Link></div>
+            <div className="checkout-result-actions">{confirmation?.isGuest ? <Link href={confirmation.orderId ? `/track-order?order=${encodeURIComponent(confirmation.order?.orderNumber ?? "")}` : "/products"}>Track your order</Link> : <Link href="/account">View your account</Link>}<Link href="/products">Continue shopping</Link></div>
           </>
         ) : (
           <>
