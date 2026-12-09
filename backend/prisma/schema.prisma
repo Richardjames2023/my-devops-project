@@ -178,6 +178,8 @@ model StaffAccount {
   receivedGoodsReceipts                   GoodsReceipt[]                    @relation("GoodsReceiptReceiver")
   performedGoodsInspections                GoodsInspection[]                 @relation("GoodsInspectionInspector")
   performedPutawayMovements                 PutawayMovement[]                 @relation("PutawayMovementActor")
+  deliveryAgentProfile                     DeliveryAgentProfile?
+  managedAgentHubAssignments               DeliveryAgentHubAssignment[]     @relation("DeliveryAgentHubAssigner")
 
   @@index([status])
   @@map("staff_accounts")
@@ -198,6 +200,97 @@ model StaffAccountRole {
   @@index([roleId])
   @@index([assignedByStaffAccountId])
   @@map("staff_account_roles")
+}
+
+model DeliveryHub {
+  id          String                       @id @default(uuid()) @db.Uuid
+  code        String                       @unique @db.VarChar(40)
+  name        String                       @db.VarChar(160)
+  address     String?
+  city        String?                      @db.VarChar(100)
+  state       String?                      @db.VarChar(100)
+  country     String                       @default("Nigeria") @db.VarChar(100)
+  isActive    Boolean                      @default(true)
+  assignments DeliveryAgentHubAssignment[]
+  createdAt   DateTime                     @default(now())
+  updatedAt   DateTime                     @updatedAt
+
+  @@index([isActive, name])
+  @@map("delivery_hubs")
+}
+
+model DeliveryAgentProfile {
+  id                         String                       @id @default(uuid()) @db.Uuid
+  staffAccountId             String                       @unique @db.Uuid
+  agentCode                  String                       @unique @db.VarChar(40)
+  phone                      String?                      @db.VarChar(30)
+  photoUrl                   String?
+  emergencyContactName       String?                      @db.VarChar(160)
+  emergencyContactPhone      String?                      @db.VarChar(30)
+  emergencyContactRelationship String?                     @db.VarChar(80)
+  availabilityStatus         DeliveryAgentAvailability    @default(OFFLINE)
+  staffAccount               StaffAccount                 @relation(fields: [staffAccountId], references: [id], onDelete: Cascade)
+  hubAssignments             DeliveryAgentHubAssignment[]
+  vehicles                   AgentVehicle[]
+  shifts                     AgentShift[]
+  createdAt                  DateTime                     @default(now())
+  updatedAt                  DateTime                     @updatedAt
+
+  @@index([availabilityStatus])
+  @@map("delivery_agent_profiles")
+}
+
+model DeliveryAgentHubAssignment {
+  id                       String               @id @default(uuid()) @db.Uuid
+  deliveryAgentProfileId   String               @db.Uuid
+  deliveryHubId            String               @db.Uuid
+  assignedByStaffAccountId String?              @db.Uuid
+  assignedAt               DateTime             @default(now())
+  unassignedAt             DateTime?
+  profile                  DeliveryAgentProfile @relation(fields: [deliveryAgentProfileId], references: [id], onDelete: Cascade)
+  hub                      DeliveryHub          @relation(fields: [deliveryHubId], references: [id], onDelete: Restrict)
+  assignedBy               StaffAccount?        @relation("DeliveryAgentHubAssigner", fields: [assignedByStaffAccountId], references: [id], onDelete: SetNull)
+
+  @@index([deliveryAgentProfileId, unassignedAt])
+  @@index([deliveryHubId, unassignedAt])
+  @@index([assignedByStaffAccountId])
+  @@map("delivery_agent_hub_assignments")
+}
+
+model AgentVehicle {
+  id                       String                       @id @default(uuid()) @db.Uuid
+  deliveryAgentProfileId   String                       @db.Uuid
+  vehicleType              AgentVehicleType
+  ownershipType            AgentVehicleOwnership        @default(PERSONAL)
+  registrationNumber       String                       @unique @db.VarChar(40)
+  make                     String?                      @db.VarChar(100)
+  model                    String?                      @db.VarChar(100)
+  verificationStatus       AgentVehicleVerification     @default(PENDING)
+  verifiedAt               DateTime?
+  isActive                 Boolean                      @default(true)
+  profile                  DeliveryAgentProfile         @relation(fields: [deliveryAgentProfileId], references: [id], onDelete: Cascade)
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime                     @updatedAt
+
+  @@index([deliveryAgentProfileId, isActive])
+  @@index([verificationStatus])
+  @@map("agent_vehicles")
+}
+
+model AgentShift {
+  id                       String               @id @default(uuid()) @db.Uuid
+  deliveryAgentProfileId   String               @db.Uuid
+  startsAt                 DateTime
+  endsAt                   DateTime
+  status                   AgentShiftStatus     @default(SCHEDULED)
+  notes                    String?
+  profile                  DeliveryAgentProfile @relation(fields: [deliveryAgentProfileId], references: [id], onDelete: Cascade)
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+
+  @@index([deliveryAgentProfileId, startsAt])
+  @@index([status, startsAt])
+  @@map("agent_shifts")
 }
 
 model StaffInvitation {
@@ -2066,6 +2159,43 @@ enum PackageStatus {
 enum DeliveryChannel {
   INTERNAL
   EXTERNAL
+}
+
+enum DeliveryAgentAvailability {
+  OFFLINE
+  AVAILABLE
+  ON_DELIVERY
+  UNAVAILABLE
+}
+
+enum AgentVehicleType {
+  MOTORCYCLE
+  CAR
+  VAN
+  BICYCLE
+  TRUCK
+  OTHER
+}
+
+enum AgentVehicleOwnership {
+  PERSONAL
+  COMPANY
+  LEASED
+  OTHER
+}
+
+enum AgentVehicleVerification {
+  PENDING
+  VERIFIED
+  REJECTED
+  EXPIRED
+}
+
+enum AgentShiftStatus {
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+  CANCELLED
 }
 
 enum TrackingReferenceSource {
