@@ -626,6 +626,10 @@ type AgentVehicleInput = {
 
 const agentVehicleInclude = {
   verifiedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+  reviewHistory: {
+    orderBy: { reviewedAt: "desc" as const },
+    include: { reviewer: { select: { id: true, firstName: true, lastName: true } } },
+  },
 };
 
 async function requireDeliveryAgentProfile(staffAccountId: string) {
