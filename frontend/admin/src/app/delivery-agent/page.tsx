@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import VehicleManagementPreview from "@/components/delivery-agent/VehicleManagementPreview";
 import {
   ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2, BadgeCheck, Info, AlertTriangle,
   ChevronRight, Clock3, ClipboardCheck, ClipboardList, Compass, Package, PackageCheck, Route,
@@ -500,7 +501,7 @@ export default function DeliveryAgentWorkspace() {
               <p className="text-center text-[9px] text-slate-400">ClickClickBuy delivery log · Preview records</p>
             </div>
           ) : (
-            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy agent details and assigned hub.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">AO</div><div><p className="text-base font-bold">Ada Okafor</p><p className="mt-1 text-xs text-slate-500">Internal delivery agent · Abuja</p></div></div><div className="mt-5 divide-y divide-slate-100 text-xs"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">+234 803 100 2201</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">Wuse, Abuja</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Vehicle</span><span className="font-semibold">Motorcycle</span></div></div></div><button onClick={() => setOnline((value) => !value)} className="mt-4 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button></div>
+            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy agent details, assigned hub and vehicle records.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">AO</div><div><p className="text-base font-bold">Ada Okafor</p><p className="mt-1 text-xs text-slate-500">Internal delivery agent · Abuja</p></div></div><div className="mt-5 grid gap-x-6 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">+234 803 100 2201</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">Wuse, Abuja</span></div></div></div><button onClick={() => setOnline((value) => !value)} className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button><VehicleManagementPreview /></div>
           )}
             </>
           )}
