@@ -431,7 +431,17 @@ export async function updateMyAgentVehicleController(req: AuthenticatedRequest, 
     res.status(400).json({ message: "Validation failed", errors: { ...(!params.success ? { vehicleId: ["Invalid vehicle ID"] } : {}), ...(body.success ? {} : z.flattenError(body.error).fieldErrors) } });
     return;
   }
-  const vehicle = await updateMyAgentVehicle(req.user.id, params.data.vehicleId, body.data);
+  const { vehicleType, ownershipType, registrationNumber, make, model, registrationDocumentUrl, insuranceDocumentUrl, roadworthinessDocumentUrl } = body.data;
+  const vehicle = await updateMyAgentVehicle(req.user.id, params.data.vehicleId, {
+    ...(vehicleType !== undefined ? { vehicleType } : {}),
+    ...(ownershipType !== undefined ? { ownershipType } : {}),
+    ...(registrationNumber !== undefined ? { registrationNumber } : {}),
+    ...(make !== undefined ? { make } : {}),
+    ...(model !== undefined ? { model } : {}),
+    ...(registrationDocumentUrl !== undefined ? { registrationDocumentUrl } : {}),
+    ...(insuranceDocumentUrl !== undefined ? { insuranceDocumentUrl } : {}),
+    ...(roadworthinessDocumentUrl !== undefined ? { roadworthinessDocumentUrl } : {}),
+  });
   res.status(200).json({ message: "Vehicle updated and returned to pending verification", vehicle });
 }
 
