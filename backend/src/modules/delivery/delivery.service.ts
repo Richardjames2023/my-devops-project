@@ -129,6 +129,7 @@ export async function listDispatchDeliveries(filters: DispatchQueueFilters) {
                     { orderNumber: { contains: search, mode: "insensitive" } },
                     { customerName: { contains: search, mode: "insensitive" } },
                     { customerEmail: { contains: search, mode: "insensitive" } },
+                    { customerPhone: { contains: search, mode: "insensitive" } },
                   ],
                 },
               },
@@ -154,7 +155,7 @@ export async function listDispatchDeliveries(filters: DispatchQueueFilters) {
                 order: {
                   select: {
                     id: true, orderNumber: true, status: true, customerName: true,
-                    customerEmail: true, shippingAddress: true, createdAt: true,
+                    customerEmail: true, customerPhone: true, shippingAddress: true, createdAt: true,
                   },
                 },
               },
