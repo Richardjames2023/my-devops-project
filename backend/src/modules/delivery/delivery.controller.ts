@@ -9,6 +9,9 @@ import {
   updateDeliveryAgentProfileSchema,
   createDeliveryHubSchema,
   updateDeliveryHubSchema,
+  createAgentVehicleSchema,
+  updateAgentVehicleSchema,
+  reviewAgentVehicleSchema,
 } from "./delivery.validation";
 import {
   createDelivery,
@@ -25,6 +28,12 @@ import {
   updateDeliveryHub,
   assignDeliveryAgentToHub,
   unassignDeliveryAgentFromHub,
+  createAgentVehicle,
+  listMyAgentVehicles,
+  updateMyAgentVehicle,
+  deactivateMyAgentVehicle,
+  listAgentVehiclesForReview,
+  reviewAgentVehicle,
 } from "./delivery.service";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 
@@ -32,6 +41,7 @@ const deliveryIdSchema = z.object({
   deliveryId: z.uuid("Invalid delivery ID"),
 });
 const hubIdSchema = z.object({ hubId: z.uuid("Invalid delivery hub ID") });
+const vehicleIdSchema = z.object({ vehicleId: z.uuid("Invalid vehicle ID") });
 const hubAgentParamsSchema = z.object({
   hubId: z.uuid("Invalid delivery hub ID"),
   staffAccountId: z.uuid("Invalid staff account ID"),
@@ -374,4 +384,93 @@ export async function unassignDeliveryAgentFromHubController(req: AuthenticatedR
   }
   const assignment = await unassignDeliveryAgentFromHub(params.data.hubId, params.data.staffAccountId);
   res.status(200).json({ message: "Delivery agent unassigned from hub successfully", assignment });
+}
+
+
+export async function listMyAgentVehiclesController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const vehicles = await listMyAgentVehicles(req.user.id);
+  res.status(200).json({ message: "Delivery agent vehicles retrieved successfully", vehicles });
+}
+
+export async function createMyAgentVehicleController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const parsed = createAgentVehicleSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const { vehicleType, ownershipType, registrationNumber, make, model, registrationDocumentUrl, insuranceDocumentUrl, roadworthinessDocumentUrl } = parsed.data;
+  const vehicle = await createAgentVehicle(req.user.id, {
+    vehicleType,
+    registrationNumber,
+    ...(ownershipType !== undefined ? { ownershipType } : {}),
+    ...(make !== undefined ? { make } : {}),
+    ...(model !== undefined ? { model } : {}),
+    ...(registrationDocumentUrl !== undefined ? { registrationDocumentUrl } : {}),
+    ...(insuranceDocumentUrl !== undefined ? { insuranceDocumentUrl } : {}),
+    ...(roadworthinessDocumentUrl !== undefined ? { roadworthinessDocumentUrl } : {}),
+  });
+  res.status(201).json({ message: "Vehicle registered successfully and submitted for verification", vehicle });
+}
+
+export async function updateMyAgentVehicleController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const params = vehicleIdSchema.safeParse(req.params);
+  const body = updateAgentVehicleSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ message: "Validation failed", errors: { ...(!params.success ? { vehicleId: ["Invalid vehicle ID"] } : {}), ...(body.success ? {} : z.flattenError(body.error).fieldErrors) } });
+    return;
+  }
+  const vehicle = await updateMyAgentVehicle(req.user.id, params.data.vehicleId, body.data);
+  res.status(200).json({ message: "Vehicle updated and returned to pending verification", vehicle });
+}
+
+export async function deactivateMyAgentVehicleController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const params = vehicleIdSchema.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(params.error).fieldErrors });
+    return;
+  }
+  const vehicle = await deactivateMyAgentVehicle(req.user.id, params.data.vehicleId);
+  res.status(200).json({ message: "Vehicle deactivated successfully", vehicle });
+}
+
+export async function listAgentVehiclesForReviewController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const statusSchema = z.enum(["PENDING", "VERIFIED", "REJECTED", "EXPIRED"]).optional();
+  const parsed = statusSchema.safeParse(req.query.status);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Invalid vehicle verification status", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const vehicles = await listAgentVehiclesForReview(parsed.data ? { verificationStatus: parsed.data } : {});
+  res.status(200).json({ message: "Agent vehicles retrieved successfully", vehicles });
+}
+
+export async function reviewAgentVehicleController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = vehicleIdSchema.safeParse(req.params);
+  const body = reviewAgentVehicleSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ message: "Validation failed", errors: { ...(!params.success ? { vehicleId: ["Invalid vehicle ID"] } : {}), ...(body.success ? {} : z.flattenError(body.error).fieldErrors) } });
+    return;
+  }
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const vehicle = await reviewAgentVehicle(params.data.vehicleId, req.user.id, body.data.decision, body.data.notes);
+  res.status(200).json({ message: body.data.decision === "VERIFIED" ? "Vehicle verified successfully" : "Vehicle rejected", vehicle });
 }
