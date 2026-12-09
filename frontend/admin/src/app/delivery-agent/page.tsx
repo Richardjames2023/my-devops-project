@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2,
-  ChevronRight, Clock3, ClipboardList, Compass, Package,
+  ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2, BadgeCheck,
+  ChevronRight, ClipboardCheck, Compass, Package, PackageCheck, Route,
   Phone, ShieldCheck, Truck, UserRound, X, Navigation, MessageCircle, MapPin,
 } from "lucide-react";
 
@@ -357,10 +357,19 @@ export default function DeliveryAgentWorkspace() {
                 <div className="relative mt-4 flex flex-wrap items-center justify-between gap-2 text-[10px] text-blue-100"><span className="inline-flex items-center gap-1.5"><Package size={13}/> 2 packages remaining</span><span className="inline-flex items-center gap-1.5"><MapPin size={13}/> Wuse · Maitama · Abuja</span></div>
               </section>
 
-              <section className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                <div className="rounded-2xl bg-white p-3.5 shadow-[0_5px_20px_-15px_rgba(15,23,42,.25)] ring-1 ring-slate-100 sm:p-4"><div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-[#1767f5]"><ClipboardList size={16}/></div><p className="mt-3 text-[10px] font-medium text-slate-500">Assigned</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">8</p><p className="mt-0.5 text-[9px] text-slate-400">Today's total</p></div>
-                <div className="rounded-2xl bg-white p-3.5 shadow-[0_5px_20px_-15px_rgba(15,23,42,.25)] ring-1 ring-slate-100 sm:p-4"><div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><CheckCircle2 size={16}/></div><p className="mt-3 text-[10px] font-medium text-slate-500">Completed</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">6</p><p className="mt-0.5 text-[9px] text-emerald-600">75% completion</p></div>
-                <div className="rounded-2xl bg-white p-3.5 shadow-[0_5px_20px_-15px_rgba(15,23,42,.25)] ring-1 ring-slate-100 sm:p-4"><div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><Clock3 size={16}/></div><p className="mt-3 text-[10px] font-medium text-slate-500">In progress</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{accepted.length}</p><p className="mt-0.5 text-[9px] text-slate-400">Active jobs</p></div>
+              <section aria-label="Today's delivery summary" className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                <article className="agent-stat-card rounded-2xl bg-white p-3.5 shadow-[0_8px_26px_-18px_rgba(15,23,42,.28)] ring-1 ring-[#F4DCCE] sm:p-4">
+                  <div className="agent-stat-icon agent-stat-icon-blue"><ClipboardCheck size={23} strokeWidth={2.25} aria-hidden="true"/></div>
+                  <p className="mt-3 text-[10px] font-semibold text-slate-600">Assigned</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">8</p><p className="mt-0.5 text-[9px] text-slate-500">Today's total</p>
+                </article>
+                <article className="agent-stat-card rounded-2xl bg-white p-3.5 shadow-[0_8px_26px_-18px_rgba(15,23,42,.28)] ring-1 ring-[#F4DCCE] sm:p-4">
+                  <div className="agent-stat-icon agent-stat-icon-orange"><BadgeCheck size={25} strokeWidth={2.25} aria-hidden="true"/></div>
+                  <p className="mt-3 text-[10px] font-semibold text-slate-600">Completed</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">6</p><p className="mt-0.5 text-[9px] font-semibold text-[#173B73]">75% completion</p>
+                </article>
+                <article className="agent-stat-card rounded-2xl bg-white p-3.5 shadow-[0_8px_26px_-18px_rgba(15,23,42,.28)] ring-1 ring-[#F4DCCE] sm:p-4">
+                  <div className="agent-stat-icon agent-stat-icon-peach"><Route size={24} strokeWidth={2.25} aria-hidden="true"/></div>
+                  <p className="mt-3 text-[10px] font-semibold text-slate-600">In progress</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{accepted.length}</p><p className="mt-0.5 text-[9px] text-slate-500">Active jobs</p>
+                </article>
               </section>
 
               <section>
