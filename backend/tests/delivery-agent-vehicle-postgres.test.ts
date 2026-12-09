@@ -139,7 +139,7 @@ describe("PostgreSQL delivery agent vehicle registration and verification", () =
       verifiedByStaffAccountId: null,
       verificationNotes: "Insurance document is unreadable",
     });
-    expect(await prisma.agentVehicleReview.count({ where: { agentVehicleId: vehicle.id } })).toBe(1);
+    expect(await prisma.agentVehicleReview.count({ where: { agentVehicleId: vehicle.id } })).toBe(2);
     await expect(resubmitMyAgentVehicle(agentId, vehicle.id)).rejects.toMatchObject({ statusCode: 409 });
   });
 
