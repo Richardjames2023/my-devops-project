@@ -269,6 +269,9 @@ model AgentVehicle {
   registrationDocumentUrl  String?                      @db.VarChar(2048)
   insuranceDocumentUrl     String?                      @db.VarChar(2048)
   roadworthinessDocumentUrl String?                     @db.VarChar(2048)
+  registrationDocumentPublicId String?                  @db.VarChar(2048)
+  insuranceDocumentPublicId    String?                  @db.VarChar(2048)
+  roadworthinessDocumentPublicId String?                @db.VarChar(2048)
   verificationNotes        String?                      @db.VarChar(1000)
   verifiedByStaffAccountId String?                      @db.Uuid
   verificationStatus       AgentVehicleVerification     @default(PENDING)
