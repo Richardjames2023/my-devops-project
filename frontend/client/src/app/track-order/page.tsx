@@ -58,7 +58,7 @@ export default function TrackOrderPage() {
         const headers = { "x-guest-order-token": guest.guestAccessToken };
         const [orderResponse, trackingResponse] = await Promise.all([
           apiRequest<{ order: GuestOrder }>(`/orders/guest/${encodeURIComponent(guest.orderId)}`, { headers, credentials: "include" }),
-          apiRequest<{ tracking: Tracking }>(`/deliveries/orders/${encodeURIComponent(guest.orderId)}/tracking`, { headers, credentials: "include" }),
+          apiRequest<{ tracking: Tracking }>(`/deliveries/guest/orders/${encodeURIComponent(guest.orderId)}/tracking`, { headers, credentials: "include" }),
         ]);
         if (orderResponse.order.orderNumber !== orderNumber || trackingResponse.tracking.id !== guest.orderId) throw new Error("The guest order details could not be verified.");
         setGuestOrder(orderResponse.order); setTracking(trackingResponse.tracking); return;
