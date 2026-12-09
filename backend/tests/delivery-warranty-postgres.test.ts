@@ -44,6 +44,7 @@ const {
   createDeliveryAttempt,
   createDelivery,
   assignDelivery,
+  processNotificationOutboxBatch,
   completeDelivery,
   allocatePackage,
   prisma,
@@ -61,6 +62,7 @@ const {
       createDeliveryAttempt: service.createDeliveryAttempt,
       createDelivery: service.createDelivery,
       assignDelivery: service.assignDelivery,
+      processNotificationOutboxBatch: (await import("../src/modules/notifications/notification-outbox.processor")).processNotificationOutboxBatch,
       completeDelivery: completion.completeDelivery,
       allocatePackage: fulfillment.allocatePackage,
       prisma: database.default,
@@ -388,6 +390,22 @@ describe("PostgreSQL delivery and warranty activation", () => {
         deliveryId: fixture.deliveryIds[0],
         assignedStaffAccountId: staffId,
         previousStaffAccountId: null,
+      });
+
+      const processing = await processNotificationOutboxBatch({ eventId: events.rows[0].id });
+      expect(processing).toEqual({ claimed: 1, processed: 1, failed: 0 });
+      const notifications = await pool.query(
+        `SELECT "recipientType", "staffAccountId", category, title, "actionUrl"
+         FROM notifications WHERE "outboxEventId" = $1`,
+        [events.rows[0].id],
+      );
+      expect(notifications.rows).toHaveLength(1);
+      expect(notifications.rows[0]).toMatchObject({
+        recipientType: "STAFF",
+        staffAccountId: staffId,
+        category: "DELIVERY",
+        title: "New delivery assigned",
+        actionUrl: `/agent/deliveries/${fixture.deliveryIds[0]}`,
       });
     } finally {
       await pool.query(`DELETE FROM staff_account_roles WHERE "staffAccountId" = $1`, [staffId]);
