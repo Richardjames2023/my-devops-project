@@ -536,7 +536,7 @@ export async function listDeliveryHubs(filters: { includeInactive?: boolean } = 
 
 export async function updateDeliveryHub(hubId: string, input: UpdateDeliveryHubInput) {
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw\`SELECT id FROM delivery_hubs WHERE id = ${hubId}::uuid FOR UPDATE\`;
+    await tx.$queryRaw`SELECT id FROM delivery_hubs WHERE id = ${hubId}::uuid FOR UPDATE`;
     const hub = await tx.deliveryHub.findUnique({ where: { id: hubId } });
     if (!hub) throw new AppError("Delivery hub not found", 404);
     if (input.isActive === false) {
@@ -566,7 +566,7 @@ export async function updateDeliveryHub(hubId: string, input: UpdateDeliveryHubI
 
 export async function assignDeliveryAgentToHub(hubId: string, staffAccountId: string, assignedByStaffAccountId: string) {
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw\`SELECT id FROM delivery_hubs WHERE id = ${hubId}::uuid FOR UPDATE\`;
+    await tx.$queryRaw`SELECT id FROM delivery_hubs WHERE id = ${hubId}::uuid FOR UPDATE`;
     const hub = await tx.deliveryHub.findUnique({ where: { id: hubId } });
     if (!hub) throw new AppError("Delivery hub not found", 404);
     if (!hub.isActive) throw new AppError("Cannot assign an agent to an inactive hub", 409);
@@ -575,11 +575,11 @@ export async function assignDeliveryAgentToHub(hubId: string, staffAccountId: st
       select: { id: true },
     });
     if (!staff) throw new AppError("An active DELIVERY_AGENT staff account is required", 400);
-    const agentCode = \`CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}\`;
+    const agentCode = `CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
     const profile = await tx.deliveryAgentProfile.upsert({
       where: { staffAccountId }, create: { staffAccountId, agentCode }, update: {}, select: { id: true },
     });
-    await tx.$queryRaw\`SELECT id FROM delivery_agent_profiles WHERE id = ${profile.id}::uuid FOR UPDATE\`;
+    await tx.$queryRaw`SELECT id FROM delivery_agent_profiles WHERE id = ${profile.id}::uuid FOR UPDATE`;
     const current = await tx.deliveryAgentHubAssignment.findFirst({
       where: { deliveryAgentProfileId: profile.id, unassignedAt: null },
       include: { hub: true, profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } } },
@@ -600,7 +600,7 @@ export async function unassignDeliveryAgentFromHub(hubId: string, staffAccountId
   return prisma.$transaction(async (tx) => {
     const profile = await tx.deliveryAgentProfile.findUnique({ where: { staffAccountId }, select: { id: true } });
     if (!profile) throw new AppError("Delivery agent profile not found", 404);
-    await tx.$queryRaw\`SELECT id FROM delivery_agent_profiles WHERE id = ${profile.id}::uuid FOR UPDATE\`;
+    await tx.$queryRaw`SELECT id FROM delivery_agent_profiles WHERE id = ${profile.id}::uuid FOR UPDATE`;
     const current = await tx.deliveryAgentHubAssignment.findFirst({
       where: { deliveryAgentProfileId: profile.id, deliveryHubId: hubId, unassignedAt: null },
     });
