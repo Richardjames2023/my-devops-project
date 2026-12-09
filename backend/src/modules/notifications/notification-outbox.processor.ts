@@ -42,6 +42,8 @@ export function getNotificationEventPolicy(eventType: string): Policy {
     case "payment.succeeded":
     case "payment.reconciliation_required":
       return { category: "PAYMENT", inAppMandatory: true, emailMode: "MANDATORY" };
+    case "delivery.assigned":
+      return { category: "DELIVERY", inAppMandatory: true, emailMode: "DISABLED" };
     case "delivery.delivered":
       return { category: "DELIVERY", inAppMandatory: false, emailMode: "DISABLED" };
     case "delivery.exception":
@@ -468,6 +470,49 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
       templateKey: "staff.payment-reconciliation-required",
       templateData: { title, body, actionUrl, paymentId: payment.id, orderId: payment.order.id, orderNumber: payment.order.orderNumber },
     }));
+  }
+
+  if (event.eventType === "delivery.assigned") {
+    const deliveryId = payloadString(event.payload, "deliveryId") ?? event.aggregateId;
+    const assignedStaffAccountId = payloadString(event.payload, "assignedStaffAccountId");
+    if (!assignedStaffAccountId) {
+      throw new Error("Delivery assignment notification is missing assignedStaffAccountId");
+    }
+
+    const delivery = await tx.delivery.findUnique({
+      where: { id: deliveryId },
+      include: {
+        assignedStaff: { select: { id: true, email: true, firstName: true, lastName: true } },
+        package: {
+          include: {
+            fulfillment: {
+              include: {
+                order: { select: { id: true, orderNumber: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!delivery) throw new Error("Delivery not found for assignment notification: " + deliveryId);
+    if (!delivery.assignedStaff || delivery.assignedStaff.id !== assignedStaffAccountId) {
+      // A later reassignment may supersede an event before it is processed.
+      // Do not alert the previous agent about a task they no longer own.
+      return [];
+    }
+
+    const order = delivery.package.fulfillment.order;
+    const agentName = [delivery.assignedStaff.firstName, delivery.assignedStaff.lastName].filter(Boolean).join(" ");
+    const title = "New delivery assigned";
+    const body = "Order " + order.orderNumber + " has been assigned to you.";
+    const actionUrl = "/agent/deliveries/" + delivery.id;
+    return [{
+      recipientType: "STAFF", customerUserId: null, staffAccountId: delivery.assignedStaff.id,
+      recipientEmail: delivery.assignedStaff.email, category: policy.category, title, body, actionUrl,
+      metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
+      templateKey: "staff.delivery-assigned",
+      templateData: { title, body, actionUrl, deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, agentName },
+    }];
   }
 
   if (event.eventType === "delivery.exception") {
