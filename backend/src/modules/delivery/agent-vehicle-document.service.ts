@@ -17,11 +17,13 @@ export const AGENT_VEHICLE_DOCUMENT_TYPES = [
 ] as const;
 export type AgentVehicleDocumentType = typeof AGENT_VEHICLE_DOCUMENT_TYPES[number];
 
-const documentFields = {
-  registration: "registrationDocumentPublicId",
-  insurance: "insuranceDocumentPublicId",
-  roadworthiness: "roadworthinessDocumentPublicId",
-} as const;
+function getStoredPublicId(vehicle: VehicleDocumentRecord, type: AgentVehicleDocumentType) {
+  switch (type) {
+    case "registration": return vehicle.registrationDocumentPublicId;
+    case "insurance": return vehicle.insuranceDocumentPublicId;
+    case "roadworthiness": return vehicle.roadworthinessDocumentPublicId;
+  }
+}
 
 const allowedMimeTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
@@ -146,14 +148,18 @@ export async function uploadAgentVehicleDocumentForOwner(
   try {
     await prisma.agentVehicle.update({
       where: { id: vehicleId },
-      data: { [getDocumentField(type)]: uploaded.publicId },
+      data: type === "registration"
+        ? { registrationDocumentPublicId: uploaded.publicId }
+        : type === "insurance"
+          ? { insuranceDocumentPublicId: uploaded.publicId }
+          : { roadworthinessDocumentPublicId: uploaded.publicId },
     });
   } catch (error) {
     await cleanupUploadedAsset(uploaded.publicId, vehicleId);
     throw error;
   }
 
-  const previousPublicId = current[getDocumentField(type) as keyof typeof current];
+  const previousPublicId = getStoredPublicId(current, type);
   if (typeof previousPublicId === "string" && previousPublicId !== uploaded.publicId) {
     await cleanupUploadedAsset(previousPublicId, vehicleId);
   }
@@ -166,7 +172,7 @@ export async function getAgentVehicleDocumentUrlForOwner(
   type: AgentVehicleDocumentType,
 ) {
   const vehicle = await getOwnedVehicle(staffAccountId, vehicleId);
-  return createSignedDocumentUrl(vehicle[getDocumentField(type) as keyof typeof vehicle], vehicleId);
+  return createSignedDocumentUrl(getStoredPublicId(vehicle, type), vehicleId);
 }
 
 export async function getAgentVehicleDocumentUrlForReviewer(
