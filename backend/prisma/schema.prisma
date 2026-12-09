@@ -180,6 +180,7 @@ model StaffAccount {
   performedPutawayMovements                 PutawayMovement[]                 @relation("PutawayMovementActor")
   deliveryAgentProfile                     DeliveryAgentProfile?
   managedAgentHubAssignments               DeliveryAgentHubAssignment[]     @relation("DeliveryAgentHubAssigner")
+  reviewedAgentVehicles                     AgentVehicle[]                    @relation("AgentVehicleReviewer")
 
   @@index([status])
   @@map("staff_accounts")
@@ -265,15 +266,22 @@ model AgentVehicle {
   registrationNumber       String                       @unique @db.VarChar(40)
   make                     String?                      @db.VarChar(100)
   model                    String?                      @db.VarChar(100)
+  registrationDocumentUrl  String?                      @db.VarChar(2048)
+  insuranceDocumentUrl     String?                      @db.VarChar(2048)
+  roadworthinessDocumentUrl String?                     @db.VarChar(2048)
+  verificationNotes        String?                      @db.VarChar(1000)
+  verifiedByStaffAccountId String?                      @db.Uuid
   verificationStatus       AgentVehicleVerification     @default(PENDING)
   verifiedAt               DateTime?
   isActive                 Boolean                      @default(true)
   profile                  DeliveryAgentProfile         @relation(fields: [deliveryAgentProfileId], references: [id], onDelete: Cascade)
+  verifiedBy               StaffAccount?                @relation("AgentVehicleReviewer", fields: [verifiedByStaffAccountId], references: [id], onDelete: SetNull)
   createdAt                DateTime                     @default(now())
   updatedAt                DateTime                     @updatedAt
 
   @@index([deliveryAgentProfileId, isActive])
   @@index([verificationStatus])
+  @@index([verifiedByStaffAccountId])
   @@map("agent_vehicles")
 }
 
