@@ -247,7 +247,7 @@ export default function DeliveryAgentWorkspace() {
   ];
 
   return (
-    <div className="delivery-agent-workspace min-h-screen bg-[#f5f7fb] text-slate-900">
+    <div id="delivery-agent-app" className="delivery-agent-workspace min-h-screen bg-[#f5f7fb] text-slate-900">
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -256,7 +256,7 @@ export default function DeliveryAgentWorkspace() {
           </div>
           <div className="flex items-center gap-2">
             <span className={`hidden rounded-full px-3 py-1.5 text-[11px] font-semibold sm:inline-flex ${online ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}><span className={`mr-1.5 mt-1 h-1.5 w-1.5 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />{online ? "Online" : "Offline"}</span>
-            <button onClick={() => setShowNotifications((value) => !value)} aria-label="Notifications" className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"><Bell size={19} /><span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" /></button>
+            <button type="button" aria-label="Open notifications" aria-expanded={showNotifications} onClick={() => setShowNotifications((value) => !value)} aria-label="Notifications" className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"><Bell size={19} /><span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" /></button>
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e7efff] text-xs font-bold text-[#0d62f1]">AO</div>
           </div>
         </div>
@@ -267,12 +267,12 @@ export default function DeliveryAgentWorkspace() {
         <aside className="hidden lg:block">
           <div className="sticky top-24">
             <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"><div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e7efff] text-sm font-bold text-[#0d62f1]">AO</div><div className="min-w-0"><p className="truncate text-sm font-semibold">Ada Okafor</p><p className="text-[11px] text-slate-500">Delivery agent</p></div></div><button onClick={() => setOnline((value) => !value)} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${online ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />{online ? "You're online" : "You're offline"}</button></div>
-            <nav className="mt-5 space-y-1">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${tab === item.id ? "bg-[#eaf1ff] text-[#0d62f1]" : "text-slate-500 hover:bg-white hover:text-slate-900"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="ml-auto rounded-full bg-blue-100 px-2 py-0.5 text-[10px] text-blue-700">{offered.length + accepted.length}</span>}</button>)}</nav>
+            <nav aria-label="Agent workspace sections" className="mt-5 space-y-1">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} aria-current={tab === item.id ? "page" : undefined} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${tab === item.id ? "bg-[#eaf1ff] text-[#0d62f1]" : "text-slate-500 hover:bg-white hover:text-slate-900"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="ml-auto rounded-full bg-blue-100 px-2 py-0.5 text-[10px] text-blue-700">{offered.length + accepted.length}</span>}</button>)}</nav>
             <div className="mt-6 rounded-2xl bg-[#10213f] p-4 text-white"><ShieldCheck size={20} className="text-blue-300" /><p className="mt-3 text-xs font-semibold">Your safety matters</p><p className="mt-1 text-[11px] leading-5 text-blue-100/70">Need help with a delivery? Contact the dispatch team.</p><button className="mt-3 flex items-center gap-2 text-[11px] font-semibold text-white"><MessageCircle size={14} /> Contact dispatch</button></div>
           </div>
         </aside>
 
-        <main className="min-w-0">
+        <main id="agent-main-content" aria-label="Delivery agent workspace" tabIndex={-1} className="min-w-0 outline-none">
           {workspaceLoading ? (
             <section aria-label="Loading delivery workspace" aria-busy="true" className="agent-screen-enter space-y-5">
               <div className="h-5 w-32 animate-pulse rounded-lg bg-slate-200" />
@@ -451,7 +451,7 @@ export default function DeliveryAgentWorkspace() {
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden"><div className="mx-auto flex max-w-lg items-center justify-around">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} className={`flex min-w-[64px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold ${tab === item.id ? "text-[#0d62f1]" : "text-slate-400"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="absolute ml-7 -mt-1 rounded-full bg-rose-500 px-1.5 text-[9px] text-white">{offered.length + accepted.length}</span>}</button>)}</div></nav>
+      <nav aria-label="Primary agent navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden"><div className="mx-auto flex max-w-lg items-center justify-around">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} aria-current={tab === item.id ? "page" : undefined} className={`flex min-w-[64px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold ${tab === item.id ? "text-[#0d62f1]" : "text-slate-400"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="absolute ml-7 -mt-1 rounded-full bg-rose-500 px-1.5 text-[9px] text-white">{offered.length + accepted.length}</span>}</button>)}</div></nav>
       {cameraOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Take delivery photo"><div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl"><div className="flex items-center justify-between px-4 py-3"><div><p className="text-sm font-bold text-slate-900">Take delivery photo</p><p className="text-[10px] text-slate-500">Position the package clearly in the frame.</p></div><button onClick={stopCamera} aria-label="Close camera" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600"><X size={18}/></button></div><div className="relative aspect-[4/3] bg-black"><video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover"/><div className="pointer-events-none absolute inset-5 rounded-2xl border border-white/50"/></div><div className="flex items-center justify-center gap-3 p-4"><button onClick={stopCamera} className="rounded-xl border border-slate-200 px-5 py-3 text-xs font-semibold text-slate-600">Cancel</button><button onClick={capturePhoto} className="flex items-center gap-2 rounded-xl bg-[#1767f5] px-6 py-3 text-xs font-bold text-white shadow-lg transition-transform active:scale-95"><Camera size={16}/> Capture photo</button></div></div></div>}
       <div className="mx-auto hidden max-w-6xl px-6 pb-5 text-center text-[10px] text-slate-400 lg:block">Agent workspace preview · Sample data only · Not connected to live dispatch services</div>
     </div>
