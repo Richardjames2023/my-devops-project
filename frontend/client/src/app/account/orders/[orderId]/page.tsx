@@ -161,7 +161,7 @@ export default function CustomerOrderDetailsPage() {
         );
         setTracking(trackingResponse.tracking);
       } catch (cause) {
-        setTrackingError(cause instanceof Error ? cause.message : "Live tracking details are temporarily unavailable.");
+        setTrackingError("Live courier updates are temporarily unavailable. Please try again later.");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "We couldn't load this order. Please try again.");
@@ -265,7 +265,7 @@ export default function CustomerOrderDetailsPage() {
                       at: attempt.attemptedAt,
                       detail: attempt.notes ?? locationText(attempt.location),
                     })),
-                    ...(delivery?.deliveredAt ? [{ key: "delivered", label: "Delivered", at: delivery.deliveredAt, detail: null as string | null }] : []),
+                    ...(delivery?.deliveredAt && !(delivery.trackingEvents ?? []).some((event) => event.normalizedStatus === "DELIVERED") ? [{ key: "delivered", label: "Delivered", at: delivery.deliveredAt, detail: null as string | null }] : []),
                   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
                   const shipment = delivery?.shipments.find((candidate) => candidate.trackingUrl) ?? delivery?.shipments[0];
                   const trackingUrl = safeTrackingUrl(shipment?.trackingUrl ?? null);
@@ -277,7 +277,8 @@ export default function CustomerOrderDetailsPage() {
                         {trackingUrl ? <a href={trackingUrl} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#17365d", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>Courier tracking <ExternalLink size={14} /></a> : null}
                       </div>
                       {delivery?.provider || shipment?.providerCode ? <p style={{ color: "#667085", fontSize: 13, margin: "10px 0 0" }}>Courier: {delivery?.provider ?? shipment?.providerCode}</p> : null}
-                      {delivery?.externalReference ? <p style={{ color: "#667085", fontSize: 13, margin: "5px 0 0" }}>Shipment reference: {delivery.externalReference}</p> : null}
+                      {delivery?.externalReference ? <p style={{ color: "#667085", fontSize: 13, margin: "5px 0 0" }}>Shipment reference: {delivery.externalReference} · {delivery.externalReferenceSource === "COURIER" ? "Courier supplied" : "Manually recorded"}</p> : null}
+                      {trackingNumber ? <p style={{ color: "#667085", fontSize: 12, margin: "5px 0 0" }}>Tracking number source: {(shipment?.trackingNumberSource ?? livePackage?.trackingNumberSource ?? "MANUAL") === "COURIER" ? "Courier supplied" : "Manually recorded"}</p> : null}
                       {timeline.length ? <div style={{ display: "grid", gap: 12, marginTop: 16, paddingTop: 14, borderTop: "1px solid #e7eaf0" }}>
                         {timeline.map((event, index) => <div key={event.key} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                           <span style={{ color: index === 0 ? "#087f5b" : "#98a2b3", marginTop: 2 }}>{event.label === "Delivered" ? <CheckCircle2 size={16} /> : <Clock3 size={16} />}</span>
