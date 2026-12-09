@@ -32,14 +32,14 @@ router.get(
 router.get(
   "/dispatch",
   authenticate,
-  authorize("deliveries.read"),
+  authorize("orders.manage"),
   listDispatchDeliveriesController,
 );
 
 router.get(
   "/agents",
   authenticate,
-  authorize("deliveries.manage"),
+  authorize("orders.manage"),
   listDeliveryAgentsController,
 );
 
