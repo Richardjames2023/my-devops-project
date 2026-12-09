@@ -17,9 +17,7 @@ const { getDeliveryAgentProfile, updateDeliveryAgentProfile } = deliveryService;
 const suffix = randomUUID();
 const agentStaffId = randomUUID();
 const regularStaffId = randomUUID();
-const agentRoleId = randomUUID();
 const regularRoleId = randomUUID();
-const agentRoleName = `TEST_DELIVERY_AGENT_${suffix.replaceAll("-", "").toUpperCase()}`;
 const regularRoleName = `TEST_REGULAR_STAFF_${suffix.replaceAll("-", "").toUpperCase()}`;
 
 describe("PostgreSQL delivery-agent profile", () => {
@@ -29,11 +27,16 @@ describe("PostgreSQL delivery-agent profile", () => {
       throw new Error("Safety check failed: connected to the wrong database");
     }
 
-    await prisma.role.createMany({
-      data: [
-        { id: agentRoleId, name: agentRoleName },
-        { id: regularRoleId, name: regularRoleName },
-      ],
+    const deliveryAgentRole = await prisma.role.findUnique({
+      where: { name: "DELIVERY_AGENT" },
+      select: { id: true },
+    });
+    if (!deliveryAgentRole) {
+      throw new Error("The DELIVERY_AGENT role must exist in shop_db_test");
+    }
+
+    await prisma.role.create({
+      data: { id: regularRoleId, name: regularRoleName },
     });
     await prisma.staffAccount.createMany({
       data: [
@@ -55,7 +58,7 @@ describe("PostgreSQL delivery-agent profile", () => {
     });
     await prisma.staffAccountRole.createMany({
       data: [
-        { staffAccountId: agentStaffId, roleId: agentRoleId },
+        { staffAccountId: agentStaffId, roleId: deliveryAgentRole.id },
         { staffAccountId: regularStaffId, roleId: regularRoleId },
       ],
     });
@@ -66,7 +69,7 @@ describe("PostgreSQL delivery-agent profile", () => {
       where: { id: { in: [agentStaffId, regularStaffId] } },
     });
     await prisma.role.deleteMany({
-      where: { id: { in: [agentRoleId, regularRoleId] } },
+      where: { id: regularRoleId },
     });
     await disconnectDatabase();
   });
