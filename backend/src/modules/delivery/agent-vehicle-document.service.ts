@@ -33,23 +33,40 @@ function getDocumentField(type: AgentVehicleDocumentType) {
   return documentFields[type];
 }
 
-async function getOwnedVehicle(staffAccountId: string, vehicleId: string) {
+type VehicleDocumentRecord = {
+  id: string;
+  registrationDocumentPublicId: string | null;
+  insuranceDocumentPublicId: string | null;
+  roadworthinessDocumentPublicId: string | null;
+};
+
+async function getOwnedVehicle(staffAccountId: string, vehicleId: string): Promise<VehicleDocumentRecord> {
   const vehicle = await prisma.agentVehicle.findFirst({
     where: {
       id: vehicleId,
       isActive: true,
       profile: { is: { staffAccountId } },
     },
-    select: { id: true, [documentFields.registration]: true, [documentFields.insurance]: true, [documentFields.roadworthiness]: true },
+    select: {
+      id: true,
+      registrationDocumentPublicId: true,
+      insuranceDocumentPublicId: true,
+      roadworthinessDocumentPublicId: true,
+    },
   });
   if (!vehicle) throw new AppError("Vehicle not found", 404);
   return vehicle;
 }
 
-async function getActiveVehicle(vehicleId: string) {
+async function getActiveVehicle(vehicleId: string): Promise<VehicleDocumentRecord> {
   const vehicle = await prisma.agentVehicle.findFirst({
     where: { id: vehicleId, isActive: true },
-    select: { id: true, [documentFields.registration]: true, [documentFields.insurance]: true, [documentFields.roadworthiness]: true },
+    select: {
+      id: true,
+      registrationDocumentPublicId: true,
+      insuranceDocumentPublicId: true,
+      roadworthinessDocumentPublicId: true,
+    },
   });
   if (!vehicle) throw new AppError("Active vehicle not found", 404);
   return vehicle;
@@ -167,7 +184,9 @@ function createSignedDocumentUrl(publicId: unknown, vehicleId: string) {
   const cloudinary = getCloudinary();
   const expiresAt = Math.floor(Date.now() / 1000) + SIGNED_URL_TTL_SECONDS;
   const extension = publicId.split(".").pop();
-  const url = cloudinary.utils.private_download_url(publicId, extension, {
+  const url = cloudinary.utils.private_download_url(publicId, extension ?? "", {
+    resource_type: "raw",
+    type: "authenticated",
     expires_at: expiresAt,
     attachment: true,
   });
