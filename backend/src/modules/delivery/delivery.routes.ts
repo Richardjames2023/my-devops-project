@@ -7,6 +7,8 @@ import {
   createDeliveryAttemptController,
   listDispatchDeliveriesController,
   listDeliveryAgentsController,
+  getMyDeliveryAgentProfileController,
+  updateMyDeliveryAgentProfileController,
 } from "./delivery.controller";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize, requireCustomer } from "../../common/middleware/authorize";
@@ -41,6 +43,18 @@ router.get(
   authenticate,
   authorize("orders.manage"),
   listDeliveryAgentsController,
+);
+
+router.get(
+  "/agent-profile/me",
+  authenticate,
+  getMyDeliveryAgentProfileController,
+);
+
+router.patch(
+  "/agent-profile/me",
+  authenticate,
+  updateMyDeliveryAgentProfileController,
 );
 
 router.get(
