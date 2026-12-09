@@ -142,7 +142,6 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 const inputClass = "h-10 w-full min-w-0 rounded-lg border border-transparent bg-background px-3 text-sm outline-none transition focus:border-[#0D62F1] focus:ring-2 focus:ring-[#0D62F1]/15 disabled:opacity-50";
-const selectClass = inputClass;
 
 export default function PromotionsPage() {
   const [busy, setBusy] = useState(false);
