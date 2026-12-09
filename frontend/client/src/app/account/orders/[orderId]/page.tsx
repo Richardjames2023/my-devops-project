@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Package, Truck, CreditCard, MapPin, RefreshCw } from "lucide-react";
+import { ArrowLeft, Package, Truck, CreditCard, MapPin, RefreshCw, ExternalLink, Clock3, CheckCircle2 } from "lucide-react";
 import { apiRequest, restoreAuthSession } from "@/lib/api/client";
 
 type OrderItem = {
@@ -50,24 +50,98 @@ type OrderRecord = {
     }>;
   };
 };
+type TrackingEvent = {
+  source: string;
+  rawStatus: string;
+  normalizedStatus: string | null;
+  occurredAt: string;
+  location: unknown;
+};
+type DeliveryAttempt = {
+  status: string;
+  attemptedAt: string;
+  notes: string | null;
+  location: unknown;
+};
+type DeliveryTracking = {
+  id: string;
+  orderNumber: string;
+  status: string;
+  fulfillment: null | {
+    status: string;
+    packages: Array<{
+      id: string;
+      trackingNumber: string | null;
+      trackingNumberSource: string;
+      status: string;
+      createdAt: string;
+      delivery: null | {
+        provider: string | null;
+        externalReference: string | null;
+        externalReferenceSource: string;
+        status: string;
+        shippedAt: string | null;
+        deliveredAt: string | null;
+        shipments: Array<{
+          id: string;
+          providerCode: string;
+          providerShipmentReference: string | null;
+          trackingNumber: string | null;
+          trackingNumberSource: string;
+          trackingUrl: string | null;
+          status: string;
+          lastKnownRawStatus: string | null;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+        trackingEvents: TrackingEvent[];
+        attempts: DeliveryAttempt[];
+      };
+    }>;
+  };
+};
 type OrdersResponse = { orders: OrderRecord[] };
+type TrackingResponse = { tracking: DeliveryTracking };
 
 const money = (value: number | string, currency = "NGN") =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency }).format(Number(value));
 const dateTime = (value: string) =>
   new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+const readable = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+
+function safeTrackingUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function locationText(value: unknown): string | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const location = value as Record<string, unknown>;
+  const parts = [location.name, location.address, location.city, location.state]
+    .filter((part): part is string => typeof part === "string" && part.trim().length > 0);
+  return parts.length ? parts.join(", ") : null;
+}
 
 export default function CustomerOrderDetailsPage() {
   const params = useParams<{ orderId: string }>();
   const router = useRouter();
   const orderId = params.orderId;
   const [order, setOrder] = useState<OrderRecord | null>(null);
+  const [tracking, setTracking] = useState<DeliveryTracking | null>(null);
+  const [trackingError, setTrackingError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   async function loadOrder() {
     setLoading(true);
     setError("");
+    setTracking(null);
+    setTrackingError("");
     try {
       if (!(await restoreAuthSession())) {
         router.replace("/login?redirect=" + encodeURIComponent("/account/orders/" + orderId));
@@ -80,6 +154,15 @@ export default function CustomerOrderDetailsPage() {
         return;
       }
       setOrder(match);
+      try {
+        const trackingResponse = await apiRequest<TrackingResponse>(
+          `/deliveries/orders/${encodeURIComponent(orderId)}/tracking`,
+          { authenticated: true },
+        );
+        setTracking(trackingResponse.tracking);
+      } catch (cause) {
+        setTrackingError(cause instanceof Error ? cause.message : "Live tracking details are temporarily unavailable.");
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "We couldn't load this order. Please try again.");
     } finally {
@@ -125,7 +208,7 @@ export default function CustomerOrderDetailsPage() {
                   <h1 style={{ color: "#142b49", fontSize: 26, margin: "0 0 8px", overflowWrap: "anywhere" }}>{order.orderNumber}</h1>
                   <p style={{ color: "#667085", margin: 0 }}>Placed {dateTime(order.createdAt)}</p>
                 </div>
-                <span style={{ color: statusColor, background: statusColor + "12", borderRadius: 999, padding: "8px 13px", fontSize: 13, fontWeight: 800 }}>{order.status.replaceAll("_", " ")}</span>
+                <span style={{ color: statusColor, background: statusColor + "12", borderRadius: 999, padding: "8px 13px", fontSize: 13, fontWeight: 800 }}>{readable(order.status)}</span>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 20, marginTop: 24, paddingTop: 20, borderTop: "1px solid #edf0f4" }}>
                 <div style={{ minWidth: 180 }}><span style={{ color: "#667085", fontSize: 13 }}>Order total</span><strong style={{ display: "block", color: "#142b49", fontSize: 22, marginTop: 4 }}>{money(order.totalAmount, order.currency)}</strong></div>
@@ -156,7 +239,7 @@ export default function CustomerOrderDetailsPage() {
               {order.payments.length ? order.payments.map((payment) => (
                 <div key={payment.id} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 12, padding: "12px 0", borderBottom: "1px solid #edf0f4" }}>
                   <div><strong style={{ color: "#142b49" }}>{payment.provider}</strong><p style={{ color: "#667085", fontSize: 13, margin: "4px 0 0" }}>{payment.paidAt ? "Paid " + dateTime(payment.paidAt) : "Created " + dateTime(payment.createdAt)}</p></div>
-                  <div style={{ textAlign: "right" }}><strong style={{ color: "#142b49" }}>{money(payment.amount, payment.currency)}</strong><p style={{ color: payment.status === "SUCCESS" ? "#087f5b" : "#667085", fontSize: 12, fontWeight: 700, margin: "4px 0 0" }}>{payment.status.replaceAll("_", " ")}</p></div>
+                  <div style={{ textAlign: "right" }}><strong style={{ color: "#142b49" }}>{money(payment.amount, payment.currency)}</strong><p style={{ color: payment.status === "SUCCESS" ? "#087f5b" : "#667085", fontSize: 12, fontWeight: 700, margin: "4px 0 0" }}>{readable(payment.status)}</p></div>
                 </div>
               )) : <p style={{ color: "#667085" }}>No payment attempts are recorded for this order.</p>}
             </section>
@@ -164,9 +247,48 @@ export default function CustomerOrderDetailsPage() {
             <section style={{ background: "#fff", border: "1px solid #e7eaf0", borderRadius: 16, padding: 24 }}>
               <h2 style={{ display: "flex", alignItems: "center", gap: 10, color: "#142b49", fontSize: 18, margin: "0 0 14px" }}><Truck size={19} /> Fulfilment and delivery</h2>
               {order.fulfillment ? <div style={{ color: "#475467" }}>
-                <p style={{ marginTop: 0 }}>Fulfilment status: <strong>{order.fulfillment.status.replaceAll("_", " ")}</strong></p>
-                {order.fulfillment.packages.length ? order.fulfillment.packages.map((pkg) => <div key={pkg.id} style={{ background: "#f8f9fb", borderRadius: 10, padding: 14, marginTop: 10 }}><strong>Package {pkg.trackingNumber ? "· " + pkg.trackingNumber : ""}</strong><p style={{ margin: "5px 0 0", fontSize: 13 }}>Package status: {pkg.status.replaceAll("_", " ")}{pkg.delivery ? " · Delivery: " + pkg.delivery.status.replaceAll("_", " ") : ""}</p></div>) : <p>No packages have been assigned yet.</p>}
+                <p style={{ marginTop: 0 }}>Fulfilment status: <strong>{readable(order.fulfillment.status)}</strong></p>
+                {order.fulfillment.packages.length ? order.fulfillment.packages.map((pkg) => {
+                  const livePackage = tracking?.fulfillment?.packages.find((candidate) => candidate.id === pkg.id);
+                  const delivery = livePackage?.delivery;
+                  const timeline = [
+                    ...(delivery?.shippedAt ? [{ key: "shipped", label: "Handed to delivery", at: delivery.shippedAt, detail: null as string | null }] : []),
+                    ...(delivery?.trackingEvents ?? []).map((event, index) => ({
+                      key: "event-" + index,
+                      label: readable(event.normalizedStatus ?? event.rawStatus),
+                      at: event.occurredAt,
+                      detail: locationText(event.location) ?? ("Update source: " + readable(event.source)),
+                    })),
+                    ...(delivery?.attempts ?? []).map((attempt, index) => ({
+                      key: "attempt-" + index,
+                      label: "Delivery attempt · " + readable(attempt.status),
+                      at: attempt.attemptedAt,
+                      detail: attempt.notes ?? locationText(attempt.location),
+                    })),
+                    ...(delivery?.deliveredAt ? [{ key: "delivered", label: "Delivered", at: delivery.deliveredAt, detail: null as string | null }] : []),
+                  ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+                  const shipment = delivery?.shipments.find((candidate) => candidate.trackingUrl) ?? delivery?.shipments[0];
+                  const trackingUrl = safeTrackingUrl(shipment?.trackingUrl ?? null);
+                  const trackingNumber = shipment?.trackingNumber ?? pkg.trackingNumber;
+                  return (
+                    <div key={pkg.id} style={{ background: "#f8f9fb", borderRadius: 12, padding: 16, marginTop: 12 }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
+                        <div><strong style={{ color: "#142b49" }}>Package {trackingNumber ? "· " + trackingNumber : ""}</strong><p style={{ margin: "5px 0 0", fontSize: 13, color: "#667085" }}>Package: {readable(livePackage?.status ?? pkg.status)}{delivery ? " · Delivery: " + readable(delivery.status) : ""}</p></div>
+                        {trackingUrl ? <a href={trackingUrl} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#17365d", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>Courier tracking <ExternalLink size={14} /></a> : null}
+                      </div>
+                      {delivery?.provider || shipment?.providerCode ? <p style={{ color: "#667085", fontSize: 13, margin: "10px 0 0" }}>Courier: {delivery?.provider ?? shipment?.providerCode}</p> : null}
+                      {delivery?.externalReference ? <p style={{ color: "#667085", fontSize: 13, margin: "5px 0 0" }}>Shipment reference: {delivery.externalReference}</p> : null}
+                      {timeline.length ? <div style={{ display: "grid", gap: 12, marginTop: 16, paddingTop: 14, borderTop: "1px solid #e7eaf0" }}>
+                        {timeline.map((event, index) => <div key={event.key} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                          <span style={{ color: index === 0 ? "#087f5b" : "#98a2b3", marginTop: 2 }}>{event.label === "Delivered" ? <CheckCircle2 size={16} /> : <Clock3 size={16} />}</span>
+                          <div><strong style={{ color: "#344054", fontSize: 13 }}>{event.label}</strong><p style={{ color: "#667085", fontSize: 12, margin: "3px 0 0" }}>{dateTime(event.at)}{event.detail ? " · " + event.detail : ""}</p></div>
+                        </div>)}
+                      </div> : <p style={{ color: "#667085", fontSize: 13, margin: "12px 0 0" }}>No courier tracking events have been received for this package yet.</p>}
+                    </div>
+                  );
+                }) : <p>No packages have been assigned yet.</p>}
               </div> : <p style={{ color: "#667085", margin: 0 }}>Your order is awaiting fulfilment. Delivery updates will appear here when available.</p>}
+              {trackingError ? <p role="status" style={{ color: "#8a5a13", fontSize: 13, margin: "14px 0 0" }}>Live courier updates are unavailable right now. The order and package information above may still be available. {trackingError}</p> : null}
               <Link href={"/track-order?order=" + encodeURIComponent(order.orderNumber)} style={{ display: "inline-flex", alignItems: "center", gap: 8, marginTop: 16, color: "#17365d", fontWeight: 700, textDecoration: "none" }}><MapPin size={16} /> Track this order</Link>
             </section>
           </>
