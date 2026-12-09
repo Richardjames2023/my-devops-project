@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2,
   ChevronRight, Clock3, ClipboardList, Compass, Package,
@@ -52,6 +52,10 @@ export default function DeliveryAgentWorkspace() {
   const [proofSaved, setProofSaved] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [hasSignature, setHasSignature] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraBusy, setCameraBusy] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const signatureCanvasRef = useRef<HTMLCanvasElement>(null);
   const isSigningRef = useRef(false);
@@ -62,6 +66,18 @@ export default function DeliveryAgentWorkspace() {
   const [online, setOnline] = useState(true);
 
   const activeJob = jobs.find((job) => job.id === activeJobId) ?? null;
+
+  const stopCamera = () => {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOpen(false);
+    setCameraBusy(false);
+  };
+
+  useEffect(() => () => {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
   const offered = jobs.filter((job) => job.status === "offered");
   const accepted = jobs.filter((job) => job.status === "accepted");
   const currentStage = stages.findIndex((stage) => stage.id === deliveryStatus);
@@ -89,6 +105,53 @@ export default function DeliveryAgentWorkspace() {
     const next = stages[Math.min(currentStage + 1, stages.length - 1)].id;
     setDeliveryStatus(next);
     if (next === "delivered") setNotice("Add delivery confirmation below to complete this preview delivery.");
+  };
+
+  const startCamera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setNotice("Camera access is unavailable. Open this page over HTTPS or localhost in a supported browser, or choose an existing photo.");
+      return;
+    }
+    setCameraBusy(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      cameraStreamRef.current = stream;
+      setCameraOpen(true);
+      requestAnimationFrame(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          void videoRef.current.play().catch(() => setNotice("Camera preview could not start. Check browser camera permission."));
+        }
+      });
+    } catch (error) {
+      const cameraError = error instanceof Error ? error.name : "";
+      setNotice(cameraError === "NotAllowedError" ? "Camera permission was denied. Allow camera access in your browser settings and try again." : cameraError === "NotFoundError" ? "No camera was found on this device. You can choose an existing photo instead." : "Unable to open the camera. Check that another app is not using it, then try again.");
+    } finally {
+      setCameraBusy(false);
+    }
+  };
+
+  const capturePhoto = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      setNotice("The camera is still starting. Please wait a moment and try again.");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    const maxWidth = 1600;
+    const scale = Math.min(1, maxWidth / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setNotice("Could not capture the camera image. Please try again.");
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    setPhotoPreview(canvas.toDataURL("image/jpeg", 0.88));
+    if (photoInputRef.current) photoInputRef.current.value = "";
+    stopCamera();
+    setNotice("Photo captured. Review it before saving proof of delivery.");
   };
 
   const handlePhotoSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -242,7 +305,7 @@ export default function DeliveryAgentWorkspace() {
                 <div className="mt-5 space-y-0">{stages.map((stage, index) => <div key={stage.id} className="relative flex gap-3 pb-5 last:pb-0"><div className="flex flex-col items-center"><div className={`z-10 flex h-7 w-7 items-center justify-center rounded-full ${index < currentStage ? "bg-emerald-500 text-white" : index === currentStage ? "bg-[#0d62f1] text-white" : "bg-slate-100 text-slate-400"}`}>{index < currentStage ? <Check size={14} /> : <span className="text-[10px] font-bold">{index + 1}</span>}</div>{index < stages.length - 1 && <div className={`absolute top-7 h-[calc(100%-28px)] w-px ${index < currentStage ? "bg-emerald-300" : "bg-slate-200"}`} />}</div><div className="min-w-0 flex-1"><p className={`text-xs font-semibold ${index <= currentStage ? "text-slate-900" : "text-slate-400"}`}>{stage.label}</p><p className="mt-1 text-[11px] text-slate-500">{stage.helper}</p></div>{index === currentStage && stage.id !== "delivered" && <button onClick={advanceStage} className="self-center rounded-lg bg-[#0d62f1] px-3 py-2 text-[10px] font-semibold text-white hover:bg-blue-700">Update</button>}</div>)}</div>
               </section>
 
-              {deliveryStatus === "delivered" && <section className="agent-proof-enter rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 sm:p-5"><div className="flex items-center gap-2"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><ShieldCheck size={19} /></div><div><h2 className="text-sm font-bold">Proof of delivery</h2><p className="text-[11px] text-slate-500">Record who received the package.</p></div></div><label className="mt-4 block text-xs font-semibold text-slate-700">Recipient name</label><input value={recipient} onChange={(event) => setRecipient(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none transition focus:border-[#0d62f1] focus:ring-4 focus:ring-blue-100" /><label className="mt-4 block text-xs font-semibold text-slate-700">Delivery note (optional)</label><textarea value={deliveryNote} onChange={(event) => setDeliveryNote(event.target.value)} rows={2} placeholder="Add any delivery notes..." className="mt-1.5 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none transition focus:border-[#0d62f1] focus:ring-4 focus:ring-blue-100" /><div className="mt-4"><div className="flex items-center justify-between"><label className="text-xs font-semibold text-slate-700">Delivery photo</label>{photoPreview && <button onClick={() => { setPhotoPreview(null); if (photoInputRef.current) photoInputRef.current.value = ""; }} className="text-[10px] font-semibold text-rose-600">Remove photo</button>}</div><input ref={photoInputRef} type="file" accept="image/*" capture="environment" onChange={handlePhotoSelected} className="hidden" /><button type="button" onClick={() => photoInputRef.current?.click()} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs font-semibold text-slate-600 transition-all duration-200 hover:border-blue-300 hover:bg-blue-50 active:scale-[.99]"><Camera size={16}/>{photoPreview ? "Retake / replace photo" : "Take photo or choose image"}</button>{photoPreview && <img src={photoPreview} alt="Delivery proof preview" className="mt-3 max-h-56 w-full rounded-xl border border-slate-200 object-contain" />}</div><div className="mt-4"><div className="flex items-center justify-between"><label className="text-xs font-semibold text-slate-700">Recipient signature</label>{hasSignature && <button onClick={clearSignature} className="text-[10px] font-semibold text-rose-600">Clear signature</button>}</div><p className="mt-1 text-[10px] text-slate-500">Ask the recipient to sign inside the box.</p><canvas ref={signatureCanvasRef} width={720} height={220} onPointerDown={startSignature} onPointerMove={drawSignature} onPointerUp={stopSignature} onPointerCancel={stopSignature} onPointerLeave={stopSignature} className="mt-2 h-32 w-full touch-none rounded-xl border border-dashed border-slate-300 bg-[#fbfcff] cursor-crosshair" aria-label="Recipient signature pad" /><p className="mt-1 text-[9px] text-slate-400">Use your finger or mouse to sign.</p></div><button onClick={finishDelivery} disabled={proofSaved} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0d62f1] px-4 py-3 text-xs font-semibold text-white shadow-[0_6px_16px_-8px_rgba(13,98,241,.8)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 active:scale-[.99] disabled:bg-emerald-600">{proofSaved ? <><Check size={15} /> Proof saved in preview</> : "Save proof of delivery"}</button></section>}
+              {deliveryStatus === "delivered" && <section className="agent-proof-enter rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 sm:p-5"><div className="flex items-center gap-2"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><ShieldCheck size={19} /></div><div><h2 className="text-sm font-bold">Proof of delivery</h2><p className="text-[11px] text-slate-500">Record who received the package.</p></div></div><label className="mt-4 block text-xs font-semibold text-slate-700">Recipient name</label><input value={recipient} onChange={(event) => setRecipient(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none transition focus:border-[#0d62f1] focus:ring-4 focus:ring-blue-100" /><label className="mt-4 block text-xs font-semibold text-slate-700">Delivery note (optional)</label><textarea value={deliveryNote} onChange={(event) => setDeliveryNote(event.target.value)} rows={2} placeholder="Add any delivery notes..." className="mt-1.5 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none transition focus:border-[#0d62f1] focus:ring-4 focus:ring-blue-100" /><div className="mt-4"><div className="flex items-center justify-between"><label className="text-xs font-semibold text-slate-700">Delivery photo</label>{photoPreview && <button onClick={() => { setPhotoPreview(null); if (photoInputRef.current) photoInputRef.current.value = ""; }} className="text-[10px] font-semibold text-rose-600">Remove photo</button>}</div><input ref={photoInputRef} type="file" accept="image/*" onChange={handlePhotoSelected} className="hidden" /><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" disabled={cameraBusy} onClick={startCamera} className="flex items-center justify-center gap-2 rounded-xl bg-[#1767f5] p-3 text-xs font-semibold text-white transition-all duration-200 hover:bg-blue-700 active:scale-[.98] disabled:opacity-60"><Camera size={16}/>{cameraBusy ? "Opening camera…" : photoPreview ? "Retake photo" : "Take photo"}</button><button type="button" onClick={() => photoInputRef.current?.click()} className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs font-semibold text-slate-600 transition-all duration-200 hover:border-blue-300 hover:bg-blue-50 active:scale-[.99]">Choose image</button></div>{photoPreview && <img src={photoPreview} alt="Delivery proof preview" className="mt-3 max-h-56 w-full rounded-xl border border-slate-200 object-contain" />}</div><div className="mt-4"><div className="flex items-center justify-between"><label className="text-xs font-semibold text-slate-700">Recipient signature</label>{hasSignature && <button onClick={clearSignature} className="text-[10px] font-semibold text-rose-600">Clear signature</button>}</div><p className="mt-1 text-[10px] text-slate-500">Ask the recipient to sign inside the box.</p><canvas ref={signatureCanvasRef} width={720} height={220} onPointerDown={startSignature} onPointerMove={drawSignature} onPointerUp={stopSignature} onPointerCancel={stopSignature} onPointerLeave={stopSignature} className="mt-2 h-32 w-full touch-none rounded-xl border border-dashed border-slate-300 bg-[#fbfcff] cursor-crosshair" aria-label="Recipient signature pad" /><p className="mt-1 text-[9px] text-slate-400">Use your finger or mouse to sign.</p></div><button onClick={finishDelivery} disabled={proofSaved} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0d62f1] px-4 py-3 text-xs font-semibold text-white shadow-[0_6px_16px_-8px_rgba(13,98,241,.8)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 active:scale-[.99] disabled:bg-emerald-600">{proofSaved ? <><Check size={15} /> Proof saved in preview</> : "Save proof of delivery"}</button></section>}
             </div>
           ) : tab === "home" ? (
             <div className="agent-screen-enter space-y-5 pb-2">
@@ -327,6 +390,7 @@ export default function DeliveryAgentWorkspace() {
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden"><div className="mx-auto flex max-w-lg items-center justify-around">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} className={`flex min-w-[64px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold ${tab === item.id ? "text-[#0d62f1]" : "text-slate-400"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="absolute ml-7 -mt-1 rounded-full bg-rose-500 px-1.5 text-[9px] text-white">{offered.length + accepted.length}</span>}</button>)}</div></nav>
+      {cameraOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Take delivery photo"><div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl"><div className="flex items-center justify-between px-4 py-3"><div><p className="text-sm font-bold text-slate-900">Take delivery photo</p><p className="text-[10px] text-slate-500">Position the package clearly in the frame.</p></div><button onClick={stopCamera} aria-label="Close camera" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600"><X size={18}/></button></div><div className="relative aspect-[4/3] bg-black"><video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover"/><div className="pointer-events-none absolute inset-5 rounded-2xl border border-white/50"/></div><div className="flex items-center justify-center gap-3 p-4"><button onClick={stopCamera} className="rounded-xl border border-slate-200 px-5 py-3 text-xs font-semibold text-slate-600">Cancel</button><button onClick={capturePhoto} className="flex items-center gap-2 rounded-xl bg-[#1767f5] px-6 py-3 text-xs font-bold text-white shadow-lg transition-transform active:scale-95"><Camera size={16}/> Capture photo</button></div></div></div>}
       <div className="mx-auto hidden max-w-6xl px-6 pb-5 text-center text-[10px] text-slate-400 lg:block">Agent workspace preview · Sample data only · Not connected to live dispatch services</div>
     </div>
   );
