@@ -44,6 +44,8 @@ const {
   createDeliveryAttempt,
   createDelivery,
   assignDelivery,
+  listDispatchDeliveries,
+  listDeliveryAgents,
   processNotificationOutboxBatch,
   completeDelivery,
   allocatePackage,
@@ -62,6 +64,8 @@ const {
       createDeliveryAttempt: service.createDeliveryAttempt,
       createDelivery: service.createDelivery,
       assignDelivery: service.assignDelivery,
+      listDispatchDeliveries: service.listDispatchDeliveries,
+      listDeliveryAgents: service.listDeliveryAgents,
       processNotificationOutboxBatch: (await import("../src/modules/notifications/notification-outbox.processor")).processNotificationOutboxBatch,
       completeDelivery: completion.completeDelivery,
       allocatePackage: fulfillment.allocatePackage,
@@ -407,6 +411,13 @@ describe("PostgreSQL delivery and warranty activation", () => {
         title: "New delivery assigned",
         actionUrl: `/agent/deliveries/${fixture.deliveryIds[0]}`,
       });
+
+      const queue = await listDispatchDeliveries({
+        page: 1, pageSize: 10, channel: "INTERNAL", search: "DELIVERY-",
+      });
+      expect(queue.items.some((item) => item.id === fixture.deliveryIds[0])).toBe(true);
+      const roster = await listDeliveryAgents();
+      expect(roster.some((agent) => agent.id === staffId)).toBe(true);
     } finally {
       await pool.query(`DELETE FROM staff_account_roles WHERE "staffAccountId" = $1`, [staffId]);
       await pool.query(`DELETE FROM staff_accounts WHERE id = $1`, [staffId]);
