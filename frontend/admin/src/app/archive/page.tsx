@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Archive, ArrowLeft, RotateCcw, Trash2, FolderTree, Package } from "lucide-react";
+import { Archive, ArrowLeft, RotateCcw, Trash2, FolderTree } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ArchivedCategory, CATEGORY_ARCHIVE_STORAGE_KEY, CATEGORY_STORAGE_KEY, readStored, writeStored } from "@/lib/category-archive";
 
@@ -39,7 +39,7 @@ export default function ArchivePage() {
 
   function restore(item: ArchivedCategory) {
     const ids = new Set([item.id, ...descendantsOf(item.id, items)]);
-    const restoring = items.filter(category => ids.has(category.id)).map(({ archivedAt: _archivedAt, ...category }) => category);
+    const restoring = items.filter(category => ids.has(category.id)).map(category => { const restored = { ...category }; delete restored.archivedAt; return restored; });
     setCategories(current => [...current.filter(category => !ids.has(category.id)), ...restoring]);
     setItems(current => current.filter(category => !ids.has(category.id)));
     setNotice(restoring.length > 1 ? `${restoring.length} categories restored.` : "Category restored.");
