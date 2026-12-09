@@ -46,7 +46,11 @@ const vehicle = {
   roadworthinessDocumentPublicId: null,
 };
 
-const pngBuffer = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const pngBuffer = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+]);
 
 describe("delivery agent vehicle document storage", () => {
   beforeEach(() => {
@@ -111,6 +115,10 @@ describe("delivery agent vehicle document storage", () => {
   });
 
   it("creates a time-limited authenticated download URL only after checking vehicle ownership", async () => {
+    mocks.findFirst.mockResolvedValue({
+      ...vehicle,
+      registrationDocumentPublicId: "delivery-agent-vehicles/vehicle-id/registration.png",
+    });
     const result = await getAgentVehicleDocumentUrlForOwner(
       "agent-staff-id",
       vehicle.id,
