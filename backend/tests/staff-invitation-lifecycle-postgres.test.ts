@@ -383,6 +383,16 @@ describe("PostgreSQL staff invitation lifecycle", () => {
     expect(persisted.rows[0].passwordHash).toBeTruthy();
     expect(persisted.rows[0].acceptedAt).toBeTruthy();
 
+    const agentProfile = await prisma.deliveryAgentProfile.findUnique({
+      where: { staffAccountId: staff.id },
+      select: { staffAccountId: true, agentCode: true, availabilityStatus: true },
+    });
+    expect(agentProfile).toMatchObject({
+      staffAccountId: staff.id,
+      agentCode: `CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`,
+      availabilityStatus: "OFFLINE",
+    });
+
     const acceptanceAudit = await pool.query(
       `SELECT action, "staffAccountId"
        FROM audit_logs
