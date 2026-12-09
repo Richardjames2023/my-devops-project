@@ -5288,6 +5288,11 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .account-order-card__total strong { color: #1d2f49; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .account-order-card__total a { display: inline-flex; align-items: center; gap: 3px; color: #1769c2; font-size: 11px; font-weight: 750; white-space: nowrap; }
 .account-order-card__total a:hover { text-decoration: underline; }
+.account-order-card__status { display:grid; justify-items:start; gap:5px; min-width:0; }
+.account-order-card__status small { color:#7b8798; font-size:10px; line-height:1.4; }
+.account-order-card__total a { color:var(--shop-orange-dark); }
+.account-order-card__total a:focus-visible { outline:2px solid var(--shop-blue); outline-offset:3px; border-radius:4px; }
+.account-order-card__total a:hover { color:var(--shop-orange); }
 .account-state { display: flex; min-height: 300px; flex-direction: column; align-items: center; justify-content: center; padding: 28px 18px; text-align: center; }
 .account-state__icon { display: grid; width: 58px; height: 58px; place-items: center; margin-bottom: 14px; border-radius: 50%; color: #347fc8; background: #edf5ff; }
 .account-state h3 { margin: 0; color: #203650; font-size: 17px; font-weight: 800; }
