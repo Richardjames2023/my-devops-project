@@ -375,7 +375,7 @@ describe("PostgreSQL delivery and warranty activation", () => {
       expect(assigned.assignedStaffAccountId).toBe(staffId);
 
       const events = await pool.query(
-        `SELECT "eventType", "aggregateType", "aggregateId", payload
+        `SELECT id, "eventType", "aggregateType", "aggregateId", payload
          FROM notification_outbox
          WHERE "eventType" = 'delivery.assigned' AND "aggregateId" = $1`,
         [fixture.deliveryIds[0]],
