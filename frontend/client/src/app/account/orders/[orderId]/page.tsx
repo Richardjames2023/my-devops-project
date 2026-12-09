@@ -107,7 +107,7 @@ const money = (value: number | string, currency = "NGN") =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency }).format(Number(value));
 const dateTime = (value: string) =>
   new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-const readable = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+const readable = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 function safeTrackingUrl(value: string | null): string | null {
   if (!value) return null;
