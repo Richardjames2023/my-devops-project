@@ -6,6 +6,7 @@ import {
   assignDeliverySchema,
   createDeliveryAttemptSchema,
   dispatchQueueQuerySchema,
+  updateDeliveryAgentProfileSchema,
 } from "./delivery.validation";
 import {
   createDelivery,
@@ -15,6 +16,8 @@ import {
   createDeliveryAttempt,
   listDispatchDeliveries,
   listDeliveryAgents,
+  getDeliveryAgentProfile,
+  updateDeliveryAgentProfile,
 } from "./delivery.service";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 
@@ -239,4 +242,37 @@ export async function createDeliveryAttemptController(
     message: "Delivery attempt recorded successfully",
     ...result,
   });
+}
+
+
+export async function getMyDeliveryAgentProfileController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const profile = await getDeliveryAgentProfile(req.user.id);
+  res.status(200).json({ message: "Delivery agent profile retrieved successfully", profile });
+}
+
+export async function updateMyDeliveryAgentProfileController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const parsed = updateDeliveryAgentProfileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: z.flattenError(parsed.error).fieldErrors,
+    });
+    return;
+  }
+  const profile = await updateDeliveryAgentProfile(req.user.id, parsed.data);
+  res.status(200).json({ message: "Delivery agent profile updated successfully", profile });
 }
