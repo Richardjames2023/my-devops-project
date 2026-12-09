@@ -353,9 +353,8 @@ describe("PostgreSQL delivery and warranty activation", () => {
   it("assigns an internal delivery and publishes an agent notification in the same transaction", async () => {
     const fixture = await createFixture({ quantities: [1], orderQuantity: 1 });
     const staffId = randomUUID();
-    const roleId = randomUUID();
-    const suffix = randomUUID().replaceAll("-", "");
-    const roleName = `DELIVERY_AGENT_TEST_${suffix}`;
+    let createdRoleId: string | null = null;
+    let roleId = "";
 
     try {
       await pool.query(
@@ -364,11 +363,19 @@ describe("PostgreSQL delivery and warranty activation", () => {
          VALUES ($1, $2, 'Delivery', 'Agent', 'ACTIVE', NOW(), NOW())`,
         [staffId, `${staffId}@delivery.test`],
       );
-      await pool.query(
+      const roleInsert = await pool.query(
         `INSERT INTO roles (id, name, "createdAt", "updatedAt")
-         VALUES ($1, $2, NOW(), NOW())`,
-        [roleId, roleName],
+         VALUES ($1, 'DELIVERY_AGENT', NOW(), NOW())
+         ON CONFLICT (name) DO NOTHING
+         RETURNING id`,
+        [randomUUID()],
       );
+      createdRoleId = roleInsert.rows[0]?.id ?? null;
+      const roleLookup = await pool.query(
+        `SELECT id FROM roles WHERE name = 'DELIVERY_AGENT'`,
+      );
+      roleId = roleLookup.rows[0]?.id as string;
+      if (!roleId) throw new Error("DELIVERY_AGENT role is missing");
       await pool.query(
         `INSERT INTO staff_account_roles (id, "staffAccountId", "roleId", "assignedAt")
          VALUES ($1, $2, $3, NOW())`,
@@ -421,7 +428,7 @@ describe("PostgreSQL delivery and warranty activation", () => {
     } finally {
       await pool.query(`DELETE FROM staff_account_roles WHERE "staffAccountId" = $1`, [staffId]);
       await pool.query(`DELETE FROM staff_accounts WHERE id = $1`, [staffId]);
-      await pool.query(`DELETE FROM roles WHERE id = $1`, [roleId]);
+      if (createdRoleId) await pool.query(`DELETE FROM roles WHERE id = $1`, [createdRoleId]);
       await cleanupFixture(fixture);
     }
   });
