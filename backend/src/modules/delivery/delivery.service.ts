@@ -191,6 +191,17 @@ export async function listDeliveryAgents() {
       lastName: true,
       email: true,
       status: true,
+      phone: true,
+      deliveryAgentProfile: {
+        include: {
+          hubAssignments: {
+            where: { unassignedAt: null },
+            include: { hub: true },
+            take: 1,
+          },
+          vehicles: { where: { isActive: true }, orderBy: { createdAt: "desc" } },
+        },
+      },
       _count: {
         select: {
           assignedDeliveries: {
@@ -421,5 +432,59 @@ export async function createDeliveryAttempt(
         where: { id: delivery.id },
       }),
     };
+  });
+}
+
+
+export async function getDeliveryAgentProfile(staffAccountId: string) {
+  const staff = await prisma.staffAccount.findFirst({
+    where: {
+      id: staffAccountId,
+      status: "ACTIVE",
+      roles: { some: { role: { name: "DELIVERY_AGENT" } } },
+    },
+    select: { id: true },
+  });
+  if (!staff) throw new AppError("Delivery agent account not found", 404);
+
+  const agentCode = `CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+  const profile = await prisma.deliveryAgentProfile.upsert({
+    where: { staffAccountId },
+    create: { staffAccountId, agentCode },
+    update: {},
+    include: {
+      staffAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } },
+      hubAssignments: {
+        where: { unassignedAt: null },
+        include: { hub: true },
+        take: 1,
+      },
+      vehicles: { orderBy: { createdAt: "desc" } },
+      shifts: { orderBy: { startsAt: "desc" }, take: 10 },
+    },
+  });
+  return profile;
+}
+
+export async function updateDeliveryAgentProfile(
+  staffAccountId: string,
+  input: {
+    phone?: string | null;
+    photoUrl?: string | null;
+    emergencyContactName?: string | null;
+    emergencyContactPhone?: string | null;
+    emergencyContactRelationship?: string | null;
+  },
+) {
+  await getDeliveryAgentProfile(staffAccountId);
+  return prisma.deliveryAgentProfile.update({
+    where: { staffAccountId },
+    data: input,
+    include: {
+      staffAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } },
+      hubAssignments: { where: { unassignedAt: null }, include: { hub: true }, take: 1 },
+      vehicles: { orderBy: { createdAt: "desc" } },
+      shifts: { orderBy: { startsAt: "desc" }, take: 10 },
+    },
   });
 }
