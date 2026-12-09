@@ -145,6 +145,9 @@ describe("PostgreSQL delivery agent vehicle registration and verification", () =
 
   it("filters review queues and soft-deactivates only the owner's vehicle", async () => {
     const vehicle = (await listMyAgentVehicles(agentId))[0];
+    // The previous test explicitly resubmits the rejected vehicle, so create a
+    // fresh rejection here rather than depending on another test's final state.
+    await reviewAgentVehicle(vehicle.id, reviewerId, "REJECTED", "Test rejection for queue filtering");
     expect((await listAgentVehiclesForReview({ verificationStatus: "REJECTED" })).some((item) => item.id === vehicle.id)).toBe(true);
     const deactivated = await deactivateMyAgentVehicle(agentId, vehicle.id);
     expect(deactivated.isActive).toBe(false);
