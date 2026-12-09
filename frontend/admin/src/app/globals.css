@@ -262,3 +262,34 @@
 @media (prefers-reduced-motion: reduce) {
   .agent-proof-enter, .agent-stage-row { animation: none !important; }
 }
+
+
+/* ClickClickBuy brand typography for the mobile-first delivery agent workspace.
+   Reuse the self-hosted Aftika and Aftika Soft files already in admin/public/fonts. */
+.delivery-agent-workspace {
+  font-family: "Aftika", Arial, sans-serif;
+  font-synthesis: none;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.delivery-agent-workspace :is(h1, h2, h3, h4, h5, h6) {
+  font-family: "Aftika Soft", "Aftika", Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.delivery-agent-workspace :is(button, input, textarea, select) {
+  font-family: "Aftika", Arial, sans-serif;
+}
+
+.delivery-agent-workspace :is(input, textarea, select)::placeholder {
+  font-family: "Aftika", Arial, sans-serif;
+  font-weight: 400;
+}
+
+.delivery-agent-workspace :is(small, [class*="text-\[9px\]"], [class*="text-\[10px\]"]) {
+  letter-spacing: 0.005em;
+}
