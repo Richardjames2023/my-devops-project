@@ -685,12 +685,45 @@ export async function updateMyAgentVehicle(staffAccountId: string, vehicleId: st
       ...(input.registrationDocumentUrl !== undefined ? { registrationDocumentUrl: input.registrationDocumentUrl } : {}),
       ...(input.insuranceDocumentUrl !== undefined ? { insuranceDocumentUrl: input.insuranceDocumentUrl } : {}),
       ...(input.roadworthinessDocumentUrl !== undefined ? { roadworthinessDocumentUrl: input.roadworthinessDocumentUrl } : {}),
-      verificationStatus: "PENDING",
-      verifiedAt: null,
-      verifiedByStaffAccountId: null,
-      verificationNotes: null,
+      ...(current.verificationStatus !== "REJECTED" ? {
+        verificationStatus: "PENDING",
+        verifiedAt: null,
+        verifiedByStaffAccountId: null,
+        verificationNotes: null,
+      } : {}),
     },
     include: agentVehicleInclude,
+  });
+}
+
+export async function resubmitMyAgentVehicle(staffAccountId: string, vehicleId: string) {
+  const profile = await requireDeliveryAgentProfile(staffAccountId);
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM agent_vehicles WHERE id = ${vehicleId}::uuid FOR UPDATE`;
+    const vehicle = await tx.agentVehicle.findFirst({
+      where: { id: vehicleId, deliveryAgentProfileId: profile.id, isActive: true },
+    });
+    if (!vehicle) throw new AppError("Vehicle not found", 404);
+    if (vehicle.verificationStatus !== "REJECTED") {
+      throw new AppError("Only rejected vehicles can be resubmitted", 409);
+    }
+    const missingDocuments = [
+      !vehicle.registrationDocumentPublicId && "registration",
+      !vehicle.insuranceDocumentPublicId && "insurance",
+      !vehicle.roadworthinessDocumentPublicId && "roadworthiness",
+    ].filter(Boolean);
+    if (missingDocuments.length) {
+      throw new AppError(`Upload the required documents before resubmitting: ${missingDocuments.join(", ")}`, 400);
+    }
+    return tx.agentVehicle.update({
+      where: { id: vehicle.id },
+      data: {
+        verificationStatus: "PENDING",
+        verifiedAt: null,
+        verifiedByStaffAccountId: null,
+      },
+      include: agentVehicleInclude,
+    });
   });
 }
 
@@ -704,7 +737,7 @@ export async function deactivateMyAgentVehicle(staffAccountId: string, vehicleId
 export async function listAgentVehiclesForReview(filters: { verificationStatus?: "PENDING" | "VERIFIED" | "REJECTED" | "EXPIRED" } = {}) {
   return prisma.agentVehicle.findMany({
     where: { ...(filters.verificationStatus ? { verificationStatus: filters.verificationStatus } : {}), isActive: true },
-    orderBy: [{ verificationStatus: "asc" }, { createdAt: "asc" }],
+    orderBy: [{ updatedAt: "desc" }],
     include: {
       ...agentVehicleInclude,
       profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } } } },
@@ -719,11 +752,21 @@ export async function reviewAgentVehicle(vehicleId: string, reviewerStaffAccount
     if (!vehicle || !vehicle.isActive) throw new AppError("Active vehicle not found", 404);
     if (vehicle.verificationStatus !== "PENDING") throw new AppError("Only pending vehicles can be reviewed", 409);
     if (decision === "REJECTED" && !notes?.trim()) throw new AppError("A reason is required when rejecting a vehicle", 400);
+    const reviewedAt = new Date();
+    await tx.agentVehicleReview.create({
+      data: {
+        agentVehicleId: vehicle.id,
+        reviewerStaffAccountId,
+        decision,
+        notes: notes?.trim() || null,
+        reviewedAt,
+      },
+    });
     return tx.agentVehicle.update({
       where: { id: vehicleId },
       data: {
         verificationStatus: decision,
-        verifiedAt: decision === "VERIFIED" ? new Date() : null,
+        verifiedAt: decision === "VERIFIED" ? reviewedAt : null,
         verifiedByStaffAccountId: reviewerStaffAccountId,
         verificationNotes: notes?.trim() || null,
       },
