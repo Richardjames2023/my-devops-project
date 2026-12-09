@@ -297,12 +297,12 @@ export default function DeliveryAgentWorkspace() {
                 </div>
               )}
             </div>
-            <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-2.5"><p className="text-[9px] text-slate-400">Preview inbox · Push notifications are not connected yet</p></div>
+            <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-2.5"><p className="text-[9px] text-slate-400">Delivery operations updates</p></div>
           </div>
         )}
       </header>
 
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 pb-20 pt-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:pb-10">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-3 pb-20 pt-4 sm:gap-6 sm:px-6 sm:pt-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:pb-10">
         <aside className="hidden lg:block">
           <div className="sticky top-24">
             <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"><div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e7efff] text-sm font-bold text-[#0d62f1]">AO</div><div className="min-w-0"><p className="truncate text-sm font-semibold">Ada Okafor</p><p className="text-[11px] text-slate-500">Delivery agent</p></div></div><button onClick={() => setOnline((value) => !value)} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${online ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />{online ? "You're online" : "You're offline"}</button></div>
@@ -385,7 +385,7 @@ export default function DeliveryAgentWorkspace() {
             </div>
           ) : tab === "home" ? (
             <div className="agent-screen-enter space-y-5 pb-2">
-              <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1767f5] via-[#347cf7] to-[#6aa8ff] p-5 text-white shadow-[0_18px_45px_-24px_rgba(29,100,230,.65)] sm:p-7">
+              <section className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#1767f5] via-[#347cf7] to-[#6aa8ff] p-4 text-white sm:rounded-[28px] sm:p-7 shadow-[0_18px_45px_-24px_rgba(29,100,230,.65)] sm:p-7">
                 <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full border-[28px] border-white/10" />
                 <div className="pointer-events-none absolute -bottom-24 right-24 h-52 w-52 rounded-full border-[24px] border-white/10" />
                 <div className="relative flex items-start justify-between gap-3">
@@ -395,33 +395,33 @@ export default function DeliveryAgentWorkspace() {
                   </div>
                   <button onClick={() => setOnline((value) => !value)} className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-[10px] font-semibold shadow-sm transition-all duration-300 active:scale-95 ${online ? "border-white/30 bg-white text-emerald-700" : "border-white/30 bg-[#123d88]/40 text-white"}`}><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500 animate-pulse" : "bg-white/60"}`} />{online ? "You're online" : "Go online"}</button>
                 </div>
-                <div className="relative mt-6 grid grid-cols-[1fr_auto] items-end gap-4">
-                  <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-blue-100">Today's route</p><p className="mt-1 text-3xl font-bold tracking-tight">{routeAssignmentCount} <span className="text-base font-medium text-blue-100">assignments</span></p><p className="mt-1 text-[11px] text-blue-100">Track your accepted jobs and pending delivery offers.</p></div>
-                  <div className="flex h-[88px] w-[88px] items-center justify-center rounded-full border-[7px] border-white/25 bg-white/10">
+                <div className="relative mt-4 grid grid-cols-[1fr_auto] items-center gap-3 sm:mt-6 sm:items-end sm:gap-4">
+                  <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-blue-100">Today's route</p><p className="mt-1 text-3xl font-bold tracking-tight">{routeAssignmentCount} <span className="text-base font-medium text-blue-100">assignments</span></p><p className="mt-1 text-[11px] text-blue-100">Monitor accepted deliveries and outstanding offers.</p></div>
+                  <div className="flex h-[64px] w-[64px] items-center justify-center rounded-full border-[5px] sm:h-[88px] sm:w-[88px] sm:border-[7px] border-white/25 bg-white/10">
                     <div className="text-center"><p className="text-xl font-bold">{acceptedShare}%</p><p className="text-[8px] font-semibold uppercase tracking-wider text-blue-100">Accepted</p></div>
                   </div>
                 </div>
-                <div className="relative mt-5 h-2 overflow-hidden rounded-full bg-[#0d4dbb]/40"><div className="h-full rounded-full bg-white shadow-[0_0_12px_rgba(255,255,255,.65)] transition-all duration-700" style={{ width: `${acceptedShare}%` }} /></div>
-                <div className="relative mt-4 flex flex-wrap items-center justify-between gap-2 text-[10px] text-blue-100"><span className="inline-flex items-center gap-1.5"><Package size={13}/> {offered.length} offers awaiting response</span><span className="inline-flex items-center gap-1.5"><MapPin size={13}/> Wuse · Maitama · Abuja</span></div>
+                <div className="relative mt-4 h-1.5 overflow-hidden sm:mt-5 sm:h-2 rounded-full bg-[#0d4dbb]/40"><div className="h-full rounded-full bg-white shadow-[0_0_12px_rgba(255,255,255,.65)] transition-all duration-700" style={{ width: `${acceptedShare}%` }} /></div>
+                <div className="relative mt-3 flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-blue-100 sm:mt-4 sm:gap-2"><span className="inline-flex items-center gap-1.5"><Package size={13}/> {offered.length} offers awaiting response</span><span className="inline-flex items-center gap-1.5"><MapPin size={13}/> Wuse · Maitama · Abuja</span></div>
               </section>
 
-              <section aria-label="Today's delivery summary" className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                <article className="agent-stat-card rounded-2xl bg-white p-3.5 shadow-[0_8px_26px_-18px_rgba(15,23,42,.28)] ring-1 ring-[#F4DCCE] sm:p-4">
-                  <div className="agent-stat-icon agent-stat-icon-blue"><ClipboardCheck size={23} strokeWidth={2.25} aria-hidden="true"/></div>
-                  <p className="mt-3 text-[10px] font-semibold text-slate-600">New offers</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{offered.length}</p><p className="mt-0.5 text-[9px] text-slate-500">Awaiting response</p>
+              <section aria-label="Today's delivery summary" className="grid grid-cols-3 gap-2 sm:gap-3">
+                <article className="agent-stat-card rounded-xl bg-white p-2.5 shadow-[0_8px_26px_-18px_rgba(15,23,42,.28)] ring-1 ring-[#F4DCCE] sm:rounded-2xl sm:p-4">
+                  <div className="agent-stat-icon agent-stat-icon-blue"><ClipboardCheck size={19} strokeWidth={2.25} aria-hidden="true"/></div>
+                  <p className="mt-2 text-[10px] font-semibold text-slate-600 sm:mt-3">New offers</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{offered.length}</p><p className="mt-0.5 text-[9px] text-slate-500">Awaiting response</p>
                 </article>
                 <article className="agent-stat-card rounded-2xl bg-white p-3.5 shadow-[0_8px_26px_-18px_rgba(15,23,42,.28)] ring-1 ring-[#F4DCCE] sm:p-4">
-                  <div className="agent-stat-icon agent-stat-icon-orange"><BadgeCheck size={25} strokeWidth={2.25} aria-hidden="true"/></div>
-                  <p className="mt-3 text-[10px] font-semibold text-slate-600">Active jobs</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{accepted.length}</p><p className="mt-0.5 text-[9px] font-semibold text-[#173B73]">Accepted assignments</p>
+                  <div className="agent-stat-icon agent-stat-icon-orange"><BadgeCheck size={20} strokeWidth={2.25} aria-hidden="true"/></div>
+                  <p className="mt-2 text-[10px] font-semibold text-slate-600 sm:mt-3">Active deliveries</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{accepted.length}</p><p className="mt-0.5 text-[9px] font-semibold text-[#173B73]">Accepted assignments</p>
                 </article>
                 <article className="agent-stat-card rounded-2xl bg-white p-3.5 shadow-[0_8px_26px_-18px_rgba(15,23,42,.28)] ring-1 ring-[#F4DCCE] sm:p-4">
-                  <div className="agent-stat-icon agent-stat-icon-peach"><Route size={24} strokeWidth={2.25} aria-hidden="true"/></div>
-                  <p className="mt-3 text-[10px] font-semibold text-slate-600">Delivery records</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{history.length}</p><p className="mt-0.5 text-[9px] text-slate-500">Preview log entries</p>
+                  <div className="agent-stat-icon agent-stat-icon-peach"><Route size={20} strokeWidth={2.25} aria-hidden="true"/></div>
+                  <p className="mt-2 text-[10px] font-semibold text-slate-600 sm:mt-3">Completed</p><p className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{history.length}</p><p className="mt-0.5 text-[9px] text-slate-500">Recorded handovers</p>
                 </article>
               </section>
 
               <section>
-                <div className="mb-3 flex items-end justify-between gap-3"><div><h2 className="text-sm font-bold tracking-tight text-slate-900">New assignment offers</h2><p className="mt-1 text-[11px] text-slate-500">Pick up a new delivery and get moving.</p></div><button onClick={() => setTab("tasks")} className="shrink-0 text-[11px] font-semibold text-[#1767f5] transition-colors hover:text-blue-800">View all <ArrowRight size={12} className="ml-1 inline"/></button></div>
+                <div className="mb-3 flex items-end justify-between gap-3"><div><h2 className="text-sm font-bold tracking-tight text-slate-900">New assignment offers</h2><p className="mt-1 text-[11px] text-slate-500">Review the delivery details and respond to each offer.</p></div><button onClick={() => setTab("tasks")} className="shrink-0 text-[11px] font-semibold text-[#1767f5] transition-colors hover:text-blue-800">View all <ArrowRight size={12} className="ml-1 inline"/></button></div>
                 {offered.length ? <div className="space-y-3">{offered.map((job, index) => <article key={job.id} style={{ animationDelay: `${index * 90}ms` }} className="agent-card-enter overflow-hidden rounded-[22px] bg-white shadow-[0_7px_24px_-18px_rgba(15,23,42,.35)] ring-1 ring-slate-100 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
                   <div className="flex items-center justify-between bg-[#edf4ff] px-4 py-2.5"><span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#1767f5]"><span className="h-1.5 w-1.5 rounded-full bg-[#1767f5] animate-pulse"/> NEW PICKUP</span><span className="text-[10px] font-semibold text-slate-400">{job.order}</span></div>
                   <div className="p-4 sm:p-5">
@@ -437,7 +437,7 @@ export default function DeliveryAgentWorkspace() {
           ) : tab === "tasks" ? (
             <div className="agent-screen-enter space-y-5 pb-2">
               <div className="flex items-end justify-between gap-3">
-                <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#1767f5]">Delivery assignments</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">My tasks</h1><p className="mt-1 text-xs text-slate-500">Review new requests and keep your deliveries moving.</p></div>
+                <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#1767f5]">Delivery assignments</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">My tasks</h1><p className="mt-1 text-xs text-slate-500">Review incoming offers and manage your assigned deliveries.</p></div>
                 <div className="hidden h-11 w-11 items-center justify-center rounded-2xl bg-[#eaf1ff] text-[#1767f5] sm:flex"><Truck size={21}/></div>
               </div>
 
@@ -468,7 +468,7 @@ export default function DeliveryAgentWorkspace() {
             </div>
           ) : tab === "history" ? (
             <div className="agent-screen-enter space-y-5 pb-2">
-              <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#1767f5]">ClickClickBuy delivery activity</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Delivery history</h1><p className="mt-1 text-xs text-slate-500">Review completed handovers, unsuccessful attempts and returned packages.</p></div>
+              <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#1767f5]">ClickClickBuy delivery activity</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Delivery history</h1><p className="mt-1 text-xs text-slate-500">View completed deliveries, failed attempts and returned consignments.</p></div>
               <section className="grid grid-cols-3 gap-2.5">
                 <div className="rounded-2xl bg-emerald-50 p-3"><p className="text-[9px] font-semibold text-emerald-700">Delivered</p><p className="mt-1 text-2xl font-bold text-emerald-800">{history.filter((item)=>item.outcome==="delivered").length}</p></div>
                 <div className="rounded-2xl bg-amber-50 p-3"><p className="text-[9px] font-semibold text-amber-700">Unsuccessful</p><p className="mt-1 text-2xl font-bold text-amber-800">{history.filter((item)=>item.outcome==="unsuccessful").length}</p></div>
