@@ -430,6 +430,12 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     });
 
     const tracking = await getGuestOrderDeliveryTracking(fixture.orderId, token);
+    expect(tracking.id).toBe(fixture.orderId);
+    expect(tracking.createdAt).toBeInstanceOf(Date);
+    expect(tracking.payments).toEqual([]);
+    expect(tracking.returnRequests).toEqual([]);
+    expect(tracking.refunds).toEqual([]);
+    expect(tracking.fulfillment?.packages).toHaveLength(2);
     const delivery = tracking.fulfillment?.packages.find((pkg) => pkg.id === fixture.packageId)?.delivery;
     expect(delivery?.trackingEvents).toHaveLength(1);
     expect(delivery?.trackingEvents[0]).toMatchObject({
