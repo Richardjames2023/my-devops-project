@@ -248,7 +248,7 @@ export default function OrdersAndPickingPage() {
       let fulfillment = order.fulfillment;
       let delivery = order.delivery;
       let orderStatus = order.orderStatus;
-      let title = action.label;
+      const title = action.label;
       let detail = "Sample order updated locally in preview mode.";
       if (fulfillment === "Awaiting review") { fulfillment = "Ready to pick"; orderStatus = "Processing"; detail = "Reviewed and approved by current demo user; released to picking."; }
       else if (fulfillment === "Ready to pick") { fulfillment = "Picking"; detail = "Warehouse picking started."; }
