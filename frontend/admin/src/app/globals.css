@@ -293,3 +293,69 @@
 .delivery-agent-workspace :is(small, [class*="text-\[9px\]"], [class*="text-\[10px\]"]) {
   letter-spacing: 0.005em;
 }
+
+
+/* Refined ClickClickBuy agent UI: clearer hierarchy, readable type and keyboard access. */
+.delivery-agent-workspace {
+  --agent-focus: #1459d9;
+  --agent-muted: #536176;
+  font-size: 16px;
+}
+
+.delivery-agent-workspace :is(p, li, label, input, textarea, select, button) {
+  line-height: 1.5;
+}
+
+/* Lift the smallest utility text sizes without changing the layout structure. */
+.delivery-agent-workspace [class*="text-[9px]"] { font-size: 11px !important; }
+.delivery-agent-workspace [class*="text-[10px]"] { font-size: 12px !important; }
+.delivery-agent-workspace [class*="text-[11px]"] { font-size: 13px !important; }
+.delivery-agent-workspace .text-xs { font-size: 14px !important; line-height: 1.5 !important; }
+.delivery-agent-workspace .text-sm { font-size: 15px !important; line-height: 1.45 !important; }
+
+/* Make interactive targets comfortable for touch and expose a strong focus ring. */
+.delivery-agent-workspace button,
+.delivery-agent-workspace a,
+.delivery-agent-workspace input,
+.delivery-agent-workspace select,
+.delivery-agent-workspace textarea {
+  scroll-margin-block: 6rem;
+}
+
+.delivery-agent-workspace button:focus-visible,
+.delivery-agent-workspace a:focus-visible,
+.delivery-agent-workspace input:focus-visible,
+.delivery-agent-workspace select:focus-visible,
+.delivery-agent-workspace textarea:focus-visible,
+.delivery-agent-workspace canvas:focus-visible {
+  outline: 3px solid var(--agent-focus) !important;
+  outline-offset: 3px !important;
+}
+
+.delivery-agent-workspace button[aria-current="page"] {
+  font-weight: 700;
+}
+
+.delivery-agent-workspace :is(.text-slate-400, .text-slate-500) {
+  color: var(--agent-muted);
+}
+
+.delivery-agent-workspace #agent-main-content:focus { outline: none; }
+
+@media (max-width: 640px) {
+  .delivery-agent-workspace {
+    font-size: 16px;
+  }
+  .delivery-agent-workspace button {
+    min-height: 42px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .delivery-agent-workspace :is(.text-slate-400, .text-slate-500, .text-blue-100) {
+    color: #344256 !important;
+  }
+  .delivery-agent-workspace :is(button, a, input, textarea, select) {
+    outline-offset: 3px;
+  }
+}
