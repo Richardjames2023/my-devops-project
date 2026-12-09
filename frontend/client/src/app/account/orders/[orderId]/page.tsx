@@ -193,7 +193,7 @@ export default function CustomerOrderDetailsPage() {
 
     const orderMilestones: Array<{ key: string; label: string; at: string; detail: string; kind: string }> = order ? [
     { key: "order-created", label: "Order placed", at: order.createdAt, detail: order.orderNumber, kind: "order" },
-    ...order.payments.flatMap((payment) => [
+    ...(tracking?.payments ?? order.payments).flatMap((payment) => [
       ...(payment.status === "SUCCESS" && payment.paidAt ? [{
         key: "payment-success-" + payment.id, label: "Payment confirmed", at: payment.paidAt,
         detail: payment.provider + " · " + money(payment.amount, payment.currency), kind: "payment",
