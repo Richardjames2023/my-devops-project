@@ -140,6 +140,19 @@ describe("PostgreSQL staff invitation lifecycle", () => {
        VALUES ($1, $2, $3, NOW())`,
       [randomUUID(), actorRoleId, permissionId],
     );
+
+    // The invitation actor must hold every permission attached to DELIVERY_AGENT
+    // to legitimately delegate that role. Keep this fixture aligned with the
+    // current role-permission configuration rather than bypassing authorization.
+    await pool.query(
+      `INSERT INTO role_permissions (id, "roleId", "permissionId", "createdAt")
+       SELECT gen_random_uuid(), $1, delivery_permissions."permissionId", NOW()
+       FROM role_permissions AS delivery_permissions
+       JOIN roles AS delivery_role ON delivery_role.id = delivery_permissions."roleId"
+       WHERE delivery_role.name = 'DELIVERY_AGENT'
+       ON CONFLICT DO NOTHING`,
+      [actorRoleId],
+    );
     await pool.query(
       `INSERT INTO staff_accounts
        (id, email, "firstName", "lastName", status, "createdAt", "updatedAt")
