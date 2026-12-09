@@ -21,6 +21,12 @@ import {
   listAgentVehiclesForReviewController,
   reviewAgentVehicleController,
 } from "./delivery.controller";
+import {
+  uploadMyAgentVehicleDocumentController,
+  getMyAgentVehicleDocumentController,
+  getAgentVehicleDocumentForReviewController,
+} from "./agent-vehicle-document.controller";
+import { uploadAgentVehicleDocument } from "./agent-vehicle-document.upload";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize, requireCustomer } from "../../common/middleware/authorize";
 import { guestOrderRetrievalLimiter } from "../../common/middleware/rate-limit.middleware";
@@ -79,10 +85,29 @@ router.get("/agent-profile/me/vehicles", authenticate, listMyAgentVehiclesContro
 router.post("/agent-profile/me/vehicles", authenticate, createMyAgentVehicleController);
 router.patch("/agent-profile/me/vehicles/:vehicleId", authenticate, updateMyAgentVehicleController);
 router.delete("/agent-profile/me/vehicles/:vehicleId", authenticate, deactivateMyAgentVehicleController);
+router.post(
+  "/agent-profile/me/vehicles/:vehicleId/documents/:documentType",
+  authenticate,
+  uploadAgentVehicleDocument,
+  uploadMyAgentVehicleDocumentController,
+);
+router.get(
+  "/agent-profile/me/vehicles/:vehicleId/documents/:documentType",
+  authenticate,
+  getMyAgentVehicleDocumentController,
+);
+
 
 // Operations staff review submitted vehicle registrations and evidence.
 router.get("/agent-vehicles/review", authenticate, authorize("orders.manage"), listAgentVehiclesForReviewController);
 router.patch("/agent-vehicles/:vehicleId/review", authenticate, authorize("orders.manage"), reviewAgentVehicleController);
+router.get(
+  "/agent-vehicles/:vehicleId/documents/:documentType",
+  authenticate,
+  authorize("orders.manage"),
+  getAgentVehicleDocumentForReviewController,
+);
+
 
 router.get(
   "/mine",
