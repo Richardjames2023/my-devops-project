@@ -18,6 +18,7 @@ import {
   createMyAgentVehicleController,
   updateMyAgentVehicleController,
   deactivateMyAgentVehicleController,
+  resubmitMyAgentVehicleController,
   listAgentVehiclesForReviewController,
   reviewAgentVehicleController,
 } from "./delivery.controller";
@@ -84,6 +85,7 @@ router.patch(
 router.get("/agent-profile/me/vehicles", authenticate, listMyAgentVehiclesController);
 router.post("/agent-profile/me/vehicles", authenticate, createMyAgentVehicleController);
 router.patch("/agent-profile/me/vehicles/:vehicleId", authenticate, updateMyAgentVehicleController);
+router.post("/agent-profile/me/vehicles/:vehicleId/resubmit", authenticate, resubmitMyAgentVehicleController);
 router.delete("/agent-profile/me/vehicles/:vehicleId", authenticate, deactivateMyAgentVehicleController);
 router.post(
   "/agent-profile/me/vehicles/:vehicleId/documents/:documentType",
