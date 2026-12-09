@@ -505,7 +505,7 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
     const agentName = [delivery.assignedStaff.firstName, delivery.assignedStaff.lastName].filter(Boolean).join(" ");
     const title = "New delivery assigned";
     const body = "Order " + order.orderNumber + " has been assigned to you.";
-    const actionUrl = "/agent/deliveries/" + delivery.id;
+    const actionUrl = "/dispatch-delivery";
     return [{
       recipientType: "STAFF", customerUserId: null, staffAccountId: delivery.assignedStaff.id,
       recipientEmail: delivery.assignedStaff.email, category: policy.category, title, body, actionUrl,
