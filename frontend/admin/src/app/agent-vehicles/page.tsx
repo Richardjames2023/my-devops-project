@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Check,
   Clock3, Eye, FileCheck2, FileText, Search,
@@ -38,13 +38,14 @@ export default function AgentVehicleReviewPage() {
   const [selectedId,setSelectedId] = useState("VH-2048");
   const [decisionOpen,setDecisionOpen] = useState<"approve"|"reject"|null>(null);
   const [reviewNote,setReviewNote] = useState(seed[0].notes ?? "");
-  const [notice,setNotice] = useState("");
+  const [notice,setNotice] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [documentOpen,setDocumentOpen] = useState<DocumentKind|null>(null);
   const [mobileDetail,setMobileDetail] = useState(false);
   const [currentPage,setCurrentPage] = useState(1);
   const [pageSize,setPageSize] = useState("10");
   const [sortOrder,setSortOrder] = useState("newest");
   const selected = records.find(r=>r.id===selectedId) ?? records[0];
+  useEffect(()=>{ if(!notice) return; const timeout=window.setTimeout(()=>setNotice(null),3600); return ()=>window.clearTimeout(timeout); },[notice]);
   const counts = useMemo(()=>({PENDING:records.filter(r=>r.status==="PENDING").length,VERIFIED:records.filter(r=>r.status==="VERIFIED").length,REJECTED:records.filter(r=>r.status==="REJECTED").length,EXPIRED:records.filter(r=>r.status==="EXPIRED").length}),[records]);
   const filtered = records
     .filter(r=>(filter==="ALL"||r.status===filter) && [r.agent,r.registration,r.make,r.model,r.id,r.hub].join(" ").toLowerCase().includes(query.toLowerCase()))
@@ -62,9 +63,12 @@ export default function AgentVehicleReviewPage() {
   const choose = (record:VehicleRecord)=>{setSelectedId(record.id);setMobileDetail(true);setReviewNote(record.notes??"");};
   const submitDecision = ()=>{
     if(!selected||!decisionOpen)return;
-    if(decisionOpen==="reject"&&!reviewNote.trim()){setNotice("Add a reason before rejecting this vehicle.");return;}
-    setRecords(current=>current.map(r=>r.id===selected.id?{...r,status:decisionOpen==="approve"?"VERIFIED":"REJECTED",notes:reviewNote.trim()||undefined}:r));
-    setNotice(decisionOpen==="approve"?"Vehicle marked as verified in this design preview.":"Vehicle marked as rejected in this design preview.");
+    if(decisionOpen==="reject"&&!reviewNote.trim()){setNotice({message:"Add a clear reason before rejecting this vehicle.",tone:"error"});return;}
+    const nextStatus: ReviewStatus = decisionOpen==="approve"?"VERIFIED":"REJECTED";
+    setRecords(current=>current.map(r=>r.id===selected.id?{...r,status:nextStatus,notes:reviewNote.trim()||undefined}:r));
+    setFilter("PENDING");
+    setCurrentPage(1);
+    setNotice({message:decisionOpen==="approve"?"Vehicle approved and moved to Verified.":"Vehicle rejected and moved to Rejected.",tone:"success"});
     setDecisionOpen(null);
   };
   return <main className="mx-auto w-full max-w-[1500px] space-y-5 p-3 pb-10 sm:p-6">
@@ -75,7 +79,7 @@ export default function AgentVehicleReviewPage() {
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {[{label:"Pending review",value:counts.PENDING,icon:<Clock3 size={18}/>,tone:"bg-amber-50 text-amber-700"},{label:"Verified vehicles",value:counts.VERIFIED,icon:<BadgeCheck size={18}/>,tone:"bg-emerald-50 text-emerald-700"},{label:"Rejected",value:counts.REJECTED,icon:<AlertTriangle size={18}/>,tone:"bg-rose-50 text-rose-700"},{label:"Expired records",value:counts.EXPIRED,icon:<FileCheck2 size={18}/>,tone:"bg-slate-100 text-slate-600"}].map(item=><div key={item.label} className="rounded-2xl bg-card p-3.5 shadow-sm sm:p-4"><div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold text-muted-foreground sm:text-sm">{item.label}</p><span className={`flex h-8 w-8 items-center justify-center rounded-xl ${item.tone}`}>{item.icon}</span></div><p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{item.value}</p></div>)}
     </div>
-    {notice&&<div role="status" className="flex items-center justify-between gap-3 rounded-xl bg-blue-50 px-3 py-2.5 text-xs text-blue-800">{notice}<button onClick={()=>setNotice("")} aria-label="Dismiss message"><X size={14}/></button></div>}
+    {notice&&<div role={notice.tone==="error"?"alert":"status"} aria-live="polite" className={`fixed right-5 top-20 z-[160] flex max-w-[min(92vw,420px)] items-start gap-3 rounded-xl px-4 py-3 text-sm shadow-xl ring-1 backdrop-blur transition-all duration-300 ${notice.tone==="success"?"bg-emerald-950 text-emerald-50 ring-emerald-700/40":"bg-rose-950 text-rose-50 ring-rose-700/40"}`}><span className="mt-0.5">{notice.tone==="success"?<BadgeCheck size={17}/>:<AlertTriangle size={17}/>}</span><p className="flex-1 leading-5">{notice.message}</p><button onClick={()=>setNotice(null)} aria-label="Dismiss notification" className="rounded-md p-0.5 opacity-80 transition hover:opacity-100"><X size={15}/></button></div>}
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(340px,.92fr)_minmax(0,1.45fr)]">
       <section className={`min-w-0 overflow-hidden rounded-2xl bg-card shadow-sm ${mobileDetail?"hidden xl:block":""}`}>
         <div className="p-4"><div className="flex items-center justify-between gap-2"><div><h2 className="text-sm font-bold">Vehicle queue</h2><p className="mt-1 text-xs text-muted-foreground">{filtered.length} records match your filters</p></div><div className="flex items-center gap-1.5 text-muted-foreground"><ArrowUpDown size={14}/><Select value={sortOrder} onValueChange={value=>{setSortOrder(value);setCurrentPage(1);}}><SelectTrigger aria-label="Sort vehicle queue" className="h-8 w-[118px] rounded-lg bg-background text-xs"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="newest">Newest first</SelectItem><SelectItem value="oldest">Oldest first</SelectItem><SelectItem value="agent">Agent name</SelectItem></SelectContent></Select></div></div>
@@ -109,7 +113,7 @@ export default function AgentVehicleReviewPage() {
         <div className="space-y-5 p-4 sm:p-5">
           <div><div className="mb-3 flex items-center justify-between"><h3 className="text-xs font-bold">Agent information</h3><span className="text-xs text-muted-foreground">{selected.staffId}</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{[{label:"Assigned agent",value:selected.agent},{label:"Delivery hub",value:selected.hub},{label:"Ownership",value:selected.ownership},{label:"Vehicle colour",value:selected.colour},{label:"Registration",value:selected.registration},{label:"Document expiry",value:selected.expiry}].map(item=><div key={item.label} className="min-w-0 rounded-xl bg-muted/45 p-3"><p className="text-xs text-muted-foreground">{item.label}</p><p className="mt-1 truncate text-sm font-semibold text-foreground">{item.value}</p></div>)}</div></div>
           <div><div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-xs font-bold">Compliance documents</h3><p className="mt-1 text-xs text-muted-foreground">Review each supporting document before making a decision.</p></div><span className="text-xs text-muted-foreground">{kinds.filter(k=>selected.documents[k].state==="Uploaded").length}/3 submitted</span></div><div className="space-y-2">{kinds.map(kind=>{const doc=selected.documents[kind];return <div key={kind} className="flex flex-wrap items-center gap-3 rounded-xl p-3"><span className={`flex h-9 w-9 items-center justify-center rounded-lg ${doc.state==="Uploaded"?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-600"}`}>{doc.state==="Uploaded"?<FileText size={17}/>:<AlertTriangle size={17}/>}</span><div className="min-w-0 flex-1"><p className="text-xs font-semibold">{kind} document</p><p className="mt-0.5 truncate text-xs text-muted-foreground">{doc.file||"Document not submitted"}{doc.uploaded? ` · ${doc.uploaded}`:""}</p></div><span className={`rounded-full px-2 py-1 text-xs font-semibold ${doc.state==="Uploaded"?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700"}`}>{doc.state}</span><button disabled={doc.state!=="Uploaded"} onClick={()=>setDocumentOpen(kind)} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"><Eye size={13}/> View</button></div>})}</div></div>
-          {selected.notes&&<div className="rounded-xl bg-rose-50 p-3"><div className="flex items-center gap-2 text-rose-700"><AlertTriangle size={15}/><p className="text-sm font-bold">Previous review notes</p></div><p className="mt-1 text-xs leading-5 text-rose-800">{selected.notes}</p></div>}
+          {selected.notes&&<div className={`rounded-xl p-3 ${selected.status==="REJECTED"?"bg-rose-50 text-rose-800":"bg-muted/45 text-foreground"}`}><div className={`flex items-center gap-2 ${selected.status==="REJECTED"?"text-rose-700":"text-muted-foreground"}`}>{selected.status==="REJECTED"?<AlertTriangle size={15}/>:<FileText size={15}/>}<p className="text-sm font-bold">{selected.status==="REJECTED"?"Review feedback":"Reviewer observations"}</p></div><p className="mt-1 text-sm leading-5">{selected.notes}</p></div>}
           <div className="rounded-xl bg-muted/40 p-3 transition-colors duration-300"><div className="flex items-center gap-2"><FileCheck2 size={16} className="text-[#0D62F1]"/><p className="text-sm font-bold">Review decision</p></div><p className="mt-1 text-sm leading-6 text-muted-foreground">Record your inspection findings before approving or rejecting this vehicle.</p><div className="mt-3"><label htmlFor="inspection-notes" className="mb-1.5 block text-sm font-semibold">Inspection notes <span className="font-normal text-muted-foreground">(optional for approval, required for rejection)</span></label><textarea id="inspection-notes" value={reviewNote} onChange={e=>setReviewNote(e.target.value)} rows={3} placeholder="Add findings about the vehicle, documents, expiry dates or any follow-up required..." className="w-full resize-y rounded-xl bg-background px-3 py-2.5 text-sm leading-6 text-foreground outline-none transition-[box-shadow,background-color] duration-200 placeholder:text-muted-foreground/70 focus:ring-2 focus:ring-[#0D62F1]/30"/></div><div className="mt-3 grid grid-cols-2 gap-2"><button disabled={selected.status!=="PENDING"} onClick={()=>setDecisionOpen("approve")} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"><Check size={15}/> Approve vehicle</button><button disabled={selected.status!=="PENDING"} onClick={()=>setDecisionOpen("reject")} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-white px-3 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"><X size={15}/> Reject</button></div><p className="mt-2 text-xs text-muted-foreground">Decisions are interactive in this design preview and are not saved to the operations system.</p></div>
         </div>
       </section>}
