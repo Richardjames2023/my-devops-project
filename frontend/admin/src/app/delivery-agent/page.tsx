@@ -30,10 +30,14 @@ const initialJobs: Job[] = [
   { id: "job-10483", order: "CCB-10483", customer: "Tunde Adeyemi", phone: "+234 803 555 0142", address: "22 Usuma Street", area: "Maitama, Abuja", items: "4 items · 1 package", amount: "₦126,000", window: "13:00 – 16:00", distance: "5.8 km", status: "offered" },
 ];
 
-const history = [
-  { order: "CCB-10465", customer: "Emeka Obi", area: "Gwarinpa, Abuja", date: "Yesterday · 15:42", status: "Delivered" },
-  { order: "CCB-10451", customer: "Mariam Yusuf", area: "Wuse, Abuja", date: "Yesterday · 12:18", status: "Delivered" },
-  { order: "CCB-10432", customer: "Ifeoma Eze", area: "Jabi, Abuja", date: "07 Dec · 16:05", status: "Delivered" },
+type HistoryOutcome = "delivered" | "unsuccessful" | "returned";
+type HistoryFilter = "all" | HistoryOutcome;
+const history: { order:string; customer:string; area:string; date:string; outcome:HistoryOutcome; reason:string; attempts:string; note:string; packageStatus:string }[] = [
+{order:"CCB-10465",customer:"Emeka Obi",area:"Gwarinpa, Abuja",date:"Yesterday · 15:42",outcome:"delivered",reason:"Received by customer",attempts:"1 attempt",note:"Recipient confirmed the order. Proof of delivery captured.",packageStatus:"Completed"},
+{order:"CCB-10451",customer:"Mariam Yusuf",area:"Wuse, Abuja",date:"Yesterday · 12:18",outcome:"unsuccessful",reason:"Customer unavailable",attempts:"1st attempt",note:"Recipient did not answer calls at the delivery address. Dispatch follow-up required.",packageStatus:"With delivery agent"},
+{order:"CCB-10432",customer:"Ifeoma Eze",area:"Jabi, Abuja",date:"07 Dec · 16:05",outcome:"delivered",reason:"Received by customer",attempts:"2 attempts",note:"Successfully handed over after the recipient confirmed availability.",packageStatus:"Completed"},
+{order:"CCB-10418",customer:"Chinedu Okoro",area:"Utako, Abuja",date:"07 Dec · 13:26",outcome:"unsuccessful",reason:"Incorrect delivery address",attempts:"1st attempt",note:"Address details could not be verified. Dispatch needs to confirm the correct location.",packageStatus:"With delivery agent"},
+{order:"CCB-10402",customer:"Aisha Sule",area:"Maitama, Abuja",date:"06 Dec · 17:10",outcome:"returned",reason:"Returned to fulfilment hub",attempts:"2 attempts",note:"Customer could not be reached after the second attempt. Package handed back to the hub.",packageStatus:"Returned to hub"},
 ];
 
 const stages: { id: DeliveryStatus; label: string; helper: string }[] = [
@@ -46,6 +50,8 @@ const stages: { id: DeliveryStatus; label: string; helper: string }[] = [
 
 export default function DeliveryAgentWorkspace() {
   const [tab, setTab] = useState<AgentTab>("home");
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("all");
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const [jobs, setJobs] = useState(initialJobs);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [deliveryStatus, setDeliveryStatus] = useState<DeliveryStatus>("accepted");
@@ -382,7 +388,39 @@ export default function DeliveryAgentWorkspace() {
               </section>
             </div>
           ) : tab === "history" ? (
-            <div><h1 className="text-2xl font-bold">Delivery history</h1><p className="mt-1 text-xs text-slate-500">Your recently completed deliveries.</p><div className="mt-5 space-y-2">{history.map((item) => <div key={item.order} className="flex items-center justify-between gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200/70"><div className="min-w-0"><p className="text-xs font-bold">{item.order} · {item.customer}</p><p className="mt-1 text-[11px] text-slate-500">{item.area} · {item.date}</p></div><span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">{item.status}</span></div>)}</div></div>
+            <div className="agent-screen-enter space-y-5 pb-2">
+              <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#1767f5]">Your delivery record</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Delivery history</h1><p className="mt-1 text-xs text-slate-500">Every outcome matters. Review completed, unsuccessful and returned deliveries.</p></div>
+              <section className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-2xl bg-emerald-50 p-3"><p className="text-[9px] font-semibold text-emerald-700">Delivered</p><p className="mt-1 text-2xl font-bold text-emerald-800">{history.filter((item)=>item.outcome==="delivered").length}</p></div>
+                <div className="rounded-2xl bg-amber-50 p-3"><p className="text-[9px] font-semibold text-amber-700">Unsuccessful</p><p className="mt-1 text-2xl font-bold text-amber-800">{history.filter((item)=>item.outcome==="unsuccessful").length}</p></div>
+                <div className="rounded-2xl bg-blue-50 p-3"><p className="text-[9px] font-semibold text-blue-700">Returned</p><p className="mt-1 text-2xl font-bold text-blue-800">{history.filter((item)=>item.outcome==="returned").length}</p></div>
+              </section>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {([{id:"all",label:"All",count:history.length},{id:"delivered",label:"Delivered",count:history.filter(x=>x.outcome==="delivered").length},{id:"unsuccessful",label:"Unsuccessful",count:history.filter(x=>x.outcome==="unsuccessful").length},{id:"returned",label:"Returned",count:history.filter(x=>x.outcome==="returned").length}] as {id:HistoryFilter;label:string;count:number}[]).map(filter=><button key={filter.id} onClick={()=>{setHistoryFilter(filter.id);setExpandedHistoryId(null);}} className={`shrink-0 rounded-full px-3.5 py-2 text-[10px] font-bold transition-all duration-200 active:scale-95 ${historyFilter===filter.id?"bg-[#1767f5] text-white shadow-md shadow-blue-200":"bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50"}`}>{filter.label} <span className={historyFilter===filter.id?"ml-1 text-blue-100":"ml-1 text-slate-400"}>{filter.count}</span></button>)}
+              </div>
+              <section className="space-y-3">
+                {history.filter(item=>historyFilter==="all"||item.outcome===historyFilter).map((item,index)=>{
+                  const expanded=expandedHistoryId===item.order;
+                  const delivered=item.outcome==="delivered";
+                  const returned=item.outcome==="returned";
+                  const label=delivered?"Delivered":returned?"Returned":"Unsuccessful";
+                  return <article key={item.order} style={{animationDelay:`${index*55}ms`}} className="agent-card-enter overflow-hidden rounded-[20px] bg-white shadow-[0_6px_22px_-18px_rgba(15,23,42,.35)] ring-1 ring-slate-100 transition-shadow duration-300 hover:shadow-md">
+                    <button onClick={()=>setExpandedHistoryId(expanded?null:item.order)} aria-expanded={expanded} className="flex w-full items-center gap-3 p-4 text-left">
+                      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${delivered?"bg-emerald-50 text-emerald-600":returned?"bg-blue-50 text-blue-600":"bg-amber-50 text-amber-600"}`}>{delivered?<CheckCircle2 size={20}/>:returned?<Package size={20}/>:<UserRound size={20}/>}</div>
+                      <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold text-slate-900">{item.order}</p><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${delivered?"bg-emerald-50 text-emerald-700":returned?"bg-blue-50 text-blue-700":"bg-amber-50 text-amber-700"}`}>{label}</span></div><p className="mt-1 truncate text-[11px] font-semibold text-slate-700">{item.customer} · {item.area}</p><p className="mt-1 text-[10px] text-slate-400">{item.date}</p></div>
+                      <ChevronRight size={17} className={`shrink-0 text-slate-300 transition-transform duration-300 ${expanded?"rotate-90 text-[#1767f5]":""}`}/>
+                    </button>
+                    <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${expanded?"grid-rows-[1fr] opacity-100":"grid-rows-[0fr] opacity-0"}`}><div className="overflow-hidden"><div className="border-t border-slate-100 bg-[#fafbfe] px-4 py-4">
+                      <div className="grid grid-cols-2 gap-3"><div><p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Outcome / reason</p><p className="mt-1 text-[11px] font-semibold text-slate-800">{item.reason}</p></div><div><p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Attempts</p><p className="mt-1 text-[11px] font-semibold text-slate-800">{item.attempts}</p></div></div>
+                      <div className="mt-3"><p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Agent notes</p><p className="mt-1 text-[11px] leading-5 text-slate-600">{item.note}</p></div>
+                      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-white p-3 ring-1 ring-slate-100"><div><p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Package status</p><p className="mt-1 text-[11px] font-semibold text-slate-800">{item.packageStatus}</p></div><span className={`h-2 w-2 rounded-full ${delivered?"bg-emerald-500":returned?"bg-blue-500":"bg-amber-500"}`}/></div>
+                    </div></div></div>
+                  </article>;
+                })}
+                {history.filter(item=>historyFilter==="all"||item.outcome===historyFilter).length===0&&<div className="rounded-2xl bg-white p-8 text-center ring-1 ring-slate-100"><ClipboardList className="mx-auto text-slate-300"/><p className="mt-2 text-sm font-semibold text-slate-800">No records in this category</p><p className="mt-1 text-xs text-slate-500">Try another history filter.</p></div>}
+              </section>
+              <p className="text-center text-[9px] text-slate-400">Sample history records for interface preview · Not live delivery data</p>
+            </div>
           ) : (
             <div><h1 className="text-2xl font-bold">My profile</h1><p className="mt-1 text-xs text-slate-500">Your delivery account and preferences.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">AO</div><div><p className="text-base font-bold">Ada Okafor</p><p className="mt-1 text-xs text-slate-500">Internal delivery agent · Abuja</p></div></div><div className="mt-5 divide-y divide-slate-100 text-xs"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">+234 803 100 2201</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">Wuse, Abuja</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Vehicle</span><span className="font-semibold">Motorcycle</span></div></div></div><button onClick={() => setOnline((value) => !value)} className="mt-4 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button></div>
           )}
