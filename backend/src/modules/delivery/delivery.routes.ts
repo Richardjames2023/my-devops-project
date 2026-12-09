@@ -14,6 +14,12 @@ import {
   updateDeliveryHubController,
   assignDeliveryAgentToHubController,
   unassignDeliveryAgentFromHubController,
+  listMyAgentVehiclesController,
+  createMyAgentVehicleController,
+  updateMyAgentVehicleController,
+  deactivateMyAgentVehicleController,
+  listAgentVehiclesForReviewController,
+  reviewAgentVehicleController,
 } from "./delivery.controller";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize, requireCustomer } from "../../common/middleware/authorize";
@@ -67,6 +73,16 @@ router.patch(
   authenticate,
   updateMyDeliveryAgentProfileController,
 );
+
+// Delivery agents manage only their own registered vehicles.
+router.get("/agent-profile/me/vehicles", authenticate, listMyAgentVehiclesController);
+router.post("/agent-profile/me/vehicles", authenticate, createMyAgentVehicleController);
+router.patch("/agent-profile/me/vehicles/:vehicleId", authenticate, updateMyAgentVehicleController);
+router.delete("/agent-profile/me/vehicles/:vehicleId", authenticate, deactivateMyAgentVehicleController);
+
+// Operations staff review submitted vehicle registrations and evidence.
+router.get("/agent-vehicles/review", authenticate, authorize("orders.manage"), listAgentVehiclesForReviewController);
+router.patch("/agent-vehicles/:vehicleId/review", authenticate, authorize("orders.manage"), reviewAgentVehicleController);
 
 router.get(
   "/mine",
