@@ -221,7 +221,7 @@ describe("delivery staff assignment", () => {
       assignedStaffAccountId: agentId,
     });
     expect(mocks.notificationOutboxUpsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { eventKey: expect.stringMatching(/^v1:delivery\\.assigned:DELIVERY:/) },
+      where: { eventKey: expect.stringContaining("v1:delivery.assigned:DELIVERY:") },
       create: expect.objectContaining({
         eventType: "delivery.assigned",
         aggregateType: "DELIVERY",
