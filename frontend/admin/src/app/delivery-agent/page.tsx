@@ -298,12 +298,11 @@ export default function DeliveryAgentWorkspace() {
         )}
       </header>
 
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 pb-28 pt-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:pb-10">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 pb-20 pt-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:pb-10">
         <aside className="hidden lg:block">
           <div className="sticky top-24">
             <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"><div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e7efff] text-sm font-bold text-[#0d62f1]">AO</div><div className="min-w-0"><p className="truncate text-sm font-semibold">Ada Okafor</p><p className="text-[11px] text-slate-500">Delivery agent</p></div></div><button onClick={() => setOnline((value) => !value)} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${online ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />{online ? "You're online" : "You're offline"}</button></div>
             <nav aria-label="Agent workspace sections" className="mt-5 space-y-1">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} aria-current={tab === item.id ? "page" : undefined} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${tab === item.id ? "bg-[#eaf1ff] text-[#0d62f1]" : "text-slate-500 hover:bg-white hover:text-slate-900"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="ml-auto rounded-full bg-blue-100 px-2 py-0.5 text-[10px] text-blue-700">{offered.length + accepted.length}</span>}</button>)}</nav>
-            <div className="mt-6 rounded-2xl bg-[#10213f] p-4 text-white"><ShieldCheck size={20} className="text-blue-300" /><p className="mt-3 text-xs font-semibold">Your safety matters</p><p className="mt-1 text-[11px] leading-5 text-blue-100/70">Need help with a delivery? Contact the dispatch team.</p><button className="mt-3 flex items-center gap-2 text-[11px] font-semibold text-white"><MessageCircle size={14} /> Contact dispatch</button></div>
           </div>
         </aside>
 
@@ -417,7 +416,10 @@ export default function DeliveryAgentWorkspace() {
                 </article>)}</div> : <div className="rounded-2xl bg-white p-8 text-center ring-1 ring-slate-100"><CheckCircle2 className="mx-auto text-emerald-500" /><p className="mt-2 text-sm font-semibold">You're all caught up</p><p className="mt-1 text-xs text-slate-500">New assignment offers will appear here.</p></div>}
               </section>
 
-              <section className="agent-support-enter relative overflow-hidden rounded-[22px] bg-[#102b5c] p-4 text-white sm:p-5"><div className="pointer-events-none absolute -right-8 -top-12 h-36 w-36 rounded-full border-[20px] border-white/5"/><div className="relative flex items-center gap-3"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-blue-200"><MessageCircle size={21}/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold">Need a hand on the road?</p><p className="mt-1 text-[10px] leading-4 text-blue-100/75">Our dispatch team is here if you need help with a delivery.</p></div><button onClick={() => setNotice("Dispatch support contact will be connected when the backend workflow is implemented.")} className="shrink-0 rounded-xl bg-white px-3 py-2.5 text-[10px] font-bold text-[#17458e] transition-all hover:bg-blue-50 active:scale-95">Get help</button></div></section>
+              <section aria-label="Delivery reminder" className="flex items-center gap-3 rounded-xl border border-[#f3d9c8] bg-[#fff8f2] px-3.5 py-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#ffeadb] text-[#d95b12]"><ShieldCheck size={16}/></span>
+                <p className="text-[11px] leading-[1.5] text-slate-600"><span className="font-bold text-slate-800">A quick reminder:</span> Keep each delivery status up to date so customers know what to expect.</p>
+              </section>
             </div>
           ) : tab === "tasks" ? (
             <div className="agent-screen-enter space-y-5 pb-2">
