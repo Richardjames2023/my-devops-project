@@ -111,13 +111,14 @@ export async function verifyCheckoutReturn(reference: string) {
   const cachedRaw = window.sessionStorage.getItem("ccb_checkout_confirmation");
   if (cachedRaw) {
     try {
-      const cached = JSON.parse(cachedRaw) as { reference: string; orderNumber: string; paymentStatus: string; reconciliationRequired: boolean; isGuest?: boolean; totalAmount?: string; currency?: string };
+      const cached = JSON.parse(cachedRaw) as { reference: string; orderId?: string; orderNumber: string; paymentStatus: string; reconciliationRequired: boolean; isGuest?: boolean; guestAccessToken?: string | null; totalAmount?: string; currency?: string };
       if (cached.reference === reference) {
         return {
           order: { orderNumber: cached.orderNumber, totalAmount: cached.totalAmount, currency: cached.currency },
           payment: { status: cached.paymentStatus },
           reconciliationRequired: cached.reconciliationRequired,
           isGuest: Boolean(cached.isGuest),
+          orderId: cached.orderId,
         };
       }
     } catch {
@@ -158,7 +159,9 @@ export async function verifyCheckoutReturn(reference: string) {
     paymentStatus: response.payment.status ?? "UNKNOWN",
     reconciliationRequired: Boolean(response.reconciliationRequired),
     isGuest: Boolean(state.guestAccessToken),
+    orderId: state.orderId,
+    guestAccessToken: state.guestAccessToken,
   }));
   window.sessionStorage.removeItem("ccb_checkout_pending");
-  return { ...response, isGuest: Boolean(state.guestAccessToken) };
+  return { ...response, isGuest: Boolean(state.guestAccessToken), orderId: state.orderId };
 }
