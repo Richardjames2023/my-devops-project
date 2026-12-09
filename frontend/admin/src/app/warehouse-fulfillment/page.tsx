@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle, ArrowRight, Check, CheckCircle2, ChevronDown, ClipboardList,
-  FileText, Package, PackageCheck, Plus, Printer, ScanLine, Search, ShieldCheck,
-  Truck, X,
+  AlertTriangle, Check, CheckCircle2,
+  FileText, Package, PackageCheck, Plus, Printer, ScanLine, Search,
+  X,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
