@@ -470,3 +470,26 @@
   .delivery-agent-workspace .agent-stat-card { transition: none; }
   .delivery-agent-workspace .agent-stat-card:hover { transform: none; }
 }
+
+
+/* Compact mobile delivery workspace and consistent form controls. */
+@media (max-width: 640px) {
+  .delivery-agent-workspace .agent-stat-icon { width: 38px; height: 38px; border-radius: 13px; }
+  .delivery-agent-workspace .agent-stat-card { min-width: 0; }
+  .delivery-agent-workspace .agent-stat-card > p { overflow-wrap: anywhere; }
+  .delivery-agent-workspace main section { min-width: 0; }
+  .delivery-agent-workspace main .rounded-2xl { scroll-margin-inline: 8px; }
+  .delivery-agent-workspace [role="dialog"] { max-width: calc(100vw - 24px); }
+}
+.delivery-agent-workspace input:not([type="file"]),
+.delivery-agent-workspace textarea {
+  border-radius: 12px;
+  background: #fff;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.delivery-agent-workspace input:not([type="file"]):focus,
+.delivery-agent-workspace textarea:focus {
+  border-color: #0D62F1;
+  box-shadow: 0 0 0 4px rgb(13 98 241 / 10%);
+  outline: none;
+}
