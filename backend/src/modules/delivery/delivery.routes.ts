@@ -9,6 +9,11 @@ import {
   listDeliveryAgentsController,
   getMyDeliveryAgentProfileController,
   updateMyDeliveryAgentProfileController,
+  listDeliveryHubsController,
+  createDeliveryHubController,
+  updateDeliveryHubController,
+  assignDeliveryAgentToHubController,
+  unassignDeliveryAgentFromHubController,
 } from "./delivery.controller";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize, requireCustomer } from "../../common/middleware/authorize";
@@ -44,6 +49,12 @@ router.get(
   authorize("orders.manage"),
   listDeliveryAgentsController,
 );
+
+router.get("/hubs", authenticate, authorize("orders.manage"), listDeliveryHubsController);
+router.post("/hubs", authenticate, authorize("orders.manage"), createDeliveryHubController);
+router.patch("/hubs/:hubId", authenticate, authorize("orders.manage"), updateDeliveryHubController);
+router.post("/hubs/:hubId/agents/:staffAccountId", authenticate, authorize("orders.manage"), assignDeliveryAgentToHubController);
+router.delete("/hubs/:hubId/agents/:staffAccountId", authenticate, authorize("orders.manage"), unassignDeliveryAgentFromHubController);
 
 router.get(
   "/agent-profile/me",
