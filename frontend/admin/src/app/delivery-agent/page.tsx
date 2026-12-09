@@ -132,6 +132,33 @@ export default function DeliveryAgentWorkspace() {
           {activeJob ? (
             <div className="space-y-4">
               <button onClick={() => setActiveJobId(null)} className="flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={15} /> Back to my tasks</button>
+              <section className="agent-map-enter relative isolate overflow-hidden rounded-[26px] bg-[#e8f0ec] shadow-[0_14px_34px_-22px_rgba(15,23,42,.45)] ring-1 ring-slate-200/70">
+                <div className="absolute inset-0">
+                  <svg viewBox="0 0 900 520" preserveAspectRatio="xMidYMid slice" className="h-full min-h-[310px] w-full" role="img" aria-label="Illustrative delivery route map showing agent position, pickup hub and customer destination">
+                    <rect width="900" height="520" fill="#eaf1ed"/>
+                    <path d="M-30 90 L220 160 L420 80 L650 150 L930 55 M-40 340 L180 270 L390 350 L610 270 L930 360 M100 -30 L180 540 M370 -20 L320 540 M690 -30 L760 550" stroke="#d5e3dc" strokeWidth="34" fill="none"/>
+                    <path d="M-30 90 L220 160 L420 80 L650 150 L930 55 M-40 340 L180 270 L390 350 L610 270 L930 360 M100 -30 L180 540 M370 -20 L320 540 M690 -30 L760 550" stroke="#fff" strokeWidth="23" fill="none"/>
+                    <path d="M-20 205 C140 175 190 220 300 190 S510 190 600 220 S780 220 930 180 M-20 440 C150 400 260 420 390 450 S650 420 930 465" stroke="#d0dfe7" strokeWidth="13" fill="none"/>
+                    <path d="M-20 205 C140 175 190 220 300 190 S510 190 600 220 S780 220 930 180 M-20 440 C150 400 260 420 390 450 S650 420 930 465" stroke="#fff" strokeWidth="8" fill="none"/>
+                    <g fill="#b9cfc4" opacity=".8"><rect x="38" y="30" width="90" height="48" rx="8"/><rect x="240" y="30" width="72" height="42" rx="8"/><rect x="500" y="35" width="110" height="56" rx="8"/><rect x="785" y="95" width="75" height="48" rx="8"/><rect x="40" y="385" width="100" height="60" rx="8"/><rect x="445" y="390" width="90" height="55" rx="8"/><rect x="730" y="390" width="110" height="60" rx="8"/></g>
+                    <g fill="#8eaa9b" fontSize="15" fontWeight="600" opacity=".9"><text x="55" y="115">WUSE 2</text><text x="420" y="34">MAITAMA</text><text x="700" y="310">CITY CENTRE</text><text x="85" y="485">ABUJA</text></g>
+                    <path d="M250 340 C300 300 315 270 370 260 S470 285 515 235 S620 190 680 145" fill="none" stroke="#fff" strokeWidth="17" strokeLinecap="round"/>
+                    <path d="M250 340 C300 300 315 270 370 260 S470 285 515 235 S620 190 680 145" fill="none" stroke="#1767f5" strokeWidth="9" strokeLinecap="round" strokeDasharray="1 0"/>
+                    <path d="M250 340 C300 300 315 270 370 260 S470 285 515 235 S620 190 680 145" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeDasharray="7 12" opacity=".8"/>
+                    <g transform="translate(250 340)"><circle r="25" fill="#1767f5" opacity=".14"/><circle r="13" fill="#1767f5" stroke="#fff" strokeWidth="5"/><circle r="4" fill="#fff"/></g>
+                    <g transform="translate(680 145)"><path d="M0 -22 C-14 -22 -23 -12 -23 1 C-23 18 0 38 0 38 S23 18 23 1 C23 -12 14 -22 0 -22Z" fill="#69359a" stroke="#fff" strokeWidth="4"/><circle cy="0" r="7" fill="#fff"/></g>
+                    <g transform="translate(370 260)"><circle r="16" fill="#fff" opacity=".95"/><circle r="9" fill="#f59e0b"/></g>
+                  </svg>
+                </div>
+                <div className="relative flex min-h-[310px] flex-col justify-between p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-2"><span className="inline-flex items-center gap-2 rounded-full bg-white/95 px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm"><span className="h-2 w-2 animate-pulse rounded-full bg-amber-500"/> MAP PREVIEW · GPS NOT CONNECTED</span><button onClick={() => setNotice("Live GPS and map recentering will be enabled when location services are connected.")} aria-label="Recenter map" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#1767f5] shadow-md transition-transform hover:scale-105 active:scale-95"><Navigation size={17}/></button></div>
+                  <div className="flex items-end justify-between gap-3"><div className="rounded-2xl bg-white/95 p-3 shadow-lg backdrop-blur"><p className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Estimated route</p><p className="mt-1 text-lg font-bold text-slate-900">{activeJob.distance}</p><p className="mt-0.5 text-[10px] text-slate-500">Illustrative route · Abuja</p></div><div className="rounded-xl bg-white/95 px-3 py-2.5 text-[10px] font-semibold text-slate-700 shadow-md"><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-[#1767f5]"/> You <span className="mx-2 text-slate-300">·</span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-[#69359a]"/> Drop-off</div></div>
+                </div>
+              </section>
+              <section className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-100"><div className="flex items-center gap-2 text-[#1767f5]"><MapPin size={15}/><p className="text-[9px] font-bold uppercase tracking-wider">Pickup hub</p></div><p className="mt-2 text-[11px] font-semibold text-slate-800">ClickClickBuy Hub</p><p className="mt-0.5 text-[10px] text-slate-500">Wuse, Abuja</p></div>
+                <div className="rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-100"><div className="flex items-center gap-2 text-[#69359a]"><MapPin size={15}/><p className="text-[9px] font-bold uppercase tracking-wider">Drop-off</p></div><p className="mt-2 text-[11px] font-semibold text-slate-800">{activeJob.address}</p><p className="mt-0.5 text-[10px] text-slate-500">{activeJob.area}</p></div>
+              </section>
               <div className="rounded-2xl bg-[#10213f] p-5 text-white sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3"><span className="rounded-full bg-white/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-100">Active delivery</span><span className="text-xs text-blue-100/70">{activeJob.order}</span></div>
                 <p className="mt-5 text-2xl font-bold">{activeJob.customer}</p><p className="mt-1 text-sm text-blue-100/70">{activeJob.address}, {activeJob.area}</p>
