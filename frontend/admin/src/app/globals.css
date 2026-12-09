@@ -420,3 +420,53 @@
 .delivery-agent-workspace :is(.text-emerald-800, .text-amber-800) {
   color: #173B73 !important;
 }
+
+
+/* Delivery summary icons — expressive Lucide marks with a consistent brand treatment. */
+.delivery-agent-workspace .agent-stat-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+.delivery-agent-workspace .agent-stat-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -34px;
+  right: -34px;
+  width: 92px;
+  height: 92px;
+  border-radius: 9999px;
+  background: #FFF1E8;
+  opacity: .72;
+}
+.delivery-agent-workspace .agent-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px -20px rgb(23 59 115 / 35%);
+}
+.delivery-agent-workspace .agent-stat-icon {
+  display: flex;
+  width: 52px;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 75%), 0 5px 12px -8px rgb(23 59 115 / 30%);
+}
+.delivery-agent-workspace .agent-stat-icon-blue {
+  color: #0D62F1;
+  background: linear-gradient(145deg, #EAF1FF 0%, #DCE8FF 100%);
+}
+.delivery-agent-workspace .agent-stat-icon-orange {
+  color: #FD6800;
+  background: linear-gradient(145deg, #FFF0E5 0%, #FFE0CC 100%);
+}
+.delivery-agent-workspace .agent-stat-icon-peach {
+  color: #173B73;
+  background: linear-gradient(145deg, #FFF1E8 0%, #FCE2D3 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .delivery-agent-workspace .agent-stat-card { transition: none; }
+  .delivery-agent-workspace .agent-stat-card:hover { transform: none; }
+}
