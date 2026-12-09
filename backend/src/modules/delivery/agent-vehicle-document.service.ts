@@ -31,10 +31,6 @@ const SIGNED_URL_TTL_SECONDS = 5 * 60;
 
 type UploadedAsset = { publicId: string };
 
-function getDocumentField(type: AgentVehicleDocumentType) {
-  return documentFields[type];
-}
-
 type VehicleDocumentRecord = {
   id: string;
   registrationDocumentPublicId: string | null;
@@ -180,7 +176,7 @@ export async function getAgentVehicleDocumentUrlForReviewer(
   type: AgentVehicleDocumentType,
 ) {
   const vehicle = await getActiveVehicle(vehicleId);
-  return createSignedDocumentUrl(vehicle[getDocumentField(type) as keyof typeof vehicle], vehicleId);
+  return createSignedDocumentUrl(getStoredPublicId(vehicle, type), vehicleId);
 }
 
 function createSignedDocumentUrl(publicId: unknown, vehicleId: string) {
