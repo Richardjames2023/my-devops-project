@@ -30,5 +30,4 @@ SELECT
   gen_random_uuid(), "id", "verifiedByStaffAccountId", "verificationStatus",
   "verificationNotes", "updatedAt"
 FROM "agent_vehicles"
-WHERE "verificationStatus" IN ('VERIFIED', 'REJECTED')
-  AND "verifiedByStaffAccountId" IS NOT NULL;
+WHERE "verificationStatus" IN ('VERIFIED', 'REJECTED');
