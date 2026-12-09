@@ -611,3 +611,126 @@ export async function unassignDeliveryAgentFromHub(hubId: string, staffAccountId
     });
   });
 }
+
+
+type AgentVehicleInput = {
+  vehicleType: "MOTORCYCLE" | "CAR" | "VAN" | "BICYCLE" | "TRUCK" | "OTHER";
+  ownershipType?: "PERSONAL" | "COMPANY" | "LEASED" | "OTHER";
+  registrationNumber: string;
+  make?: string | null;
+  model?: string | null;
+  registrationDocumentUrl?: string | null;
+  insuranceDocumentUrl?: string | null;
+  roadworthinessDocumentUrl?: string | null;
+};
+
+const agentVehicleInclude = {
+  verifiedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+};
+
+async function requireDeliveryAgentProfile(staffAccountId: string) {
+  await getDeliveryAgentProfile(staffAccountId);
+  const profile = await prisma.deliveryAgentProfile.findUnique({ where: { staffAccountId }, select: { id: true } });
+  if (!profile) throw new AppError("Delivery agent profile not found", 404);
+  return profile;
+}
+
+export async function createAgentVehicle(staffAccountId: string, input: AgentVehicleInput) {
+  const profile = await requireDeliveryAgentProfile(staffAccountId);
+  const registrationNumber = input.registrationNumber.trim().toUpperCase();
+  const duplicate = await prisma.agentVehicle.findUnique({ where: { registrationNumber }, select: { id: true } });
+  if (duplicate) throw new AppError("A vehicle with this registration number already exists", 409);
+  return prisma.agentVehicle.create({
+    data: {
+      deliveryAgentProfileId: profile.id,
+      vehicleType: input.vehicleType,
+      ownershipType: input.ownershipType ?? "PERSONAL",
+      registrationNumber,
+      ...(input.make !== undefined ? { make: input.make?.trim() || null } : {}),
+      ...(input.model !== undefined ? { model: input.model?.trim() || null } : {}),
+      ...(input.registrationDocumentUrl !== undefined ? { registrationDocumentUrl: input.registrationDocumentUrl } : {}),
+      ...(input.insuranceDocumentUrl !== undefined ? { insuranceDocumentUrl: input.insuranceDocumentUrl } : {}),
+      ...(input.roadworthinessDocumentUrl !== undefined ? { roadworthinessDocumentUrl: input.roadworthinessDocumentUrl } : {}),
+    },
+    include: agentVehicleInclude,
+  });
+}
+
+export async function listMyAgentVehicles(staffAccountId: string) {
+  const profile = await requireDeliveryAgentProfile(staffAccountId);
+  return prisma.agentVehicle.findMany({
+    where: { deliveryAgentProfileId: profile.id },
+    orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
+    include: agentVehicleInclude,
+  });
+}
+
+export async function updateMyAgentVehicle(staffAccountId: string, vehicleId: string, input: Partial<AgentVehicleInput>) {
+  const profile = await requireDeliveryAgentProfile(staffAccountId);
+  const current = await prisma.agentVehicle.findFirst({ where: { id: vehicleId, deliveryAgentProfileId: profile.id, isActive: true } });
+  if (!current) throw new AppError("Vehicle not found", 404);
+  const registrationNumber = input.registrationNumber?.trim().toUpperCase();
+  if (registrationNumber && registrationNumber !== current.registrationNumber) {
+    const duplicate = await prisma.agentVehicle.findUnique({ where: { registrationNumber }, select: { id: true } });
+    if (duplicate) throw new AppError("A vehicle with this registration number already exists", 409);
+  }
+  return prisma.agentVehicle.update({
+    where: { id: vehicleId },
+    data: {
+      ...(input.vehicleType !== undefined ? { vehicleType: input.vehicleType } : {}),
+      ...(input.ownershipType !== undefined ? { ownershipType: input.ownershipType } : {}),
+      ...(registrationNumber !== undefined ? { registrationNumber } : {}),
+      ...(input.make !== undefined ? { make: input.make?.trim() || null } : {}),
+      ...(input.model !== undefined ? { model: input.model?.trim() || null } : {}),
+      ...(input.registrationDocumentUrl !== undefined ? { registrationDocumentUrl: input.registrationDocumentUrl } : {}),
+      ...(input.insuranceDocumentUrl !== undefined ? { insuranceDocumentUrl: input.insuranceDocumentUrl } : {}),
+      ...(input.roadworthinessDocumentUrl !== undefined ? { roadworthinessDocumentUrl: input.roadworthinessDocumentUrl } : {}),
+      verificationStatus: "PENDING",
+      verifiedAt: null,
+      verifiedByStaffAccountId: null,
+      verificationNotes: null,
+    },
+    include: agentVehicleInclude,
+  });
+}
+
+export async function deactivateMyAgentVehicle(staffAccountId: string, vehicleId: string) {
+  const profile = await requireDeliveryAgentProfile(staffAccountId);
+  const vehicle = await prisma.agentVehicle.findFirst({ where: { id: vehicleId, deliveryAgentProfileId: profile.id, isActive: true }, select: { id: true } });
+  if (!vehicle) throw new AppError("Vehicle not found", 404);
+  return prisma.agentVehicle.update({ where: { id: vehicleId }, data: { isActive: false }, include: agentVehicleInclude });
+}
+
+export async function listAgentVehiclesForReview(filters: { verificationStatus?: "PENDING" | "VERIFIED" | "REJECTED" | "EXPIRED" } = {}) {
+  return prisma.agentVehicle.findMany({
+    where: { ...(filters.verificationStatus ? { verificationStatus: filters.verificationStatus } : {}), isActive: true },
+    orderBy: [{ verificationStatus: "asc" }, { createdAt: "asc" }],
+    include: {
+      ...agentVehicleInclude,
+      profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } } } },
+    },
+  });
+}
+
+export async function reviewAgentVehicle(vehicleId: string, reviewerStaffAccountId: string, decision: "VERIFIED" | "REJECTED", notes?: string | null) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM agent_vehicles WHERE id = ${vehicleId}::uuid FOR UPDATE`;
+    const vehicle = await tx.agentVehicle.findUnique({ where: { id: vehicleId } });
+    if (!vehicle || !vehicle.isActive) throw new AppError("Active vehicle not found", 404);
+    if (vehicle.verificationStatus !== "PENDING") throw new AppError("Only pending vehicles can be reviewed", 409);
+    if (decision === "REJECTED" && !notes?.trim()) throw new AppError("A reason is required when rejecting a vehicle", 400);
+    return tx.agentVehicle.update({
+      where: { id: vehicleId },
+      data: {
+        verificationStatus: decision,
+        verifiedAt: decision === "VERIFIED" ? new Date() : null,
+        verifiedByStaffAccountId: reviewerStaffAccountId,
+        verificationNotes: notes?.trim() || null,
+      },
+      include: {
+        ...agentVehicleInclude,
+        profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } },
+      },
+    });
+  });
+}
