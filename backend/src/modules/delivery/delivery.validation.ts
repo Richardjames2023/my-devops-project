@@ -90,3 +90,37 @@ export const updateDeliveryHubSchema = z.object({
 }).strict().refine((value) => Object.keys(value).length > 0, {
   message: "At least one delivery hub field must be provided",
 });
+
+ 
+const agentVehicleFields = {
+  vehicleType: z.enum(["MOTORCYCLE", "CAR", "VAN", "BICYCLE", "TRUCK", "OTHER"]),
+  ownershipType: z.enum(["PERSONAL", "COMPANY", "LEASED", "OTHER"]).optional(),
+  registrationNumber: z.string().trim().min(2).max(40),
+  make: z.string().trim().max(100).nullable().optional(),
+  model: z.string().trim().max(100).nullable().optional(),
+  registrationDocumentUrl: z.url().max(2048).nullable().optional(),
+  insuranceDocumentUrl: z.url().max(2048).nullable().optional(),
+  roadworthinessDocumentUrl: z.url().max(2048).nullable().optional(),
+};
+
+export const createAgentVehicleSchema = z.object(agentVehicleFields).strict();
+export const updateAgentVehicleSchema = z.object({
+  vehicleType: agentVehicleFields.vehicleType.optional(),
+  ownershipType: agentVehicleFields.ownershipType,
+  registrationNumber: agentVehicleFields.registrationNumber.optional(),
+  make: agentVehicleFields.make,
+  model: agentVehicleFields.model,
+  registrationDocumentUrl: agentVehicleFields.registrationDocumentUrl,
+  insuranceDocumentUrl: agentVehicleFields.insuranceDocumentUrl,
+  roadworthinessDocumentUrl: agentVehicleFields.roadworthinessDocumentUrl,
+}).strict().refine((value) => Object.keys(value).length > 0, {
+  message: "At least one vehicle field must be provided",
+});
+
+export const reviewAgentVehicleSchema = z.object({
+  decision: z.enum(["VERIFIED", "REJECTED"]),
+  notes: z.string().trim().max(1000).nullable().optional(),
+}).strict().refine((value) => value.decision !== "REJECTED" || Boolean(value.notes?.trim()), {
+  message: "A reason is required when rejecting a vehicle",
+  path: ["notes"],
+});
