@@ -181,6 +181,7 @@ model StaffAccount {
   deliveryAgentProfile                     DeliveryAgentProfile?
   managedAgentHubAssignments               DeliveryAgentHubAssignment[]     @relation("DeliveryAgentHubAssigner")
   reviewedAgentVehicles                     AgentVehicle[]                    @relation("AgentVehicleReviewer")
+  agentVehicleReviews                       AgentVehicleReview[]
 
   @@index([status])
   @@map("staff_accounts")
@@ -279,6 +280,7 @@ model AgentVehicle {
   isActive                 Boolean                      @default(true)
   profile                  DeliveryAgentProfile         @relation(fields: [deliveryAgentProfileId], references: [id], onDelete: Cascade)
   verifiedBy               StaffAccount?                @relation("AgentVehicleReviewer", fields: [verifiedByStaffAccountId], references: [id], onDelete: SetNull)
+  reviewHistory             AgentVehicleReview[]
   createdAt                DateTime                     @default(now())
   updatedAt                DateTime                     @updatedAt
 
@@ -286,6 +288,21 @@ model AgentVehicle {
   @@index([verificationStatus])
   @@index([verifiedByStaffAccountId])
   @@map("agent_vehicles")
+}
+
+model AgentVehicleReview {
+  id                    String                   @id @default(uuid()) @db.Uuid
+  agentVehicleId        String                   @db.Uuid
+  reviewerStaffAccountId String?                 @db.Uuid
+  decision              AgentVehicleVerification
+  notes                 String?                  @db.VarChar(1000)
+  reviewedAt            DateTime                 @default(now())
+  vehicle               AgentVehicle            @relation(fields: [agentVehicleId], references: [id], onDelete: Cascade)
+  reviewer              StaffAccount?           @relation(fields: [reviewerStaffAccountId], references: [id], onDelete: SetNull)
+
+  @@index([agentVehicleId, reviewedAt])
+  @@index([reviewerStaffAccountId])
+  @@map("agent_vehicle_reviews")
 }
 
 model AgentShift {
