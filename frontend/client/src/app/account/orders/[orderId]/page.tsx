@@ -224,7 +224,11 @@ export default function CustomerOrderDetailsPage() {
         key: "delivery-shipped-" + pkg.id, label: "Package dispatched", at: pkg.delivery.shippedAt,
         detail: pkg.trackingNumber ? "Tracking number: " + pkg.trackingNumber : "Your package has left the warehouse.", kind: "delivery",
       }] : []),
-      ...(pkg.delivery?.trackingEvents ?? []).map((event) => ({
+      ...(pkg.delivery?.trackingEvents ?? [])
+        // The canonical deliveredAt milestone below represents the final delivery;
+        // suppress a matching courier event so the customer does not see it twice.
+        .filter((event) => !(event.normalizedStatus === "DELIVERED" && pkg.delivery?.deliveredAt))
+        .map((event) => ({
         key: "tracking-event-" + event.id,
         label: readable(event.normalizedStatus ?? event.rawStatus),
         at: event.occurredAt,
