@@ -35,7 +35,13 @@ export async function listDispatchDeliveriesController(
     return;
   }
 
-  const result = await listDispatchDeliveries(parsed.data);
+  const result = await listDispatchDeliveries({
+    page: parsed.data.page,
+    pageSize: parsed.data.pageSize,
+    ...(parsed.data.search !== undefined ? { search: parsed.data.search } : {}),
+    ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+    ...(parsed.data.channel !== undefined ? { channel: parsed.data.channel } : {}),
+  });
   res.status(200).json({
     message: "Dispatch queue retrieved successfully",
     ...result,
