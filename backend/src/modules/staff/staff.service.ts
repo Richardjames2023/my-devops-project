@@ -632,6 +632,14 @@ export async function acceptStaffInvitation(input: {
         ...(invitation.createdByStaffAccountId ? { assignedByStaffAccountId: invitation.createdByStaffAccountId } : {}),
       })),
     });
+    if (invitation.roles.some(({ role }) => role.name === "DELIVERY_AGENT")) {
+      const agentCode = `CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+      await tx.deliveryAgentProfile.upsert({
+        where: { staffAccountId: staff.id },
+        create: { staffAccountId: staff.id, agentCode },
+        update: {},
+      });
+    }
     await createAuditLog(tx, {
       staffAccountId: staff.id,
       action: "STAFF_INVITATION_ACCEPTED",
