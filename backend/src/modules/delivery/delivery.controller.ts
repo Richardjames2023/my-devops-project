@@ -314,7 +314,15 @@ export async function createDeliveryHubController(req: AuthenticatedRequest, res
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
   }
-  const hub = await createDeliveryHub(parsed.data);
+  const { code, name, address, city, state, country } = parsed.data;
+  const hub = await createDeliveryHub({
+    code,
+    name,
+    ...(address !== undefined ? { address } : {}),
+    ...(city !== undefined ? { city } : {}),
+    ...(state !== undefined ? { state } : {}),
+    ...(country !== undefined ? { country } : {}),
+  });
   res.status(201).json({ message: "Delivery hub created successfully", hub });
 }
 
@@ -331,7 +339,16 @@ export async function updateDeliveryHubController(req: AuthenticatedRequest, res
     });
     return;
   }
-  const hub = await updateDeliveryHub(params.data.hubId, body.data);
+  const { code, name, address, city, state, country, isActive } = body.data;
+  const hub = await updateDeliveryHub(params.data.hubId, {
+    ...(code !== undefined ? { code } : {}),
+    ...(name !== undefined ? { name } : {}),
+    ...(address !== undefined ? { address } : {}),
+    ...(city !== undefined ? { city } : {}),
+    ...(state !== undefined ? { state } : {}),
+    ...(country !== undefined ? { country } : {}),
+    ...(isActive !== undefined ? { isActive } : {}),
+  });
   res.status(200).json({ message: "Delivery hub updated successfully", hub });
 }
 
