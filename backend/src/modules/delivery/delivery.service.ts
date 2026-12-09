@@ -487,3 +487,127 @@ export async function updateDeliveryAgentProfile(
     },
   });
 }
+
+
+export type CreateDeliveryHubInput = {
+  code: string;
+  name: string;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string;
+};
+export type UpdateDeliveryHubInput = Partial<CreateDeliveryHubInput> & { isActive?: boolean };
+
+const deliveryHubInclude = {
+  assignments: {
+    where: { unassignedAt: null },
+    include: { profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } } } } },
+    orderBy: { assignedAt: "desc" as const },
+  },
+};
+
+export async function createDeliveryHub(input: CreateDeliveryHubInput) {
+  const code = input.code.trim().toUpperCase();
+  const existing = await prisma.deliveryHub.findUnique({ where: { code }, select: { id: true } });
+  if (existing) throw new AppError("A delivery hub with this code already exists", 409);
+  return prisma.deliveryHub.create({
+    data: {
+      code, name: input.name.trim(),
+      ...(input.address !== undefined ? { address: input.address?.trim() || null } : {}),
+      ...(input.city !== undefined ? { city: input.city?.trim() || null } : {}),
+      ...(input.state !== undefined ? { state: input.state?.trim() || null } : {}),
+      ...(input.country !== undefined ? { country: input.country.trim() } : {}),
+    },
+    include: deliveryHubInclude,
+  });
+}
+
+export async function listDeliveryHubs(filters: { includeInactive?: boolean } = {}) {
+  return prisma.deliveryHub.findMany({
+    where: filters.includeInactive ? {} : { isActive: true },
+    orderBy: [{ isActive: "desc" }, { name: "asc" }],
+    include: {
+      ...deliveryHubInclude,
+      _count: { select: { assignments: { where: { unassignedAt: null } } } },
+    },
+  });
+}
+
+export async function updateDeliveryHub(hubId: string, input: UpdateDeliveryHubInput) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw\`SELECT id FROM delivery_hubs WHERE id = ${hubId}::uuid FOR UPDATE\`;
+    const hub = await tx.deliveryHub.findUnique({ where: { id: hubId } });
+    if (!hub) throw new AppError("Delivery hub not found", 404);
+    if (input.isActive === false) {
+      const activeAssignments = await tx.deliveryAgentHubAssignment.count({ where: { deliveryHubId: hubId, unassignedAt: null } });
+      if (activeAssignments > 0) throw new AppError("Unassign all delivery agents before deactivating this hub", 409);
+    }
+    const code = input.code?.trim().toUpperCase();
+    if (code && code !== hub.code) {
+      const duplicate = await tx.deliveryHub.findUnique({ where: { code }, select: { id: true } });
+      if (duplicate) throw new AppError("A delivery hub with this code already exists", 409);
+    }
+    return tx.deliveryHub.update({
+      where: { id: hubId },
+      data: {
+        ...(code !== undefined ? { code } : {}),
+        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.address !== undefined ? { address: input.address?.trim() || null } : {}),
+        ...(input.city !== undefined ? { city: input.city?.trim() || null } : {}),
+        ...(input.state !== undefined ? { state: input.state?.trim() || null } : {}),
+        ...(input.country !== undefined ? { country: input.country.trim() } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      },
+      include: deliveryHubInclude,
+    });
+  });
+}
+
+export async function assignDeliveryAgentToHub(hubId: string, staffAccountId: string, assignedByStaffAccountId: string) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw\`SELECT id FROM delivery_hubs WHERE id = ${hubId}::uuid FOR UPDATE\`;
+    const hub = await tx.deliveryHub.findUnique({ where: { id: hubId } });
+    if (!hub) throw new AppError("Delivery hub not found", 404);
+    if (!hub.isActive) throw new AppError("Cannot assign an agent to an inactive hub", 409);
+    const staff = await tx.staffAccount.findFirst({
+      where: { id: staffAccountId, status: "ACTIVE", roles: { some: { role: { name: "DELIVERY_AGENT" } } } },
+      select: { id: true },
+    });
+    if (!staff) throw new AppError("An active DELIVERY_AGENT staff account is required", 400);
+    const agentCode = \`CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}\`;
+    const profile = await tx.deliveryAgentProfile.upsert({
+      where: { staffAccountId }, create: { staffAccountId, agentCode }, update: {}, select: { id: true },
+    });
+    await tx.$queryRaw\`SELECT id FROM delivery_agent_profiles WHERE id = ${profile.id}::uuid FOR UPDATE\`;
+    const current = await tx.deliveryAgentHubAssignment.findFirst({
+      where: { deliveryAgentProfileId: profile.id, unassignedAt: null },
+      include: { hub: true, profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } } },
+    });
+    if (current?.deliveryHubId === hubId) return current;
+    const now = new Date();
+    await tx.deliveryAgentHubAssignment.updateMany({
+      where: { deliveryAgentProfileId: profile.id, unassignedAt: null }, data: { unassignedAt: now },
+    });
+    return tx.deliveryAgentHubAssignment.create({
+      data: { deliveryAgentProfileId: profile.id, deliveryHubId: hubId, assignedByStaffAccountId },
+      include: { hub: true, profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } } },
+    });
+  });
+}
+
+export async function unassignDeliveryAgentFromHub(hubId: string, staffAccountId: string) {
+  return prisma.$transaction(async (tx) => {
+    const profile = await tx.deliveryAgentProfile.findUnique({ where: { staffAccountId }, select: { id: true } });
+    if (!profile) throw new AppError("Delivery agent profile not found", 404);
+    await tx.$queryRaw\`SELECT id FROM delivery_agent_profiles WHERE id = ${profile.id}::uuid FOR UPDATE\`;
+    const current = await tx.deliveryAgentHubAssignment.findFirst({
+      where: { deliveryAgentProfileId: profile.id, deliveryHubId: hubId, unassignedAt: null },
+    });
+    if (!current) throw new AppError("Agent is not currently assigned to this hub", 404);
+    return tx.deliveryAgentHubAssignment.update({
+      where: { id: current.id }, data: { unassignedAt: new Date() },
+      include: { hub: true, profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } } },
+    });
+  });
+}
