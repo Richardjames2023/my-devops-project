@@ -180,6 +180,40 @@ export default function CustomerOrderDetailsPage() {
     ? "#087f5b"
     : order?.status === "CANCELLED" ? "#b42318" : "#9a5b08";
 
+  const orderMilestones = order ? [
+    { key: "order-created", label: "Order placed", at: order.createdAt, detail: order.orderNumber, kind: "order" },
+    ...order.payments
+      .filter((payment) => payment.status === "SUCCESS" && payment.paidAt)
+      .map((payment) => ({
+        key: "payment-" + payment.id,
+        label: "Payment confirmed",
+        at: payment.paidAt as string,
+        detail: payment.provider + " · " + money(payment.amount, payment.currency),
+        kind: "payment",
+      })),
+    ...(order.fulfillment?.startedAt ? [{
+      key: "fulfillment-started",
+      label: "Fulfilment started",
+      at: order.fulfillment.startedAt,
+      detail: "Your order entered warehouse processing.",
+      kind: "fulfillment",
+    }] : []),
+    ...(tracking?.fulfillment?.packages ?? []).map((pkg) => ({
+      key: "package-created-" + pkg.id,
+      label: "Package prepared",
+      at: pkg.createdAt,
+      detail: pkg.trackingNumber ? "Tracking number: " + pkg.trackingNumber : "A package was created for your order.",
+      kind: "package",
+    })),
+    ...(order.fulfillment?.completedAt ? [{
+      key: "fulfillment-completed",
+      label: "Fulfilment completed",
+      at: order.fulfillment.completedAt,
+      detail: "Warehouse fulfilment was marked complete.",
+      kind: "fulfillment",
+    }] : []),
+  ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()) : [];
+
   return (
     <main style={{ minHeight: "55vh", background: "#f8f9fb", padding: "40px 20px 64px" }}>
       <div style={{ maxWidth: 920, margin: "0 auto" }}>
@@ -242,6 +276,27 @@ export default function CustomerOrderDetailsPage() {
                   <div style={{ textAlign: "right" }}><strong style={{ color: "#142b49" }}>{money(payment.amount, payment.currency)}</strong><p style={{ color: payment.status === "SUCCESS" ? "#087f5b" : "#667085", fontSize: 12, fontWeight: 700, margin: "4px 0 0" }}>{readable(payment.status)}</p></div>
                 </div>
               )) : <p style={{ color: "#667085" }}>No payment attempts are recorded for this order.</p>}
+            </section>
+
+            <section style={{ background: "#fff", border: "1px solid #e7eaf0", borderRadius: 16, padding: 24, marginBottom: 18 }}>
+              <h2 style={{ display: "flex", alignItems: "center", gap: 10, color: "#142b49", fontSize: 18, margin: "0 0 18px" }}><Clock3 size={19} /> Order journey</h2>
+              {orderMilestones.length ? (
+                <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 16 }}>
+                  {orderMilestones.map((milestone, index) => (
+                    <li key={milestone.key} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                      <span style={{ width: 26, height: 26, flex: "0 0 26px", borderRadius: "50%", display: "grid", placeItems: "center", background: index === orderMilestones.length - 1 ? "#e8f5ef" : "#f1f4f8", color: index === orderMilestones.length - 1 ? "#087f5b" : "#667085" }}>
+                        {milestone.kind === "payment" ? <CreditCard size={14} /> : milestone.kind === "package" ? <Package size={14} /> : <CheckCircle2 size={14} />}
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ display: "block", color: "#344054", fontSize: 14 }}>{milestone.label}</strong>
+                        <span style={{ display: "block", color: "#667085", fontSize: 12, marginTop: 3 }}>{dateTime(milestone.at)}</span>
+                        <span style={{ display: "block", color: "#667085", fontSize: 12, marginTop: 3 }}>{milestone.detail}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p style={{ color: "#667085", margin: 0 }}>Order progress will appear here as updates are recorded.</p>}
+              <p style={{ color: "#98a2b3", fontSize: 12, margin: "16px 0 0" }}>Warehouse picking and packing timestamps are not yet recorded separately, so they are not shown as completed milestones.</p>
             </section>
 
             <section style={{ background: "#fff", border: "1px solid #e7eaf0", borderRadius: 16, padding: 24 }}>
