@@ -511,3 +511,118 @@ export async function closeStaffChatConversation(
 
   return result.conversation;
 }
+
+
+const CHAT_AGENT_HEARTBEAT_TTL_MS = 60_000;
+
+export async function listChatAgentPresence() {
+  const now = new Date();
+  const agents = await prisma.staffAccount.findMany({
+    where: {
+      status: "ACTIVE",
+      roles: {
+        some: {
+          role: {
+            permissions: {
+              some: { permission: { name: "chat.read" } },
+            },
+          },
+        },
+      },
+    },
+    orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      chatPresence: {
+        select: {
+          status: true,
+          maxConcurrentConversations: true,
+          lastSeenAt: true,
+        },
+      },
+      _count: {
+        select: {
+          assignedChatConversations: {
+            where: { status: "HUMAN_ACTIVE" },
+          },
+        },
+      },
+    },
+  });
+
+  return agents.map((agent) => {
+    const presence = agent.chatPresence;
+    const isOnline = Boolean(
+      presence && now.getTime() - presence.lastSeenAt.getTime() <= CHAT_AGENT_HEARTBEAT_TTL_MS,
+    );
+    const activeConversationCount = agent._count.assignedChatConversations;
+    const maxConcurrentConversations = presence?.maxConcurrentConversations ?? 3;
+    const status = !isOnline
+      ? "OFFLINE"
+      : presence.status === "AVAILABLE" && activeConversationCount >= maxConcurrentConversations
+        ? "BUSY"
+        : presence.status;
+
+    return {
+      id: agent.id,
+      firstName: agent.firstName,
+      lastName: agent.lastName,
+      status,
+      isOnline,
+      activeConversationCount,
+      maxConcurrentConversations,
+      lastSeenAt: presence?.lastSeenAt ?? null,
+    };
+  });
+}
+
+export async function updateChatAgentPresence(
+  staffAccountId: string,
+  status: "AVAILABLE" | "BUSY" | "AWAY",
+) {
+  const staff = await prisma.staffAccount.findFirst({
+    where: { id: staffAccountId, status: "ACTIVE" },
+    select: { id: true },
+  });
+  if (!staff) throw new AppError("Active staff account not found", 404);
+
+  const now = new Date();
+  const presence = await prisma.chatAgentPresence.upsert({
+    where: { staffAccountId },
+    create: { staffAccountId, status, lastSeenAt: now },
+    update: { status, lastSeenAt: now },
+    select: {
+      status: true,
+      maxConcurrentConversations: true,
+      lastSeenAt: true,
+    },
+  });
+
+  return {
+    status: presence.status,
+    maxConcurrentConversations: presence.maxConcurrentConversations,
+    lastSeenAt: presence.lastSeenAt,
+  };
+}
+
+export async function heartbeatChatAgentPresence(staffAccountId: string) {
+  const staff = await prisma.staffAccount.findFirst({
+    where: { id: staffAccountId, status: "ACTIVE" },
+    select: { id: true },
+  });
+  if (!staff) throw new AppError("Active staff account not found", 404);
+
+  const now = new Date();
+  return prisma.chatAgentPresence.upsert({
+    where: { staffAccountId },
+    create: { staffAccountId, lastSeenAt: now },
+    update: { lastSeenAt: now },
+    select: {
+      status: true,
+      maxConcurrentConversations: true,
+      lastSeenAt: true,
+    },
+  });
+}
