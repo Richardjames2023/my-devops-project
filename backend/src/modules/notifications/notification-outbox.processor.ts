@@ -45,6 +45,7 @@ export function getNotificationEventPolicy(eventType: string): Policy {
     case "delivery.assigned":
       return { category: "DELIVERY", inAppMandatory: true, emailMode: "DISABLED" };
     case "delivery.delivered":
+    case "delivery.progress":
       return { category: "DELIVERY", inAppMandatory: false, emailMode: "DISABLED" };
     case "delivery.exception":
       return { category: "DELIVERY", inAppMandatory: true, emailMode: "MANDATORY" };
@@ -512,6 +513,68 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
       metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
       templateKey: "staff.delivery-assigned",
       templateData: { title, body, actionUrl, deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, agentName },
+    }];
+  }
+
+  if (event.eventType === "delivery.progress") {
+    const deliveryId = payloadString(event.payload, "deliveryId") ?? event.aggregateId;
+    const status = payloadString(event.payload, "status");
+    if (!status || !["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(status)) {
+      throw new Error("Delivery progress notification has an unsupported status");
+    }
+    const delivery = await tx.delivery.findUnique({
+      where: { id: deliveryId },
+      include: {
+        package: {
+          include: {
+            fulfillment: {
+              include: {
+                order: { include: { user: { select: { id: true, email: true } } } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!delivery) throw new Error("Delivery not found for progress notification: " + deliveryId);
+    const order = delivery.package.fulfillment.order;
+    // Guest customers have no persistent inbox identity; their secure tracking
+    // page remains the source of progress updates. Do not email routine events.
+    if (!order.user) return [];
+    const messages: Record<string, { title: string; body: string }> = {
+      PICKED_UP: {
+        title: "Your order has been picked up",
+        body: "Your order " + order.orderNumber + " has been picked up by the delivery team.",
+      },
+      IN_TRANSIT: {
+        title: "Your order is on the way",
+        body: "Your order " + order.orderNumber + " is now in transit.",
+      },
+      OUT_FOR_DELIVERY: {
+        title: "Your order is out for delivery",
+        body: "Your order " + order.orderNumber + " is out for delivery.",
+      },
+    };
+    const message = messages[status];
+    const actionUrl = "/account/orders/" + order.id;
+    return [{
+      recipientType: "CUSTOMER",
+      customerUserId: order.user.id,
+      staffAccountId: null,
+      recipientEmail: order.user.email,
+      category: policy.category,
+      title: message.title,
+      body: message.body,
+      actionUrl,
+      metadata: {
+        deliveryId: delivery.id,
+        packageId: delivery.packageId,
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        status,
+      },
+      templateKey: "customer.delivery-progress",
+      templateData: { orderNumber: order.orderNumber, status, actionUrl },
     }];
   }
 
