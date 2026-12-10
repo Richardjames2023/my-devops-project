@@ -134,6 +134,10 @@ const envSchema = z.object({
     (value) => value === "" ? undefined : value,
     z.string().url().optional(),
   ),
+  STAFF_PASSWORD_RESET_URL: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.string().url().optional(),
+  ),
   STAFF_INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(48),
   STAFF_INVITATION_ACCEPTANCE_SESSION_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
   GOOGLE_CLIENT_ID: z.string().optional(),
