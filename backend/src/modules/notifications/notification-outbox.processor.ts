@@ -57,6 +57,10 @@ export function getNotificationEventPolicy(eventType: string): Policy {
       return { category: "ORDER", inAppMandatory: false, emailMode: "GUEST_TRANSACTIONAL" };
     case "return.requested":
     case "return.received":
+    case "return.reviewed":
+    case "return.inspection_completed":
+    case "refund.succeeded":
+    case "refund.failed":
       return { category: "RETURN", inAppMandatory: false, emailMode: "DISABLED" };
     case "warranty.claim.created":
       return { category: "WARRANTY", inAppMandatory: false, emailMode: "DISABLED" };
@@ -205,6 +209,38 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
       });
     }
     return drafts;
+  }
+
+  if (event.eventType === "return.reviewed" || event.eventType === "return.inspection_completed") {
+    const returnRequestId = payloadString(event.payload, "returnRequestId") ?? event.aggregateId;
+    const returnRequest = await tx.returnRequest.findUnique({
+      where: { id: returnRequestId },
+      include: {
+        order: { select: { id: true, orderNumber: true } },
+        user: { select: { id: true, email: true } },
+      },
+    });
+    if (!returnRequest) throw new Error("Return request not found for lifecycle notification: " + returnRequestId);
+    if (!returnRequest.user) return [];
+
+    const reviewedStatus = payloadString(event.payload, "status");
+    const isInspection = event.eventType === "return.inspection_completed";
+    const title = isInspection
+      ? "Return inspection completed"
+      : reviewedStatus === "APPROVED" ? "Return request approved" : "Return request declined";
+    const body = isInspection
+      ? "Inspection of the returned items for order " + returnRequest.order.orderNumber + " is complete."
+      : reviewedStatus === "APPROVED"
+        ? "Your return request for order " + returnRequest.order.orderNumber + " has been approved."
+        : "Your return request for order " + returnRequest.order.orderNumber + " has been declined.";
+    const actionUrl = "/account/returns/" + returnRequest.id;
+    return [{
+      recipientType: "CUSTOMER", customerUserId: returnRequest.user.id, staffAccountId: null,
+      recipientEmail: returnRequest.user.email, category: policy.category, title, body, actionUrl,
+      metadata: { returnRequestId: returnRequest.id, orderId: returnRequest.order.id, orderNumber: returnRequest.order.orderNumber, ...(reviewedStatus ? { status: reviewedStatus } : {}) },
+      templateKey: isInspection ? "customer.return-inspection-completed" : "customer.return-reviewed",
+      templateData: { orderNumber: returnRequest.order.orderNumber, actionUrl, ...(reviewedStatus ? { status: reviewedStatus } : {}) },
+    }];
   }
 
   if (event.eventType === "return.received") {
@@ -363,6 +399,33 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
         lowStockThreshold: String(lowStockThreshold), actionUrl,
       },
     }));
+  }
+
+  if (event.eventType === "refund.succeeded" || event.eventType === "refund.failed") {
+    const refundId = payloadString(event.payload, "refundId") ?? event.aggregateId;
+    const refund = await tx.refund.findUnique({
+      where: { id: refundId },
+      include: {
+        order: { include: { user: { select: { id: true, email: true } } } },
+      },
+    });
+    if (!refund) throw new Error("Refund not found for customer notification: " + refundId);
+    const user = refund.order.user;
+    if (!user) return [];
+
+    const succeeded = event.eventType === "refund.succeeded";
+    const title = succeeded ? "Refund completed" : "Refund unsuccessful";
+    const body = succeeded
+      ? "Your refund for order " + refund.order.orderNumber + " has been completed."
+      : "Your refund for order " + refund.order.orderNumber + " was unsuccessful. Our team will review the next steps.";
+    const actionUrl = "/account/orders/" + refund.orderId;
+    return [{
+      recipientType: "CUSTOMER", customerUserId: user.id, staffAccountId: null,
+      recipientEmail: user.email, category: policy.category, title, body, actionUrl,
+      metadata: { refundId: refund.id, orderId: refund.orderId, orderNumber: refund.order.orderNumber, status: refund.status },
+      templateKey: succeeded ? "customer.refund-succeeded" : "customer.refund-failed",
+      templateData: { refundReference: refund.reference, orderNumber: refund.order.orderNumber, actionUrl },
+    }];
   }
 
   if (event.eventType === "refund.needs_attention") {
