@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { Bot, Headphones, MessageCircle, Minimize2, Send, ShieldCheck, X } from "lucide-react";
-import { apiRequest, getApiOrigin } from "@/lib/api/client";
+import { apiRequest, getAccessToken, getApiOrigin, restoreAuthSession } from "@/lib/api/client";
 
 type ChatStatus = "BOT_ACTIVE" | "WAITING_FOR_AGENT" | "HUMAN_ACTIVE" | "CLOSED";
 type ChatMessage = {
@@ -13,7 +13,7 @@ type ChatMessage = {
   createdAt: string;
   senderAgent?: { firstName: string; lastName: string } | null;
 };
-type Conversation = { id: string; status: ChatStatus };
+type Conversation = { id: string; status: ChatStatus; orderId?: string | null };
 type ApiEnvelope<T> = { data: T };
 type MessagePage = { items: ChatMessage[]; nextCursor: string | null };
 type RealtimePage = {
@@ -41,7 +41,7 @@ function isChatMessage(value: unknown): value is ChatMessage {
     typeof item.createdAt === "string";
 }
 
-export default function CustomerSupportChat() {
+export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: { orderId?: string; guestOrderAccessToken?: string }) {
   const [open, setOpen] = useState(false);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -93,29 +93,41 @@ export default function CustomerSupportChat() {
     setStarting(true);
     setError("");
     try {
-      const session = await apiRequest<{ guestSession?: { expiresAt: string } | null; authenticated?: boolean }>(
-        "/guest-session/status",
-        { credentials: "include" },
-      );
-      if (!session.guestSession) {
-        await apiRequest("/guest-session", { method: "POST", credentials: "include" });
+      const authenticated = await restoreAuthSession();
+      if (!authenticated) {
+        const session = await apiRequest<{ guestSession?: { expiresAt: string } | null }>(
+          "/guest-session/status",
+          { credentials: "include" },
+        );
+        if (!session.guestSession) {
+          await apiRequest("/guest-session", { method: "POST", credentials: "include" });
+        }
       }
+      const requestOptions = { credentials: "include" as const, ...(authenticated ? { authenticated: true } : {}) };
       const list = await apiRequest<ApiEnvelope<{ items: Conversation[] }>>(
-        "/chat/conversations?limit=1",
-        { credentials: "include" },
+        "/chat/conversations?limit=20",
+        requestOptions,
       );
-      let active = list.data.items.find((item) => item.status !== "CLOSED") ?? null;
+      let active = list.data.items.find((item) =>
+        item.status !== "CLOSED" && (!orderId || item.orderId === orderId),
+      ) ?? null;
       if (!active) {
         const created = await apiRequest<ApiEnvelope<{ conversation: Conversation }>>(
           "/chat/conversations",
-          { method: "POST", credentials: "include" },
+          {
+            method: "POST",
+            credentials: "include",
+            ...(authenticated ? { authenticated: true } : {}),
+            ...(orderId ? { body: { orderId } } : {}),
+            ...(guestOrderAccessToken ? { headers: { "x-guest-order-token": guestOrderAccessToken } } : {}),
+          },
         );
         active = created.data.conversation;
       }
       setConversation(active);
       const history = await apiRequest<ApiEnvelope<MessagePage>>(
         `/chat/conversations/${active.id}/messages?limit=50`,
-        { credentials: "include" },
+        requestOptions,
       );
       setMessages(history.data.items);
       sequenceRef.current = 0;
@@ -125,13 +137,15 @@ export default function CustomerSupportChat() {
     } finally {
       setStarting(false);
     }
-  }, [syncEvents]);
+  }, [syncEvents, orderId, guestOrderAccessToken]);
 
   useEffect(() => {
     if (!open || !conversation) return;
     let cancelled = false;
+    const accessToken = getAccessToken();
     const socket = io(getApiOrigin(), {
       withCredentials: true,
+      ...(accessToken ? { auth: { accessToken } } : {}),
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
