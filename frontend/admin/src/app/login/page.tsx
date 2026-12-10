@@ -11,7 +11,7 @@ function BrandCart() {
 function OperationsScene() {
   return <svg viewBox="0 0 832 876" role="img" aria-label="ClickClickBuy warehouse team and delivery van illustration" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
     <defs><linearGradient id="night" x1="0" y1="0" x2=".9" y2="1"><stop stopColor="#102A50"/><stop offset="1" stopColor="#071A35"/></linearGradient><linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#D9E9FF"/><stop offset="1" stopColor="#8FB5E6"/></linearGradient><linearGradient id="van" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#FFF"/><stop offset="1" stopColor="#C8DDF5"/></linearGradient></defs>
-    <rect width="832" height="876" fill="url(#night)"/><g transform="translate(-62 80) scale(1.15)">
+    <rect width="832" height="876" fill="url(#night)"/><g transform="translate(-28 36) scale(1.07)">
     <path d="M0 590c135-65 226-22 343-53 140-37 302-46 489 18v321H0Z" fill="#102B51"/><path d="M0 644c145-60 241-29 368-63 155-42 296-32 464 15" fill="none" stroke="#426B9D" strokeWidth="3" strokeDasharray="12 15" opacity=".65"/>
     <path d="M622 358c42-63 112-77 210-42v96H600c-9-19 1-38 22-54Z" fill="#173B6B"/><path d="M0 490c30-40 64-48 98-21 17-27 54-20 67 13 31 1 48 24 40 52H0Z" fill="#4C9A82"/><path d="M0 530c34-26 66-27 97-4 26-24 57-13 70 13H0Z" fill="#64B28F"/>
     <g fill="none" stroke="#5684BB" strokeWidth="3" opacity=".7" strokeDasharray="7 10"><path d="M166 399 314 341 468 365 620 442 725 510"/></g>
