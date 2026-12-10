@@ -102,7 +102,7 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
     );
     await prisma.chatConversation.update({
       where: { id: conversation.id },
-      data: { status: "HUMAN_ACTIVE", assignedAgentId: randomUUID() },
+      data: { status: "HUMAN_ACTIVE" },
     });
 
     const result = await processChatWaitingTimeBatch();
