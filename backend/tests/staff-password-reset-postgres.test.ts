@@ -10,13 +10,18 @@ if (parsedUrl.pathname !== "/shop_db_test") {
   throw new Error("Safety check failed: staff password reset tests may only use shop_db_test");
 }
 process.env.DATABASE_URL = databaseUrl;
+process.env.STAFF_PASSWORD_RESET_URL = "https://admin.test.local";
 
 const pool = new Pool({ connectionString: databaseUrl, max: 2 });
-const { resetStaffPassword, disconnectDatabase } = await import(
+const { resetStaffPassword, requestStaffPasswordReset, disconnectDatabase } = await import(
   "../src/modules/staff/staff.service"
 ).then(async (service) => {
   const database = await import("../src/infrastructure/prisma/client");
-  return { resetStaffPassword: service.resetStaffPassword, disconnectDatabase: database.disconnectDatabase };
+  return {
+    resetStaffPassword: service.resetStaffPassword,
+    requestStaffPasswordReset: service.requestStaffPasswordReset,
+    disconnectDatabase: database.disconnectDatabase,
+  };
 });
 
 describe("PostgreSQL staff password reset", () => {
@@ -30,6 +35,38 @@ describe("PostgreSQL staff password reset", () => {
   afterAll(async () => {
     await disconnectDatabase();
     await pool.end();
+  });
+
+  it("queues a generic staff reset email without exposing the token in the URL query", async () => {
+    const staffId = randomUUID();
+    const email = `staff-reset-request-${staffId}@test.local`;
+    await pool.query(
+      `INSERT INTO staff_accounts
+       (id, email, "firstName", "lastName", "passwordHash", status, "emailVerifiedAt", "createdAt", "updatedAt")
+       VALUES ($1, $2, 'Reset', 'Request', 'existing-password-hash', 'ACTIVE', NOW(), NOW(), NOW())`,
+      [staffId, email],
+    );
+    try {
+      await expect(requestStaffPasswordReset("missing-staff@test.local")).resolves.toBeUndefined();
+      await requestStaffPasswordReset(email);
+      const tokenRows = await pool.query(
+        `SELECT "tokenHash", "expiresAt" FROM staff_password_reset_tokens WHERE "staffAccountId" = $1`,
+        [staffId],
+      );
+      expect(tokenRows.rows).toHaveLength(1);
+      expect(tokenRows.rows[0].expiresAt.getTime()).toBeGreaterThan(Date.now());
+      const deliveries = await pool.query(
+        `SELECT "templateKey", "templateData", status FROM notification_email_deliveries WHERE "recipientEmail" = $1`,
+        [email],
+      );
+      expect(deliveries.rows).toHaveLength(1);
+      expect(deliveries.rows[0].templateKey).toBe("staff.password-reset");
+      expect(deliveries.rows[0].status).toBe("QUEUED");
+      expect(deliveries.rows[0].templateData.actionUrl).toContain("/reset-password#token=");
+      expect(deliveries.rows[0].templateData.actionUrl).not.toContain("?token=");
+    } finally {
+      await pool.query("DELETE FROM staff_accounts WHERE id = $1", [staffId]);
+    }
   });
 
   it("consumes the reset token once, changes the password, and revokes every staff session", async () => {
