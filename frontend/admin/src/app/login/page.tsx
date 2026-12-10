@@ -15,28 +15,10 @@ function BrandMark() {
   return (
     <span className="grid h-10 w-10 place-items-center rounded-[13px] bg-[#F97316] shadow-[0_8px_24px_-10px_rgba(249,115,22,.8)]">
       <svg viewBox="0 0 32 32" aria-hidden="true" className="h-7 w-7">
-        <path
-          d="M4 8h5l3.2 13h12.2L28 11H10"
-          fill="none"
-          stroke="white"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        <path d="M4 8h5l3.2 13h12.2L28 11H10" fill="none" stroke="white" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
         <circle cx="14" cy="26" r="1.8" fill="white" />
         <circle cx="23" cy="26" r="1.8" fill="white" />
       </svg>
-    </span>
-  );
-}
-
-function MicrosoftMark() {
-  return (
-    <span aria-hidden="true" className="grid h-[18px] w-[18px] grid-cols-2 gap-[2px]">
-      <i className="bg-[#F25022]" />
-      <i className="bg-[#7FBA00]" />
-      <i className="bg-[#00A4EF]" />
-      <i className="bg-[#FFB900]" />
     </span>
   );
 }
@@ -45,34 +27,52 @@ export default function StaffLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [notice, setNotice] = useState("");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice(
-      "The sign-in interface is ready. Staff authentication will be connected in the next implementation step.",
-    );
+    setEmailError("");
+    setPasswordError("");
+    setNotice("");
+
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) {
+      setEmailError("Enter your work email address.");
+      return;
+    }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+      setEmailError("Enter a valid email address.");
+      return;
+    }
+    if (!password) {
+      setPasswordError("Enter your password.");
+      return;
+    }
+
+    setNotice("Your details are ready. Staff authentication will be connected in the next implementation step; no sign-in request has been sent.");
+  }
+
+  function clearEmailError(value: string) {
+    setEmail(value);
+    setEmailError("");
+    setNotice("");
+  }
+
+  function clearPasswordError(value: string) {
+    setPassword(value);
+    setPasswordError("");
+    setNotice("");
   }
 
   return (
     <main className="min-h-screen bg-white lg:grid lg:min-h-screen lg:grid-cols-[minmax(0,0.92fr)_minmax(520px,1.08fr)]">
       <section className="relative isolate flex min-h-[330px] flex-col overflow-hidden bg-[#0D2445] px-7 py-8 text-white sm:min-h-[390px] sm:px-12 sm:py-10 lg:min-h-screen lg:px-[11%] lg:py-12">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-32 -top-36 h-[440px] w-[440px] rounded-full border border-white/[0.08]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-20 h-[310px] w-[310px] rounded-full border border-white/[0.09]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-52 -left-28 h-[460px] w-[460px] rounded-full bg-[#173B6B]/70 blur-[2px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-[17%] right-[13%] h-24 w-24 rounded-full bg-[#F97316]/10 blur-2xl"
-        />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-36 h-[440px] w-[440px] rounded-full border border-white/[0.08]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-[310px] w-[310px] rounded-full border border-white/[0.09]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-52 -left-28 h-[460px] w-[460px] rounded-full bg-[#173B6B]/70 blur-[2px]" />
+        <div aria-hidden="true" className="pointer-events-none absolute bottom-[17%] right-[13%] h-24 w-24 rounded-full bg-[#F97316]/10 blur-2xl" />
 
         <div className="relative z-10 flex items-center gap-3">
           <BrandMark />
@@ -104,10 +104,7 @@ export default function StaffLoginPage() {
           </p>
           <div className="mt-9 flex flex-wrap gap-2">
             {["Orders", "Inventory", "Delivery", "Customer care"].map((item) => (
-              <span
-                key={item}
-                className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-[12px] font-medium text-blue-50/90 backdrop-blur-sm"
-              >
+              <span key={item} className="rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-[12px] font-medium text-blue-50/90 backdrop-blur-sm">
                 {item}
               </span>
             ))}
@@ -134,18 +131,12 @@ export default function StaffLoginPage() {
             </p>
           </header>
 
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-5"
-          >
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div>
-              <label
-                htmlFor="work-email"
-                className="mb-2 block text-[13px] font-semibold text-[#26354A]"
-              >
+              <label htmlFor="work-email" className="mb-2 block text-[13px] font-semibold text-[#26354A]">
                 Work email
               </label>
-              <div className="flex h-[50px] items-center gap-3 rounded-[9px] border border-[#DCE2EA] bg-white px-4 transition focus-within:border-[#315F9F] focus-within:ring-4 focus-within:ring-[#315F9F]/[0.08]">
+              <div className={`flex h-[50px] items-center gap-3 rounded-[9px] border bg-white px-4 transition focus-within:border-[#315F9F] focus-within:ring-4 focus-within:ring-[#315F9F]/[0.08] ${emailError ? "border-[#D92D20] bg-[#FFFAFA]" : "border-[#DCE2EA]"}`}>
                 <Mail size={18} className="shrink-0 text-[#8793A4]" />
                 <input
                   id="work-email"
@@ -153,29 +144,26 @@ export default function StaffLoginPage() {
                   autoComplete="username"
                   required
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  aria-invalid={Boolean(emailError)}
+                  aria-describedby={emailError ? "work-email-error" : undefined}
+                  onChange={(event) => clearEmailError(event.target.value)}
                   placeholder="you@clickclickbuy.com"
                   className="h-full min-w-0 flex-1 bg-transparent text-[14px] text-[#14233B] outline-none placeholder:text-[#9AA4B2]"
                 />
               </div>
+              {emailError && <p id="work-email-error" role="alert" className="mt-1.5 text-[12px] font-medium text-[#C62828]">{emailError}</p>}
             </div>
 
             <div>
               <div className="mb-2 flex items-center justify-between gap-3">
-                <label
-                  htmlFor="work-password"
-                  className="text-[13px] font-semibold text-[#26354A]"
-                >
+                <label htmlFor="work-password" className="text-[13px] font-semibold text-[#26354A]">
                   Password
                 </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-[13px] font-semibold text-[#2459A6] transition hover:text-[#D96A20]"
-                >
+                <Link href="/forgot-password" className="text-[13px] font-semibold text-[#2459A6] transition hover:text-[#D96A20]">
                   Forgot password?
                 </Link>
               </div>
-              <div className="flex h-[50px] items-center gap-3 rounded-[9px] border border-[#DCE2EA] bg-white px-4 transition focus-within:border-[#315F9F] focus-within:ring-4 focus-within:ring-[#315F9F]/[0.08]">
+              <div className={`flex h-[50px] items-center gap-3 rounded-[9px] border bg-white px-4 transition focus-within:border-[#315F9F] focus-within:ring-4 focus-within:ring-[#315F9F]/[0.08] ${passwordError ? "border-[#D92D20] bg-[#FFFAFA]" : "border-[#DCE2EA]"}`}>
                 <LockKeyhole size={18} className="shrink-0 text-[#8793A4]" />
                 <input
                   id="work-password"
@@ -183,57 +171,26 @@ export default function StaffLoginPage() {
                   autoComplete="current-password"
                   required
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  aria-invalid={Boolean(passwordError)}
+                  aria-describedby={passwordError ? "work-password-error" : undefined}
+                  onChange={(event) => clearPasswordError(event.target.value)}
                   placeholder="Enter your password"
                   className="h-full min-w-0 flex-1 bg-transparent text-[14px] text-[#14233B] outline-none placeholder:text-[#9AA4B2]"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="rounded p-1 text-[#8793A4] transition hover:text-[#102344]"
-                >
+                <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="rounded p-1 text-[#8793A4] transition hover:text-[#102344]">
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              {passwordError && <p id="work-password-error" role="alert" className="mt-1.5 text-[12px] font-medium text-[#C62828]">{passwordError}</p>}
             </div>
 
-            <button
-              type="submit"
-              className="flex h-[51px] w-full items-center justify-center gap-3 rounded-[9px] bg-[#102B68] px-5 text-[14px] font-semibold text-white shadow-[0_9px_22px_-14px_rgba(16,43,104,.8)] transition hover:bg-[#173B83] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F9F]"
-            >
+            <button type="submit" className="flex h-[51px] w-full items-center justify-center gap-3 rounded-[9px] bg-[#102B68] px-5 text-[14px] font-semibold text-white shadow-[0_9px_22px_-14px_rgba(16,43,104,.8)] transition hover:bg-[#173B83] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F9F]">
               Sign in to workspace
               <ArrowRight size={18} />
             </button>
 
-            {notice && (
-              <p
-                role="status"
-                className="rounded-lg bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900"
-              >
-                {notice}
-              </p>
-            )}
+            {notice && <p role="status" className="rounded-lg border border-[#DCE7F6] bg-[#F5F8FD] px-4 py-3 text-[13px] leading-6 text-[#173457]">{notice}</p>}
           </form>
-
-          <div className="my-6 flex items-center gap-4 text-[12px] font-medium text-[#929CAB]">
-            <span className="h-px flex-1 bg-[#E6EAF0]" />
-            <span>OR</span>
-            <span className="h-px flex-1 bg-[#E6EAF0]" />
-          </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              setNotice(
-                "Microsoft sign-in will be enabled after the organization identity provider is configured.",
-              )
-            }
-            className="flex h-[49px] w-full items-center justify-center gap-3 rounded-[9px] border border-[#DCE2EA] bg-white text-[13px] font-semibold text-[#26354A] transition hover:bg-[#F8FAFC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315F9F]"
-          >
-            <MicrosoftMark />
-            Continue with Microsoft
-          </button>
 
           <div className="mt-8 flex items-center justify-center gap-2 text-center text-[12px] text-[#8792A2]">
             <ShieldCheck size={15} className="shrink-0 text-[#5475A6]" />
