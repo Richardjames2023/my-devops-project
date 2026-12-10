@@ -148,7 +148,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
   {
     title: "Customers",
     items: [
-      { title: "Inbox", url: "#", icon: Inbox },
+      { title: "Inbox", url: "/inbox", icon: Inbox },
       { title: "Customers", url: "/customers", icon: Users },
       { title: "Cancellations and returns", url: "/customers/cancellations-returns", icon: RotateCcw },
       { title: "Wholesale enquiries", url: "/customers/wholesale-enquiries", icon: Handshake },
