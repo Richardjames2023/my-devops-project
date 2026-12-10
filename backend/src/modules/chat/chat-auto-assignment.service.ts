@@ -32,7 +32,6 @@ export async function processChatAutoAssignmentBatch(batchSize = DEFAULT_BATCH_S
           AND "assigned_agent_id" IS NULL
         ORDER BY "created_at" ASC, "id" ASC
         LIMIT 1
-        FOR UPDATE SKIP LOCKED
       `;
       if (!waiting) return null;
 
@@ -110,6 +109,17 @@ export async function processChatAutoAssignmentBatch(batchSize = DEFAULT_BATCH_S
           },
         });
         if (activeCount >= presence.maxConcurrentConversations) continue;
+
+        // Match manual-claim lock ordering: agent presence first, then conversation.
+        const lockedConversation = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT "id"
+          FROM "chat_conversations"
+          WHERE "id" = ${waiting.id}::uuid
+            AND "status" = 'WAITING_FOR_AGENT'
+            AND "assigned_agent_id" IS NULL
+          FOR UPDATE SKIP LOCKED
+        `;
+        if (!lockedConversation.length) return null;
 
         const changed = await tx.chatConversation.updateMany({
           where: {
