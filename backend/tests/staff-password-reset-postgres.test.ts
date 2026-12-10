@@ -65,6 +65,7 @@ describe("PostgreSQL staff password reset", () => {
       expect(deliveries.rows[0].templateData.actionUrl).toContain("/reset-password#token=");
       expect(deliveries.rows[0].templateData.actionUrl).not.toContain("?token=");
     } finally {
+      await pool.query(`DELETE FROM notification_email_deliveries WHERE "recipientEmail" = $1`, [email]);
       await pool.query("DELETE FROM staff_accounts WHERE id = $1", [staffId]);
     }
   });
