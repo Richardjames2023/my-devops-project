@@ -49,11 +49,11 @@ export async function requireCustomer(
   }
 }
 
-export function requireStaff(
+export async function requireStaff(
   req: AuthenticatedRequest,
   _res: Response,
   next: NextFunction,
-): void {
+): Promise<void> {
   if (!req.user) {
     next(new AppError("Authentication required", 401));
     return;
@@ -62,5 +62,37 @@ export function requireStaff(
     next(new AppError("A staff account is required", 403));
     return;
   }
-  next();
+
+  try {
+    const staff = await prisma.staffAccount.findUnique({
+      where: { id: req.user.id },
+      select: {
+        status: true,
+        sessionVersion: true,
+        roles: {
+          select: {
+            role: {
+              select: {
+                name: true,
+                permissions: { select: { permission: { select: { name: true } } } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!staff || staff.status !== "ACTIVE" ||
+        staff.sessionVersion !== (req.user.sessionVersion ?? 0)) {
+      next(new AppError("Staff account is inactive or its session has expired", 401));
+      return;
+    }
+
+    req.user.roles = staff.roles.map(({ role }) => role.name);
+    req.user.permissions = [...new Set(staff.roles.flatMap(({ role }) =>
+      role.permissions.map(({ permission }) => permission.name),
+    ))];
+    next();
+  } catch (error) {
+    next(error);
+  }
 }
