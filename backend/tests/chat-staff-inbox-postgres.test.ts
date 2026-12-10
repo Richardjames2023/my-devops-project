@@ -26,6 +26,8 @@ const [
     claimStaffChatConversation,
     getStaffChatConversation,
     listStaffChatConversations,
+    updateChatAgentPresence,
+    heartbeatChatAgentPresence,
   },
   { default: prisma, disconnectDatabase },
 ] = await Promise.all([
@@ -256,4 +258,50 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
       claimStaffChatConversation(conversation.id, agentId),
     ).rejects.toMatchObject({ statusCode: 409 });
   });
+
+  it("tracks agent presence and enforces availability and concurrent workload limits", async () => {
+    const owner = await createCustomerOwner();
+    const firstConversation = await createConversation(owner);
+    conversationIds.push(firstConversation.id);
+    await requestHumanHandoff(owner, firstConversation.id);
+
+    const secondOwner = await createCustomerOwner();
+    const secondConversation = await createConversation(secondOwner);
+    conversationIds.push(secondConversation.id);
+    await requestHumanHandoff(secondOwner, secondConversation.id);
+
+    const agentId = await createStaffAccount("Presence");
+    const away = await updateChatAgentPresence(agentId, "AWAY");
+    expect(away).toMatchObject({
+      status: "AWAY",
+      maxConcurrentConversations: 3,
+    });
+
+    await expect(
+      claimStaffChatConversation(firstConversation.id, agentId),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    const available = await updateChatAgentPresence(agentId, "AVAILABLE");
+    expect(available.status).toBe("AVAILABLE");
+
+    await prisma.chatAgentPresence.update({
+      where: { staffAccountId: agentId },
+      data: { maxConcurrentConversations: 1 },
+    });
+
+    await claimStaffChatConversation(firstConversation.id, agentId);
+    await expect(
+      claimStaffChatConversation(secondConversation.id, agentId),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    const beforeHeartbeat = await prisma.chatAgentPresence.findUniqueOrThrow({
+      where: { staffAccountId: agentId },
+      select: { lastSeenAt: true },
+    });
+    const heartbeat = await heartbeatChatAgentPresence(agentId);
+    expect(heartbeat.lastSeenAt.getTime()).toBeGreaterThanOrEqual(
+      beforeHeartbeat.lastSeenAt.getTime(),
+    );
+  });
+
 });
