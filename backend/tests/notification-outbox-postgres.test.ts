@@ -114,7 +114,7 @@ async function insertOutboxEvent(input: {
 
 async function createLifecycleEvent(options: {
   eventType: "return.reviewed" | "return.inspection_completed" | "refund.succeeded" | "refund.failed";
-  status?: "APPROVED" | "REJECTED";
+  status?: "APPROVED" | "REJECTED" | "INSPECTED";
 }): Promise<{ fixture: PaymentFixture; entityId: string }> {
   const fixture = await createPaymentEvent({ eventType: options.eventType });
   const isReturn = options.eventType.startsWith("return.");
@@ -125,7 +125,7 @@ async function createLifecycleEvent(options: {
       `INSERT INTO return_requests
        (id, "orderId", "userId", status, reason, "requestedAt", "createdAt", "updatedAt")
        VALUES ($1, $2, $3, $4, 'Notification lifecycle test', NOW(), NOW(), NOW())`,
-      [entityId, fixture.orderId, fixture.userId, options.status ?? "APPROVED"],
+      [entityId, fixture.orderId, fixture.userId, options.status ?? (options.eventType === "return.inspection_completed" ? "INSPECTED" : "APPROVED")],
     );
     returnRequestIds.push(entityId);
   } else {
@@ -538,7 +538,7 @@ describe("PostgreSQL notification outbox processing", () => {
         title: expectedTitle,
       });
       if (expectedCategory === "RETURN") {
-        expect(notifications.rows[0].actionUrl).toMatch(/^\\/account\\/returns\\//);
+        expect(notifications.rows[0].actionUrl).toMatch(/^\/account\/returns\//);
       } else {
         expect(notifications.rows[0].actionUrl).toBe(`/account/orders/${fixture.orderId}`);
       }
