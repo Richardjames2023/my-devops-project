@@ -3,18 +3,36 @@ import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
 import {
   claimStaffChatConversationController,
+  heartbeatChatAgentPresenceController,
+  listChatAgentPresenceController,
   closeStaffChatConversationController,
   getStaffChatAiUsageController,
   getStaffChatConversationController,
   listStaffChatConversationsController,
   listStaffChatRealtimeEventsController,
   sendStaffChatMessageController,
+  updateChatAgentPresenceController,
 } from "./staff-chat.controller";
 
 const router = Router();
 
 router.use(authenticate);
 
+router.get(
+  "/agents",
+  authorize("chat.read"),
+  listChatAgentPresenceController,
+);
+router.put(
+  "/presence",
+  authorize("chat.read"),
+  updateChatAgentPresenceController,
+);
+router.post(
+  "/presence/heartbeat",
+  authorize("chat.read"),
+  heartbeatChatAgentPresenceController,
+);
 router.get(
   "/usage",
   authorize("chat.read"),
