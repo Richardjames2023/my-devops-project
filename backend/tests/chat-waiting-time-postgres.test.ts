@@ -86,7 +86,7 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
     ]);
     expect(new Set(events.map((event) => event.eventKey)).size).toBe(4);
 
-    const second = await processChatWaitingTimeBatch();
+    const second = await processChatWaitingTimeBatch(100, { conversationId: conversation.id });
     expect(second).toMatchObject({ customerUpdates: 0, staffEscalations: 0 });
   });
 
@@ -105,7 +105,7 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
       data: { status: "HUMAN_ACTIVE" },
     });
 
-    const result = await processChatWaitingTimeBatch();
+    const result = await processChatWaitingTimeBatch(100, { conversationId: conversation.id });
     expect(result).toMatchObject({ customerUpdates: 0, staffEscalations: 0 });
   });
 });
