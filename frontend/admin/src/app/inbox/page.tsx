@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Archive, ArrowUpRight, CheckCheck, Clock3, Headphones, MessageCircle, MoreHorizontal, Paperclip, Search, Send, ShoppingBag, UserRound, X } from "lucide-react";
+import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Search, Send, ShoppingBag, UserRound, X } from "lucide-react";
 
 type Queue = "waiting" | "active" | "closed";
 type Message = { id: string; sender: "customer" | "agent" | "system"; text: string; time: string };
@@ -48,7 +48,7 @@ export default function InboxPage() {
   }), [conversations]);
   const visible = conversations.filter(c => c.queue === queue &&
     (!search.trim() || [c.customer, c.email, c.preview, c.order?.number ?? ""].some(v => v.toLowerCase().includes(search.toLowerCase()))));
-  const selected = conversations.find(c => c.id === selectedId) ?? visible[0] ?? null;
+  const selected = conversations.find(c => c.id === selectedId && c.queue === queue) ?? visible[0] ?? null;
   const updateConversation = (id: string, updater: (c: Conversation) => Conversation) =>
     setConversations(current => current.map(c => c.id === id ? updater(c) : c));
 
@@ -88,7 +88,7 @@ export default function InboxPage() {
 
       <section className="grid min-h-0 flex-1 overflow-hidden rounded-2xl bg-card md:grid-cols-[280px_minmax(320px,1fr)] xl:grid-cols-[280px_minmax(360px,1fr)_300px]">
         <aside className="flex min-h-0 flex-col border-r border-border/70">
-          <div className="p-4"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Conversations</h2><button className="rounded-md p-1.5 text-muted-foreground hover:bg-muted" aria-label="More inbox actions"><MoreHorizontal size={17}/></button></div>
+          <div className="p-4"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Conversations</h2></div>
             <div className="relative mt-3"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search conversations" className="h-9 w-full rounded-lg bg-muted/60 pl-9 pr-3 text-xs outline-none placeholder:text-muted-foreground focus:bg-muted"/></div>
           </div>
           <div className="grid grid-cols-3 gap-1 px-3 pb-3">
@@ -125,7 +125,7 @@ export default function InboxPage() {
             <div className="flex items-center justify-between border-b border-border/70 px-4 py-4"><h2 className="text-sm font-semibold">Customer context</h2><button onClick={()=>setShowOrder(false)} className="text-muted-foreground hover:text-foreground xl:hidden" aria-label="Hide customer context"><X size={15}/></button></div>
             <div className="space-y-5 overflow-y-auto p-4">
               <section><div className="mb-3 flex items-center gap-2 text-xs font-semibold"><UserRound size={14}/> Customer</div><div className="rounded-xl bg-muted/40 p-3"><p className="text-xs font-semibold">{selected.customer}</p><p className="mt-1 break-all text-[10px] text-muted-foreground">{selected.email}</p><p className="mt-3 text-[10px] text-muted-foreground">Customer identity</p><p className="mt-1 text-xs">Registered customer</p></div></section>
-              <section><div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-xs font-semibold"><ShoppingBag size={14}/> Linked order</div>{selected.order&&<span className="text-[9px] text-emerald-700">Linked</span>}</div>{selected.order?<div className="rounded-xl bg-muted/40 p-3"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">{selected.order.number}</span><span className="rounded-md bg-blue-500/10 px-2 py-1 text-[9px] font-medium text-blue-700">{selected.order.status}</span></div><p className="mt-3 text-[10px] text-muted-foreground">Order total</p><p className="mt-1 text-lg font-semibold tabular-nums">{selected.order.currency==="NGN"?"₦":selected.order.currency} {selected.order.total}</p><div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground"><span>Placed</span><span>{selected.order.placed}</span></div><button className="mt-3 flex w-full items-center justify-center gap-1 rounded-lg border border-border px-3 py-2 text-[10px] font-medium hover:bg-background">View order <ArrowUpRight size={12}/></button></div>:<div className="rounded-xl bg-muted/40 p-3 text-[11px] text-muted-foreground">No order is linked to this conversation.</div>}</section>
+              <section><div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-xs font-semibold"><ShoppingBag size={14}/> Linked order</div>{selected.order&&<span className="text-[9px] text-emerald-700">Linked</span>}</div>{selected.order?<div className="rounded-xl bg-muted/40 p-3"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">{selected.order.number}</span><span className="rounded-md bg-blue-500/10 px-2 py-1 text-[9px] font-medium text-blue-700">{selected.order.status}</span></div><p className="mt-3 text-[10px] text-muted-foreground">Order total</p><p className="mt-1 text-lg font-semibold tabular-nums">{selected.order.currency==="NGN"?"₦":selected.order.currency} {selected.order.total}</p><div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground"><span>Placed</span><span>{selected.order.placed}</span></div></div>:<div className="rounded-xl bg-muted/40 p-3 text-[11px] text-muted-foreground">No order is linked to this conversation.</div>}</section>
               <section><div className="mb-3 flex items-center gap-2 text-xs font-semibold"><Archive size={14}/> Conversation details</div><div className="space-y-3 rounded-xl bg-muted/40 p-3 text-[10px]"><div className="flex justify-between gap-2"><span className="text-muted-foreground">Conversation ID</span><span className="font-mono">{selected.id}</span></div><div className="flex justify-between gap-2"><span className="text-muted-foreground">Assigned to</span><span>{selected.assignedTo??"Unassigned"}</span></div><div className="flex justify-between gap-2"><span className="text-muted-foreground">Status</span><span>{queueLabels[selected.queue]}</span></div></div></section>
             </div>
           </> : null}
