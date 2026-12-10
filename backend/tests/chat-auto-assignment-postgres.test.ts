@@ -137,6 +137,14 @@ describe("Chat automatic assignment (PostgreSQL)", () => {
   });
 
   it("leaves a waiting conversation queued when no agent is eligible", async () => {
+    // The preceding test creates eligible agents. Make their state explicitly
+    // ineligible so this case does not depend on test execution order or leak
+    // availability from another test.
+    await prisma.chatAgentPresence.updateMany({
+      where: { status: "AVAILABLE" },
+      data: { status: "AWAY" },
+    });
+
     const owner = await createCustomer();
     const conversation = await createConversation(owner);
     conversationIds.push(conversation.id);
