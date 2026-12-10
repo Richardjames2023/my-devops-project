@@ -58,7 +58,7 @@ export default function StaffLoginPage() {
         isolation: "isolate",
         display: "grid",
         minHeight: "100dvh",
-        gridTemplateColumns: "420px 410px",
+        gridTemplateColumns: "560px 410px",
         columnGap: "52px",
         justifyContent: "center",
         alignItems: "center",
@@ -109,10 +109,8 @@ export default function StaffLoginPage() {
           />
           <span aria-hidden="true" style={{ display: "block", width: 1, height: 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
           <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, color: "#fff", fontSize: 23, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em" }}>
-              Orders, inventory
-              <br />
-              and customer experience
+            <p style={{ margin: 0, color: "#fff", fontSize: 23, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap" }}>
+              Orders, inventory and customer experience
             </p>
             <p style={{ margin: "9px 0 0", color: "rgba(255,255,255,.76)", fontSize: 14, lineHeight: 1.5 }}>
               All moving together in one workspace.
