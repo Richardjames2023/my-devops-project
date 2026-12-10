@@ -302,6 +302,17 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
     expect(heartbeat.lastSeenAt.getTime()).toBeGreaterThanOrEqual(
       beforeHeartbeat.lastSeenAt.getTime(),
     );
+
+    await prisma.chatAgentPresence.update({
+      where: { staffAccountId: agentId },
+      data: { lastSeenAt: new Date(Date.now() - 90_000), status: "AVAILABLE" },
+    });
+    const afterStaleReconnect = await heartbeatChatAgentPresence(agentId);
+    expect(afterStaleReconnect.status).toBe("AWAY");
+
+    const firstHeartbeatAgentId = await createStaffAccount("First heartbeat");
+    const firstHeartbeat = await heartbeatChatAgentPresence(firstHeartbeatAgentId);
+    expect(firstHeartbeat.status).toBe("AWAY");
   });
 
 });
