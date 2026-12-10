@@ -620,6 +620,9 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
       },
     };
     const message = messages[status];
+    if (!message) {
+      throw new Error("Delivery progress notification has no message for status: " + status);
+    }
     const actionUrl = "/account/orders/" + order.id;
     return [{
       recipientType: "CUSTOMER",
