@@ -1,31 +1,32 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Search, Send, ShoppingBag, UserRound, X } from "lucide-react";
 
 type Queue = "waiting" | "active" | "closed";
+type ListFilter = "all" | "unread" | "unassigned" | "mine";
 type Message = { id: string; sender: "customer" | "agent" | "system"; text: string; time: string };
 type Conversation = {
   id: string; customer: string; initials: string; email: string; preview: string;
   time: string; queue: Queue; assignedTo: string | null; order: { number: string; status: string; total: string; currency: string; placed: string } | null;
-  messages: Message[];
+  messages: Message[]; unreadCount: number;
 };
 
 const initialConversations: Conversation[] = [
-  { id: "chat-1042", customer: "Amara Okafor", initials: "AO", email: "amara.okafor@example.com", preview: "I wanted to know when my order will arrive.", time: "2 min ago", queue: "waiting", assignedTo: null, order: { number: "CCB-10482", status: "PROCESSING", total: "62,500", currency: "NGN", placed: "7 Dec 2026" }, messages: [
+  { id: "chat-1042", customer: "Amara Okafor", initials: "AO", email: "amara.okafor@example.com", preview: "I wanted to know when my order will arrive.", time: "2 min ago", queue: "waiting", assignedTo: null, unreadCount: 2, order: { number: "CCB-10482", status: "PROCESSING", total: "62,500", currency: "NGN", placed: "7 Dec 2026" }, messages: [
     { id: "m1", sender: "system", text: "Conversation started · Order CCB-10482 linked", time: "10:42 AM" },
     { id: "m2", sender: "customer", text: "Hello, please can you help me with my order?", time: "10:43 AM" },
     { id: "m3", sender: "customer", text: "I wanted to know when my order will arrive.", time: "10:45 AM" },
   ]},
-  { id: "chat-1041", customer: "Daniel Ibrahim", initials: "DI", email: "daniel.ibrahim@example.com", preview: "The payment went through but I can't see...", time: "18 min ago", queue: "waiting", assignedTo: null, order: { number: "CCB-10481", status: "CONFIRMED", total: "118,000", currency: "NGN", placed: "7 Dec 2026" }, messages: [
+  { id: "chat-1041", customer: "Daniel Ibrahim", initials: "DI", email: "daniel.ibrahim@example.com", preview: "The payment went through but I can't see...", time: "18 min ago", queue: "waiting", assignedTo: null, unreadCount: 1, order: { number: "CCB-10481", status: "CONFIRMED", total: "118,000", currency: "NGN", placed: "7 Dec 2026" }, messages: [
     { id: "m4", sender: "customer", text: "The payment went through but I can't see the order in my account.", time: "10:21 AM" },
   ]},
-  { id: "chat-1039", customer: "Zainab Bello", initials: "ZB", email: "zainab.bello@example.com", preview: "Thank you, that solves it.", time: "35 min ago", queue: "active", assignedTo: "You", order: null, messages: [
+  { id: "chat-1039", customer: "Zainab Bello", initials: "ZB", email: "zainab.bello@example.com", preview: "Thank you, that solves it.", time: "35 min ago", queue: "active", assignedTo: "You", unreadCount: 0, order: null, messages: [
     { id: "m5", sender: "customer", text: "Can I change the delivery address?", time: "9:58 AM" },
     { id: "m6", sender: "agent", text: "Absolutely. Please share the correct delivery address and I'll guide you through the next step.", time: "10:02 AM" },
     { id: "m7", sender: "customer", text: "Thank you, that solves it.", time: "10:08 AM" },
   ]},
-  { id: "chat-1032", customer: "Emeka Obi", initials: "EO", email: "emeka.obi@example.com", preview: "I received the wrong item.", time: "Yesterday", queue: "closed", assignedTo: "Ada Okafor", order: { number: "CCB-10465", status: "DELIVERED", total: "45,000", currency: "NGN", placed: "4 Dec 2026" }, messages: [
+  { id: "chat-1032", customer: "Emeka Obi", initials: "EO", email: "emeka.obi@example.com", preview: "I received the wrong item.", time: "Yesterday", queue: "closed", assignedTo: "Ada Okafor", unreadCount: 0, order: { number: "CCB-10465", status: "DELIVERED", total: "45,000", currency: "NGN", placed: "4 Dec 2026" }, messages: [
     { id: "m8", sender: "customer", text: "I received the wrong item.", time: "Yesterday · 2:12 PM" },
     { id: "m9", sender: "agent", text: "I'm sorry about that. I've shared the returns steps with you.", time: "Yesterday · 2:18 PM" },
   ]},
@@ -40,14 +41,35 @@ export default function InboxPage() {
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState("Preview mode · sample conversations");
   const [showOrder, setShowOrder] = useState(true);
+  const [listFilter, setListFilter] = useState<ListFilter>("all");
+  const [pageSize, setPageSize] = useState(20);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [atLatestMessage, setAtLatestMessage] = useState(true);
+  const [showLatestButton, setShowLatestButton] = useState(false);
+  const messageEndRef = useRef<HTMLDivElement>(null);
+
+  const scrollToLatest = (behavior: ScrollBehavior = "smooth") => {
+    messageEndRef.current?.scrollIntoView({ behavior, block: "end" });
+    setAtLatestMessage(true);
+    setShowLatestButton(false);
+  };
+
+  useEffect(() => { scrollToLatest("auto"); }, [selectedId]);
+  useEffect(() => {
+    if (atLatestMessage) scrollToLatest("smooth");
+    else setShowLatestButton(true);
+  }, [selected?.messages.length]);
 
   const counts = useMemo(() => ({
     waiting: conversations.filter(c => c.queue === "waiting").length,
     active: conversations.filter(c => c.queue === "active").length,
     closed: conversations.filter(c => c.queue === "closed").length,
   }), [conversations]);
-  const visible = conversations.filter(c => c.queue === queue &&
-    (!search.trim() || [c.customer, c.email, c.preview, c.order?.number ?? ""].some(v => v.toLowerCase().includes(search.toLowerCase()))));
+  const filtered = conversations.filter(c => c.queue === queue &&
+    (!search.trim() || [c.customer, c.email, c.preview, c.order?.number ?? ""].some(v => v.toLowerCase().includes(search.toLowerCase()))) &&
+    (listFilter === "all" || (listFilter === "unread" && c.unreadCount > 0) ||
+      (listFilter === "unassigned" && !c.assignedTo) || (listFilter === "mine" && c.assignedTo === "You")));
+  const visible = filtered.slice(0, pageSize);
   const selected = conversations.find(c => c.id === selectedId && c.queue === queue) ?? visible[0] ?? null;
   const updateConversation = (id: string, updater: (c: Conversation) => Conversation) =>
     setConversations(current => current.map(c => c.id === id ? updater(c) : c));
@@ -73,8 +95,14 @@ export default function InboxPage() {
   };
   const selectQueue = (next: Queue) => {
     setQueue(next);
+    setListFilter("all");
+    setPageSize(20);
     const first = conversations.find(c => c.queue === next);
     if (first) setSelectedId(first.id);
+  };
+  const selectConversation = (conversation: Conversation) => {
+    setSelectedId(conversation.id);
+    updateConversation(conversation.id, c => ({ ...c, unreadCount: 0 }));
   };
   const badgeClass = (status: Queue) => status === "waiting" ? "bg-amber-500/10 text-amber-700" : status === "active" ? "bg-emerald-500/10 text-emerald-700" : "bg-muted";
 
@@ -88,17 +116,19 @@ export default function InboxPage() {
 
       <section className="grid min-h-0 flex-1 overflow-hidden rounded-2xl bg-card md:grid-cols-[280px_minmax(320px,1fr)] xl:grid-cols-[280px_minmax(360px,1fr)_300px]">
         <aside className="flex min-h-0 flex-col border-r border-border/70">
-          <div className="p-4"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Conversations</h2></div>
+          <div className="p-4"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Conversations</h2><button onClick={()=>setSoundEnabled(v=>!v)} title={soundEnabled?"Mute notification sounds":"Enable notification sounds"} aria-label={soundEnabled?"Mute notification sounds":"Enable notification sounds"} className="rounded-md px-2 py-1 text-[10px] font-medium text-muted-foreground hover:bg-muted">{soundEnabled?"Sound on":"Sound off"}</button></div>
             <div className="relative mt-3"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search conversations" className="h-9 w-full rounded-lg bg-muted/60 pl-9 pr-3 text-xs outline-none placeholder:text-muted-foreground focus:bg-muted"/></div>
           </div>
           <div className="grid grid-cols-3 gap-1 px-3 pb-3">
             {(["waiting","active","closed"] as Queue[]).map(item=><button key={item} onClick={()=>selectQueue(item)} className={"rounded-lg px-2 py-2 text-center text-[11px] transition " + (queue===item ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-muted")}><span className="block">{queueLabels[item]}</span><span className="mt-0.5 block text-sm tabular-nums">{counts[item]}</span></button>)}
           </div>
+          <div className="flex items-center gap-1 overflow-x-auto px-3 pb-3">{(["all","unread","unassigned","mine"] as ListFilter[]).map(filter=><button key={filter} onClick={()=>{setListFilter(filter);setPageSize(20);}} className={"shrink-0 rounded-full px-2.5 py-1.5 text-[10px] " + (listFilter===filter?"bg-muted font-semibold text-foreground":"text-muted-foreground hover:bg-muted/60")}>{filter==="all"?"All":filter==="unread"?"Unread":filter==="unassigned"?"Unassigned":"Assigned to me"}</button>)}</div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {visible.map(c=><button key={c.id} onClick={()=>setSelectedId(c.id)} className={"w-full border-t border-border/50 px-4 py-3 text-left transition hover:bg-muted/50 " + (selected?.id===c.id ? "bg-primary/5" : "")}>
-              <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{c.initials}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{c.customer}</span><span className="shrink-0 text-[10px] text-muted-foreground">{c.time}</span></span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{c.preview}</span><span className="mt-2 flex items-center gap-2">{c.order&&<span className="rounded bg-muted px-1.5 py-0.5 text-[9px] text-muted-foreground">{c.order.number}</span>}{c.assignedTo&&<span className="text-[9px] text-muted-foreground">· {c.assignedTo}</span>}</span></span></div>
+            {visible.map(c=><button key={c.id} onClick={()=>selectConversation(c)} className={"w-full border-t border-border/50 px-4 py-3 text-left transition hover:bg-muted/50 " + (selected?.id===c.id ? "bg-primary/5" : "")}>
+              <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{c.initials}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{c.customer}</span><span className="shrink-0 text-[10px] text-muted-foreground">{c.time}</span></span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{c.preview}</span><span className="mt-2 flex items-center gap-2">{c.unreadCount>0&&<span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold text-primary-foreground">{c.unreadCount}</span>}{c.order&&<span className="rounded bg-muted px-1.5 py-0.5 text-[9px] text-muted-foreground">{c.order.number}</span>}{c.assignedTo&&<span className="text-[9px] text-muted-foreground">· {c.assignedTo}</span>}</span></span></div>
             </button>)}
             {visible.length===0&&<div className="px-4 py-10 text-center text-xs text-muted-foreground">No conversations in this view.</div>}
+            {filtered.length>visible.length&&<button onClick={()=>setPageSize(n=>n+20)} className="m-3 w-[calc(100%-1.5rem)] rounded-lg border border-border px-3 py-2 text-[11px] font-medium text-muted-foreground hover:bg-muted">Load 20 more · {filtered.length-visible.length} remaining</button>}
           </div>
         </aside>
 
@@ -109,9 +139,11 @@ export default function InboxPage() {
               <div className="flex shrink-0 items-center gap-2">{selected.queue==="waiting"&&<button onClick={claim} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90">Claim conversation</button>}{selected.queue==="active"&&<button onClick={close} className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted">Close</button>}<button onClick={()=>setShowOrder(v=>!v)} className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted xl:hidden" aria-label="Toggle order context"><ShoppingBag size={15}/></button></div>
             </div>
             <div className="flex items-center gap-2 border-b border-border/50 px-5 py-2.5 text-[10px] text-muted-foreground"><span className={"rounded-full px-2 py-1 font-medium " + badgeClass(selected.queue)}>{queueLabels[selected.queue]}</span><span>·</span><span>{selected.assignedTo ? "Assigned to " + selected.assignedTo : "Unassigned"}</span><span className="ml-auto flex items-center gap-1"><Clock3 size={12}/> Updated {selected.time}</span></div>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
-              <div className="mx-auto max-w-md rounded-lg bg-background px-3 py-2 text-center text-[10px] text-muted-foreground">This conversation is shown with sample content for layout preview.</div>
+            <div onScroll={e=>{const el=e.currentTarget;const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;setAtLatestMessage(nearBottom);if(nearBottom)setShowLatestButton(false);}} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
+              <div className="mx-auto max-w-md rounded-lg bg-background px-3 py-2 text-center text-[10px] text-muted-foreground">Preview conversation · sample content only</div>
               {selected.messages.map(m=><div key={m.id} className={"flex " + (m.sender==="customer" ? "justify-start" : m.sender==="agent" ? "justify-end" : "justify-center")}>{m.sender==="system"?<span className="rounded-full bg-muted px-3 py-1.5 text-[10px] text-muted-foreground">{m.text}</span>:<div className={"max-w-[82%] " + (m.sender==="agent" ? "items-end" : "items-start")}><div className={"rounded-2xl px-4 py-3 text-xs leading-relaxed " + (m.sender==="agent" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card")}>{m.text}</div><span className="mt-1 flex items-center gap-1 px-1 text-[9px] text-muted-foreground">{m.time}{m.sender==="agent"&&<CheckCheck size={11}/>}</span></div>}</div>)}
+              <div ref={messageEndRef}/>
+              {showLatestButton&&<button onClick={()=>scrollToLatest()} className="sticky bottom-2 left-1/2 z-10 mx-auto flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-medium shadow-lg">↓ New messages</button>}
             </div>
             <div className="border-t border-border/70 p-4">
               {selected.queue==="active"?<div className="flex items-end gap-2"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendReply();}}} rows={2} placeholder="Write a reply…" className="min-h-[44px] flex-1 resize-none rounded-xl bg-muted/60 px-3 py-3 text-xs outline-none focus:bg-muted"/><button disabled={!draft.trim()} onClick={sendReply} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground disabled:opacity-40"><Send size={14}/> Send</button></div>:<div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-3 text-xs text-muted-foreground"><span>{selected.queue==="closed"?"This conversation is closed.":"Claim this conversation to reply to the customer."}</span>{selected.queue==="waiting"&&<span className="font-medium text-primary">Awaiting agent</span>}</div>}
