@@ -65,7 +65,7 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
     await requestHumanHandoff(owner, conversation.id);
     await pool.query(
       `UPDATE chat_events SET created_at = NOW() - INTERVAL '11 minutes'
-       WHERE "conversationId" = $1 AND event_type = 'HANDOFF_REQUESTED'`,
+       WHERE conversation_id = $1 AND event_type = 'HANDOFF_REQUESTED'`,
       [conversation.id],
     );
 
@@ -97,7 +97,7 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
     await requestHumanHandoff(owner, conversation.id);
     await pool.query(
       `UPDATE chat_events SET created_at = NOW() - INTERVAL '11 minutes'
-       WHERE "conversationId" = $1 AND event_type = 'HANDOFF_REQUESTED'`,
+       WHERE conversation_id = $1 AND event_type = 'HANDOFF_REQUESTED'`,
       [conversation.id],
     );
     await prisma.chatConversation.update({
