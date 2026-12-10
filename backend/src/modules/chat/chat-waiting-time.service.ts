@@ -14,7 +14,7 @@ type WaitingConversation = {
 export async function processChatWaitingTimeBatch(batchSize = DEFAULT_BATCH_SIZE) {
   const limit = Math.max(1, Math.min(250, Math.floor(batchSize)));
   const now = new Date();
-  const oldestThreshold = new Date(now.getTime() - 10 * 60_000);
+  const oldestThreshold = new Date(now.getTime() - 2 * 60_000);
 
   const candidates = await prisma.chatConversation.findMany({
     where: {
