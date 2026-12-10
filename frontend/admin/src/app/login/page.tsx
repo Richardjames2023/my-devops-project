@@ -58,9 +58,12 @@ export default function StaffLoginPage() {
         isolation: "isolate",
         display: "grid",
         minHeight: "100dvh",
+        gridTemplateColumns: "minmax(0, 340px) 322px",
+        columnGap: "76px",
+        justifyContent: "center",
         alignItems: "center",
         overflow: "hidden",
-        padding: "64px clamp(36px, 7vw, 120px) 76px",
+        padding: "48px 32px 64px",
         color: "#fff",
         background: "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)",
       }}
@@ -91,27 +94,28 @@ export default function StaffLoginPage() {
           minWidth: 0,
           flexDirection: "column",
           justifyContent: "center",
-          alignItems: "center",
-          padding: "24px 0",
-          textAlign: "center",
+          alignItems: "flex-start",
+          padding: 0,
+          textAlign: "left",
         }}
       >
         <img
           src="/logo-primary.svg"
           alt="ClickClickBuy"
-          width="150"
-          height="150"
-          style={{ width: 150, height: 150, objectFit: "contain", objectPosition: "center" }}
+          width="112"
+          height="112"
+          style={{ display: "block", width: 112, height: 112, objectFit: "contain", objectPosition: "left center" }}
         />
         <p
           className="staff-auth-brand-tagline"
           style={{
-            maxWidth: 390,
-            margin: "14px auto 0",
-            color: "rgba(255,255,255,.82)",
-            fontSize: 16,
-            lineHeight: 1.55,
-            letterSpacing: ".01em",
+            maxWidth: 330,
+            margin: "12px 0 0",
+            color: "rgba(255,255,255,.86)",
+            fontSize: 15,
+            lineHeight: 1.5,
+            letterSpacing: ".005em",
+            textAlign: "left",
           }}
         >
           Orders, inventory and customer experience — all moving together in one workspace.
@@ -122,7 +126,7 @@ export default function StaffLoginPage() {
             display: "flex",
             alignItems: "center",
             gap: 8,
-            margin: "32px auto 0",
+            margin: "26px 0 0",
             color: "rgba(255,255,255,.66)",
             fontSize: 11,
           }}
@@ -147,8 +151,9 @@ export default function StaffLoginPage() {
         className="staff-auth-card"
         aria-labelledby="staff-login-title"
         style={{
-          width: "min(100%, 322px)",
-          padding: "27px 28px",
+          width: "322px",
+          maxWidth: "100%",
+          padding: "24px 24px",
           border: "1px solid rgba(255,255,255,.8)",
           borderRadius: 9,
           background: "#fff",
