@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import { completeStaffInvitationSchema, exchangeStaffInvitationSchema, staffLoginSchema, staffRefreshSchema } from "./staff.validation";
-import { acceptStaffInvitation, exchangeStaffInvitationToken, getStaffProfile, loginStaff, refreshStaffAccessToken, revokeStaffRefreshToken } from "./staff.service";
+import { completeStaffInvitationSchema, exchangeStaffInvitationSchema, staffLoginSchema, staffRefreshSchema, staffForgotPasswordSchema, staffResetPasswordSchema } from "./staff.validation";
+import { acceptStaffInvitation, exchangeStaffInvitationToken, getStaffProfile, loginStaff, refreshStaffAccessToken, revokeStaffRefreshToken, requestStaffPasswordReset, resetStaffPassword } from "./staff.service";
 import { env } from "../../config/env";
 import { STAFF_REFRESH_COOKIE, setStaffRefreshCookie, clearStaffRefreshCookie } from "./staff-refresh-cookie";
 
@@ -123,6 +123,29 @@ export async function logout(req: Request, res: Response): Promise<void> {
   clearStaffRefreshCookie(res);
   res.status(204).send();
 }
+export async function forgotPassword(req: Request, res: Response): Promise<void> {
+  const parsed = staffForgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "A valid work email address is required" });
+    return;
+  }
+  await requestStaffPasswordReset(parsed.data.email);
+  res.status(200).json({
+    message: "If an eligible staff account exists for this email, password reset instructions will be sent.",
+  });
+}
+
+export async function resetPassword(req: Request, res: Response): Promise<void> {
+  const parsed = staffResetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  await resetStaffPassword(parsed.data);
+  clearStaffRefreshCookie(res);
+  res.status(200).json({ message: "Staff password reset successfully. Please sign in with your new password." });
+}
+
 export async function me(req: AuthenticatedRequest, res: Response): Promise<void> {
   if (!req.user) { res.status(401).json({ message: "Authentication required" }); return; }
   const staff = await getStaffProfile(req.user.id);
