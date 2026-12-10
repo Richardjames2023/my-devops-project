@@ -11,13 +11,17 @@ type WaitingConversation = {
   handoffAt: Date;
 };
 
-export async function processChatWaitingTimeBatch(batchSize = DEFAULT_BATCH_SIZE) {
+export async function processChatWaitingTimeBatch(
+  batchSize = DEFAULT_BATCH_SIZE,
+  options: { conversationId?: string } = {},
+) {
   const limit = Math.max(1, Math.min(250, Math.floor(batchSize)));
   const now = new Date();
   const oldestThreshold = new Date(now.getTime() - 2 * 60_000);
 
   const candidates = await prisma.chatConversation.findMany({
     where: {
+      ...(options.conversationId ? { id: options.conversationId } : {}),
       status: "WAITING_FOR_AGENT",
       assignedAgentId: null,
       events: {
