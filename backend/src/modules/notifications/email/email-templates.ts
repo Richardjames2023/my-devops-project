@@ -100,6 +100,19 @@ export function renderNotificationEmail(
         ),
       };
     }
+    case "staff.password-reset": {
+      const firstName = requiredString(data, "firstName");
+      if (!actionUrl) throw new Error("Staff password reset template requires an action URL");
+      return {
+        subject: "Reset your ClickClickBuy staff password",
+        ...layout(
+          "Reset your staff password",
+          "Hello " + firstName + ", we received a request to reset your ClickClickBuy staff account password. This secure link expires in 60 minutes. If you did not request this change, you can safely ignore this email.",
+          actionUrl,
+          appBaseUrl,
+        ),
+      };
+    }
     case "customer.payment-succeeded": {
       const orderNumber = requiredString(data, "orderNumber");
       const amount = requiredString(data, "amount");
