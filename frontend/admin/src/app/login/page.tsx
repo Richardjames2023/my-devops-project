@@ -58,7 +58,6 @@ export default function StaffLoginPage() {
         isolation: "isolate",
         display: "grid",
         minHeight: "100dvh",
-        gridTemplateColumns: "minmax(0, 1fr) minmax(440px, .92fr)",
         alignItems: "center",
         overflow: "hidden",
         padding: "64px clamp(36px, 7vw, 120px) 76px",
@@ -92,22 +91,23 @@ export default function StaffLoginPage() {
           minWidth: 0,
           flexDirection: "column",
           justifyContent: "center",
-          alignItems: "flex-start",
-          padding: "24px 28px 24px 0",
+          alignItems: "center",
+          padding: "24px 0",
+          textAlign: "center",
         }}
       >
         <img
           src="/logo-primary.svg"
           alt="ClickClickBuy"
-          width="210"
-          height="210"
-          style={{ width: 210, height: 210, objectFit: "contain", objectPosition: "left center" }}
+          width="150"
+          height="150"
+          style={{ width: 150, height: 150, objectFit: "contain", objectPosition: "center" }}
         />
         <p
           className="staff-auth-brand-tagline"
           style={{
             maxWidth: 390,
-            margin: "14px 0 0 4px",
+            margin: "14px auto 0",
             color: "rgba(255,255,255,.82)",
             fontSize: 16,
             lineHeight: 1.55,
@@ -122,7 +122,7 @@ export default function StaffLoginPage() {
             display: "flex",
             alignItems: "center",
             gap: 8,
-            margin: "42px 0 0 4px",
+            margin: "32px auto 0",
             color: "rgba(255,255,255,.66)",
             fontSize: 11,
           }}
@@ -147,7 +147,7 @@ export default function StaffLoginPage() {
         className="staff-auth-card"
         aria-labelledby="staff-login-title"
         style={{
-          width: "min(100%, 410px)",
+          width: "min(100%, 322px)",
           padding: "27px 28px",
           border: "1px solid rgba(255,255,255,.8)",
           borderRadius: 9,
