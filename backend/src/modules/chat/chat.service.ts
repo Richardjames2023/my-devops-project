@@ -49,9 +49,9 @@ function ownerWhere(owner: ChatOwner): Prisma.ChatConversationWhereInput {
     : { guestSessionId: owner.id };
 }
 
-function assertUuid(value: string): void {
+function assertUuid(value: string, label = "conversation ID"): void {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
-    throw new AppError("Invalid conversation ID", 400);
+    throw new AppError(`Invalid ${label}`, 400);
   }
 }
 
@@ -62,7 +62,7 @@ export async function createConversation(
   let orderId: string | undefined;
 
   if (input.orderId) {
-    assertUuid(input.orderId);
+    assertUuid(input.orderId, "order ID");
     if (owner.type === "CUSTOMER") {
       const order = await prisma.order.findFirst({
         where: { id: input.orderId, userId: owner.id },
