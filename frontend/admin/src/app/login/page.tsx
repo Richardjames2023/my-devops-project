@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 
 function BrandCart() {
-  return <svg viewBox="0 0 76 58" aria-hidden="true" className="h-11 w-[58px] shrink-0"><path d="M4 12h10l7 29h38l9-23H22" fill="none" stroke="#F97316" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/><path d="M7 5h9l3 9M29 48a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM56 48a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" fill="none" stroke="#F8FAFC" strokeWidth="4" strokeLinecap="round"/><path d="M0 18h12M2 27h12" stroke="#F8FAFC" strokeWidth="3" strokeLinecap="round"/></g></svg>;
+  return <svg viewBox="0 0 76 58" aria-hidden="true" className="h-11 w-[58px] shrink-0"><path d="M4 12h10l7 29h38l9-23H22" fill="none" stroke="#F97316" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/><path d="M7 5h9l3 9M29 48a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM56 48a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" fill="none" stroke="#F8FAFC" strokeWidth="4" strokeLinecap="round"/><path d="M0 18h12M2 27h12" stroke="#F8FAFC" strokeWidth="3" strokeLinecap="round"/></svg>;
 }
 
 function OperationsScene() {
@@ -22,6 +22,7 @@ function OperationsScene() {
     <g><path d="M116 876v-132c0-28 21-49 48-49h19c27 0 48 21 48 49v132Z" fill="#F97316"/><path d="M145 704c0-31 21-53 47-53 27 0 48 22 48 53v14h-95Z" fill="#0B1A32"/><path d="M146 753h90v18h-90zm0 55h90v18h-90z" fill="#F7FAFF"/><path d="M197 727c29-7 46 11 48 34l-13 37-39-14-11-34Z" fill="#C77D55"/><path d="M223 735c19-10 34-2 39 14l-8 31-25-4Z" fill="#D18B63"/><path d="M235 781h34l18 24-8 14-33-19Z" fill="#E1A37A"/><path d="M268 795 301 770l14 10-28 35Z" fill="#0D2B50"/><rect x="285" y="774" width="45" height="29" rx="6" fill="#152D4B"/><path d="M292 779h31v15h-31z" fill="#55B6D6"/><path d="M115 824H0v52h115Z" fill="#244B7D"/></g>
     <g><circle cx="548" cy="746" r="15" fill="#C77D55"/><path d="M535 764h28l8 65h-41Z" fill="#F97316"/><path d="m539 820-19 52h14l25-44 13 48h15l-9-72Z" fill="#102B51"/><path d="M561 774h32l31 27-8 12-37-18-18 4Z" fill="#C77D55"/><path d="M592 794h56v32h-56z" fill="#B77A4C" stroke="#8E5A36" strokeWidth="3"/></g>
     <g fill="#F97316"><circle cx="276" cy="599" r="6"/><circle cx="465" cy="618" r="6"/></g>
+    </g>
   </svg>;
 }
 
