@@ -109,27 +109,13 @@ export default function StaffLoginPage() {
           />
           <span aria-hidden="true" style={{ display: "block", width: 1, height: 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
           <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, color: "#fff", fontSize: 23, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap" }}>
-              Orders, inventory and customer experience
+            <p style={{ margin: 0, color: "#fff", fontSize: 23, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em" }}>
+              One connected team. Every operation.
             </p>
             <p style={{ margin: "9px 0 0", color: "rgba(255,255,255,.76)", fontSize: 14, lineHeight: 1.5 }}>
-              All moving together in one workspace.
+              Orders, inventory and customer experience.
             </p>
           </div>
-        </div>
-        <div
-          className="staff-auth-brand-footer"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            margin: "30px 0 0 136px",
-            color: "rgba(255,255,255,.66)",
-            fontSize: 11,
-          }}
-        >
-          <ShieldCheck size={15} aria-hidden="true" />
-          <span>One connected team. Every operation.</span>
         </div>
       </section>
 
