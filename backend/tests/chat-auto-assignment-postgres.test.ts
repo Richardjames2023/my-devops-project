@@ -49,16 +49,13 @@ async function createEligibleAgent(name: string) {
     [staffId, `chat-auto-agent-${staffId}@test.local`, name],
   );
 
-  const permission = await prisma.permission.upsert({
-    where: { name: "chat.read" },
-    create: { name: "chat.read" },
-    update: {},
-    select: { id: true },
-  });
+  const permissions = await Promise.all(["chat.read", "chat.assign"].map((name) => prisma.permission.upsert({
+    where: { name }, create: { name }, update: {}, select: { id: true },
+  })));
   const role = await prisma.role.create({
     data: {
       name: `chat-auto-test-${randomUUID()}`,
-      permissions: { create: { permissionId: permission.id } },
+      permissions: { create: permissions.map(({ id }) => ({ permissionId: id })) },
     },
     select: { id: true },
   });
