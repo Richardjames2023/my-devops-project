@@ -682,7 +682,10 @@ function createStaffTokens(staffId: string, sessionVersion: number, roles: strin
   return { accessToken, refreshToken, refreshTokenHash: hashRefreshToken(refreshToken), expiresAt };
 }
 
-export async function loginStaff(input: { email: string; password: string }) {
+export async function loginStaff(
+  input: { email: string; password: string },
+  metadata: RequestMetadata = {},
+) {
   const staff = await prisma.staffAccount.findUnique({ where: { email: normalizeEmail(input.email) } });
   if (!staff?.passwordHash) throw new AppError("Invalid email or password", 401);
   const valid = await verifyPassword(input.password, staff.passwordHash);
@@ -708,6 +711,13 @@ export async function loginStaff(input: { email: string; password: string }) {
         expiresAt: tokens.expiresAt,
       },
     });
+    await createAuditLog(tx, {
+      staffAccountId: staff.id,
+      action: "STAFF_LOGIN_SUCCEEDED",
+      entity: "StaffAccount",
+      entityId: staff.id,
+      ...metadata,
+    });
   });
   return {
     accessToken: tokens.accessToken,
@@ -719,7 +729,7 @@ export async function loginStaff(input: { email: string; password: string }) {
   };
 }
 
-export async function revokeStaffRefreshToken(token: string): Promise<void> {
+export async function revokeStaffRefreshToken(token: string, metadata: RequestMetadata = {}): Promise<void> {
   const tokenHash = hashRefreshToken(token);
   const stored = await prisma.staffRefreshToken.findUnique({
     where: { tokenHash },
@@ -729,10 +739,19 @@ export async function revokeStaffRefreshToken(token: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${stored.staffAccountId}::text, 0))`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${stored.familyId}::text, 0))`;
-    await tx.staffRefreshToken.updateMany({
+    const revoked = await tx.staffRefreshToken.updateMany({
       where: { staffAccountId: stored.staffAccountId, familyId: stored.familyId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (revoked.count > 0) {
+      await createAuditLog(tx, {
+        staffAccountId: stored.staffAccountId,
+        action: "STAFF_LOGOUT",
+        entity: "StaffAccount",
+        entityId: stored.staffAccountId,
+        ...metadata,
+      });
+    }
   });
 }
 
