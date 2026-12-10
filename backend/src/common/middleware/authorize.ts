@@ -29,6 +29,7 @@ export function authorize(permission: string) {
         where: { id: req.user.id },
         select: {
           status: true,
+          sessionVersion: true,
           roles: {
             select: {
               role: {
@@ -44,8 +45,9 @@ export function authorize(permission: string) {
         },
       });
 
-      if (!staff || staff.status !== "ACTIVE") {
-        next(new AppError("Staff account is inactive", 403));
+      if (!staff || staff.status !== "ACTIVE" ||
+          staff.sessionVersion !== (req.user.sessionVersion ?? 0)) {
+        next(new AppError("Staff account is inactive or its session has expired", 401));
         return;
       }
 
