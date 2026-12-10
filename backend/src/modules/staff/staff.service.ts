@@ -801,6 +801,102 @@ export async function refreshStaffAccessToken(input: { refreshToken: string }) {
   return { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken };
 }
 
+export async function requestStaffPasswordReset(
+  email: string,
+): Promise<void> {
+  const normalizedEmail = normalizeEmail(email);
+  const staff = await prisma.staffAccount.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true, email: true, firstName: true, status: true, emailVerifiedAt: true },
+  });
+  // Keep the public response identical for unknown, inactive and unverified staff.
+  if (!staff || staff.status !== "ACTIVE" || !staff.emailVerifiedAt) return;
+
+  const resetToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = hashRefreshToken(resetToken);
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+  const resetBaseUrl = env.STAFF_PASSWORD_RESET_URL ?? env.APP_BASE_URL;
+  if (!resetBaseUrl) throw new AppError("Staff password reset URL is not configured", 503);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${staff.id}::text, 0))`;
+    const current = await tx.staffAccount.findUnique({
+      where: { id: staff.id },
+      select: { email: true, firstName: true, status: true, emailVerifiedAt: true },
+    });
+    if (!current || current.status !== "ACTIVE" || !current.emailVerifiedAt) return;
+
+    await tx.staffPasswordResetToken.updateMany({
+      where: { staffAccountId: staff.id, consumedAt: null },
+      data: { consumedAt: new Date() },
+    });
+    await tx.staffPasswordResetToken.create({
+      data: { staffAccountId: staff.id, tokenHash, expiresAt },
+    });
+    await tx.notificationEmailDelivery.create({
+      data: {
+        recipientEmail: current.email,
+        templateKey: "staff.password-reset",
+        templateData: {
+          firstName: current.firstName,
+          actionUrl: "/reset-password?token=" + encodeURIComponent(resetToken),
+        },
+      },
+    });
+  });
+}
+
+export async function resetStaffPassword(input: { token: string; newPassword: string }): Promise<void> {
+  const tokenHash = hashRefreshToken(input.token);
+  const stored = await prisma.staffPasswordResetToken.findUnique({
+    where: { tokenHash },
+    select: { id: true, staffAccountId: true, expiresAt: true, consumedAt: true },
+  });
+  if (!stored || stored.consumedAt || stored.expiresAt <= new Date()) {
+    throw new AppError("This password reset link is invalid or expired", 400);
+  }
+
+  const passwordHash = await hashPassword(input.newPassword);
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${stored.staffAccountId}::text, 0))`;
+    const currentToken = await tx.staffPasswordResetToken.findUnique({
+      where: { id: stored.id },
+      select: { id: true, staffAccountId: true, expiresAt: true, consumedAt: true },
+    });
+    if (!currentToken || currentToken.consumedAt || currentToken.expiresAt <= new Date()) {
+      throw new AppError("This password reset link is invalid or expired", 400);
+    }
+
+    const now = new Date();
+    const claimed = await tx.staffPasswordResetToken.updateMany({
+      where: { id: currentToken.id, staffAccountId: currentToken.staffAccountId, consumedAt: null, expiresAt: { gt: now } },
+      data: { consumedAt: now },
+    });
+    if (claimed.count !== 1) throw new AppError("This password reset link is invalid or expired", 400);
+
+    const updated = await tx.staffAccount.updateMany({
+      where: { id: currentToken.staffAccountId, status: "ACTIVE", emailVerifiedAt: { not: null } },
+      data: { passwordHash, sessionVersion: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new AppError("This password reset link is invalid or expired", 400);
+
+    await tx.staffRefreshToken.updateMany({
+      where: { staffAccountId: currentToken.staffAccountId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    await tx.staffPasswordResetToken.updateMany({
+      where: { staffAccountId: currentToken.staffAccountId, id: { not: currentToken.id }, consumedAt: null },
+      data: { consumedAt: now },
+    });
+    await createAuditLog(tx, {
+      staffAccountId: currentToken.staffAccountId,
+      action: "STAFF_PASSWORD_RESET",
+      entity: "StaffAccount",
+      entityId: currentToken.staffAccountId,
+    });
+  });
+}
+
 export async function getStaffProfile(staffId: string) {
   const { staff, roles, permissions } = await staffAuthContext(staffId);
   return {
