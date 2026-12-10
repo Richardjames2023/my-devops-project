@@ -69,7 +69,7 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
       [conversation.id],
     );
 
-    const first = await processChatWaitingTimeBatch();
+    const first = await processChatWaitingTimeBatch(100, { conversationId: conversation.id });
     expect(first).toMatchObject({ examined: expect.any(Number), customerUpdates: 2, staffEscalations: 2 });
 
     const events = await prisma.notificationOutbox.findMany({
