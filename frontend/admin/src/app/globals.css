@@ -962,3 +962,16 @@
   .staff-auth-brand-panel img { width: 64px !important; height: 64px !important; flex-basis: 64px !important; }
   .staff-auth-brand-panel p:first-child { font-size: 14px !important; }
 }
+
+
+/* Keep browser-autofilled staff credentials on the clean white input surface. */
+.staff-auth-input input:-webkit-autofill,
+.staff-auth-input input:-webkit-autofill:hover,
+.staff-auth-input input:-webkit-autofill:focus,
+.staff-auth-input input:-webkit-autofill:active {
+  -webkit-text-fill-color: #172b49;
+  -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+  box-shadow: 0 0 0 1000px #fff inset !important;
+  caret-color: #172b49;
+  transition: background-color 9999s ease-out 0s;
+}
