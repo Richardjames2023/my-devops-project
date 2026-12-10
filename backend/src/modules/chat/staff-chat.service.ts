@@ -264,6 +264,34 @@ export async function claimStaffChatConversation(
       };
     }
 
+    // Serialize claims per agent so concurrent requests cannot exceed
+    // the configured workload limit.
+    const lockedPresence = await tx.$queryRaw<Array<{ staffAccountId: string }>>`
+      SELECT "staff_account_id" AS "staffAccountId"
+      FROM "chat_agent_presence"
+      WHERE "staff_account_id" = ${staffAccountId}::uuid
+      FOR UPDATE
+    `;
+    if (lockedPresence.length) {
+      const presence = await tx.chatAgentPresence.findUniqueOrThrow({
+        where: { staffAccountId },
+        select: { status: true, maxConcurrentConversations: true, lastSeenAt: true },
+      });
+      const isOnline = Date.now() - presence.lastSeenAt.getTime() <= CHAT_AGENT_HEARTBEAT_TTL_MS;
+      if (!isOnline || presence.status !== "AVAILABLE") {
+        throw new AppError("Agent is not available to accept conversations", 409);
+      }
+      const activeCount = await tx.chatConversation.count({
+        where: {
+          assignedAgentId: staffAccountId,
+          status: ChatConversationStatus.HUMAN_ACTIVE,
+        },
+      });
+      if (activeCount >= presence.maxConcurrentConversations) {
+        throw new AppError("Agent has reached the concurrent conversation limit", 409);
+      }
+    }
+
     if (
       current.status !== ChatConversationStatus.WAITING_FOR_AGENT ||
       current.assignedAgentId !== null
