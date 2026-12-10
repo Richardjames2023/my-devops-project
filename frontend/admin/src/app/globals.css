@@ -754,10 +754,12 @@
   isolation: isolate;
   display: grid;
   min-height: 100dvh;
-  grid-template-columns: minmax(0, 1fr) minmax(440px, .92fr);
+  grid-template-columns: minmax(0, 360px) minmax(0, 322px);
+  justify-content: center;
+  column-gap: 64px;
   align-items: center;
   overflow: hidden;
-  padding: 64px clamp(36px, 7vw, 120px) 76px;
+  padding: 64px 24px 76px;
   color: #fff;
   background:
     linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%);
@@ -801,8 +803,9 @@
   min-width: 0;
   flex-direction: column;
   justify-content: center;
-  align-items: flex-start;
-  padding: 24px clamp(12px, 3vw, 54px) 24px 0;
+  align-items: center;
+  padding: 24px 0;
+  text-align: center;
 }
 .staff-auth-brand-lockup {
   display: flex;
@@ -866,8 +869,8 @@
   align-items: center;
 }
 .staff-auth-form-panel .staff-auth-card {
-  width: min(100%, 470px);
-  padding: 36px 38px;
+  width: min(100%, 322px);
+  padding: 27px 24px;
   border: 1px solid rgba(255,255,255,.72);
   border-radius: 9px;
   background: #fff;
@@ -885,7 +888,8 @@
 }
 @media (max-width: 900px) {
   .staff-auth-shell {
-    grid-template-columns: minmax(0, .85fr) minmax(390px, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 322px);
+    column-gap: 34px;
     padding-inline: 30px;
   }
   .staff-auth-brand-lockup { flex-wrap: wrap; }
