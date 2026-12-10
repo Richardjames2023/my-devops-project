@@ -58,7 +58,7 @@ export default function StaffLoginPage() {
         isolation: "isolate",
         display: "grid",
         minHeight: "100dvh",
-        gridTemplateColumns: "560px 410px",
+        gridTemplateColumns: "560px 430px",
         columnGap: "52px",
         justifyContent: "center",
         alignItems: "center",
@@ -110,9 +110,9 @@ export default function StaffLoginPage() {
           <span aria-hidden="true" style={{ display: "block", width: 1, height: 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
           <div style={{ minWidth: 0 }}>
             <p style={{ margin: 0, color: "#fff", fontSize: 22, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap" }}>
-              One connected team. <span style={{ color: "#FFB27A" }}>Every operation.</span>
+              One connected team. <span style={{ color: "#f0782c" }}>Every operation.</span>
             </p>
-            <p style={{ margin: "9px 0 0", color: "rgba(255,255,255,.76)", fontSize: 14, lineHeight: 1.5 }}>
+            <p style={{ margin: "9px 0 0", color: "#f0782c", fontSize: 14, lineHeight: 1.5 }}>
               Orders, inventory and customer experience.
             </p>
           </div>
@@ -134,7 +134,7 @@ export default function StaffLoginPage() {
         className="staff-auth-card"
         aria-labelledby="staff-login-title"
         style={{
-          width: "410px",
+          width: "430px",
           maxWidth: "100%",
           padding: "30px 32px",
           border: "1px solid rgba(255,255,255,.8)",
