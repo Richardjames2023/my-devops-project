@@ -5,6 +5,7 @@ import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Sear
 
 type Queue = "waiting" | "active" | "closed";
 type ListFilter = "all" | "unread" | "unassigned" | "mine";
+type PresencePreference = "AVAILABLE" | "BUSY" | "AWAY";
 type Message = { id: string; sender: "customer" | "agent" | "system"; text: string; time: string };
 type Conversation = {
   id: string; customer: string; initials: string; email: string; preview: string;
@@ -45,6 +46,9 @@ export default function InboxPage() {
   const [pageSize, setPageSize] = useState(20);
   const [atLatestMessage, setAtLatestMessage] = useState(true);
   const [showLatestButton, setShowLatestButton] = useState(false);
+  const [presencePreference, setPresencePreference] = useState<PresencePreference>("AWAY");
+  const activeAssignedCount = conversations.filter(c => c.queue === "active" && c.assignedTo === "You").length;
+  const effectivePresence = presencePreference === "AVAILABLE" && activeAssignedCount >= 3 ? "BUSY" : presencePreference;
   const messageEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToLatest = (behavior: ScrollBehavior = "smooth") => {
@@ -110,8 +114,19 @@ export default function InboxPage() {
     <div className="mx-auto flex h-[calc(100dvh-5.5rem)] min-h-[650px] max-w-[1600px] flex-col gap-4 pb-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Headphones size={14}/> Customers <span>/</span> Support inbox</div><h1 className="text-2xl font-semibold tracking-tight">Support inbox</h1><p className="mt-1 text-sm text-muted-foreground">Customer conversations and order context in one workspace.</p></div>
-        <span className="rounded-full bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">Preview mode · sample data</span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2">
+            <span className={"h-2 w-2 rounded-full " + (effectivePresence === "AVAILABLE" ? "bg-emerald-500" : effectivePresence === "BUSY" ? "bg-amber-500" : "bg-muted-foreground/50")}/>
+            <span className="text-xs font-medium">{effectivePresence === "AVAILABLE" ? "Available" : effectivePresence === "BUSY" ? "Busy" : "Away"}</span>
+            <select aria-label="Chat availability" value={presencePreference} onChange={e=>setPresencePreference(e.target.value as PresencePreference)} className="ml-1 rounded-md bg-background px-2 py-1.5 text-xs outline-none">
+              <option value="AWAY">Away</option><option value="AVAILABLE">Available</option><option value="BUSY">Busy</option>
+            </select>
+          </div>
+          <span className="rounded-full bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">Preview mode · sample data</span>
+        </div>
       </header>
+      {presencePreference === "AWAY" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200" role="status"><span>You're Away and won't receive new conversations. Set yourself to Available when you're ready.</span><button onClick={()=>setPresencePreference("AVAILABLE")} className="shrink-0 rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700">Set Available</button></div>}
+      {effectivePresence === "BUSY" && <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground" role="status">You're at your preview workload limit. New conversations won't be assigned until capacity is available.</div>}
       <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground" role="status"><span>{notice}</span><button onClick={() => setNotice("Preview mode · sample conversations")} aria-label="Dismiss notice"><X size={14}/></button></div>
 
       <section className="grid min-h-0 flex-1 overflow-hidden rounded-2xl bg-card md:grid-cols-[280px_minmax(320px,1fr)] xl:grid-cols-[280px_minmax(360px,1fr)_300px]">
