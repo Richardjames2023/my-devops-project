@@ -85,7 +85,10 @@ export async function login(req: Request, res: Response): Promise<void> {
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
   }
-  const session = await loginStaff(parsed.data);
+  const session = await loginStaff(parsed.data, {
+    ipAddress: req.ip,
+    userAgent: req.get("user-agent") ?? undefined,
+  });
   setStaffRefreshCookie(res, session.refreshToken);
   const { refreshToken: _refreshToken, ...safeSession } = session;
   res.setHeader("Cache-Control", "no-store");
@@ -112,7 +115,10 @@ export async function refresh(req: Request, res: Response): Promise<void> {
 export async function logout(req: Request, res: Response): Promise<void> {
   const token = req.cookies?.[STAFF_REFRESH_COOKIE];
   if (typeof token === "string" && token.length > 0) {
-    await revokeStaffRefreshToken(token);
+    await revokeStaffRefreshToken(token, {
+      ipAddress: req.ip,
+      userAgent: req.get("user-agent") ?? undefined,
+    });
   }
   clearStaffRefreshCookie(res);
   res.status(204).send();
