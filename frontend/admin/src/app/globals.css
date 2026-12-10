@@ -690,3 +690,58 @@
 @media (prefers-reduced-motion: reduce) {
   .staff-auth-input, .staff-auth-submit { transition: none !important; }
 }
+
+
+/* Staff auth field errors follow the storefront auth pattern:
+   red field outline with the message inside the control at its lower edge. */
+.staff-auth-card { width: min(100%, 760px); }
+.staff-auth-field { display: grid; gap: 7px; min-width: 0; }
+.staff-auth-field > label,
+.staff-auth-password-heading > label {
+  margin: 0;
+  color: #263b58;
+  font-size: 12px;
+  font-weight: 750;
+}
+.staff-auth-input {
+  min-height: 46px;
+}
+.staff-auth-input.has-error {
+  min-height: 52px;
+  padding-bottom: 13px;
+  border-color: #d92d20;
+  background: #fffafa;
+}
+.staff-auth-input.has-error:focus-within {
+  border-color: #d92d20;
+  box-shadow: 0 0 0 3px rgba(217,45,32,.10);
+}
+.staff-auth-input.has-error input {
+  min-height: 42px;
+  padding-bottom: 12px;
+}
+.staff-auth-field-error {
+  position: absolute;
+  right: 9px;
+  bottom: 4px;
+  left: 11px;
+  display: block;
+  overflow: hidden;
+  margin: 0;
+  color: #c62828;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (min-width: 701px) {
+  .staff-auth-input { min-height: 52px; }
+  .staff-auth-input input { min-height: 48px; }
+  .staff-auth-input.has-error { min-height: 58px; }
+  .staff-auth-input.has-error input { min-height: 48px; }
+}
+@media (max-width: 620px) {
+  .staff-auth-card { width: 100%; }
+}
