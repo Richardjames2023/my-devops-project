@@ -975,3 +975,29 @@
   caret-color: #172b49;
   transition: background-color 9999s ease-out 0s;
 }
+
+
+/* Force staff login inputs and browser autofill to remain white. */
+main.staff-auth-shell .staff-auth-card .staff-auth-input {
+  background-color: #fff !important;
+}
+main.staff-auth-shell .staff-auth-card .staff-auth-input input {
+  background-color: #fff !important;
+  color: #172b49 !important;
+  -webkit-text-fill-color: #172b49 !important;
+}
+main.staff-auth-shell .staff-auth-card .staff-auth-input input:-webkit-autofill,
+main.staff-auth-shell .staff-auth-card .staff-auth-input input:-webkit-autofill:hover,
+main.staff-auth-shell .staff-auth-card .staff-auth-input input:-webkit-autofill:focus,
+main.staff-auth-shell .staff-auth-card .staff-auth-input input:-webkit-autofill:active {
+  background-color: #fff !important;
+  -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+  box-shadow: 0 0 0 1000px #fff inset !important;
+  -webkit-text-fill-color: #172b49 !important;
+  color: #172b49 !important;
+}
+main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
+  background-color: #fff !important;
+  box-shadow: 0 0 0 1000px #fff inset !important;
+  color: #172b49 !important;
+}
