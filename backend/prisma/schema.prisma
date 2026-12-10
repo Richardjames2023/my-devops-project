@@ -1113,6 +1113,7 @@ model Order {
   coupon                    Coupon?                          @relation(fields: [couponId], references: [id], onDelete: SetNull)
   couponRedemption          CouponRedemption?
   promotionRedemptions       PromotionRedemption[]
+  chatConversations          ChatConversation[]
 
   @@index([userId])
   @@index([status])
@@ -1859,6 +1860,7 @@ model ChatConversation {
   id              String                 @id @default(uuid()) @db.Uuid
   customerUserId  String?                @map("customer_user_id") @db.Uuid
   guestSessionId  String?                @map("guest_session_id") @db.Uuid
+  orderId         String?                @map("order_id") @db.Uuid
   status          ChatConversationStatus @default(BOT_ACTIVE)
   assignedAgentId String?                @map("assigned_agent_id") @db.Uuid
   lastMessageAt   DateTime               @default(now()) @map("last_message_at")
@@ -1868,6 +1870,7 @@ model ChatConversation {
   updatedAt       DateTime               @updatedAt @map("updated_at")
   customer        User?                  @relation(fields: [customerUserId], references: [id], onDelete: SetNull)
   guestSession    GuestSession?          @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
+  order           Order?                 @relation(fields: [orderId], references: [id], onDelete: SetNull)
   assignedAgent   StaffAccount?          @relation("ChatConversationAssignedAgent", fields: [assignedAgentId], references: [id], onDelete: SetNull)
   messages        ChatMessage[]
   events          ChatEvent[]
@@ -1876,6 +1879,7 @@ model ChatConversation {
   @@index([status, lastMessageAt])
   @@index([customerUserId, lastMessageAt])
   @@index([guestSessionId, lastMessageAt])
+  @@index([orderId])
   @@index([assignedAgentId, status, lastMessageAt])
   @@map("chat_conversations")
 }
