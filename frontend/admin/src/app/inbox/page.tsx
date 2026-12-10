@@ -43,7 +43,6 @@ export default function InboxPage() {
   const [showOrder, setShowOrder] = useState(true);
   const [listFilter, setListFilter] = useState<ListFilter>("all");
   const [pageSize, setPageSize] = useState(20);
-  const [soundEnabled, setSoundEnabled] = useState(true);
   const [atLatestMessage, setAtLatestMessage] = useState(true);
   const [showLatestButton, setShowLatestButton] = useState(false);
   const messageEndRef = useRef<HTMLDivElement>(null);
@@ -53,12 +52,6 @@ export default function InboxPage() {
     setAtLatestMessage(true);
     setShowLatestButton(false);
   };
-
-  useEffect(() => { scrollToLatest("auto"); }, [selectedId]);
-  useEffect(() => {
-    if (atLatestMessage) scrollToLatest("smooth");
-    else setShowLatestButton(true);
-  }, [conversations, selectedId]);
 
   const counts = useMemo(() => ({
     waiting: conversations.filter(c => c.queue === "waiting").length,
@@ -71,6 +64,13 @@ export default function InboxPage() {
       (listFilter === "unassigned" && !c.assignedTo) || (listFilter === "mine" && c.assignedTo === "You")));
   const visible = filtered.slice(0, pageSize);
   const selected = conversations.find(c => c.id === selectedId && c.queue === queue) ?? visible[0] ?? null;
+  const previousConversationId = useRef<string | null>(null);
+  useEffect(() => {
+    const switchedConversation = previousConversationId.current !== (selected?.id ?? null);
+    if (switchedConversation || atLatestMessage) scrollToLatest(switchedConversation ? "auto" : "smooth");
+    else setShowLatestButton(true);
+    previousConversationId.current = selected?.id ?? null;
+  }, [selected?.id, selected?.messages.length]);
   const updateConversation = (id: string, updater: (c: Conversation) => Conversation) =>
     setConversations(current => current.map(c => c.id === id ? updater(c) : c));
 
@@ -116,7 +116,7 @@ export default function InboxPage() {
 
       <section className="grid min-h-0 flex-1 overflow-hidden rounded-2xl bg-card md:grid-cols-[280px_minmax(320px,1fr)] xl:grid-cols-[280px_minmax(360px,1fr)_300px]">
         <aside className="flex min-h-0 flex-col border-r border-border/70">
-          <div className="p-4"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Conversations</h2><button onClick={()=>setSoundEnabled(v=>!v)} title={soundEnabled?"Mute notification sounds":"Enable notification sounds"} aria-label={soundEnabled?"Mute notification sounds":"Enable notification sounds"} className="rounded-md px-2 py-1 text-[10px] font-medium text-muted-foreground hover:bg-muted">{soundEnabled?"Sound on":"Sound off"}</button></div>
+          <div className="p-4"><div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Conversations</h2></div>
             <div className="relative mt-3"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search conversations" className="h-9 w-full rounded-lg bg-muted/60 pl-9 pr-3 text-xs outline-none placeholder:text-muted-foreground focus:bg-muted"/></div>
           </div>
           <div className="grid grid-cols-3 gap-1 px-3 pb-3">
