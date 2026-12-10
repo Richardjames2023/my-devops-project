@@ -4,10 +4,13 @@ import { AppError } from "../../common/errors/AppError";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import {
   claimStaffChatConversation,
+  heartbeatChatAgentPresence,
+  listChatAgentPresence,
   closeStaffChatConversation,
   getStaffChatConversation,
   listStaffChatConversations,
   sendStaffChatMessage,
+  updateChatAgentPresence,
 } from "./staff-chat.service";
 import { listChatRealtimeEvents } from "./chat-realtime.service";
 import { getChatAiUsageReport } from "./ai/chat-ai-usage.service";
@@ -202,5 +205,52 @@ export async function closeStaffChatConversationController(
   res.status(200).json({
     message: "Chat conversation closed",
     data: { conversation },
+  });
+}
+
+
+const agentPresenceSchema = z.object({
+  status: z.enum(["AVAILABLE", "BUSY", "AWAY"]),
+}).strict();
+
+export async function listChatAgentPresenceController(
+  _req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const agents = await listChatAgentPresence();
+  res.status(200).json({
+    message: "Chat agent presence retrieved",
+    data: { agents },
+  });
+}
+
+export async function updateChatAgentPresenceController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const parsed = agentPresenceSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: z.flattenError(parsed.error).fieldErrors,
+    });
+    return;
+  }
+
+  const presence = await updateChatAgentPresence(getStaffActor(req), parsed.data.status);
+  res.status(200).json({
+    message: "Chat agent presence updated",
+    data: { presence },
+  });
+}
+
+export async function heartbeatChatAgentPresenceController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const presence = await heartbeatChatAgentPresence(getStaffActor(req));
+  res.status(200).json({
+    message: "Chat agent heartbeat recorded",
+    data: { presence },
   });
 }
