@@ -156,6 +156,7 @@ model StaffAccount {
   passwordHash                            String?
   status                                  StaffAccountStatus               @default(PENDING_SETUP)
   emailVerifiedAt                         DateTime?
+  sessionVersion                          Int                              @default(0)
   createdAt                               DateTime                         @default(now())
   updatedAt                               DateTime                         @updatedAt
   roles                                   StaffAccountRole[]
