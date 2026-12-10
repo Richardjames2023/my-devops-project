@@ -14,8 +14,11 @@ export default function AppFrame({
 }) {
   const pathname = usePathname();
   const isAgentWorkspace = pathname === "/delivery-agent" || pathname.startsWith("/delivery-agent/");
+  const isAuthPage = ["/login", "/forgot-password", "/reset-password", "/staff/accept-invitation"].some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
 
-  if (isAgentWorkspace) return <>{children}</>;
+  if (isAgentWorkspace || isAuthPage) return <>{children}</>;
 
   return (
     <SidebarProvider defaultOpen={defaultOpen}>
