@@ -195,6 +195,8 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
 
     const firstAgentId = await createStaffAccount("First");
     const secondAgentId = await createStaffAccount("Second");
+    await updateChatAgentPresence(firstAgentId, "AVAILABLE");
+    await updateChatAgentPresence(secondAgentId, "AVAILABLE");
 
     const results = await Promise.allSettled([
       claimStaffChatConversation(conversation.id, firstAgentId),
