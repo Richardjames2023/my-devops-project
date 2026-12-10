@@ -121,18 +121,56 @@ describe("separate customer and staff identity middleware", () => {
     expect(next.mock.calls[0]?.[0]).toMatchObject({ statusCode: 403 });
   });
 
-  it("allows staff identity through staff-only routes", () => {
+  it("allows active database-backed staff identity and refreshes current roles and permissions", async () => {
+    vi.spyOn(prisma.staffAccount, "findUnique").mockResolvedValue({
+      status: "ACTIVE",
+      sessionVersion: 0,
+      roles: [{
+        role: {
+          name: "OPERATIONS_MANAGER",
+          permissions: [{ permission: { name: "orders.read" } }],
+        },
+      }],
+    } as never);
+    const req = request("STAFF");
     const next = vi.fn();
-    requireStaff(request("STAFF"), response, next);
-    expect(next).toHaveBeenCalledOnce();
+    await requireStaff(req, response, next);
     expect(next).toHaveBeenCalledWith();
+    expect(req.user?.roles).toEqual(["OPERATIONS_MANAGER"]);
+    expect(req.user?.permissions).toEqual(["orders.read"]);
   });
 
-  it("rejects customer identity from staff-only routes", () => {
+  it("rejects suspended staff accounts", async () => {
+    vi.spyOn(prisma.staffAccount, "findUnique").mockResolvedValue({
+      status: "SUSPENDED",
+      sessionVersion: 0,
+      roles: [],
+    } as never);
     const next = vi.fn();
-    requireStaff(request("CUSTOMER"), response, next);
+    await requireStaff(request("STAFF"), response, next);
+    expect(next.mock.calls[0]?.[0]).toMatchObject({ statusCode: 401 });
+  });
+
+  it("rejects staff access tokens issued before a role or password security change", async () => {
+    vi.spyOn(prisma.staffAccount, "findUnique").mockResolvedValue({
+      status: "ACTIVE",
+      sessionVersion: 2,
+      roles: [],
+    } as never);
+    const req = request("STAFF");
+    req.user!.sessionVersion = 1;
+    const next = vi.fn();
+    await requireStaff(req, response, next);
+    expect(next.mock.calls[0]?.[0]).toMatchObject({ statusCode: 401 });
+  });
+
+  it("rejects customer identity from staff-only routes", async () => {
+    const lookup = vi.spyOn(prisma.staffAccount, "findUnique");
+    const next = vi.fn();
+    await requireStaff(request("CUSTOMER"), response, next);
     expect(next).toHaveBeenCalledOnce();
     expect(next.mock.calls[0]?.[0]).toMatchObject({ statusCode: 403 });
+    expect(lookup).not.toHaveBeenCalled();
   });
 });
 
