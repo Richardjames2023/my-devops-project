@@ -2,29 +2,42 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 
 export default function ResetPasswordPage() {
-  const [password,setPassword]=useState("");
-  const [confirm,setConfirm]=useState("");
-  const [visible,setVisible]=useState(false);
-  const [notice,setNotice]=useState("");
-  const [token,setToken]=useState("");
-  const [loading,setLoading]=useState(false);
-  const [error,setError]=useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [token, setToken] = useState("");
+  const [tokenReady, setTokenReady] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
   useEffect(() => {
     const value = new URLSearchParams(window.location.hash.slice(1)).get("token") || "";
     setToken(value);
+    setTokenReady(true);
     if (value) window.history.replaceState(null, "", window.location.pathname);
   }, []);
-  async function handleSubmit(event:FormEvent<HTMLFormElement>){
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token) { setError("This password reset link is missing or invalid. Request a new link."); return; }
+    if (loading) return;
+    if (!token) {
+      setError("This password reset link is missing or invalid. Request a new link.");
+      return;
+    }
+    if (password !== confirm) {
+      setError("Your passwords do not match.");
+      return;
+    }
+
     setLoading(true);
     setError("");
     setNotice("");
     try {
-      const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/\/$/, "");
+      const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/\\/$/, "");
       const response = await fetch(baseUrl + "/api/v1/staff-auth/reset-password", {
         method: "POST",
         credentials: "include",
@@ -43,34 +56,340 @@ export default function ResetPasswordPage() {
       setLoading(false);
     }
   }
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F5F7FB] px-5 py-12">
-      <section className="w-full max-w-[500px] rounded-2xl bg-white px-7 py-10 shadow-[0_20px_70px_-42px_rgba(15,35,68,.28)] sm:px-12">
-        <Link href="/login" className="mb-12 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-[#1556B8]"><ArrowLeft size={17}/> Back to sign in</Link>
-        <div className="mb-8 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-[#1556B8]"><LockKeyhole size={26}/></div>
-        <p className="text-3xl font-bold tracking-tight text-[#102344]">Create a new password</p>
-        <p className="mt-3 text-base leading-7 text-slate-500">Choose a strong password to secure your ClickClickBuy work account.</p>
-        <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-          <div>
-            <label htmlFor="new-password" className="mb-2 block text-sm font-semibold text-[#14233B]">New password</label>
-            <div className="flex h-14 items-center gap-3 rounded-xl border border-slate-300 px-4 focus-within:border-[#315F9F] focus-within:ring-4 focus-within:ring-blue-100">
-              <LockKeyhole size={19} className="text-slate-400"/>
-              <input id="new-password" type={visible?"text":"password"} minLength={12} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 12 characters" className="min-w-0 flex-1 bg-transparent text-[15px] text-[#14233B] outline-none placeholder:text-slate-400"/>
-              <button type="button" onClick={()=>setVisible(v=>!v)} aria-label={visible?"Hide password":"Show password"} className="text-slate-500">{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button>
+    <main
+      className="staff-auth-shell staff-auth-reset-shell"
+      style={{
+        position: "relative",
+        isolation: "isolate",
+        display: "grid",
+        minHeight: "100dvh",
+        gridTemplateColumns: "450px 560px",
+        columnGap: "52px",
+        justifyContent: "center",
+        alignItems: "center",
+        overflow: "hidden",
+        padding: "48px 32px 64px",
+        color: "#fff",
+        background: "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)",
+      }}
+    >
+      <div
+        className="staff-auth-backdrop"
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          zIndex: -1,
+          inset: 0,
+          overflow: "hidden",
+          pointerEvents: "none",
+          background: "radial-gradient(ellipse at 25% 35%, rgba(104,20,178,.48), transparent 48%), radial-gradient(ellipse at 82% 18%, rgba(42,104,205,.34), transparent 42%), linear-gradient(130deg, rgba(20,4,48,.22), transparent 60%)",
+        }}
+      >
+        <span className="staff-auth-glow staff-auth-glow--violet" />
+        <span className="staff-auth-glow staff-auth-glow--blue" />
+      </div>
+
+      <section
+        className="staff-auth-form-panel staff-auth-reset-form"
+        aria-labelledby="staff-reset-title"
+        style={{
+          position: "relative",
+          zIndex: 1,
+          display: "flex",
+          minWidth: 0,
+          justifyContent: "center",
+          alignItems: "center",
+          animation: "staff-auth-reset-enter 650ms cubic-bezier(.22,1,.36,1) both",
+        }}
+      >
+        <div className="staff-auth-card staff-auth-reset-card">
+          <Link href="/login" className="staff-auth-reset-back">
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to sign in
+          </Link>
+
+          <div className="staff-auth-reset-heading">
+            <div className="staff-auth-reset-icon" aria-hidden="true">
+              <LockKeyhole size={21} />
             </div>
+            <h1 id="staff-reset-title">Create a new password</h1>
           </div>
-          <div>
-            <label htmlFor="confirm-password" className="mb-2 block text-sm font-semibold text-[#14233B]">Confirm password</label>
-            <input id="confirm-password" type={visible?"text":"password"} minLength={12} required value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Enter your password again" className="h-14 w-full rounded-xl border border-slate-300 px-4 text-[15px] text-[#14233B] outline-none placeholder:text-slate-400 focus:border-[#315F9F] focus:ring-4 focus:ring-blue-100"/>
+          <p className="staff-auth-reset-intro">
+            Choose a strong password to secure your ClickClickBuy work account.
+          </p>
+
+          <form onSubmit={handleSubmit} className="staff-auth-form staff-auth-reset-fields" aria-busy={loading}>
+            <div className="staff-auth-field">
+              <label htmlFor="new-password">New password</label>
+              <div className="staff-auth-input">
+                <LockKeyhole size={18} aria-hidden="true" />
+                <input
+                  id="new-password"
+                  type={visible ? "text" : "password"}
+                  minLength={12}
+                  required
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setError("");
+                  }}
+                  placeholder="At least 12 characters"
+                />
+                <button
+                  type="button"
+                  className="staff-auth-password-toggle"
+                  onClick={() => setVisible((value) => !value)}
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  aria-pressed={visible}
+                >
+                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="staff-auth-field">
+              <label htmlFor="confirm-password">Confirm password</label>
+              <div className="staff-auth-input">
+                <LockKeyhole size={18} aria-hidden="true" />
+                <input
+                  id="confirm-password"
+                  type={visible ? "text" : "password"}
+                  minLength={12}
+                  required
+                  autoComplete="new-password"
+                  value={confirm}
+                  onChange={(event) => {
+                    setConfirm(event.target.value);
+                    setError("");
+                  }}
+                  placeholder="Enter your password again"
+                />
+              </div>
+            </div>
+
+            {password && confirm && password !== confirm && (
+              <p className="staff-auth-reset-mismatch" role="status">Passwords do not match.</p>
+            )}
+
+            <button
+              className="staff-auth-submit staff-auth-reset-submit"
+              disabled={!token || !tokenReady || !password || password.length < 12 || password !== confirm || loading}
+              type="submit"
+            >
+              {loading ? (
+                <>
+                  <LoaderCircle size={17} className="staff-auth-reset-spinner" aria-hidden="true" />
+                  Saving password…
+                </>
+              ) : "Save new password"}
+            </button>
+
+            {!token && tokenReady && !notice && (
+              <p role="alert" className="staff-auth-feedback staff-auth-feedback--notice">
+                This reset link is missing or invalid. Request a new password reset email.
+              </p>
+            )}
+            {notice && (
+              <p role="status" className="staff-auth-feedback staff-auth-feedback--notice">{notice}</p>
+            )}
+            {error && (
+              <p role="alert" className="staff-auth-feedback staff-auth-feedback--error">{error}</p>
+            )}
+          </form>
+
+          <div className="staff-auth-security">
+            <ShieldCheck size={15} aria-hidden="true" />
+            <span>Protected access · Authorized team members only</span>
           </div>
-          {password && confirm && password!==confirm && <p className="text-sm text-red-600">Passwords do not match.</p>}
-          <button disabled={!token || !password || password!==confirm || loading} className="h-14 w-full rounded-xl bg-[#102B68] text-sm font-semibold text-white transition hover:bg-[#173B83] disabled:cursor-not-allowed disabled:opacity-50" type="submit">{loading ? "Saving…" : "Save new password"}</button>
-          {!token && !notice && <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">This reset link is missing or invalid. Request a new password reset email.</p>}
-          {notice && <p role="status" className="rounded-lg bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900">{notice}</p>}
-          {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">{error}</p>}
-        </form>
-        <div className="mt-8 flex items-start justify-center gap-2 text-center text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0"/>Protected access · Authorized team members only</div>
+        </div>
       </section>
+
+      <section
+        className="staff-auth-brand-panel staff-auth-reset-brand"
+        aria-label="ClickClickBuy operations"
+        style={{
+          position: "relative",
+          zIndex: 1,
+          display: "flex",
+          minWidth: 0,
+          flexDirection: "column",
+          justifyContent: "center",
+          alignItems: "stretch",
+          padding: 0,
+          textAlign: "left",
+          animation: "staff-auth-reset-enter 750ms cubic-bezier(.22,1,.36,1) 90ms both",
+        }}
+      >
+        <div className="staff-auth-reset-brand-content">
+          <img src="/logo-primary.svg" alt="ClickClickBuy" width="112" height="112" />
+          <span className="staff-auth-reset-divider" aria-hidden="true" />
+          <div>
+            <p className="staff-auth-brand-headline">
+              One connected team. <span>Every operation.</span>
+            </p>
+            <p className="staff-auth-brand-support">Orders, inventory and customer experience.</p>
+            <p className="staff-auth-brand-tagline">All moving together in one workspace.</p>
+          </div>
+        </div>
+      </section>
+
+      <footer className="staff-auth-copyright">
+        © 2026 ClickClickBuy. All rights reserved.
+      </footer>
+
+      <style jsx>{`
+        @keyframes staff-auth-reset-enter {
+          from { opacity: 0; transform: translateY(14px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .staff-auth-reset-card {
+          width: 450px;
+          max-width: 100%;
+          padding: 32px;
+          border: 1px solid rgba(255,255,255,.8);
+          border-radius: 9px;
+          background: #fff;
+          box-shadow: 0 18px 48px rgba(12,5,42,.2);
+        }
+        .staff-auth-reset-back {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 25px;
+          color: #1769c2;
+          font-size: 13px;
+          font-weight: 650;
+          text-decoration: none;
+          transition: color 180ms ease, transform 180ms ease;
+        }
+        .staff-auth-reset-back:hover { color: #0d4d9c; transform: translateX(-2px); }
+        .staff-auth-reset-heading {
+          display: flex;
+          align-items: center;
+          gap: 13px;
+          margin-bottom: 11px;
+        }
+        .staff-auth-reset-icon {
+          display: grid;
+          width: 40px;
+          height: 40px;
+          flex: 0 0 40px;
+          place-items: center;
+          border-radius: 10px;
+          color: #f0782c;
+          background: #fff1e8;
+        }
+        .staff-auth-reset-heading h1 {
+          margin: 0;
+          color: #102b50;
+          font-size: 23px;
+          font-weight: 800;
+          letter-spacing: -.04em;
+          line-height: 1.2;
+        }
+        .staff-auth-reset-intro {
+          margin: 0 0 20px;
+          color: #718096;
+          font-size: 12px;
+          line-height: 1.55;
+        }
+        .staff-auth-reset-fields { gap: 15px; }
+        .staff-auth-reset-fields .staff-auth-field { gap: 7px; }
+        .staff-auth-reset-fields .staff-auth-input { min-height: 52px; }
+        .staff-auth-reset-fields .staff-auth-submit {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 9px;
+          min-height: 52px;
+          margin-top: 2px;
+          color: #fff;
+          background: #f0782c;
+          transition: background 180ms ease, transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+        }
+        .staff-auth-reset-fields .staff-auth-submit:hover:not(:disabled) {
+          background: #df6820;
+          transform: translateY(-1px);
+          box-shadow: 0 5px 14px rgba(236,112,46,.2);
+        }
+        .staff-auth-reset-fields .staff-auth-submit:disabled {
+          cursor: not-allowed;
+          opacity: .65;
+          transform: none;
+          box-shadow: none;
+        }
+        .staff-auth-reset-spinner { animation: staff-auth-reset-spin 900ms linear infinite; }
+        @keyframes staff-auth-reset-spin { to { transform: rotate(360deg); } }
+        .staff-auth-reset-mismatch { margin: -5px 0 0; color: #c2410c; font-size: 12px; }
+        .staff-auth-reset-brand-content {
+          display: flex;
+          align-items: center;
+          gap: 24px;
+        }
+        .staff-auth-reset-brand-content img {
+          display: block;
+          width: 112px;
+          height: 112px;
+          flex: 0 0 112px;
+          object-fit: contain;
+        }
+        .staff-auth-reset-divider {
+          display: block;
+          width: 1px;
+          height: 82px;
+          flex: 0 0 1px;
+          background: rgba(255,255,255,.42);
+        }
+        .staff-auth-reset-brand-content > div { min-width: 0; }
+        .staff-auth-reset-brand-content .staff-auth-brand-headline {
+          margin: 0;
+          color: #fff;
+          font-size: 20px;
+          font-weight: 650;
+          line-height: 1.3;
+          letter-spacing: -.025em;
+          white-space: nowrap;
+        }
+        .staff-auth-reset-brand-content .staff-auth-brand-headline span,
+        .staff-auth-reset-brand-content .staff-auth-brand-tagline { color: #f0782c; }
+        .staff-auth-reset-brand-content .staff-auth-brand-support {
+          margin: 9px 0 0;
+          color: #fff;
+          font-size: 14px;
+          line-height: 1.5;
+        }
+        .staff-auth-reset-brand-content .staff-auth-brand-tagline {
+          margin: 5px 0 0;
+          font-size: 13px;
+          line-height: 1.45;
+        }
+        @media (max-width: 900px) {
+          .staff-auth-reset-shell { grid-template-columns: minmax(0, 450px) !important; row-gap: 34px; }
+          .staff-auth-reset-form { order: 1; }
+          .staff-auth-reset-brand { order: 2; }
+          .staff-auth-reset-brand-content { justify-content: center; }
+        }
+        @media (max-width: 480px) {
+          .staff-auth-reset-card { padding: 27px 22px; }
+          .staff-auth-reset-heading { gap: 10px; }
+          .staff-auth-reset-heading h1 { font-size: 20px; }
+          .staff-auth-reset-icon { width: 36px; height: 36px; flex-basis: 36px; }
+          .staff-auth-reset-brand-content { gap: 12px; }
+          .staff-auth-reset-brand-content img { width: 76px; height: 76px; flex-basis: 76px; }
+          .staff-auth-reset-divider { height: 64px; }
+          .staff-auth-reset-brand-content .staff-auth-brand-headline { font-size: 14px; white-space: normal; }
+          .staff-auth-reset-brand-content .staff-auth-brand-support { font-size: 11px; }
+          .staff-auth-reset-brand-content .staff-auth-brand-tagline { font-size: 10px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .staff-auth-reset-form, .staff-auth-reset-brand { animation: none !important; }
+          .staff-auth-reset-spinner { animation-duration: 1800ms; }
+          .staff-auth-reset-back, .staff-auth-reset-fields .staff-auth-submit { transition: none !important; }
+        }
+      `}</style>
     </main>
   );
 }
