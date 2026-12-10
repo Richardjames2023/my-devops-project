@@ -51,13 +51,51 @@ export default function StaffLoginPage() {
   }
 
   return (
-    <main className="staff-auth-shell">
-      <div className="staff-auth-backdrop" aria-hidden="true">
+    <main
+      className="staff-auth-shell"
+      style={{
+        position: "relative",
+        isolation: "isolate",
+        display: "grid",
+        minHeight: "100dvh",
+        gridTemplateColumns: "minmax(0, 1fr) minmax(440px, .92fr)",
+        alignItems: "center",
+        overflow: "hidden",
+        padding: "64px clamp(36px, 7vw, 120px) 76px",
+        color: "#fff",
+        background: "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)",
+      }}
+    >
+      <div
+        className="staff-auth-backdrop"
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          zIndex: -1,
+          inset: 0,
+          overflow: "hidden",
+          pointerEvents: "none",
+          background: "radial-gradient(ellipse at 25% 35%, rgba(104,20,178,.48), transparent 48%), radial-gradient(ellipse at 82% 18%, rgba(42,104,205,.34), transparent 42%), linear-gradient(130deg, rgba(20,4,48,.22), transparent 60%)",
+        }}
+      >
         <span className="staff-auth-glow staff-auth-glow--violet" />
         <span className="staff-auth-glow staff-auth-glow--blue" />
       </div>
 
-      <section className="staff-auth-brand-panel" aria-label="ClickClickBuy operations">
+      <section
+        className="staff-auth-brand-panel"
+        aria-label="ClickClickBuy operations"
+        style={{
+          position: "relative",
+          zIndex: 1,
+          display: "flex",
+          minWidth: 0,
+          flexDirection: "column",
+          justifyContent: "center",
+          alignItems: "flex-start",
+          padding: "24px clamp(12px, 3vw, 54px) 24px 0",
+        }}
+      >
         <div className="staff-auth-brand-lockup">
           <span className="staff-auth-brand-mark">
             <ShoppingBag size={27} strokeWidth={2.2} aria-hidden="true" />
@@ -76,7 +114,17 @@ export default function StaffLoginPage() {
         </div>
       </section>
 
-      <section className="staff-auth-form-panel">
+      <section
+        className="staff-auth-form-panel"
+        style={{
+          position: "relative",
+          zIndex: 1,
+          display: "flex",
+          minWidth: 0,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
       <section className="staff-auth-card" aria-labelledby="staff-login-title">
         <div className="staff-auth-card-heading">
           <div className="staff-auth-join">
@@ -161,7 +209,19 @@ export default function StaffLoginPage() {
       </section>
       </section>
 
-      <footer className="staff-auth-copyright">© 2026 ClickClickBuy. All rights reserved.</footer>
+      <footer
+        className="staff-auth-copyright"
+        style={{
+          position: "absolute",
+          right: 0,
+          bottom: 25,
+          left: 0,
+          zIndex: 1,
+          color: "rgba(255,255,255,.58)",
+          fontSize: 11,
+          textAlign: "center",
+        }}
+      >© 2026 ClickClickBuy. All rights reserved.</footer>
     </main>
   );
 }
