@@ -5,13 +5,14 @@ import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 
 function BrandCart() {
-  return <svg viewBox="0 0 76 58" aria-hidden="true" className="h-11 w-[58px] shrink-0"><path d="M4 12h10l7 29h38l9-23H22" fill="none" stroke="#F97316" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/><path d="M7 5h9l3 9M29 48a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM56 48a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" fill="none" stroke="#F8FAFC" strokeWidth="4" strokeLinecap="round"/><path d="M0 18h12M2 27h12" stroke="#F8FAFC" strokeWidth="3" strokeLinecap="round"/></svg>;
+  return <svg viewBox="0 0 76 58" aria-hidden="true" className="h-11 w-[58px] shrink-0"><path d="M4 12h10l7 29h38l9-23H22" fill="none" stroke="#F97316" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/><path d="M7 5h9l3 9M29 48a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM56 48a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" fill="none" stroke="#F8FAFC" strokeWidth="4" strokeLinecap="round"/><path d="M0 18h12M2 27h12" stroke="#F8FAFC" strokeWidth="3" strokeLinecap="round"/></g></svg>;
 }
 
 function OperationsScene() {
   return <svg viewBox="0 0 832 876" role="img" aria-label="ClickClickBuy warehouse team and delivery van illustration" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
     <defs><linearGradient id="night" x1="0" y1="0" x2=".9" y2="1"><stop stopColor="#102A50"/><stop offset="1" stopColor="#071A35"/></linearGradient><linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#D9E9FF"/><stop offset="1" stopColor="#8FB5E6"/></linearGradient><linearGradient id="van" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#FFF"/><stop offset="1" stopColor="#C8DDF5"/></linearGradient></defs>
-    <rect width="832" height="876" fill="url(#night)"/><path d="M0 590c135-65 226-22 343-53 140-37 302-46 489 18v321H0Z" fill="#102B51"/><path d="M0 644c145-60 241-29 368-63 155-42 296-32 464 15" fill="none" stroke="#426B9D" strokeWidth="3" strokeDasharray="12 15" opacity=".65"/>
+    <rect width="832" height="876" fill="url(#night)"/><g transform="translate(-62 80) scale(1.15)">
+    <path d="M0 590c135-65 226-22 343-53 140-37 302-46 489 18v321H0Z" fill="#102B51"/><path d="M0 644c145-60 241-29 368-63 155-42 296-32 464 15" fill="none" stroke="#426B9D" strokeWidth="3" strokeDasharray="12 15" opacity=".65"/>
     <path d="M622 358c42-63 112-77 210-42v96H600c-9-19 1-38 22-54Z" fill="#173B6B"/><path d="M0 490c30-40 64-48 98-21 17-27 54-20 67 13 31 1 48 24 40 52H0Z" fill="#4C9A82"/><path d="M0 530c34-26 66-27 97-4 26-24 57-13 70 13H0Z" fill="#64B28F"/>
     <g fill="none" stroke="#5684BB" strokeWidth="3" opacity=".7" strokeDasharray="7 10"><path d="M166 399 314 341 468 365 620 442 725 510"/></g>
     <g fill="#2C568B" stroke="#6F9DD7" strokeWidth="3"><circle cx="166" cy="399" r="42"/><circle cx="314" cy="341" r="42"/><circle cx="468" cy="365" r="42"/><circle cx="620" cy="442" r="42"/><circle cx="725" cy="510" r="42"/></g>
