@@ -14,7 +14,7 @@ export default function ForgotPasswordPage() {
     setLoading(true);
     setError("");
     try {
-      const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/\\/$/, "");
+      const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/\/$/, "");
       const response = await fetch(baseUrl + "/api/v1/staff-auth/forgot-password", {
         method: "POST",
         credentials: "include",
