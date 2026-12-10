@@ -112,7 +112,7 @@ export default function StaffLoginPage() {
             <p style={{ margin: 0, color: "#fff", fontSize: 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap" }}>
               One connected team. <span style={{ color: "#f0782c" }}>Every operation.</span>
             </p>
-            <p style={{ margin: "9px 0 0", color: "#f0782c", fontSize: 14, lineHeight: 1.5 }}>
+            <p style={{ margin: "9px 0 0", color: "#fff", fontSize: 14, lineHeight: 1.5 }}>
               Orders, inventory and customer experience.
             </p>
             <p style={{ margin: "5px 0 0", color: "#f0782c", fontSize: 13, lineHeight: 1.45 }}>
