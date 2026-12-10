@@ -109,13 +109,13 @@ export default function StaffLoginPage() {
           />
           <span aria-hidden="true" style={{ display: "block", width: 1, height: 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
           <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, color: "#fff", fontSize: 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap" }}>
+            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap" }}>
               One connected team. <span style={{ color: "#f0782c" }}>Every operation.</span>
             </p>
-            <p style={{ margin: "9px 0 0", color: "#fff", fontSize: 14, lineHeight: 1.5 }}>
+            <p className="staff-auth-brand-support" style={{ margin: "9px 0 0", color: "#fff", fontSize: 14, lineHeight: 1.5 }}>
               Orders, inventory and customer experience.
             </p>
-            <p style={{ margin: "5px 0 0", color: "#f0782c", fontSize: 13, lineHeight: 1.45 }}>
+            <p className="staff-auth-brand-tagline" style={{ margin: "5px 0 0", color: "#f0782c", fontSize: 13, lineHeight: 1.45 }}>
               All moving together in one workspace.
             </p>
           </div>
@@ -166,6 +166,9 @@ export default function StaffLoginPage() {
               <input
                 id="staff-login-email"
                 type="email"
+                inputMode="email"
+                autoCapitalize="none"
+                spellCheck={false}
                 autoComplete="username"
                 required
                 value={email}
@@ -204,6 +207,7 @@ export default function StaffLoginPage() {
               />
               <button
                 type="button"
+                className="staff-auth-password-toggle"
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((value) => !value)}
