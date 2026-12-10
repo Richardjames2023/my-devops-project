@@ -695,7 +695,9 @@ export async function loginStaff(
   const context = await staffAuthContext(staff.id);
   const tokens = createStaffTokens(staff.id, staff.sessionVersion, context.roles, context.permissions);
   await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${staff.id}::text, 0))`;
+    // Use the same account row lock as staff status/role mutations so login
+    // cannot issue a fresh session while an account is being suspended.
+    await tx.$queryRaw`SELECT id FROM staff_accounts WHERE id = ${staff.id}::uuid FOR UPDATE`;
     const current = await tx.staffAccount.findUnique({
       where: { id: staff.id },
       select: { status: true, sessionVersion: true },
