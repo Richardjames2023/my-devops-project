@@ -58,8 +58,8 @@ export default function StaffLoginPage() {
         isolation: "isolate",
         display: "grid",
         minHeight: "100dvh",
-        gridTemplateColumns: "minmax(0, 340px) 322px",
-        columnGap: "76px",
+        gridTemplateColumns: "420px 410px",
+        columnGap: "52px",
         justifyContent: "center",
         alignItems: "center",
         overflow: "hidden",
@@ -94,39 +94,38 @@ export default function StaffLoginPage() {
           minWidth: 0,
           flexDirection: "column",
           justifyContent: "center",
-          alignItems: "flex-start",
+          alignItems: "stretch",
           padding: 0,
           textAlign: "left",
         }}
       >
-        <img
-          src="/logo-primary.svg"
-          alt="ClickClickBuy"
-          width="112"
-          height="112"
-          style={{ display: "block", width: 112, height: 112, objectFit: "contain", objectPosition: "left center" }}
-        />
-        <p
-          className="staff-auth-brand-tagline"
-          style={{
-            maxWidth: 330,
-            margin: "12px 0 0",
-            color: "rgba(255,255,255,.86)",
-            fontSize: 15,
-            lineHeight: 1.5,
-            letterSpacing: ".005em",
-            textAlign: "left",
-          }}
-        >
-          Orders, inventory and customer experience — all moving together in one workspace.
-        </p>
+        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+          <img
+            src="/logo-primary.svg"
+            alt="ClickClickBuy"
+            width="112"
+            height="112"
+            style={{ display: "block", width: 112, height: 112, flex: "0 0 112px", objectFit: "contain" }}
+          />
+          <span aria-hidden="true" style={{ display: "block", width: 1, height: 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
+          <div style={{ minWidth: 0 }}>
+            <p style={{ margin: 0, color: "#fff", fontSize: 23, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em" }}>
+              Orders, inventory
+              <br />
+              and customer experience
+            </p>
+            <p style={{ margin: "9px 0 0", color: "rgba(255,255,255,.76)", fontSize: 14, lineHeight: 1.5 }}>
+              All moving together in one workspace.
+            </p>
+          </div>
+        </div>
         <div
           className="staff-auth-brand-footer"
           style={{
             display: "flex",
             alignItems: "center",
             gap: 8,
-            margin: "26px 0 0",
+            margin: "30px 0 0 136px",
             color: "rgba(255,255,255,.66)",
             fontSize: 11,
           }}
@@ -151,9 +150,9 @@ export default function StaffLoginPage() {
         className="staff-auth-card"
         aria-labelledby="staff-login-title"
         style={{
-          width: "322px",
+          width: "410px",
           maxWidth: "100%",
-          padding: "24px 24px",
+          padding: "30px 32px",
           border: "1px solid rgba(255,255,255,.8)",
           borderRadius: 9,
           background: "#fff",
@@ -163,7 +162,7 @@ export default function StaffLoginPage() {
         <div className="staff-auth-card-heading">
           <div className="staff-auth-join">
             <ShoppingBag size={23} strokeWidth={2.2} aria-hidden="true" />
-            <span>CLICKCLICKBUY STAFF ACCESS</span>
+            <span style={{whiteSpace:"nowrap"}}>CLICKCLICKBUY STAFF ACCESS</span>
           </div>
         </div>
 
