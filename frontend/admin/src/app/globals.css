@@ -493,3 +493,200 @@
   box-shadow: 0 0 0 4px rgb(13 98 241 / 10%);
   outline: none;
 }
+
+
+/* Staff login — intentionally mirrors the customer login visual system. */
+.staff-auth-page {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: clamp(28px, 4vh, 52px) 20px;
+  background:
+    radial-gradient(ellipse at 12% 12%, rgba(246, 126, 48, .075), transparent 34%),
+    radial-gradient(ellipse at 88% 86%, rgba(29, 73, 125, .065), transparent 38%),
+    linear-gradient(135deg, #fbfaf8 0%, #f4f7fb 52%, #fbfcfd 100%);
+}
+.staff-auth-card {
+  width: min(100%, 520px);
+  padding: 34px;
+  border: 1px solid #e6ebf2;
+  border-radius: 18px;
+  background: rgba(255,255,255,.97);
+  box-shadow: 0 18px 55px rgba(16,43,80,.075);
+}
+.staff-auth-card-heading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 0 17px;
+  text-align: center;
+}
+.staff-auth-join {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #FD6800;
+  font-size: 13px;
+  font-weight: 850;
+  letter-spacing: .14em;
+  line-height: 1.35;
+}
+.staff-auth-card h1 {
+  margin: 0;
+  color: #102b50;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -.05em;
+}
+.staff-auth-intro {
+  margin: 8px 0 24px;
+  color: #718096;
+  font-size: 13px;
+  line-height: 1.65;
+  text-align: center;
+}
+.staff-auth-form {
+  display: grid;
+  gap: 10px;
+}
+.staff-auth-form label {
+  margin-top: 7px;
+  color: #263b58;
+  font-size: 12px;
+  font-weight: 750;
+}
+.staff-auth-password-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.staff-auth-password-heading label { margin: 0; }
+.staff-auth-password-heading a {
+  color: #1769c2;
+  font-size: 11px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.staff-auth-password-heading a:hover { text-decoration: underline; }
+.staff-auth-input {
+  position: relative;
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  padding: 0 11px;
+  color: #7c8ba0;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.staff-auth-input:focus-within {
+  border-color: #438bd4;
+  box-shadow: 0 0 0 3px rgba(67,139,212,.12);
+}
+.staff-auth-input.has-error {
+  border-color: #d92d20;
+  background: #fffafa;
+}
+.staff-auth-input input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  color: #172b49;
+  background: transparent;
+  font-size: 13px;
+  box-shadow: none !important;
+}
+.staff-auth-input input::placeholder { color: #8793a4; }
+.staff-auth-input button {
+  display: grid;
+  width: 30px;
+  height: 34px;
+  flex: 0 0 30px;
+  place-items: center;
+  border: 0;
+  color: #75849a;
+  background: transparent;
+  cursor: pointer;
+}
+.staff-auth-field-error {
+  margin: 5px 0 0;
+  color: #c62828;
+  font-size: 11px;
+  font-weight: 650;
+}
+.staff-auth-submit {
+  width: 100%;
+  min-height: 47px;
+  margin-top: 13px;
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  background: #f0782c;
+  font-size: 13px;
+  font-weight: 850;
+  cursor: pointer;
+  transition: background .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.staff-auth-submit:hover {
+  background: #df6820;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(236,112,46,.2);
+}
+.staff-auth-submit:disabled {
+  opacity: .65;
+  cursor: wait;
+  transform: none;
+}
+.staff-auth-feedback {
+  margin-top: 12px;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.staff-auth-feedback--error {
+  border: 1px solid #f4c7c3;
+  color: #a52822;
+  background: #fff7f6;
+}
+.staff-auth-feedback--notice {
+  border: 1px solid #dce7f6;
+  color: #173457;
+  background: #f5f8fd;
+}
+.staff-auth-footnote {
+  margin: 20px 0 0;
+  color: #78869a;
+  text-align: center;
+  font-size: 12px;
+}
+.staff-auth-security {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 16px;
+  color: #8793a4;
+  font-size: 11px;
+  text-align: center;
+}
+@media (max-width: 620px) {
+  .staff-auth-page { min-height: 100dvh; padding: 22px 13px 34px; }
+  .staff-auth-card { padding: 25px 20px; border-radius: 15px; }
+  .staff-auth-card h1 { font-size: 27px; }
+}
+@media (min-width: 701px) {
+  .staff-auth-input { min-height: 52px; }
+  .staff-auth-input input { min-height: 48px; }
+  .staff-auth-input button { min-width: 42px; min-height: 42px; }
+  .staff-auth-submit { min-height: 48px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .staff-auth-input, .staff-auth-submit { transition: none !important; }
+}
