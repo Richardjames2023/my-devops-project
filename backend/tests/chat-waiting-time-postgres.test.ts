@@ -64,7 +64,7 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
     conversationIds.push(conversation.id);
     await requestHumanHandoff(owner, conversation.id);
     await pool.query(
-      `UPDATE chat_events SET "createdAt" = NOW() - INTERVAL '11 minutes'
+      `UPDATE chat_events SET created_at = NOW() - INTERVAL '11 minutes'
        WHERE "conversationId" = $1 AND event_type = 'HANDOFF_REQUESTED'`,
       [conversation.id],
     );
@@ -96,7 +96,7 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
     conversationIds.push(conversation.id);
     await requestHumanHandoff(owner, conversation.id);
     await pool.query(
-      `UPDATE chat_events SET "createdAt" = NOW() - INTERVAL '11 minutes'
+      `UPDATE chat_events SET created_at = NOW() - INTERVAL '11 minutes'
        WHERE "conversationId" = $1 AND event_type = 'HANDOFF_REQUESTED'`,
       [conversation.id],
     );
