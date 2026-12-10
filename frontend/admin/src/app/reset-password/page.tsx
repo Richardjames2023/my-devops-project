@@ -117,7 +117,7 @@ export default function ResetPasswordPage() {
             <h1 id="staff-reset-title">Create a new password</h1>
           </div>
           <p className="staff-auth-reset-intro">
-            Choose a strong password to secure your ClickClickBuy work account.
+            This reset link is missing or invalid. Request a new password reset email.
           </p>
 
           <form onSubmit={handleSubmit} className="staff-auth-form staff-auth-reset-fields" aria-busy={loading}>
@@ -187,11 +187,6 @@ export default function ResetPasswordPage() {
               ) : "Save new password"}
             </button>
 
-            {!token && tokenReady && !notice && (
-              <p role="alert" className="staff-auth-feedback staff-auth-feedback--notice">
-                This reset link is missing or invalid. Request a new password reset email.
-              </p>
-            )}
             {notice && (
               <p role="status" className="staff-auth-feedback staff-auth-feedback--notice">{notice}</p>
             )}
