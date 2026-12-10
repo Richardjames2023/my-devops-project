@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Clock3, Package, RefreshCw, Truck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, Headphones, Package, RefreshCw, Truck } from "lucide-react";
 import { apiRequest, restoreAuthSession } from "@/lib/api/client";
 
 type OrderSummary = { id: string; orderNumber: string };
@@ -131,6 +131,7 @@ export default function TrackOrderPage() {
             {timeline.length ? <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>{timeline.map((item, index) => <li key={item.id} style={{ display: "grid", gridTemplateColumns: "24px 1fr", gap: 12, paddingBottom: 20 }}><span style={{ display: "flex", justifyContent: "center", color: index === timeline.length - 1 ? "#f07824" : "#087f5b" }}>{index === timeline.length - 1 ? <Clock3 size={19}/> : <CheckCircle2 size={19}/>}</span><div><strong style={{ color: "#142b49" }}>{item.label}</strong><p style={{ color: "#667085", fontSize: 13, margin: "4px 0" }}>{dateTime(item.at)}</p><p style={{ color: "#667085", fontSize: 13, margin: 0 }}>{item.detail}</p></div></li>)}</ol> : <p style={{ color: "#667085" }}>No tracking events have been recorded yet.</p>}
           </div>
           <p style={{ color: "#667085", fontSize: 12, marginTop: 12 }}>Your guest tracking access is limited to this browser session. Keep this tab available to return to your order.</p>
+          <button type="button" onClick={() => { const credentials = guestCredential(guestOrder.orderNumber); if (credentials) window.dispatchEvent(new CustomEvent("ccb:open-support-chat", { detail: { orderId: guestOrder.id, guestOrderAccessToken: credentials.guestAccessToken } })); }} style={{ display: "inline-flex", alignItems: "center", gap: 8, marginTop: 18, padding: "11px 15px", border: 0, borderRadius: 9, background: "#f07824", color: "#fff", fontWeight: 700, cursor: "pointer" }}><Headphones size={16}/> Get help with this order</button>
         </> : <p style={{ color: "#667085" }}>Opening your order details…</p>}
         <div style={{ marginTop: 22 }}><Link href="/products" style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "#17365d", textDecoration: "none", fontWeight: 600 }}><ArrowLeft size={16}/> Continue shopping</Link></div>
       </section>
