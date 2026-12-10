@@ -70,7 +70,7 @@ export default function InboxPage() {
     if (switchedConversation || atLatestMessage) scrollToLatest(switchedConversation ? "auto" : "smooth");
     else setShowLatestButton(true);
     previousConversationId.current = selected?.id ?? null;
-  }, [selected?.id, selected?.messages.length]);
+  }, [selected?.id, selected?.messages.length, atLatestMessage]);
   const updateConversation = (id: string, updater: (c: Conversation) => Conversation) =>
     setConversations(current => current.map(c => c.id === id ? updater(c) : c));
 
