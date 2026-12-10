@@ -1001,3 +1001,56 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   box-shadow: 0 0 0 1000px #fff inset !important;
   color: #172b49 !important;
 }
+
+
+/* Staff login production polish: rhythm, readable controls and responsive behaviour. */
+.staff-auth-card { padding: 34px !important; }
+.staff-auth-card-heading { margin-bottom: 15px; }
+.staff-auth-card h1 { font-size: 29px; line-height: 1.2; }
+.staff-auth-intro { margin: 10px 0 25px; font-size: 14px; line-height: 1.55; }
+.staff-auth-form { gap: 13px; }
+.staff-auth-field > label, .staff-auth-password-heading > label { font-size: 13px; }
+.staff-auth-password-heading a { font-size: 12px; }
+.staff-auth-input { min-height: 50px; background: #fff !important; }
+.staff-auth-input input { min-height: 46px; background: #fff !important; font-size: 14px; }
+.staff-auth-input button.staff-auth-password-toggle { width: 42px; min-width: 42px; height: 42px; min-height: 42px; border-radius: 8px; }
+.staff-auth-input button.staff-auth-password-toggle:focus-visible, .staff-auth-submit:focus-visible, .staff-auth-password-heading a:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px; }
+.staff-auth-submit { min-height: 50px; margin-top: 10px; }
+.staff-auth-footnote { margin-top: 18px; font-size: 12px; line-height: 1.55; }
+.staff-auth-security { margin-top: 14px; font-size: 12px; }
+.staff-auth-brand-panel > div:first-child { gap: 28px !important; }
+.staff-auth-brand-panel p.staff-auth-brand-headline { line-height: 1.28; }
+.staff-auth-brand-panel p.staff-auth-brand-support { margin-top: 10px; }
+.staff-auth-brand-panel p.staff-auth-brand-tagline { margin-top: 6px; }
+.staff-auth-copyright { bottom: max(24px, env(safe-area-inset-bottom)); }
+@media (max-width: 1120px) and (min-width: 761px) {
+  .staff-auth-shell { column-gap: 30px !important; padding-inline: 24px !important; }
+  .staff-auth-brand-panel img { width: 82px !important; height: 82px !important; flex-basis: 82px !important; }
+  .staff-auth-brand-panel p.staff-auth-brand-headline { font-size: 18px !important; white-space: normal !important; }
+  .staff-auth-brand-panel p.staff-auth-brand-support, .staff-auth-brand-panel p.staff-auth-brand-tagline { font-size: 13px !important; }
+}
+@media (max-width: 760px) {
+  .staff-auth-shell { min-height: 100svh; overflow-y: auto; padding: 30px 18px calc(64px + env(safe-area-inset-bottom)) !important; row-gap: 24px !important; }
+  .staff-auth-brand-panel > div:first-child { max-width: 560px; width: 100%; gap: 16px !important; }
+  .staff-auth-brand-panel p.staff-auth-brand-headline { font-size: clamp(16px, 4vw, 20px) !important; white-space: normal !important; }
+  .staff-auth-brand-panel p.staff-auth-brand-support { font-size: 13px !important; }
+  .staff-auth-brand-panel p.staff-auth-brand-tagline { font-size: 12px !important; }
+  .staff-auth-form-panel .staff-auth-card { width: min(100%, 450px) !important; padding: 27px 22px !important; }
+}
+@media (max-width: 420px) {
+  .staff-auth-shell { padding-inline: 14px !important; }
+  .staff-auth-brand-panel > div:first-child { gap: 12px !important; }
+  .staff-auth-brand-panel img { width: 58px !important; height: 58px !important; flex-basis: 58px !important; }
+  .staff-auth-brand-panel > div:first-child > span[aria-hidden=true] { height: 58px !important; }
+  .staff-auth-card { padding: 24px 18px !important; }
+  .staff-auth-join { font-size: 11px; letter-spacing: .1em; }
+  .staff-auth-card h1 { font-size: 26px; }
+}
+@media (max-height: 700px) and (min-width: 761px) {
+  .staff-auth-shell { min-height: 100svh; padding-block: 24px 56px !important; }
+  .staff-auth-card { padding-block: 24px !important; }
+  .staff-auth-intro { margin-bottom: 16px; }
+  .staff-auth-footnote { margin-top: 13px; }
+  .staff-auth-security { margin-top: 10px; }
+}
+@media (prefers-contrast: more) { .staff-auth-input { border-color: #68778c; } .staff-auth-footnote, .staff-auth-security { color: #536174; } }
