@@ -4,35 +4,50 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, ShoppingBag } from "lucide-react";
 
+type LoginErrors = { email?: string; password?: string };
+
 export default function StaffLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [emailError, setEmailError] = useState("");
-  const [passwordError, setPasswordError] = useState("");
+  const [errors, setErrors] = useState<LoginErrors>({});
+  const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState("");
+
+  function validate(values: { email: string; password: string }) {
+    const next: LoginErrors = {};
+    const normalizedEmail = values.email.trim();
+    if (!normalizedEmail) next.email = "Enter your work email address.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      next.email = "Enter a valid email address.";
+    }
+    if (!values.password) next.password = "Enter your password.";
+    return next;
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setEmailError("");
-    setPasswordError("");
+    setSubmitted(true);
     setNotice("");
-
-    const normalizedEmail = email.trim();
-    if (!normalizedEmail) {
-      setEmailError("Enter your work email address.");
-      return;
-    }
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
-      setEmailError("Enter a valid email address.");
-      return;
-    }
-    if (!password) {
-      setPasswordError("Enter your password.");
-      return;
-    }
+    const nextErrors = validate({ email, password });
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
     setNotice("The staff sign-in service has not been connected yet. Your credentials have not been submitted.");
+  }
+
+  function updateEmail(value: string) {
+    setEmail(value);
+    setNotice("");
+    if (submitted) setErrors(validate({ email: value, password }));
+    else setErrors((current) => ({ ...current, email: undefined }));
+  }
+
+  function updatePassword(value: string) {
+    setPassword(value);
+    setNotice("");
+    if (submitted) setErrors(validate({ email, password: value }));
+    else setErrors((current) => ({ ...current, password: undefined }));
   }
 
   return (
@@ -51,57 +66,60 @@ export default function StaffLoginPage() {
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="staff-auth-form">
-          <label htmlFor="staff-login-email">Work email</label>
-          <div className={`staff-auth-input ${emailError ? "has-error" : ""}`}>
-            <Mail size={18} aria-hidden="true" />
-            <input
-              id="staff-login-email"
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              aria-invalid={Boolean(emailError)}
-              aria-describedby={emailError ? "staff-email-error" : undefined}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setEmailError("");
-                setNotice("");
-              }}
-              placeholder="you@clickclickbuy.com"
-            />
+          <div className="staff-auth-field">
+            <label htmlFor="staff-login-email">Work email *</label>
+            <div className={`staff-auth-input ${errors.email ? "has-error" : ""}`}>
+              <Mail size={18} aria-hidden="true" />
+              <input
+                id="staff-login-email"
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "staff-email-error" : undefined}
+                onBlur={() => {
+                  if (submitted) setErrors((current) => ({ ...current, email: validate({ email, password }).email }));
+                }}
+                onChange={(event) => updateEmail(event.target.value)}
+                placeholder="you@clickclickbuy.com"
+              />
+              {errors.email && <span id="staff-email-error" className="staff-auth-field-error" role="alert">{errors.email}</span>}
+            </div>
           </div>
-          {emailError && <p id="staff-email-error" className="staff-auth-field-error" role="alert">{emailError}</p>}
 
-          <div className="staff-auth-password-heading">
-            <label htmlFor="staff-login-password">Password</label>
-            <Link href="/forgot-password">Forgot password?</Link>
+          <div className="staff-auth-field">
+            <div className="staff-auth-password-heading">
+              <label htmlFor="staff-login-password">Password *</label>
+              <Link href="/forgot-password">Forgot password?</Link>
+            </div>
+            <div className={`staff-auth-input ${errors.password ? "has-error" : ""}`}>
+              <LockKeyhole size={18} aria-hidden="true" />
+              <input
+                id="staff-login-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                value={password}
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby={errors.password ? "staff-password-error" : undefined}
+                onBlur={() => {
+                  if (submitted) setErrors((current) => ({ ...current, password: validate({ email, password }).password }));
+                }}
+                onChange={(event) => updatePassword(event.target.value)}
+                placeholder="Enter your password"
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((value) => !value)}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+              {errors.password && <span id="staff-password-error" className="staff-auth-field-error" role="alert">{errors.password}</span>}
+            </div>
           </div>
-          <div className={`staff-auth-input ${passwordError ? "has-error" : ""}`}>
-            <LockKeyhole size={18} aria-hidden="true" />
-            <input
-              id="staff-login-password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              required
-              value={password}
-              aria-invalid={Boolean(passwordError)}
-              aria-describedby={passwordError ? "staff-password-error" : undefined}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                setPasswordError("");
-                setNotice("");
-              }}
-              placeholder="Enter your password"
-            />
-            <button
-              type="button"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              onClick={() => setShowPassword((value) => !value)}
-            >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
-          </div>
-          {passwordError && <p id="staff-password-error" className="staff-auth-field-error" role="alert">{passwordError}</p>}
 
           <button className="staff-auth-submit" type="submit">
             Sign In
