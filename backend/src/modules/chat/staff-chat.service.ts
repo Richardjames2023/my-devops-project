@@ -19,6 +19,15 @@ const inboxConversationSelect = {
   closedAt: true,
   createdAt: true,
   updatedAt: true,
+  order: {
+    select: {
+      orderNumber: true,
+      status: true,
+      totalAmount: true,
+      currency: true,
+      createdAt: true,
+    },
+  },
   assignedAgent: {
     select: {
       id: true,
@@ -151,6 +160,15 @@ export async function getStaffChatConversation(
       closedAt: true,
       createdAt: true,
       updatedAt: true,
+      order: {
+        select: {
+          orderNumber: true,
+          status: true,
+          totalAmount: true,
+          currency: true,
+          createdAt: true,
+        },
+      },
       assignedAgent: {
         select: { id: true, firstName: true, lastName: true },
       },
