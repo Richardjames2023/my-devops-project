@@ -343,6 +343,20 @@ export async function updateDeliveryStatus(
       });
     }
 
+    if (["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(status)) {
+      await publishNotificationEvent(tx, {
+        eventType: "delivery.progress",
+        aggregateType: "DELIVERY",
+        aggregateId: delivery.id,
+        deduplicationKey: randomUUID(),
+        payload: {
+          deliveryId: delivery.id,
+          previousStatus: delivery.status,
+          status,
+        },
+      });
+    }
+
     // Once the courier has the parcel moving, mirror that state on the package.
     if (status === "IN_TRANSIT") {
       await tx.package.update({
