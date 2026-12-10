@@ -18,7 +18,7 @@ export default function StaffLoginPage() {
     const next: LoginErrors = {};
     const normalizedEmail = values.email.trim();
     if (!normalizedEmail) next.email = "Enter your work email address.";
-    else if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       next.email = "Enter a valid email address.";
     }
     if (!values.password) next.password = "Enter your password.";
