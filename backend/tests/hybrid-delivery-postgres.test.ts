@@ -199,6 +199,15 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     const first = await processCourierWebhook(providerCode, event, "OUT_FOR_DELIVERY");
     expect(first).toMatchObject({ duplicate: false, deliveryStatus: "OUT_FOR_DELIVERY", statusApplied: true });
 
+    const progressEvent = await prisma.notificationOutbox.findFirst({
+      where: { eventType: "delivery.progress", aggregateId: fixture.deliveryId },
+    });
+    expect(progressEvent?.payload).toMatchObject({
+      deliveryId: fixture.deliveryId,
+      previousStatus: "IN_TRANSIT",
+      status: "OUT_FOR_DELIVERY",
+    });
+
     const duplicate = await processCourierWebhook(providerCode, event, "OUT_FOR_DELIVERY");
     expect(duplicate.duplicate).toBe(true);
     const delivery = await prisma.delivery.findUnique({ where: { id: fixture.deliveryId } });
