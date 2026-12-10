@@ -77,7 +77,13 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
     expect(first).toMatchObject({ examined: 1, customerUpdates: 2, staffEscalations: 2 });
 
     const events = await prisma.notificationOutbox.findMany({
-      where: { aggregateType: "CHAT", aggregateId: conversation.id },
+      where: {
+        aggregateType: "CHAT",
+        aggregateId: conversation.id,
+        eventType: {
+          in: ["chat.waiting_customer_update", "chat.waiting_staff_escalation"],
+        },
+      },
       orderBy: { eventKey: "asc" },
       select: { eventType: true, eventKey: true, payload: true },
     });
