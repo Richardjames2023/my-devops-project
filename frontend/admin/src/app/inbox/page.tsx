@@ -58,7 +58,7 @@ export default function InboxPage() {
   useEffect(() => {
     if (atLatestMessage) scrollToLatest("smooth");
     else setShowLatestButton(true);
-  }, [selected?.messages.length]);
+  }, [conversations, selectedId]);
 
   const counts = useMemo(() => ({
     waiting: conversations.filter(c => c.queue === "waiting").length,
