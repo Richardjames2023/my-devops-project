@@ -406,7 +406,7 @@ export async function reviewReturnRequest(
 
     const now = new Date();
 
-    return tx.returnRequest.update({
+    const updatedReturnRequest = await tx.returnRequest.update({
       where: { id: returnRequest.id },
       data: {
         status: requestedStatus,
@@ -420,6 +420,18 @@ export async function reviewReturnRequest(
         order: true,
       },
     });
+
+    if (requestedStatus === "APPROVED" || requestedStatus === "REJECTED") {
+      await publishNotificationEvent(tx, {
+        eventType: "return.reviewed",
+        aggregateType: "RETURN",
+        aggregateId: returnRequest.id,
+        deduplicationKey: requestedStatus,
+        payload: { returnRequestId: returnRequest.id, status: requestedStatus },
+      });
+    }
+
+    return updatedReturnRequest;
   });
 }
 
@@ -669,7 +681,7 @@ async function inspectReturnTransaction(
 
       const nextStatus = allReceivedUnitsInspected ? "INSPECTED" : "RECEIVED";
 
-      return tx.returnRequest.update({
+      const updatedReturnRequest = await tx.returnRequest.update({
         where: { id: returnRequest.id },
         data: { status: nextStatus },
         include: {
@@ -692,6 +704,17 @@ async function inspectReturnTransaction(
           order: true,
         },
       });
+
+      if (nextStatus === "INSPECTED" && returnRequest.status !== "INSPECTED") {
+        await publishNotificationEvent(tx, {
+          eventType: "return.inspection_completed",
+          aggregateType: "RETURN",
+          aggregateId: returnRequest.id,
+          payload: { returnRequestId: returnRequest.id },
+        });
+      }
+
+      return updatedReturnRequest;
     },
     { isolationLevel: "Serializable" },
   );
