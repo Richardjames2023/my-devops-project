@@ -663,6 +663,9 @@ export async function heartbeatChatAgentPresence(staffAccountId: string) {
       FOR UPDATE
     `;
 
+    if (!locked) {
+      throw new AppError("Chat agent presence record not found", 404);
+    }
     const status = locked.last_seen_at < staleBefore ? "AWAY" : locked.status;
     return tx.chatAgentPresence.update({
       where: { staffAccountId },

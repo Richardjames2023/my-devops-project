@@ -64,7 +64,7 @@ describe("PostgreSQL default product variant lifecycle", () => {
           lowStockThreshold: 5,
         },
       });
-      expect(product.variants[0]?.price.toString()).toBe("1250.50");
+      expect(product.variants[0]?.price.toString()).toBe("1250.5");
 
       const stored = await pool.query(
         `SELECT pv."isDefault", pv.price, i.quantity
