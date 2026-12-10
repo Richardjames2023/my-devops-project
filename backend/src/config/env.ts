@@ -330,6 +330,13 @@ const envSchema = z.object({
       });
     }
   }
+  if (value.NODE_ENV === "production" && value.EMAIL_DELIVERY_ENABLED && !value.STAFF_PASSWORD_RESET_URL) {
+    context.addIssue({
+      code: "custom",
+      path: ["STAFF_PASSWORD_RESET_URL"],
+      message: "STAFF_PASSWORD_RESET_URL is required in production so staff reset links open the admin application",
+    });
+  }
   if (
     value.EMAIL_DELIVERY_ENABLED &&
     value.APP_BASE_URL &&
