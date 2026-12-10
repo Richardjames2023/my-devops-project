@@ -50,6 +50,8 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
   const [starting, setStarting] = useState(false);
   const [connection, setConnection] = useState<"connecting" | "connected" | "offline">("offline");
   const [error, setError] = useState("");
+  const [contextOrderId, setContextOrderId] = useState(orderId);
+  const [contextGuestOrderToken, setContextGuestOrderToken] = useState(guestOrderAccessToken);
   const socketRef = useRef<ChatSocket | null>(null);
   const sequenceRef = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -111,7 +113,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
         requestOptions,
       );
       let active = list.data.items.find((item) =>
-        item.status !== "CLOSED" && (!orderId || item.orderId === orderId),
+        item.status !== "CLOSED" && (!contextOrderId || item.orderId === contextOrderId),
       ) ?? null;
       if (!active) {
         const created = await apiRequest<ApiEnvelope<{ conversation: Conversation }>>(
@@ -120,8 +122,8 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
             method: "POST",
             credentials: "include",
             ...(authenticated ? { authenticated: true } : {}),
-            ...(orderId ? { body: { orderId } } : {}),
-            ...(guestOrderAccessToken ? { headers: { "x-guest-order-token": guestOrderAccessToken } } : {}),
+            ...(contextOrderId ? { body: { orderId: contextOrderId } } : {}),
+            ...(contextGuestOrderToken ? { headers: { "x-guest-order-token": contextGuestOrderToken } } : {}),
           },
         );
         active = created.data.conversation;
@@ -139,7 +141,26 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     } finally {
       setStarting(false);
     }
-  }, [syncEvents, orderId, guestOrderAccessToken]);
+  }, [syncEvents, contextOrderId, contextGuestOrderToken]);
+
+  useEffect(() => {
+    const handleOpenSupport = (event: Event) => {
+      const detail = (event as CustomEvent<{ orderId?: string; guestOrderAccessToken?: string }>).detail;
+      if (!detail?.orderId) return;
+      setContextOrderId(detail.orderId);
+      setContextGuestOrderToken(detail.guestOrderAccessToken);
+      setConversation(null);
+      setMessages([]);
+      setOpen(true);
+    };
+    window.addEventListener("ccb:open-support-chat", handleOpenSupport);
+    return () => window.removeEventListener("ccb:open-support-chat", handleOpenSupport);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    void loadConversation();
+  }, [open, loadConversation]);
 
   useEffect(() => {
     if (!open || !conversation) return;
@@ -288,7 +309,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
           )}
         </section>
       )}
-      <button type="button" className="ccb-chat-launcher" onClick={() => { setOpen((value) => !value); if (!open && !conversation) void loadConversation(); }} aria-label={open ? "Close customer support chat" : "Open customer support chat"}>
+      <button type="button" className="ccb-chat-launcher" onClick={() => setOpen((value) => !value)} aria-label={open ? "Close customer support chat" : "Open customer support chat"}>
         {open ? <X size={22}/> : <><MessageCircle size={21}/><span>Need help?</span></>}
       </button>
     </div>
