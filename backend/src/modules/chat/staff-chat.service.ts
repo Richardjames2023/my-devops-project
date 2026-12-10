@@ -644,14 +644,31 @@ export async function heartbeatChatAgentPresence(staffAccountId: string) {
   if (!staff) throw new AppError("Active staff account not found", 404);
 
   const now = new Date();
-  return prisma.chatAgentPresence.upsert({
-    where: { staffAccountId },
-    create: { staffAccountId, status: "AWAY", lastSeenAt: now },
-    update: { lastSeenAt: now },
-    select: {
-      status: true,
-      maxConcurrentConversations: true,
-      lastSeenAt: true,
-    },
+  const staleBefore = new Date(now.getTime() - CHAT_AGENT_HEARTBEAT_TTL_MS);
+
+  return prisma.$transaction(async (tx) => {
+    await tx.chatAgentPresence.upsert({
+      where: { staffAccountId },
+      create: { staffAccountId, status: "AWAY", lastSeenAt: now },
+      update: {},
+    });
+
+    const [locked] = await tx.$queryRaw<Array<{ status: "AVAILABLE" | "BUSY" | "AWAY"; last_seen_at: Date }>>`
+      SELECT "status", "last_seen_at"
+      FROM "chat_agent_presence"
+      WHERE "staff_account_id" = ${staffAccountId}::uuid
+      FOR UPDATE
+    `;
+
+    const status = locked.last_seen_at < staleBefore ? "AWAY" : locked.status;
+    return tx.chatAgentPresence.update({
+      where: { staffAccountId },
+      data: { status, lastSeenAt: now },
+      select: {
+        status: true,
+        maxConcurrentConversations: true,
+        lastSeenAt: true,
+      },
+    });
   });
 }
