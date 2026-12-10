@@ -35,14 +35,15 @@ export default function StaffLoginPage() {
   const [notice,setNotice]=useState("");
   function handleSubmit(event:FormEvent<HTMLFormElement>){event.preventDefault();setNotice("The sign-in interface is ready. Staff authentication will be connected in the next implementation step.");}
 
-  return <main className="flex min-h-screen items-center justify-center bg-[#F3F5F9] px-0 py-0 sm:px-6 sm:py-8">
-    <div className="grid min-h-[665px] w-full max-w-[1180px] overflow-hidden bg-white shadow-[0_24px_80px_-42px_rgba(8,25,52,.35)] sm:rounded-[16px] lg:h-[665px] lg:min-h-0 lg:grid-cols-[53.4%_46.6%]">
-      <section className="relative isolate min-h-[530px] overflow-hidden bg-[#0D2445] text-white sm:min-h-[590px] lg:min-h-0">
+  return <main className="min-h-screen w-full bg-white">
+    <div className="grid min-h-screen w-full overflow-hidden bg-white lg:grid-cols-[53.4%_46.6%]">
+      <section className="relative isolate min-h-screen overflow-hidden bg-[#0D2445] text-white">
         <OperationsScene/><div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#071A35]/10"/>
-        <div className="absolute left-[8%] top-[5.5%] flex items-center gap-3"><BrandCart/><div><div className="whitespace-nowrap text-[clamp(21px,2.1vw,34px)] font-bold italic leading-none tracking-[-.045em]">ClickClick<span className="text-[#F97316]">Buy</span></div><div className="mt-2 flex items-center gap-2 text-[clamp(9px,.8vw,13px)] font-medium uppercase tracking-[.25em] text-blue-100/85"><span className="h-px w-5 bg-blue-200/60"/>Operations Workspace<span className="h-px w-5 bg-blue-200/60"/></div></div></div>
-        <div className="absolute bottom-[4.5%] left-[8%] flex items-center gap-2 text-[13px] text-blue-100/75"><ShieldCheck size={16}/>A connected workspace for every operation.</div>
+        <div className="absolute left-[8%] right-[7%] top-[5.5%] z-10 flex items-center gap-3"><BrandCart/><div><div className="whitespace-nowrap text-[clamp(21px,2.1vw,34px)] font-bold italic leading-none tracking-[-.045em]">ClickClick<span className="text-[#F97316]">Buy</span></div><div className="mt-2 flex items-center gap-2 text-[clamp(9px,.8vw,13px)] font-medium uppercase tracking-[.25em] text-blue-100/85"><span className="h-px w-5 bg-blue-200/60"/>Operations Workspace<span className="h-px w-5 bg-blue-200/60"/></div></div></div>
+        <div className="absolute left-[8%] right-[9%] top-[23%] z-10 max-w-[590px]"><h2 className="text-[clamp(32px,3.25vw,54px)] font-bold leading-[1.08] tracking-[-.045em] text-white">Commerce operations.<br/>One <span className="text-[#F97316]">connected team.</span></h2><p className="mt-5 max-w-[520px] text-[clamp(15px,1.25vw,19px)] leading-[1.65] text-blue-100/90">Manage orders, inventory, deliveries, customer support and more — all in one secure workspace.</p></div>
+        <div className="absolute bottom-[4.5%] left-[8%] z-10 flex items-center gap-2 text-[13px] text-blue-100/75"><ShieldCheck size={16}/>A connected workspace for every operation.</div>
       </section>
-      <section className="flex min-h-[665px] items-center justify-center bg-white px-8 py-14 sm:px-12 lg:min-h-0 lg:px-[12%] lg:py-10">
+      <section className="flex min-h-screen items-center justify-center bg-white px-8 py-14 sm:px-12 lg:px-[12%] lg:py-10">
         <div className="w-full max-w-[424px]">
           <header className="mb-7"><h1 className="text-[36px] font-bold leading-[1.15] tracking-[-.045em] text-[#102344] sm:text-[38px]">Welcome back.</h1><p className="mt-2.5 max-w-[390px] text-[18px] leading-[1.4] text-[#64748B]">Sign in to continue managing your work across ClickClickBuy.</p></header>
           <form onSubmit={handleSubmit} className="space-y-5">
