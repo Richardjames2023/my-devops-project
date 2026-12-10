@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useStaffSession } from "@/lib/staff-session";
 import Link from "next/link";
 import { Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, ShoppingBag } from "lucide-react";
 
@@ -13,6 +15,10 @@ export default function StaffLoginPage() {
   const [errors, setErrors] = useState<LoginErrors>({});
   const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const { signIn } = useStaffSession();
+  const router = useRouter();
 
   function validate(values: { email: string; password: string }) {
     const next: LoginErrors = {};
@@ -25,15 +31,25 @@ export default function StaffLoginPage() {
     return next;
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitted(true);
     setNotice("");
+    setError("");
     const nextErrors = validate({ email, password });
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    setNotice("The staff sign-in service has not been connected yet. Your credentials have not been submitted.");
+    setLoading(true);
+    try {
+      await signIn(email.trim(), password);
+      setPassword("");
+      router.replace("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to sign in. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   function updateEmail(value: string) {
@@ -222,7 +238,7 @@ export default function StaffLoginPage() {
             Sign In
           </button>
 
-          {notice && <p className="staff-auth-feedback staff-auth-feedback--notice" role="status">{notice}</p>}
+          {notice && <p className="staff-auth-feedback staff-auth-feedback--notice" role="status">{notice}</p>}\n          {error && <p className="staff-auth-feedback staff-auth-feedback--notice" role="alert">{error}</p>}
         </form>
 
         <p className="staff-auth-footnote">Access is restricted to authorized ClickClickBuy team members.</p>
