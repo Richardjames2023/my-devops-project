@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Headphones, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Package, Truck, CreditCard, MapPin, RefreshCw, ExternalLink, Clock3, CheckCircle2 } from "lucide-react";
@@ -409,6 +409,7 @@ export default function CustomerOrderDetailsPage() {
               </div> : <p style={{ color: "#667085", margin: 0 }}>Your order is awaiting fulfilment. Delivery updates will appear here when available.</p>}
               {trackingError ? <p role="status" style={{ color: "#8a5a13", fontSize: 13, margin: "14px 0 0" }}>Live courier updates are unavailable right now. The order and package information above may still be available. {trackingError}</p> : null}
               <Link href={"/track-order?order=" + encodeURIComponent(order.orderNumber)} style={{ display: "inline-flex", alignItems: "center", gap: 8, marginTop: 16, color: "#17365d", fontWeight: 700, textDecoration: "none" }}><MapPin size={16} /> Track this order</Link>
+              <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("ccb:open-support-chat", { detail: { orderId: order.id } }))} style={{ display: "inline-flex", alignItems: "center", gap: 8, margin: "16px 0 0 18px", border: 0, background: "transparent", color: "#f07824", fontWeight: 700, cursor: "pointer" }}><Headphones size={16} /> Get help with this order</button>
             </section>
           </>
         ) : null}
