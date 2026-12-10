@@ -14,9 +14,11 @@ import {
 import { Button } from "./ui/button";
 import { useTheme } from "next-themes";
 import { SidebarTrigger } from "./ui/sidebar";
+import { useStaffSession } from "@/lib/staff-session";
 
 const Navbar = () => {
   const { setTheme } = useTheme();
+  const { staff, signOut } = useStaffSession();
   return (
     <nav className="p-4 flex items-center justify-between sticky top-0 bg-background z-10">
       {/* LEFT */}
@@ -52,11 +54,11 @@ const Navbar = () => {
         <DropdownMenu>
           <DropdownMenuTrigger>
             <Avatar>
-              <AvatarFallback>AD</AvatarFallback>
+              <AvatarFallback>{staff?.firstName?.[0] ?? "S"}{staff?.lastName?.[0] ?? "T"}</AvatarFallback>
             </Avatar>
           </DropdownMenuTrigger>
           <DropdownMenuContent sideOffset={10}>
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
+            <DropdownMenuLabel>{staff ? `${staff.firstName ?? ""} ${staff.lastName ?? ""}`.trim() || staff.email : "My Account"}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem>
               <User className="h-[1.2rem] w-[1.2rem] mr-2" />
@@ -72,7 +74,7 @@ const Navbar = () => {
                 Storefront
               </a>
             </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive">
+            <DropdownMenuItem variant="destructive" onSelect={() => { void signOut(); }}>
               <LogOut className="h-[1.2rem] w-[1.2rem] mr-2" />
               Logout
             </DropdownMenuItem>
