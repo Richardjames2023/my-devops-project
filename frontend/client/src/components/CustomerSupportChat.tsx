@@ -61,12 +61,14 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
   }, []);
 
   const syncEvents = useCallback(async (conversationId: string) => {
+    const authenticated = await restoreAuthSession();
+    const requestOptions = { credentials: "include" as const, ...(authenticated ? { authenticated: true } : {}) };
     let cursor = sequenceRef.current;
     let hasMore = true;
     while (hasMore) {
       const response = await apiRequest<ApiEnvelope<RealtimePage>>(
         `/chat/conversations/${conversationId}/events?after=${cursor}&limit=100`,
-        { credentials: "include" },
+        requestOptions,
       );
       const page = response.data;
       for (const event of page.items) {
@@ -195,11 +197,13 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     setError("");
     setDraft("");
     try {
+      const authenticated = await restoreAuthSession();
       const response = await apiRequest<ApiEnvelope<{ message: ChatMessage; automation?: { status: string; botMessage?: ChatMessage } }>>(
         `/chat/conversations/${conversation.id}/messages`,
         {
           method: "POST",
           credentials: "include",
+          ...(authenticated ? { authenticated: true } : {}),
           body: { content, clientMessageId: crypto.randomUUID() },
         },
       );
@@ -222,9 +226,10 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     setBusy(true);
     setError("");
     try {
+      const authenticated = await restoreAuthSession();
       const response = await apiRequest<ApiEnvelope<{ conversation: Conversation }>>(
         `/chat/conversations/${conversation.id}/handoff`,
-        { method: "POST", credentials: "include" },
+        { method: "POST", credentials: "include", ...(authenticated ? { authenticated: true } : {}) },
       );
       setConversation(response.data.conversation);
       await syncEvents(conversation.id);
