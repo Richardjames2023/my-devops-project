@@ -162,6 +162,7 @@ model StaffAccount {
   roles                                   StaffAccountRole[]
   assignedDeliveries                      Delivery[]                       @relation("DeliveryAssignedStaff")
   refreshTokens                           StaffRefreshToken[]
+  passwordResetTokens                     StaffPasswordResetToken[]
   auditLogs                               AuditLog[]
   createdPromotionBanners                 PromotionBanner[]                @relation("PromotionBannerCreator")
   createdPromotions                        Promotion[]                       @relation("PromotionCreator")
@@ -372,6 +373,19 @@ model StaffInvitationRole {
   @@index([invitationId])
   @@index([roleId])
   @@map("staff_invitation_roles")
+}
+
+model StaffPasswordResetToken {
+  id             String       @id @default(uuid()) @db.Uuid
+  staffAccountId String       @db.Uuid
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  staffAccount   StaffAccount @relation(fields: [staffAccountId], references: [id], onDelete: Cascade)
+
+  @@index([staffAccountId, expiresAt])
+  @@map("staff_password_reset_tokens")
 }
 
 model StaffRefreshToken {
