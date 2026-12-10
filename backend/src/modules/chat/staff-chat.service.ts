@@ -551,10 +551,10 @@ export async function listChatAgentPresence() {
       roles: {
         some: {
           role: {
-            permissions: {
-              some: { permission: { name: "chat.read" } },
-              AND: { some: { permission: { name: "chat.assign" } } },
-            },
+            AND: [
+              { permissions: { some: { permission: { name: "chat.read" } } } },
+              { permissions: { some: { permission: { name: "chat.assign" } } } },
+            ],
           },
         },
       },
