@@ -815,8 +815,6 @@ export async function requestStaffPasswordReset(
   const resetToken = crypto.randomBytes(32).toString("hex");
   const tokenHash = hashRefreshToken(resetToken);
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
-  const resetBaseUrl = env.STAFF_PASSWORD_RESET_URL ?? env.APP_BASE_URL;
-  if (!resetBaseUrl) throw new AppError("Staff password reset URL is not configured", 503);
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${staff.id}::text, 0))`;
