@@ -44,7 +44,7 @@ export async function processChatAutoAssignmentBatch(batchSize = DEFAULT_BATCH_S
             some: {
               role: {
                 permissions: {
-                  some: { permission: { name: "chat.read" } },
+                  every: { permission: { name: { in: ["chat.read", "chat.assign"] } } },
                 },
               },
             },
