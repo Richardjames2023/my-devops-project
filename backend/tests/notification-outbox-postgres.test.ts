@@ -505,4 +505,53 @@ describe("PostgreSQL notification outbox processing", () => {
     );
     expect(counts.rows[0]).toEqual({ notifications: 1, emails: 1 });
   });
+
+  it.each([
+    ["return.reviewed", "APPROVED", "Return request approved", "RETURN"],
+    ["return.reviewed", "REJECTED", "Return request declined", "RETURN"],
+    ["return.inspection_completed", undefined, "Return inspection completed", "RETURN"],
+    ["refund.succeeded", undefined, "Refund completed", "REFUND"],
+    ["refund.failed", undefined, "Refund unsuccessful", "REFUND"],
+  ] as const)(
+    "fans %s (%s) to the registered customer in-app only",
+    async (eventType, status, expectedTitle, expectedCategory) => {
+      const { fixture } = await createLifecycleEvent({
+        eventType,
+        ...(status ? { status } : {}),
+      });
+
+      const result = await processNotificationOutboxBatch({ eventId: fixture.outboxId });
+      expect(result).toEqual({ claimed: 1, processed: 1, failed: 0 });
+
+      const notifications = await pool.query(
+        `SELECT "recipientType", "customerUserId", "staffAccountId",
+                category, title, "actionUrl"
+         FROM notifications WHERE "outboxEventId" = $1`,
+        [fixture.outboxId],
+      );
+      expect(notifications.rows).toHaveLength(1);
+      expect(notifications.rows[0]).toMatchObject({
+        recipientType: "CUSTOMER",
+        customerUserId: fixture.userId,
+        staffAccountId: null,
+        category: expectedCategory,
+        title: expectedTitle,
+      });
+      if (expectedCategory === "RETURN") {
+        expect(notifications.rows[0].actionUrl).toMatch(/^\\/account\\/returns\\//);
+      } else {
+        expect(notifications.rows[0].actionUrl).toBe(`/account/orders/${fixture.orderId}`);
+      }
+
+      const emails = await pool.query(
+        `SELECT id FROM notification_email_deliveries
+         WHERE "notificationId" IN (
+           SELECT id FROM notifications WHERE "outboxEventId" = $1
+         ) OR "recipientEmail" = $2`,
+        [fixture.outboxId, fixture.customerEmail],
+      );
+      expect(emails.rows).toHaveLength(0);
+    },
+  );
+
 });
