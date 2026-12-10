@@ -675,8 +675,8 @@ async function staffAuthContext(staffId: string) {
   return { staff, roles, permissions };
 }
 
-function createStaffTokens(staffId: string, roles: string[], permissions: string[]) {
-  const accessToken = generateAccessToken({ sub: staffId, identityType: "STAFF", roles, permissions });
+function createStaffTokens(staffId: string, sessionVersion: number, roles: string[], permissions: string[]) {
+  const accessToken = generateAccessToken({ sub: staffId, identityType: "STAFF", sessionVersion, roles, permissions });
   const refreshToken = generateRefreshToken();
   const expiresAt = expiryFromDays(REFRESH_TOKEN_EXPIRES_IN_DAYS);
   return { accessToken, refreshToken, refreshTokenHash: hashRefreshToken(refreshToken), expiresAt };
@@ -690,14 +690,24 @@ export async function loginStaff(input: { email: string; password: string }) {
   if (staff.status !== "ACTIVE") throw new AppError("Staff account is inactive", 403);
 
   const context = await staffAuthContext(staff.id);
-  const tokens = createStaffTokens(staff.id, context.roles, context.permissions);
-  await prisma.staffRefreshToken.create({
-    data: {
-      staffAccountId: staff.id,
-      familyId: crypto.randomUUID(),
-      tokenHash: tokens.refreshTokenHash,
-      expiresAt: tokens.expiresAt,
-    },
+  const tokens = createStaffTokens(staff.id, staff.sessionVersion, context.roles, context.permissions);
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${staff.id}::text, 0))`;
+    const current = await tx.staffAccount.findUnique({
+      where: { id: staff.id },
+      select: { status: true, sessionVersion: true },
+    });
+    if (!current || current.status !== "ACTIVE" || current.sessionVersion !== staff.sessionVersion) {
+      throw new AppError("Staff account security state changed. Please sign in again.", 401);
+    }
+    await tx.staffRefreshToken.create({
+      data: {
+        staffAccountId: staff.id,
+        familyId: crypto.randomUUID(),
+        tokenHash: tokens.refreshTokenHash,
+        expiresAt: tokens.expiresAt,
+      },
+    });
   });
   return {
     accessToken: tokens.accessToken,
@@ -707,6 +717,23 @@ export async function loginStaff(input: { email: string; password: string }) {
       roles: context.roles, permissions: context.permissions,
     },
   };
+}
+
+export async function revokeStaffRefreshToken(token: string): Promise<void> {
+  const tokenHash = hashRefreshToken(token);
+  const stored = await prisma.staffRefreshToken.findUnique({
+    where: { tokenHash },
+    select: { staffAccountId: true, familyId: true },
+  });
+  if (!stored) return;
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${stored.staffAccountId}::text, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${stored.familyId}::text, 0))`;
+    await tx.staffRefreshToken.updateMany({
+      where: { staffAccountId: stored.staffAccountId, familyId: stored.familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  });
 }
 
 export async function refreshStaffAccessToken(input: { refreshToken: string }) {
@@ -727,7 +754,7 @@ export async function refreshStaffAccessToken(input: { refreshToken: string }) {
   if (stored.expiresAt <= new Date()) throw new AppError("Invalid or expired staff refresh token", 401);
 
   const context = await staffAuthContext(stored.staffAccountId);
-  const tokens = createStaffTokens(context.staff.id, context.roles, context.permissions);
+  const tokens = createStaffTokens(context.staff.id, context.staff.sessionVersion, context.roles, context.permissions);
   const rotationSucceeded = await prisma.$transaction(async (tx) => {
     // Serialize all rotations and replay revocations within this staff session family.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${stored.familyId}::text, 0))`;
@@ -815,6 +842,10 @@ export async function updateStaffAccountRoles(
         throw new AppError("The last active business owner cannot lose the BUSINESS_OWNER role", 409);
       }
     }
+    await tx.staffAccount.update({
+      where: { id: staffId },
+      data: { sessionVersion: { increment: 1 } },
+    });
     await tx.staffAccountRole.deleteMany({ where: { staffAccountId: staffId } });
     await tx.staffAccountRole.createMany({
       data: roles.map((role) => ({ staffAccountId: staffId, roleId: role.id, assignedByStaffAccountId: actorId })),
@@ -882,7 +913,7 @@ export async function updateStaffAccountStatus(
         throw new AppError("The last active business owner cannot be suspended or deactivated", 409);
       }
     }
-    const updated = await tx.staffAccount.update({ where: { id: staffId }, data: { status } });
+    const updated = await tx.staffAccount.update({ where: { id: staffId }, data: { status, sessionVersion: { increment: 1 } } });
     if (status !== "ACTIVE") {
       await tx.staffRefreshToken.updateMany({
         where: { staffAccountId: staffId, revokedAt: null },
