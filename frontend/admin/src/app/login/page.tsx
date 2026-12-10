@@ -18,7 +18,7 @@ export default function StaffLoginPage() {
     const next: LoginErrors = {};
     const normalizedEmail = values.email.trim();
     if (!normalizedEmail) next.email = "Enter your work email address.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    else if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
       next.email = "Enter a valid email address.";
     }
     if (!values.password) next.password = "Enter your password.";
@@ -51,7 +51,32 @@ export default function StaffLoginPage() {
   }
 
   return (
-    <main className="staff-auth-page">
+    <main className="staff-auth-shell">
+      <div className="staff-auth-backdrop" aria-hidden="true">
+        <span className="staff-auth-glow staff-auth-glow--violet" />
+        <span className="staff-auth-glow staff-auth-glow--blue" />
+      </div>
+
+      <section className="staff-auth-brand-panel" aria-label="ClickClickBuy operations">
+        <div className="staff-auth-brand-lockup">
+          <span className="staff-auth-brand-mark">
+            <ShoppingBag size={27} strokeWidth={2.2} aria-hidden="true" />
+          </span>
+          <span className="staff-auth-brand-name">ClickClick<span>Buy</span></span>
+          <span className="staff-auth-brand-divider" />
+          <span className="staff-auth-brand-suite">Commerce<br />operations</span>
+        </div>
+        <p className="staff-auth-brand-tagline">
+          Orders, inventory and customer experience —<br className="hidden sm:block" />
+          all moving together in one workspace.
+        </p>
+        <div className="staff-auth-brand-footer">
+          <ShieldCheck size={15} aria-hidden="true" />
+          <span>One connected team. Every operation.</span>
+        </div>
+      </section>
+
+      <section className="staff-auth-form-panel">
       <section className="staff-auth-card" aria-labelledby="staff-login-title">
         <div className="staff-auth-card-heading">
           <div className="staff-auth-join">
@@ -134,6 +159,9 @@ export default function StaffLoginPage() {
           <span>Secure staff access</span>
         </div>
       </section>
+      </section>
+
+      <footer className="staff-auth-copyright">© 2026 ClickClickBuy. All rights reserved.</footer>
     </main>
   );
 }
