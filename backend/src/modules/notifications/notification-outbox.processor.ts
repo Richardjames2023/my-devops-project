@@ -876,7 +876,7 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
       ? "Customer support queue requires urgent attention"
       : "Customer support conversation needs assignment";
     const body = "A customer conversation has been waiting " + thresholdMinutes + " minutes without an agent.";
-    const actionUrl = "/inbox?conversationId=" + conversation.id;
+    const actionUrl = "/inbox";
     return staff.filter((account) => account.roles.some(({ role }) =>
       role.permissions.some(({ permission }) => permission.name === "chat.assign"),
     )).map((account) => ({
