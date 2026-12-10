@@ -35,6 +35,14 @@ async function createCustomer() {
   return { type: "CUSTOMER" as const, id };
 }
 
+async function ageHandoffEvent(conversationId: string) {
+  const result = await prisma.chatEvent.updateMany({
+    where: { conversationId, eventType: "HANDOFF_REQUESTED" },
+    data: { createdAt: new Date(Date.now() - 11 * 60_000) },
+  });
+  expect(result.count).toBe(1);
+}
+
 describe("Chat waiting-time notifications (PostgreSQL)", () => {
   beforeAll(async () => {
     const result = await pool.query("SELECT current_database() AS name");
@@ -63,14 +71,10 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
     const conversation = await createConversation(owner);
     conversationIds.push(conversation.id);
     await requestHumanHandoff(owner, conversation.id);
-    await pool.query(
-      `UPDATE chat_events SET created_at = NOW() - INTERVAL '11 minutes'
-       WHERE conversation_id = $1 AND event_type = 'HANDOFF_REQUESTED'`,
-      [conversation.id],
-    );
+    await ageHandoffEvent(conversation.id);
 
     const first = await processChatWaitingTimeBatch(100, { conversationId: conversation.id });
-    expect(first).toMatchObject({ examined: expect.any(Number), customerUpdates: 2, staffEscalations: 2 });
+    expect(first).toMatchObject({ examined: 1, customerUpdates: 2, staffEscalations: 2 });
 
     const events = await prisma.notificationOutbox.findMany({
       where: { aggregateType: "CHAT", aggregateId: conversation.id },
@@ -87,7 +91,7 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
     expect(new Set(events.map((event) => event.eventKey)).size).toBe(4);
 
     const second = await processChatWaitingTimeBatch(100, { conversationId: conversation.id });
-    expect(second).toMatchObject({ customerUpdates: 0, staffEscalations: 0 });
+    expect(second).toMatchObject({ examined: 1, customerUpdates: 0, staffEscalations: 0 });
   });
 
   it("does not queue waiting-time actions after an agent has been assigned", async () => {
@@ -95,17 +99,13 @@ describe("Chat waiting-time notifications (PostgreSQL)", () => {
     const conversation = await createConversation(owner);
     conversationIds.push(conversation.id);
     await requestHumanHandoff(owner, conversation.id);
-    await pool.query(
-      `UPDATE chat_events SET created_at = NOW() - INTERVAL '11 minutes'
-       WHERE conversation_id = $1 AND event_type = 'HANDOFF_REQUESTED'`,
-      [conversation.id],
-    );
+    await ageHandoffEvent(conversation.id);
     await prisma.chatConversation.update({
       where: { id: conversation.id },
       data: { status: "HUMAN_ACTIVE" },
     });
 
     const result = await processChatWaitingTimeBatch(100, { conversationId: conversation.id });
-    expect(result).toMatchObject({ customerUpdates: 0, staffEscalations: 0 });
+    expect(result).toMatchObject({ examined: 0, customerUpdates: 0, staffEscalations: 0 });
   });
 });
