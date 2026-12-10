@@ -4,6 +4,7 @@ export type NotificationEventType =
   | "payment.succeeded"
   | "payment.reconciliation_required"
   | "delivery.delivered"
+  | "delivery.progress"
   | "delivery.assigned"
   | "delivery.exception"
   | "staff.security_event"
