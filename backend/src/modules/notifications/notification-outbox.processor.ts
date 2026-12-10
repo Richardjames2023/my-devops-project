@@ -70,7 +70,10 @@ export function getNotificationEventPolicy(eventType: string): Policy {
     case "inventory.low_stock":
       return { category: "INVENTORY", inAppMandatory: false, emailMode: "DISABLED" };
     case "chat.handoff_requested":
+    case "chat.waiting_staff_escalation":
       return { category: "STAFF", inAppMandatory: true, emailMode: "DISABLED" };
+    case "chat.waiting_customer_update":
+      return { category: "ACCOUNT", inAppMandatory: true, emailMode: "DISABLED" };
     default:
       throw new Error("Unsupported notification event type: " + eventType);
   }
@@ -810,6 +813,78 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
       metadata: { conversationId: conversation.id, source },
       templateKey: "staff.chat-handoff-requested",
       templateData: { title, body, actionUrl },
+    }));
+  }
+
+  if (event.eventType === "chat.waiting_customer_update") {
+    const conversationId = payloadString(event.payload, "conversationId") ?? event.aggregateId;
+    const conversation = await tx.chatConversation.findUnique({
+      where: { id: conversationId },
+      select: {
+        id: true,
+        status: true,
+        assignedAgentId: true,
+        customer: { select: { id: true, email: true } },
+      },
+    });
+    if (!conversation) throw new Error("Chat conversation not found for waiting update: " + conversationId);
+    // The customer may have been assigned while this event was waiting in the outbox.
+    if (conversation.status !== "WAITING_FOR_AGENT" || conversation.assignedAgentId !== null || !conversation.customer) return [];
+    const thresholdMinutes = payloadNumber(event.payload, "thresholdMinutes") ?? 0;
+    const isLongWait = thresholdMinutes >= 10;
+    const title = isLongWait ? "We're sorry you're still waiting" : "We're still connecting you";
+    const body = isLongWait
+      ? "Your request is still in the customer-care queue. We're sorry for the delay; our team has been alerted."
+      : "Your request is still in the customer-care queue. An agent will join as soon as one is available.";
+    return [{
+      recipientType: "CUSTOMER", customerUserId: conversation.customer.id, staffAccountId: null,
+      recipientEmail: conversation.customer.email, category: policy.category, title, body,
+      actionUrl: "/account",
+      metadata: { conversationId, thresholdMinutes },
+      templateKey: "customer.chat-waiting-update",
+      templateData: { title, body, actionUrl: "/account", thresholdMinutes },
+    }];
+  }
+
+  if (event.eventType === "chat.waiting_staff_escalation") {
+    const conversationId = payloadString(event.payload, "conversationId") ?? event.aggregateId;
+    const conversation = await tx.chatConversation.findUnique({
+      where: { id: conversationId },
+      select: { id: true, status: true, assignedAgentId: true },
+    });
+    if (!conversation) throw new Error("Chat conversation not found for waiting escalation: " + conversationId);
+    if (conversation.status !== "WAITING_FOR_AGENT" || conversation.assignedAgentId !== null) return [];
+    const thresholdMinutes = payloadNumber(event.payload, "thresholdMinutes") ?? 0;
+    const staff = await tx.staffAccount.findMany({
+      where: { status: "ACTIVE" },
+      select: {
+        id: true, email: true,
+        roles: {
+          select: {
+            role: {
+              select: {
+                permissions: {
+                  select: { permission: { select: { name: true } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const title = thresholdMinutes >= 10
+      ? "Customer support queue requires urgent attention"
+      : "Customer support conversation needs assignment";
+    const body = "A customer conversation has been waiting " + thresholdMinutes + " minutes without an agent.";
+    const actionUrl = "/inbox?conversationId=" + conversation.id;
+    return staff.filter((account) => account.roles.some(({ role }) =>
+      role.permissions.some(({ permission }) => permission.name === "chat.assign"),
+    )).map((account) => ({
+      recipientType: "STAFF" as const, customerUserId: null, staffAccountId: account.id,
+      recipientEmail: account.email, category: policy.category, title, body, actionUrl,
+      metadata: { conversationId: conversation.id, thresholdMinutes },
+      templateKey: "staff.chat-waiting-escalation",
+      templateData: { title, body, actionUrl, thresholdMinutes },
     }));
   }
 
