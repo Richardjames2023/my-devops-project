@@ -272,7 +272,10 @@ export async function claimStaffChatConversation(
       WHERE "staff_account_id" = ${staffAccountId}::uuid
       FOR UPDATE
     `;
-    if (lockedPresence.length) {
+    if (!lockedPresence.length) {
+      throw new AppError("Agent must explicitly set availability before claiming conversations", 409);
+    }
+    {
       const presence = await tx.chatAgentPresence.findUniqueOrThrow({
         where: { staffAccountId },
         select: { status: true, maxConcurrentConversations: true, lastSeenAt: true },
