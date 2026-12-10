@@ -116,12 +116,14 @@ export default function ForgotPasswordPage() {
             Back to sign in
           </Link>
 
-          <div className="staff-auth-recovery-icon" aria-hidden="true">
-            <Mail size={24} />
+          <div className="staff-auth-recovery-heading">
+            <div className="staff-auth-recovery-icon" aria-hidden="true">
+              <Mail size={21} />
+            </div>
+            <h1 id="staff-recovery-title" className="staff-auth-recovery-title">
+              Reset your password
+            </h1>
           </div>
-          <h1 id="staff-recovery-title" className="staff-auth-recovery-title">
-            Reset your password
-          </h1>
           <p className="staff-auth-recovery-intro">
             Enter the work email address associated with your ClickClickBuy staff account. We’ll guide you through the next step.
           </p>
@@ -230,36 +232,49 @@ export default function ForgotPasswordPage() {
         }
         .staff-auth-recovery-icon {
           display: grid;
-          width: 48px;
-          height: 48px;
+          width: 40px;
+          height: 40px;
+          flex: 0 0 40px;
           place-items: center;
-          margin-bottom: 20px;
-          border-radius: 12px;
-          color: #1556b8;
-          background: #edf5ff;
+          border-radius: 10px;
+          color: #f0782c;
+          background: #fff1e8;
+        }
+        .staff-auth-recovery-heading {
+          display: flex;
+          align-items: center;
+          gap: 13px;
+          margin: 0 0 13px;
         }
         .staff-auth-recovery-title {
           margin: 0;
           color: #102b50;
-          font-size: 29px;
-          font-weight: 850;
-          letter-spacing: -.045em;
+          font-size: 23px;
+          font-weight: 800;
+          letter-spacing: -.04em;
           line-height: 1.2;
         }
         .staff-auth-recovery-intro {
-          margin: 10px 0 24px;
+          margin: 0 0 20px;
           color: #718096;
-          font-size: 14px;
-          line-height: 1.6;
+          font-size: 12px;
+          line-height: 1.55;
         }
         .staff-auth-recovery-fields { gap: 13px; }
         .staff-auth-recovery-fields .staff-auth-submit {
           display: inline-flex;
+          color: #fff;
+          background: #f0782c;
           align-items: center;
           justify-content: center;
           gap: 9px;
           margin-top: 5px;
           transition: background 180ms ease, transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+        }
+        .staff-auth-recovery-fields .staff-auth-submit:hover:not(:disabled) {
+          background: #df6820;
+          transform: translateY(-1px);
+          box-shadow: 0 5px 14px rgba(236,112,46,.2);
         }
         .staff-auth-recovery-fields .staff-auth-submit:disabled {
           cursor: not-allowed;
@@ -270,6 +285,11 @@ export default function ForgotPasswordPage() {
         .staff-auth-recovery-spinner { animation: staff-auth-spin 900ms linear infinite; }
         @keyframes staff-auth-spin { to { transform: rotate(360deg); } }
         .staff-auth-recovery-back:hover { color: #0d4d9c !important; transform: translateX(-2px); }
+        @media (max-width: 480px) {
+          .staff-auth-recovery-heading { gap: 10px; }
+          .staff-auth-recovery-title { font-size: 20px; }
+          .staff-auth-recovery-icon { width: 36px; height: 36px; flex-basis: 36px; }
+        }
         @media (max-width: 760px) {
           .staff-auth-recovery-form { order: 1; }
           .staff-auth-recovery-brand { order: 2; }
