@@ -7,9 +7,28 @@ import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(true);
+    setLoading(true);
+    setError("");
+    try {
+      const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/\\/$/, "");
+      const response = await fetch(baseUrl + "/api/v1/staff-auth/forgot-password", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const payload = await response.json().catch(() => ({})) as { message?: string };
+      if (!response.ok) throw new Error(payload.message || "Unable to submit your request. Please try again.");
+      setSubmitted(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to submit your request. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F5F7FB] px-5 py-12">
@@ -26,8 +45,9 @@ export default function ForgotPasswordPage() {
               <input id="reset-email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@clickclickbuy.com" className="min-w-0 flex-1 bg-transparent text-[15px] text-[#14233B] outline-none placeholder:text-slate-400"/>
             </div>
           </div>
-          <button className="h-14 w-full rounded-xl bg-[#102B68] text-sm font-semibold text-white transition hover:bg-[#173B83]" type="submit">Continue</button>
-          {submitted && <p role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">The staff password-recovery endpoint is not available yet. Your email has not been submitted. We’ll connect this screen when the staff recovery flow is implemented.</p>}
+          <button disabled={loading} className="h-14 w-full rounded-xl bg-[#102B68] text-sm font-semibold text-white transition hover:bg-[#173B83] disabled:opacity-60" type="submit">{loading ? "Sending…" : "Continue"}</button>
+          {submitted && <p role="status" className="rounded-lg bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900">If an eligible staff account exists for this email, password reset instructions will be sent.</p>}
+          {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">{error}</p>}
         </form>
         <div className="mt-8 flex items-start justify-center gap-2 text-center text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0"/>Protected access · Authorized team members only</div>
       </section>
