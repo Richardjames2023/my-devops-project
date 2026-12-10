@@ -59,9 +59,10 @@ export function getNotificationEventPolicy(eventType: string): Policy {
     case "return.received":
     case "return.reviewed":
     case "return.inspection_completed":
+      return { category: "RETURN", inAppMandatory: false, emailMode: "DISABLED" };
     case "refund.succeeded":
     case "refund.failed":
-      return { category: "RETURN", inAppMandatory: false, emailMode: "DISABLED" };
+      return { category: "REFUND", inAppMandatory: false, emailMode: "DISABLED" };
     case "warranty.claim.created":
       return { category: "WARRANTY", inAppMandatory: false, emailMode: "DISABLED" };
     case "refund.needs_attention":
