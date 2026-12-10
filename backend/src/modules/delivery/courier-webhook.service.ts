@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { completeDelivery } from "./delivery-completion.service";
+import { publishNotificationEvent } from "../notifications/notification-outbox.publisher";
 import type { CourierWebhookEvent, NormalizedCourierStatus } from "./courier-adapter";
 
 const transitions: Record<string, string[]> = {
@@ -165,6 +166,19 @@ export async function processCourierWebhook(
               : {}),
           },
         });
+        if (["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(nextStatus)) {
+          await publishNotificationEvent(tx, {
+            eventType: "delivery.progress",
+            aggregateType: "DELIVERY",
+            aggregateId: current.id,
+            deduplicationKey: source + ":" + event.eventId,
+            payload: {
+              deliveryId: current.id,
+              previousStatus: current.status,
+              status: nextStatus,
+            },
+          });
+        }
         if (["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(nextStatus)) {
           await tx.package.update({
             where: { id: current.packageId },
