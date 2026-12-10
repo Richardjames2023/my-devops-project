@@ -31,8 +31,8 @@ export async function processChatAutoAssignmentBatch(batchSize = DEFAULT_BATCH_S
         WHERE "status" = 'WAITING_FOR_AGENT'
           AND "assigned_agent_id" IS NULL
         ORDER BY "created_at" ASC, "id" ASC
-        FOR UPDATE SKIP LOCKED
         LIMIT 1
+        FOR UPDATE SKIP LOCKED
       `;
       if (!waiting) return null;
 
