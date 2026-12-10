@@ -18,7 +18,9 @@ export type NotificationEventType =
   | "warranty.claim.created"
   | "refund.needs_attention"
   | "inventory.low_stock"
-  | "chat.handoff_requested";
+  | "chat.handoff_requested"
+  | "chat.waiting_customer_update"
+  | "chat.waiting_staff_escalation";
 
 export type NotificationAggregateType = "PAYMENT" | "DELIVERY" | "ORDER" | "RETURN" | "WARRANTY" | "REFUND" | "INVENTORY" | "STAFF" | "CHAT";
 
