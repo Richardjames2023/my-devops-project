@@ -93,14 +93,14 @@ export default function StaffLoginPage() {
               One workspace. Every operation.
             </span>
           </div>
-          <h2 className="max-w-[540px] text-[clamp(38px,4.2vw,64px)] font-semibold leading-[1.04] tracking-[-.055em]">
-            Keep your
+          <h2 className="max-w-[560px] text-[clamp(36px,3.8vw,58px)] font-semibold leading-[1.08] tracking-[-.05em]">
+            Commerce operations.
             <br />
-            business moving<span className="text-[#F97316]">.</span>
+            One <span className="text-[#F97316]">connected team.</span>
           </h2>
-          <p className="mt-6 max-w-[430px] text-[15px] leading-7 text-blue-100/80 sm:text-[16px]">
-            A single place for your team to manage orders, inventory, deliveries
-            and customer experience with clarity and control.
+          <p className="mt-6 max-w-[460px] text-[15px] leading-7 text-blue-100/80 sm:text-[16px]">
+            Manage orders, inventory, deliveries, customer support and more —
+            all in one secure workspace.
           </p>
           <div className="mt-9 flex flex-wrap gap-2">
             {["Orders", "Inventory", "Delivery", "Customer care"].map((item) => (
