@@ -467,7 +467,9 @@ export async function processNotificationEmailBatch(
       const rendered = renderNotificationEmail(
         delivery.templateKey,
         delivery.templateData,
-        env.APP_BASE_URL,
+        delivery.templateKey === "staff.password-reset"
+          ? (env.STAFF_PASSWORD_RESET_URL ?? env.APP_BASE_URL)
+          : env.APP_BASE_URL,
       );
       const result = await provider.send({
         to: delivery.recipientEmail,
