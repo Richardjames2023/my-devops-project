@@ -315,6 +315,21 @@ const envSchema = z.object({
       message: "APP_BASE_URL must use HTTP or HTTPS",
     });
   }
+  if (value.STAFF_PASSWORD_RESET_URL) {
+    try {
+      const resetUrl = new URL(value.STAFF_PASSWORD_RESET_URL);
+      if (!["http:", "https:"].includes(resetUrl.protocol) ||
+          (value.NODE_ENV === "production" && resetUrl.protocol !== "https:")) {
+        throw new Error("invalid staff reset URL");
+      }
+    } catch {
+      context.addIssue({
+        code: "custom",
+        path: ["STAFF_PASSWORD_RESET_URL"],
+        message: "STAFF_PASSWORD_RESET_URL must use HTTP or HTTPS (HTTPS in production)",
+      });
+    }
+  }
   if (
     value.EMAIL_DELIVERY_ENABLED &&
     value.APP_BASE_URL &&
