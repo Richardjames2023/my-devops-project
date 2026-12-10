@@ -5,34 +5,346 @@ import Link from "next/link";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
 
 export default function AcceptStaffInvitationPage() {
-  const [firstName,setFirstName]=useState("");
-  const [lastName,setLastName]=useState("");
-  const [password,setPassword]=useState("");
-  const [visible,setVisible]=useState(false);
-  const [notice,setNotice]=useState("");
-  function handleSubmit(event:FormEvent<HTMLFormElement>){event.preventDefault();setNotice("Invitation acceptance will be connected to the secure staff invitation session in the next integration step. Your details have not been submitted.");}
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setNotice("Invitation acceptance is not connected yet. Your details have not been submitted.");
+  }
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F5F7FB] px-5 py-12">
-      <section className="w-full max-w-[540px] rounded-2xl bg-white px-7 py-10 shadow-[0_20px_70px_-42px_rgba(15,35,68,.28)] sm:px-12">
-        <Link href="/login" className="mb-10 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-[#1556B8]"><ArrowLeft size={17}/> Back to sign in</Link>
-        <div className="mb-8 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-[#1556B8]"><UserRound size={26}/></div>
-        <p className="text-3xl font-bold tracking-tight text-[#102344]">Set up your work account</p>
-        <p className="mt-3 text-base leading-7 text-slate-500">You’ve been invited to join the ClickClickBuy team. Complete your details to activate your staff account.</p>
-        <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div><label htmlFor="first-name" className="mb-2 block text-sm font-semibold text-[#14233B]">First name</label><input id="first-name" autoComplete="given-name" required value={firstName} onChange={e=>setFirstName(e.target.value)} placeholder="First name" className="h-14 w-full rounded-xl border border-slate-300 px-4 text-[15px] text-[#14233B] outline-none placeholder:text-slate-400 focus:border-[#315F9F] focus:ring-4 focus:ring-blue-100"/></div>
-            <div><label htmlFor="last-name" className="mb-2 block text-sm font-semibold text-[#14233B]">Last name</label><input id="last-name" autoComplete="family-name" required value={lastName} onChange={e=>setLastName(e.target.value)} placeholder="Last name" className="h-14 w-full rounded-xl border border-slate-300 px-4 text-[15px] text-[#14233B] outline-none placeholder:text-slate-400 focus:border-[#315F9F] focus:ring-4 focus:ring-blue-100"/></div>
-          </div>
+    <main
+      className="staff-auth-shell staff-invitation-shell"
+      style={{
+        position: "relative",
+        isolation: "isolate",
+        display: "grid",
+        minHeight: "100dvh",
+        gridTemplateColumns: "560px 450px",
+        columnGap: "52px",
+        justifyContent: "center",
+        alignItems: "center",
+        overflow: "hidden",
+        padding: "48px 32px 64px",
+        color: "#fff",
+        background: "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)",
+      }}
+    >
+      <div
+        className="staff-auth-backdrop"
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          zIndex: -1,
+          inset: 0,
+          overflow: "hidden",
+          pointerEvents: "none",
+          background: "radial-gradient(ellipse at 25% 35%, rgba(104,20,178,.48), transparent 48%), radial-gradient(ellipse at 82% 18%, rgba(42,104,205,.34), transparent 42%), linear-gradient(130deg, rgba(20,4,48,.22), transparent 60%)",
+        }}
+      >
+        <span className="staff-auth-glow staff-auth-glow--violet" />
+        <span className="staff-auth-glow staff-auth-glow--blue" />
+      </div>
+
+      <section
+        className="staff-auth-brand-panel staff-invitation-brand"
+        aria-label="ClickClickBuy operations"
+      >
+        <div className="staff-invitation-brand-content">
+          <img src="/logo-primary.svg" alt="ClickClickBuy" width="112" height="112" />
+          <span className="staff-invitation-divider" aria-hidden="true" />
           <div>
-            <label htmlFor="invite-password" className="mb-2 block text-sm font-semibold text-[#14233B]">Create password</label>
-            <div className="flex h-14 items-center gap-3 rounded-xl border border-slate-300 px-4 focus-within:border-[#315F9F] focus-within:ring-4 focus-within:ring-blue-100"><LockKeyhole size={19} className="text-slate-400"/><input id="invite-password" type={visible?"text":"password"} minLength={12} autoComplete="new-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 12 characters" className="min-w-0 flex-1 bg-transparent text-[15px] text-[#14233B] outline-none placeholder:text-slate-400"/><button type="button" onClick={()=>setVisible(v=>!v)} aria-label={visible?"Hide password":"Show password"} className="text-slate-500">{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div>
-            <p className="mt-2 text-xs text-slate-500">Use at least 12 characters.</p>
+            <p className="staff-auth-brand-headline">
+              One connected team. <span>Every operation.</span>
+            </p>
+            <p className="staff-auth-brand-support">Orders, inventory and customer experience.</p>
+            <p className="staff-auth-brand-tagline">All moving together in one workspace.</p>
           </div>
-          <button className="h-14 w-full rounded-xl bg-[#102B68] text-sm font-semibold text-white transition hover:bg-[#173B83]" type="submit">Activate staff account</button>
-          {notice && <p role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">{notice}</p>}
-        </form>
-        <div className="mt-8 flex items-start justify-center gap-2 text-center text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0"/>Secure invitation · Authorized team members only</div>
+        </div>
       </section>
+
+      <section className="staff-auth-form-panel staff-invitation-form">
+        <div className="staff-auth-card staff-invitation-card" aria-labelledby="staff-invitation-title">
+          <Link href="/login" className="staff-invitation-back">
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to sign in
+          </Link>
+
+          <div className="staff-invitation-heading">
+            <div className="staff-invitation-icon" aria-hidden="true">
+              <UserRound size={21} />
+            </div>
+            <h1 id="staff-invitation-title">Set up your work account</h1>
+          </div>
+          <p className="staff-invitation-intro">
+            You’ve been invited to join the ClickClickBuy team. Complete your details to activate your staff account.
+          </p>
+
+          <form onSubmit={handleSubmit} className="staff-auth-form staff-invitation-fields">
+            <div className="staff-invitation-name-grid">
+              <div className="staff-auth-field">
+                <label htmlFor="first-name">First name</label>
+                <input
+                  id="first-name"
+                  autoComplete="given-name"
+                  required
+                  value={firstName}
+                  onChange={(event) => { setFirstName(event.target.value); setNotice(""); }}
+                  placeholder="First name"
+                />
+              </div>
+              <div className="staff-auth-field">
+                <label htmlFor="last-name">Last name</label>
+                <input
+                  id="last-name"
+                  autoComplete="family-name"
+                  required
+                  value={lastName}
+                  onChange={(event) => { setLastName(event.target.value); setNotice(""); }}
+                  placeholder="Last name"
+                />
+              </div>
+            </div>
+
+            <div className="staff-auth-field">
+              <label htmlFor="invite-password">Create password</label>
+              <div className="staff-auth-input">
+                <LockKeyhole size={18} aria-hidden="true" />
+                <input
+                  id="invite-password"
+                  type={visible ? "text" : "password"}
+                  minLength={12}
+                  autoComplete="new-password"
+                  required
+                  value={password}
+                  onChange={(event) => { setPassword(event.target.value); setNotice(""); }}
+                  placeholder="At least 12 characters"
+                />
+                <button
+                  type="button"
+                  className="staff-auth-password-toggle"
+                  onClick={() => setVisible((value) => !value)}
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  aria-pressed={visible}
+                >
+                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+              <p className="staff-invitation-hint">Use at least 12 characters.</p>
+            </div>
+
+            <button
+              className="staff-auth-submit staff-invitation-submit"
+              type="submit"
+              disabled={!firstName.trim() || !lastName.trim() || password.length < 12}
+            >
+              Activate staff account
+            </button>
+            {notice && (
+              <p role="status" className="staff-auth-feedback staff-auth-feedback--notice">
+                {notice}
+              </p>
+            )}
+          </form>
+
+          <div className="staff-auth-security">
+            <ShieldCheck size={15} aria-hidden="true" />
+            <span>Secure invitation · Authorized team members only</span>
+          </div>
+        </div>
+      </section>
+
+      <footer className="staff-auth-copyright">
+        © 2026 ClickClickBuy. All rights reserved.
+      </footer>
+
+      <style jsx>{`
+        @keyframes staff-invitation-enter {
+          from { opacity: 0; transform: translateY(14px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .staff-invitation-brand {
+          animation: staff-invitation-enter 750ms cubic-bezier(.22,1,.36,1) both;
+        }
+        .staff-invitation-form {
+          animation: staff-invitation-enter 650ms cubic-bezier(.22,1,.36,1) 90ms both;
+        }
+        .staff-invitation-brand-content {
+          display: flex;
+          align-items: center;
+          gap: 24px;
+        }
+        .staff-invitation-brand-content img {
+          display: block;
+          width: 112px;
+          height: 112px;
+          flex: 0 0 112px;
+          object-fit: contain;
+        }
+        .staff-invitation-divider {
+          display: block;
+          width: 1px;
+          height: 82px;
+          flex: 0 0 1px;
+          background: rgba(255,255,255,.42);
+        }
+        .staff-invitation-brand-content > div { min-width: 0; }
+        .staff-invitation-brand-content .staff-auth-brand-headline {
+          margin: 0;
+          color: #fff;
+          font-size: 20px;
+          font-weight: 650;
+          line-height: 1.3;
+          letter-spacing: -.025em;
+          white-space: nowrap;
+        }
+        .staff-invitation-brand-content .staff-auth-brand-headline span,
+        .staff-invitation-brand-content .staff-auth-brand-tagline { color: #f0782c; }
+        .staff-invitation-brand-content .staff-auth-brand-support {
+          margin: 9px 0 0;
+          color: #fff;
+          font-size: 14px;
+          line-height: 1.5;
+        }
+        .staff-invitation-brand-content .staff-auth-brand-tagline {
+          margin: 5px 0 0;
+          font-size: 13px;
+          line-height: 1.45;
+        }
+        .staff-invitation-card {
+          width: 450px;
+          max-width: 100%;
+          padding: 30px 32px;
+          border: 1px solid rgba(255,255,255,.8);
+          border-radius: 9px;
+          background: #fff;
+          box-shadow: 0 18px 48px rgba(12,5,42,.2);
+        }
+        .staff-invitation-back {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 22px;
+          color: #1769c2;
+          font-size: 13px;
+          font-weight: 650;
+          text-decoration: none;
+          transition: color 180ms ease, transform 180ms ease;
+        }
+        .staff-invitation-back:hover { color: #0d4d9c; transform: translateX(-2px); }
+        .staff-invitation-heading {
+          display: flex;
+          align-items: center;
+          gap: 13px;
+          margin-bottom: 11px;
+        }
+        .staff-invitation-icon {
+          display: grid;
+          width: 40px;
+          height: 40px;
+          flex: 0 0 40px;
+          place-items: center;
+          border-radius: 10px;
+          color: #f0782c;
+          background: #fff1e8;
+        }
+        .staff-invitation-heading h1 {
+          margin: 0;
+          color: #102b50;
+          font-size: 23px;
+          font-weight: 800;
+          letter-spacing: -.04em;
+          line-height: 1.2;
+        }
+        .staff-invitation-intro {
+          margin: 0 0 21px;
+          color: #718096;
+          font-size: 12px;
+          line-height: 1.55;
+        }
+        .staff-invitation-fields { gap: 16px; }
+        .staff-invitation-name-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px;
+        }
+        .staff-invitation-fields .staff-auth-field { gap: 7px; }
+        .staff-invitation-fields input {
+          box-sizing: border-box;
+          width: 100%;
+          min-width: 0;
+          height: 48px;
+          border: 1px solid #d5dbe4;
+          border-radius: 10px;
+          padding: 0 14px;
+          color: #14233b;
+          background: #fff;
+          font-size: 13px;
+          outline: none;
+          transition: border-color 180ms ease, box-shadow 180ms ease;
+        }
+        .staff-invitation-fields input:focus {
+          border-color: #315f9f;
+          box-shadow: 0 0 0 3px rgba(49,95,159,.12);
+        }
+        .staff-invitation-fields .staff-auth-input {
+          min-height: 50px;
+          border-radius: 10px;
+        }
+        .staff-invitation-hint {
+          margin: 1px 0 0;
+          color: #718096;
+          font-size: 11px;
+        }
+        .staff-invitation-fields .staff-auth-submit {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 50px;
+          margin-top: 1px;
+          color: #fff;
+          background: #f0782c;
+          transition: background 180ms ease, transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+        }
+        .staff-invitation-fields .staff-auth-submit:hover:not(:disabled) {
+          background: #df6820;
+          transform: translateY(-1px);
+          box-shadow: 0 5px 14px rgba(236,112,46,.2);
+        }
+        .staff-invitation-fields .staff-auth-submit:disabled {
+          cursor: not-allowed;
+          opacity: .65;
+          transform: none;
+          box-shadow: none;
+        }
+        @media (max-width: 900px) {
+          .staff-invitation-shell { grid-template-columns: minmax(0, 450px) !important; row-gap: 32px; }
+          .staff-invitation-brand { order: 2; }
+          .staff-invitation-form { order: 1; }
+          .staff-invitation-brand-content { justify-content: center; }
+        }
+        @media (max-width: 480px) {
+          .staff-invitation-card { padding: 26px 22px; }
+          .staff-invitation-heading { gap: 10px; }
+          .staff-invitation-heading h1 { font-size: 20px; }
+          .staff-invitation-icon { width: 36px; height: 36px; flex-basis: 36px; }
+          .staff-invitation-name-grid { gap: 11px; }
+          .staff-invitation-brand-content { gap: 12px; }
+          .staff-invitation-brand-content img { width: 76px; height: 76px; flex-basis: 76px; }
+          .staff-invitation-divider { height: 64px; }
+          .staff-invitation-brand-content .staff-auth-brand-headline { font-size: 14px; white-space: normal; }
+          .staff-invitation-brand-content .staff-auth-brand-support { font-size: 11px; }
+          .staff-invitation-brand-content .staff-auth-brand-tagline { font-size: 10px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .staff-invitation-brand, .staff-invitation-form { animation: none !important; }
+          .staff-invitation-back, .staff-invitation-fields input, .staff-invitation-fields .staff-auth-submit { transition: none !important; }
+        }
+      `}</style>
     </main>
   );
 }
