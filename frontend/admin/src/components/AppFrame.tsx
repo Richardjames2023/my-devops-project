@@ -4,21 +4,19 @@ import { usePathname } from "next/navigation";
 import AppSidebar from "@/components/AppSidebar";
 import Navbar from "@/components/Navbar";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { StaffSessionProvider, useStaffSession } from "@/lib/staff-session";
 
-export default function AppFrame({
-  children,
-  defaultOpen,
-}: {
-  children: React.ReactNode;
-  defaultOpen: boolean;
-}) {
+function AppFrameContent({ children, defaultOpen }: { children: React.ReactNode; defaultOpen: boolean }) {
   const pathname = usePathname();
+  const { ready, staff } = useStaffSession();
   const isAgentWorkspace = pathname === "/delivery-agent" || pathname.startsWith("/delivery-agent/");
   const isAuthPage = ["/login", "/forgot-password", "/reset-password", "/staff/accept-invitation"].some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
 
-  if (isAgentWorkspace || isAuthPage) return <>{children}</>;
+  if (isAgentWorkspace) return <>{children}</>;
+  if (isAuthPage) return <>{children}</>;
+  if (!ready || !staff) return <main className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Restoring secure staff session…</main>;
 
   return (
     <SidebarProvider defaultOpen={defaultOpen}>
@@ -29,4 +27,8 @@ export default function AppFrame({
       </main>
     </SidebarProvider>
   );
+}
+
+export default function AppFrame(props: { children: React.ReactNode; defaultOpen: boolean }) {
+  return <StaffSessionProvider><AppFrameContent {...props} /></StaffSessionProvider>;
 }
