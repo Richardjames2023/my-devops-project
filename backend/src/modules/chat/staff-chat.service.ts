@@ -552,7 +552,8 @@ export async function listChatAgentPresence() {
         some: {
           role: {
             permissions: {
-              every: { permission: { name: { in: ["chat.read", "chat.assign"] } } },
+              some: { permission: { name: "chat.read" } },
+              AND: { some: { permission: { name: "chat.assign" } } },
             },
           },
         },
