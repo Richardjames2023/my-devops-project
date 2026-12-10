@@ -552,7 +552,7 @@ export async function listChatAgentPresence() {
         some: {
           role: {
             permissions: {
-              some: { permission: { name: "chat.read" } },
+              every: { permission: { name: { in: ["chat.read", "chat.assign"] } } },
             },
           },
         },
@@ -645,7 +645,7 @@ export async function heartbeatChatAgentPresence(staffAccountId: string) {
   const now = new Date();
   return prisma.chatAgentPresence.upsert({
     where: { staffAccountId },
-    create: { staffAccountId, lastSeenAt: now },
+    create: { staffAccountId, status: "AWAY", lastSeenAt: now },
     update: { lastSeenAt: now },
     select: {
       status: true,
