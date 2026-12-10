@@ -561,9 +561,9 @@ export async function listChatAgentPresence() {
     const maxConcurrentConversations = presence?.maxConcurrentConversations ?? 3;
     const status = !isOnline
       ? "OFFLINE"
-      : presence.status === "AVAILABLE" && activeConversationCount >= maxConcurrentConversations
+      : presence?.status === "AVAILABLE" && activeConversationCount >= maxConcurrentConversations
         ? "BUSY"
-        : presence.status;
+        : presence?.status ?? "OFFLINE";
 
     return {
       id: agent.id,
