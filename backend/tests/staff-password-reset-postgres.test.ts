@@ -48,13 +48,14 @@ describe("PostgreSQL staff password reset", () => {
     );
     try {
       await expect(requestStaffPasswordReset("missing-staff@test.local")).resolves.toBeUndefined();
+      const requestStartedAt = Date.now();
       await requestStaffPasswordReset(email);
       const tokenRows = await pool.query(
         `SELECT "tokenHash", "expiresAt" FROM staff_password_reset_tokens WHERE "staffAccountId" = $1`,
         [staffId],
       );
       expect(tokenRows.rows).toHaveLength(1);
-      expect(tokenRows.rows[0].expiresAt.getTime()).toBeGreaterThan(Date.now());
+      expect(tokenRows.rows[0].expiresAt.getTime()).toBeGreaterThan(requestStartedAt);
       const deliveries = await pool.query(
         `SELECT "templateKey", "templateData", status FROM notification_email_deliveries WHERE "recipientEmail" = $1`,
         [email],
