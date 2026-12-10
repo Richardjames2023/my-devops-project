@@ -109,8 +109,8 @@ export default function StaffLoginPage() {
           />
           <span aria-hidden="true" style={{ display: "block", width: 1, height: 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
           <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, color: "#fff", fontSize: 23, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em" }}>
-              One connected team. Every operation.
+            <p style={{ margin: 0, color: "#fff", fontSize: 22, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap" }}>
+              One connected team. <span style={{ color: "#FFB27A" }}>Every operation.</span>
             </p>
             <p style={{ margin: "9px 0 0", color: "rgba(255,255,255,.76)", fontSize: 14, lineHeight: 1.5 }}>
               Orders, inventory and customer experience.
