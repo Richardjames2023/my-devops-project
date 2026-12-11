@@ -264,7 +264,7 @@ export default function AcceptStaffInvitationPage() {
                   {invitation && (
                     <>
                       <div className="staff-invitation-context">
-                        <span className="staff-invitation-context-label">YOU'VE BEEN INVITED TO JOIN</span>
+                        <span className="staff-invitation-context-label">YOU&apos;VE BEEN INVITED TO JOIN</span>
                         <strong>ClickClickBuy Operations</strong>
                         <span>Invited by {invitation.invitedBy}</span>
                         <div className="staff-invitation-role-list">
