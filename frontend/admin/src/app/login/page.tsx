@@ -245,10 +245,10 @@ export default function StaffLoginPage() {
             </div>
           </div>
 
-          <button className="staff-auth-submit" type="submit" disabled={loading}>
+          <button className="staff-auth-submit" type="submit" disabled={loading} style={loading ? { opacity: 0.7, cursor: "not-allowed" } : undefined}>
             {loading ? (
               <>
-                <LoaderCircle size={17} className="staff-auth-login-spinner" aria-hidden="true" />
+                <LoaderCircle size={17} className="animate-spin" aria-hidden="true" />
                 Signing in…
               </>
             ) : "Sign In"}
