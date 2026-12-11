@@ -265,7 +265,9 @@ export default function StaffInvitationsPage() {
                 <p className="text-sm font-medium">Staff role</p>
                 <p className="text-xs text-muted-foreground">Select one or more roles for this team member.</p>
               </div>
-              {roles.length === 0 ? (
+              {!canManageStaff ? (
+                <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">Your account can view invitation history but does not have permission to invite or manage staff.</p>
+              ) : roles.length === 0 ? (
                 <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">No delegable staff roles are available to your account.</p>
               ) : (
                 <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border p-2">
