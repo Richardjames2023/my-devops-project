@@ -133,7 +133,6 @@ function belongsToQueue(order: DemoOrder, queue: QueueKey) {
   if (queue === "packing") return ["Packing"].includes(order.fulfillment);
   if (queue === "dispatch") return order.delivery === "Ready for dispatch";
   if (queue === "delivery") return order.delivery === "In delivery";
-  if (queue === "delivered") return order.delivery === "Delivered";
   return isException(order);
 }
 function getNextAction(order: DemoOrder) {
