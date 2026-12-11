@@ -158,7 +158,7 @@ export default function ResetPasswordPage() {
             This reset link is missing or invalid. Request a new password reset email.
           </p>
 
-          <form onSubmit={handleSubmit} className="staff-auth-form staff-auth-reset-fields" aria-busy={loading}>
+          <form onSubmit={handleSubmit} noValidate className="staff-auth-form staff-auth-reset-fields" aria-busy={loading}>
             <div className="staff-auth-field">
               <label htmlFor="new-password">New password</label>
               <div className="staff-auth-input">
@@ -170,10 +170,10 @@ export default function ResetPasswordPage() {
                   required
                   autoComplete="new-password"
                   value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value);
-                    setError("");
-                  }}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? "reset-password-error" : undefined}
+                  onBlur={() => { if (submitted) validateField("password", { token, password, confirm }); }}
+                  onChange={(event) => updateField("password", event.target.value)}
                   placeholder="At least 12 characters"
                 />
                 <button
@@ -186,6 +186,7 @@ export default function ResetPasswordPage() {
                   {visible ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              {fieldErrors.password && <p className="staff-auth-reset-field-error" id="reset-password-error" role="alert">{fieldErrors.password}</p>}
             </div>
 
             <div className="staff-auth-field">
@@ -199,22 +200,19 @@ export default function ResetPasswordPage() {
                   required
                   autoComplete="new-password"
                   value={confirm}
-                  onChange={(event) => {
-                    setConfirm(event.target.value);
-                    setError("");
-                  }}
+                  aria-invalid={Boolean(fieldErrors.confirm)}
+                  aria-describedby={fieldErrors.confirm ? "reset-confirm-error" : undefined}
+                  onBlur={() => { if (submitted) validateField("confirm", { token, password, confirm }); }}
+                  onChange={(event) => updateField("confirm", event.target.value)}
                   placeholder="Enter your password again"
                 />
               </div>
+              {fieldErrors.confirm && <p className="staff-auth-reset-field-error" id="reset-confirm-error" role="alert">{fieldErrors.confirm}</p>}
             </div>
-
-            {password && confirm && password !== confirm && (
-              <p className="staff-auth-reset-mismatch" role="status">Passwords do not match.</p>
-            )}
 
             <button
               className="staff-auth-submit staff-auth-reset-submit"
-              disabled={!token || !tokenReady || !password || password.length < 12 || password !== confirm || loading}
+              disabled={!token || !tokenReady || loading}
               type="submit"
             >
               {loading ? (
@@ -356,7 +354,9 @@ export default function ResetPasswordPage() {
         }
         .staff-auth-reset-spinner { animation: staff-auth-reset-spin 900ms linear infinite; }
         @keyframes staff-auth-reset-spin { to { transform: rotate(360deg); } }
-        .staff-auth-reset-mismatch { margin: -5px 0 0; color: #c2410c; font-size: 12px; }
+        .staff-auth-reset-field-error { margin: 1px 0 0; color: #c2410c; font-size: 12px; line-height: 1.4; }
+        .staff-auth-reset-fields input[aria-invalid="true"] { border-color: #d65b55; }
+        .staff-auth-reset-fields input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px rgba(214,91,85,.1); }
         .staff-auth-reset-brand-content {
           display: flex;
           align-items: center;
