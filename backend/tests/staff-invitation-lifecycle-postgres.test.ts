@@ -10,7 +10,7 @@ if (new URL(databaseUrl).pathname !== "/shop_db_test") {
 }
 process.env.DATABASE_URL = databaseUrl;
 process.env.STAFF_INVITATION_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
-process.env.STAFF_INVITATION_ACCEPTANCE_SESSION_TTL_MINUTES ??= "30";
+process.env.STAFF_INVITATION_ACCEPTANCE_SESSION_TTL_MINUTES = "30";
 process.env.APP_BASE_URL ??= "http://localhost:3000";
 
 const pool = new Pool({ connectionString: databaseUrl, max: 3 });
@@ -235,7 +235,7 @@ describe("PostgreSQL staff invitation lifecycle", () => {
     });
   });
 
-  it("creates a 30-minute acceptance session by default", async () => {
+  it("uses the configured 30-minute acceptance session lifetime", async () => {
     const created = await createInvitation(`session-ttl-${suffix}@test.local`);
     const startedAt = Date.now();
     const session = await exchangeStaffInvitationToken(created.invitationToken);
