@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStaffSession } from "@/lib/staff-session";
 import Link from "next/link";
@@ -25,6 +25,12 @@ export default function StaffLoginPage() {
   const [error, setError] = useState("");
   const { signIn } = useStaffSession();
   const router = useRouter();
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("passwordReset") === "success") {
+      setNotice("Your password has been reset. Sign in with your new password.");
+    }
+  }, []);
 
   function validate(values: { email: string; password: string }) {
     const result = loginSchema.safeParse(values);
