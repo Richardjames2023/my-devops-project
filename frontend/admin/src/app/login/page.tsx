@@ -66,6 +66,7 @@ export default function StaffLoginPage() {
   function updateEmail(value: string) {
     setEmail(value);
     setNotice("");
+    setError("");
     if (submitted) setErrors(validate({ email: value, password }));
     else setErrors((current) => ({ ...current, email: undefined }));
   }
@@ -73,6 +74,7 @@ export default function StaffLoginPage() {
   function updatePassword(value: string) {
     setPassword(value);
     setNotice("");
+    setError("");
     if (submitted) setErrors(validate({ email, password: value }));
     else setErrors((current) => ({ ...current, password: undefined }));
   }
@@ -188,7 +190,7 @@ export default function StaffLoginPage() {
         <form onSubmit={handleSubmit} noValidate className="staff-auth-form" aria-busy={loading}>
           <div className="staff-auth-field">
             <label htmlFor="staff-login-email">Work email *</label>
-            <div className={`staff-auth-input ${errors.email ? "has-error" : ""}`}>
+            <div className={`staff-auth-input ${errors.email || error ? "has-error" : ""}`}>
               <Mail size={18} aria-hidden="true" />
               <input
                 id="staff-login-email"
@@ -199,7 +201,7 @@ export default function StaffLoginPage() {
                 autoComplete="username"
                 required
                 value={email}
-                aria-invalid={Boolean(errors.email)}
+                aria-invalid={Boolean(errors.email || error)}
                 aria-describedby={errors.email ? "staff-email-error" : undefined}
                 onBlur={() => {
                   if (submitted) setErrors((current) => ({ ...current, email: validate({ email, password }).email }));
@@ -207,7 +209,7 @@ export default function StaffLoginPage() {
                 onChange={(event) => updateEmail(event.target.value)}
                 placeholder="you@clickclickbuy.com"
               />
-              {errors.email && <span id="staff-email-error" className="staff-auth-field-error" role="alert">{errors.email}</span>}
+              {errors.email && <span id="staff-email-error" className="staff-auth-field-error" role="alert">{errors.email}</span>}{error && !errors.email && <span className="staff-auth-field-error" role="alert">{error}</span>}
             </div>
           </div>
 
@@ -216,7 +218,7 @@ export default function StaffLoginPage() {
               <label htmlFor="staff-login-password">Password *</label>
               <Link href="/forgot-password">Forgot password?</Link>
             </div>
-            <div className={`staff-auth-input ${errors.password ? "has-error" : ""}`}>
+            <div className={`staff-auth-input ${errors.password || error ? "has-error" : ""}`}>
               <LockKeyhole size={18} aria-hidden="true" />
               <input
                 id="staff-login-password"
@@ -224,7 +226,7 @@ export default function StaffLoginPage() {
                 autoComplete="current-password"
                 required
                 value={password}
-                aria-invalid={Boolean(errors.password)}
+                aria-invalid={Boolean(errors.password || error)}
                 aria-describedby={errors.password ? "staff-password-error" : undefined}
                 onBlur={() => {
                   if (submitted) setErrors((current) => ({ ...current, password: validate({ email, password }).password }));
@@ -241,7 +243,7 @@ export default function StaffLoginPage() {
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
-              {errors.password && <span id="staff-password-error" className="staff-auth-field-error" role="alert">{errors.password}</span>}
+              {errors.password && <span id="staff-password-error" className="staff-auth-field-error" role="alert">{errors.password}</span>}{error && !errors.password && <span className="staff-auth-field-error" role="alert">{error}</span>}
             </div>
           </div>
 
@@ -255,7 +257,6 @@ export default function StaffLoginPage() {
           </button>
 
           {notice && <p className="staff-auth-feedback staff-auth-feedback--notice" role="status">{notice}</p>}
-          {error && <p className="staff-auth-feedback staff-auth-feedback--error" role="alert">{error}</p>}
         </form>
 
         <p className="staff-auth-footnote">Access is restricted to authorized ClickClickBuy team members.</p>
