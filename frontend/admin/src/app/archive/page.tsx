@@ -39,7 +39,7 @@ export default function ArchivePage() {
 
   function restore(item: ArchivedCategory) {
     const ids = new Set([item.id, ...descendantsOf(item.id, items)]);
-    const restoring = items.filter(category => ids.has(category.id)).map(category => { const restored = { ...category }; delete restored.archivedAt; return restored; });
+    const restoring = items.filter(category => ids.has(category.id)).map(({ archivedAt, ...restored }) => { void archivedAt; return restored; });
     setCategories(current => [...current.filter(category => !ids.has(category.id)), ...restoring]);
     setItems(current => current.filter(category => !ids.has(category.id)));
     setNotice(restoring.length > 1 ? `${restoring.length} categories restored.` : "Category restored.");
