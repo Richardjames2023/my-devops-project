@@ -1054,3 +1054,106 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   .staff-auth-security { margin-top: 10px; }
 }
 @media (prefers-contrast: more) { .staff-auth-input { border-color: #68778c; } .staff-auth-footnote, .staff-auth-security { color: #536174; } }
+
+/* Staff authentication mobile lockup: keep the brand above every auth form. */
+@media (max-width: 760px) {
+  main.staff-auth-shell > .staff-auth-brand-panel,
+  main.staff-auth-shell > .staff-auth-reset-brand,
+  main.staff-auth-shell > .staff-auth-recovery-brand,
+  main.staff-auth-shell > .staff-invitation-brand {
+    order: -1 !important;
+    width: 100%;
+    margin-bottom: 2px;
+  }
+
+  main.staff-auth-shell > .staff-auth-form-panel,
+  main.staff-auth-shell > .staff-auth-reset-form,
+  main.staff-auth-shell > .staff-auth-recovery-form,
+  main.staff-auth-shell > .staff-invitation-form {
+    order: 0 !important;
+    width: 100%;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel > div:first-child,
+  main.staff-auth-shell .staff-auth-reset-brand-content,
+  main.staff-auth-shell .staff-invitation-brand-content {
+    display: flex;
+    flex-flow: row nowrap !important;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 100%;
+    gap: clamp(8px, 2.5vw, 14px) !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel img,
+  main.staff-auth-shell .staff-auth-reset-brand-content img,
+  main.staff-auth-shell .staff-invitation-brand-content img {
+    width: clamp(48px, 15vw, 64px) !important;
+    height: clamp(48px, 15vw, 64px) !important;
+    flex: 0 0 clamp(48px, 15vw, 64px) !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel > div:first-child > span[aria-hidden="true"],
+  main.staff-auth-shell .staff-auth-reset-divider,
+  main.staff-auth-shell .staff-invitation-divider {
+    display: block !important;
+    width: 1px !important;
+    height: 54px !important;
+    flex: 0 0 1px !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel > div:first-child > div,
+  main.staff-auth-shell .staff-auth-reset-brand-content > div,
+  main.staff-auth-shell .staff-invitation-brand-content > div {
+    flex: 0 1 auto;
+    min-width: 0;
+    text-align: left;
+  }
+
+  main.staff-auth-shell .staff-auth-brand-headline,
+  main.staff-auth-shell .staff-auth-brand-support,
+  main.staff-auth-shell .staff-auth-brand-tagline {
+    white-space: nowrap !important;
+    overflow: visible;
+    word-break: keep-all;
+  }
+
+  main.staff-auth-shell .staff-auth-brand-headline {
+    font-size: clamp(11px, 3.45vw, 15px) !important;
+    line-height: 1.25 !important;
+  }
+
+  main.staff-auth-shell .staff-auth-brand-support {
+    margin-top: 5px !important;
+    font-size: clamp(9px, 2.8vw, 11px) !important;
+    line-height: 1.3 !important;
+  }
+
+  main.staff-auth-shell .staff-auth-brand-tagline {
+    margin-top: 3px !important;
+    font-size: clamp(8px, 2.55vw, 10px) !important;
+    line-height: 1.3 !important;
+  }
+}
+
+@media (max-width: 360px) {
+  main.staff-auth-shell > .staff-auth-brand-panel > div:first-child,
+  main.staff-auth-shell .staff-auth-reset-brand-content,
+  main.staff-auth-shell .staff-invitation-brand-content {
+    gap: 7px !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel img,
+  main.staff-auth-shell .staff-auth-reset-brand-content img,
+  main.staff-auth-shell .staff-invitation-brand-content img {
+    width: 46px !important;
+    height: 46px !important;
+    flex-basis: 46px !important;
+  }
+
+  main.staff-auth-shell .staff-auth-brand-headline { font-size: 10px !important; }
+  main.staff-auth-shell .staff-auth-brand-support { font-size: 8px !important; }
+  main.staff-auth-shell .staff-auth-brand-tagline { font-size: 7.5px !important; }
+}
+
