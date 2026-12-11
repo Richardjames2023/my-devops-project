@@ -201,7 +201,7 @@ export default function StaffInvitationsPage() {
       {success && <div role="status" className="flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"><span className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0" />{success}</span><button type="button" aria-label="Dismiss success message" onClick={() => setSuccess("")}><X className="size-4" /></button></div>}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border bg-card p-4">
+        <div className="rounded-xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
           <p className="text-sm text-muted-foreground">Total invitations</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{invitations.length}</p>
         </div>
@@ -216,15 +216,15 @@ export default function StaffInvitationsPage() {
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]">
-        <section className="min-w-0 rounded-xl border bg-card">
-          <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+        <section className="min-w-0 overflow-hidden rounded-xl bg-card shadow-sm transition-shadow duration-200 hover:shadow-md">
+          <div className="flex items-center justify-between gap-3 px-5 py-4">
             <div>
               <h2 className="font-semibold">Invitation history</h2>
               <p className="mt-1 text-xs text-muted-foreground">Track status and manage invitations already sent.</p>
             </div>
             <Badge variant="secondary">{filteredInvitations.length} records</Badge>
           </div>
-          <div className="space-y-3 border-b p-4">
+          <div className="space-y-3 bg-muted/20 p-4">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input aria-label="Search invitations by email" placeholder="Search by email…" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" />
@@ -246,12 +246,12 @@ export default function StaffInvitationsPage() {
               <p className="mt-1 text-sm text-muted-foreground">Try another search or status filter, or send a new staff invitation.</p>
             </div>
           ) : (
-            <div className="divide-y">
+            <div className="space-y-1 p-2">
               {visibleInvitations.map((invitation) => {
                 const pending = invitation.status === "PENDING";
                 const inviter = [invitation.createdBy?.firstName, invitation.createdBy?.lastName].filter(Boolean).join(" ") || invitation.createdBy?.email || "Administrator";
                 return (
-                  <div key={invitation.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div key={invitation.id} className="flex flex-col gap-3 rounded-lg px-3 py-4 transition-colors duration-200 hover:bg-muted/50 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0 space-y-1">
                       <p className="break-all text-sm font-medium">{invitation.email}</p>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -281,7 +281,7 @@ export default function StaffInvitationsPage() {
             </div>
           )}
           {!loading && filteredInvitations.length > 0 && (
-            <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
               <p className="text-xs text-muted-foreground">
                 Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filteredInvitations.length)} of {filteredInvitations.length}
               </p>
@@ -294,8 +294,8 @@ export default function StaffInvitationsPage() {
           )}
         </section>
 
-        <aside className="rounded-xl border bg-card">
-          <div className="border-b px-5 py-4">
+        <aside className="rounded-xl bg-card shadow-sm transition-shadow duration-200 hover:shadow-md">
+          <div className="px-5 py-4">
             <div className="flex items-center gap-2">
               <div className="flex size-9 items-center justify-center rounded-lg bg-orange-100 text-orange-700"><UserPlus className="size-5" /></div>
               <div>
