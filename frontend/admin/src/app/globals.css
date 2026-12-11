@@ -1157,3 +1157,61 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   main.staff-auth-shell .staff-auth-brand-tagline { font-size: 7.5px !important; }
 }
 
+/* Tablet login layout: stack the brand above the form before the two-column
+   composition becomes cramped, while keeping the brand lockup horizontal. */
+@media (max-width: 900px) and (min-width: 681px) {
+  .staff-auth-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row;
+    align-content: center !important;
+    justify-items: center;
+    row-gap: 30px !important;
+    padding: 38px 28px 68px !important;
+  }
+
+  .staff-auth-brand-panel {
+    width: min(100%, 650px);
+    align-items: center !important;
+    padding: 0 !important;
+    text-align: left !important;
+  }
+
+  .staff-auth-brand-panel > div:first-child {
+    width: 100%;
+    justify-content: center;
+    gap: 18px !important;
+  }
+
+  .staff-auth-brand-panel img {
+    width: 76px !important;
+    height: 76px !important;
+    flex: 0 0 76px !important;
+  }
+
+  .staff-auth-brand-panel > div:first-child > span[aria-hidden="true"] {
+    display: block !important;
+    height: 66px !important;
+  }
+
+  .staff-auth-brand-panel p.staff-auth-brand-headline {
+    font-size: 17px !important;
+    line-height: 1.25 !important;
+    white-space: nowrap !important;
+  }
+
+  .staff-auth-brand-panel p.staff-auth-brand-support,
+  .staff-auth-brand-panel p.staff-auth-brand-tagline {
+    font-size: 13px !important;
+    white-space: nowrap !important;
+  }
+
+  .staff-auth-form-panel {
+    width: 100%;
+  }
+
+  .staff-auth-form-panel .staff-auth-card {
+    width: min(100%, 450px) !important;
+    padding: 30px 28px !important;
+  }
+}
+
