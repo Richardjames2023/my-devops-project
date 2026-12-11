@@ -209,7 +209,7 @@ export default function StaffLoginPage() {
                 onChange={(event) => updateEmail(event.target.value)}
                 placeholder="you@clickclickbuy.com"
               />
-              {errors.email && <span id="staff-email-error" className="staff-auth-field-error" role="alert">{errors.email}</span>}{error && !errors.email && <span className="staff-auth-field-error" role="alert">{error}</span>}
+              {errors.email && <span id="staff-email-error" className="staff-auth-field-error" role="alert">{errors.email}</span>}
             </div>
           </div>
 
@@ -227,7 +227,7 @@ export default function StaffLoginPage() {
                 required
                 value={password}
                 aria-invalid={Boolean(errors.password || error)}
-                aria-describedby={errors.password ? "staff-password-error" : undefined}
+                aria-describedby={errors.password ? "staff-password-error" : error ? "staff-login-error" : undefined}
                 onBlur={() => {
                   if (submitted) setErrors((current) => ({ ...current, password: validate({ email, password }).password }));
                 }}
@@ -243,7 +243,7 @@ export default function StaffLoginPage() {
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
-              {errors.password && <span id="staff-password-error" className="staff-auth-field-error" role="alert">{errors.password}</span>}{error && !errors.password && <span className="staff-auth-field-error" role="alert">{error}</span>}
+              {errors.password && <span id="staff-password-error" className="staff-auth-field-error" role="alert">{errors.password}</span>}{error && !errors.password && <span id="staff-login-error" className="staff-auth-field-error" role="alert">{error}</span>}
             </div>
           </div>
 
