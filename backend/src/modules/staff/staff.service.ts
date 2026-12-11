@@ -526,7 +526,9 @@ export async function exchangeStaffInvitationToken(token: string) {
         email: invitation.email,
         expiresAt: invitation.expiresAt,
         roles: invitation.roles.map(({ role }) => role.name),
-        invitedBy: [invitation.createdBy.firstName, invitation.createdBy.lastName].filter(Boolean).join(" ") || invitation.createdBy.email,
+        invitedBy: invitation.createdBy
+          ? [invitation.createdBy.firstName, invitation.createdBy.lastName].filter(Boolean).join(" ") || invitation.createdBy.email
+          : "Former staff member",
       },
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
