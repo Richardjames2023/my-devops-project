@@ -88,7 +88,6 @@ export default function ResetPasswordPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token: result.data.token, newPassword: result.data.password }),
       });
-      const payload = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) {
         if ([400, 401, 404, 410].includes(response.status)) throw new Error("RESET_LINK_INVALID");
         if (response.status === 429) throw new Error("RESET_RATE_LIMITED");
