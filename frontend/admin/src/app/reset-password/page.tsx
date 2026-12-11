@@ -265,9 +265,6 @@ export default function ResetPasswordPage() {
               ) : "Save new password"}
             </button>
 
-            {notice && (
-              <p role="status" className="staff-auth-feedback staff-auth-feedback--notice">{notice}</p>
-            )}
             {error && (
               <p role="alert" className="staff-auth-feedback staff-auth-feedback--error">{error}</p>
             )}
