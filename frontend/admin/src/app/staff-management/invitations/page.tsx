@@ -302,7 +302,7 @@ export default function StaffInvitationsPage() {
             </div>
 
             {fieldError && <p role="alert" className="text-xs font-medium text-destructive">{fieldError}</p>}
-            <Button type="submit" className="w-full bg-orange-600 text-white hover:bg-orange-700" disabled={sending || roles.length === 0}>
+            <Button type="submit" className="w-full bg-orange-600 text-white hover:bg-orange-700" disabled={!canManageStaff || sending || roles.length === 0}>
               {sending ? <><LoaderCircle className="size-4 animate-spin" /> Sending invitation…</> : <><MailPlus className="size-4" /> Send invitation</>}
             </Button>
             <p className="text-center text-xs text-muted-foreground">Invited by {staff?.firstName || staff?.email || "your account"}. The staff member will create their own password.</p>
