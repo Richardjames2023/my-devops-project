@@ -43,65 +43,65 @@ export default function AcceptStaffInvitationPage() {
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [invitation, setInvitation] = useState<InvitationContext | null>(null);
   const [checkingInvitation, setCheckingInvitation] = useState(true);
+  const [invitationLinkReady, setInvitationLinkReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [invitationReady, setInvitationReady] = useState(false);
   const [complete, setComplete] = useState(false);
   const [notice, setNotice] = useState("");
   const [errors, setErrors] = useState<InvitationErrors>({});
   const [submitted, setSubmitted] = useState(false);
-  const exchangeStarted = useRef(false);
+  const invitationToken = useRef<string | null>(null);
 
   useEffect(() => {
-    if (exchangeStarted.current) return;
-    exchangeStarted.current = true;
+    const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
+    // Remove the one-time invitation token from the address bar immediately.
+    // Do not exchange it here: email security scanners may automatically open links.
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
 
-    let active = true;
-    async function verifyInvitation() {
-      const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
-      // Remove the one-time invitation token from the address bar before making
-      // any network request so it is not left in browser history or screenshots.
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-
-      if (!token) {
-        if (active) {
-          setNotice("This invitation link is missing or invalid. Ask your administrator to send a new invitation.");
-          setCheckingInvitation(false);
-        }
-        return;
-      }
-
-      try {
-        const response = await fetch(`${API_BASE}/api/v1/staff-auth/invitation/exchange`, {
-          method: "POST",
-          credentials: "include",
-          cache: "no-store",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-        if (!response.ok) {
-          throw new Error(await readError(response, "This invitation link is invalid or has expired. Ask your administrator to resend it."));
-        }
-        const payload = await response.json() as { invitation?: InvitationContext };
-        if (!payload.invitation?.email || !Array.isArray(payload.invitation.roles)) {
-          throw new Error("We couldn't load the invitation details. Ask your administrator to send a new invitation.");
-        }
-        if (active) {
-          setInvitation(payload.invitation);
-          setInvitationReady(true);
-          setNotice("");
-        }
-      } catch (error) {
-        if (active) {
-          setNotice(error instanceof Error ? error.message : "Unable to verify this invitation. Please try again.");
-        }
-      } finally {
-        if (active) setCheckingInvitation(false);
-      }
+    if (!token) {
+      setNotice("This invitation link is missing or invalid. Ask your administrator to send a new invitation.");
+      setCheckingInvitation(false);
+      return;
     }
 
-    void verifyInvitation();
-    return () => { active = false; };
+    // Keep the bearer token in component memory only until the invitee explicitly
+    // chooses to continue. It is never written to browser storage or the URL.
+    invitationToken.current = token;
+    setInvitationLinkReady(true);
+    setCheckingInvitation(false);
   }, []);
+
+  async function handleContinue() {
+    const token = invitationToken.current;
+    if (!token || checkingInvitation || invitationReady) return;
+
+    setCheckingInvitation(true);
+    setNotice("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/staff-auth/invitation/exchange`, {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      if (!response.ok) {
+        throw new Error(await readError(response, "This invitation link is invalid or has expired. Ask your administrator to resend it."));
+      }
+      const payload = await response.json() as { invitation?: InvitationContext };
+      if (!payload.invitation?.email || !Array.isArray(payload.invitation.roles)) {
+        throw new Error("We couldn't load the invitation details. Ask your administrator to send a new invitation.");
+      }
+      setInvitation(payload.invitation);
+      setInvitationReady(true);
+      setInvitationLinkReady(false);
+      invitationToken.current = null;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to verify this invitation. Please try again.");
+    } finally {
+      setCheckingInvitation(false);
+    }
+  }
 
   function validateField(field: InvitationField, values: InvitationFormValues) {
     const result = invitationFormSchema.safeParse(values);
@@ -258,6 +258,36 @@ export default function AcceptStaffInvitationPage() {
                 <div className="staff-invitation-loading" role="status">
                   <LoaderCircle size={19} className="staff-invitation-spinner" aria-hidden="true" />
                   Verifying your invitation…
+                </div>
+              ) : invitationLinkReady && !invitationReady ? (
+                <div className="staff-invitation-result" aria-labelledby="staff-invitation-title">
+                  <div className="staff-invitation-icon" aria-hidden="true">
+                    <ShieldCheck size={22} />
+                  </div>
+                  <h2 className="staff-invitation-verification-title">Your invitation is ready</h2>
+                  <p className="staff-invitation-intro">
+                    Continue to verify your invitation and view the role assigned to you. This step will securely activate your invitation session.
+                  </p>
+                  <button
+                    className="staff-auth-submit staff-invitation-submit"
+                    type="button"
+                    onClick={() => void handleContinue()}
+                    disabled={checkingInvitation}
+                  >
+                    {checkingInvitation ? (
+                      <>
+                        <LoaderCircle size={17} className="staff-invitation-spinner" aria-hidden="true" />
+                        Verifying invitation…
+                      </>
+                    ) : (
+                      "Continue"
+                    )}
+                  </button>
+                  {notice && (
+                    <p role="alert" className="staff-auth-feedback staff-auth-feedback--error">
+                      {notice}
+                    </p>
+                  )}
                 </div>
               ) : invitationReady ? (
                 <form onSubmit={handleSubmit} noValidate className="staff-auth-form staff-invitation-fields" aria-busy={submitting}>
@@ -516,8 +546,16 @@ export default function AcceptStaffInvitationPage() {
           background: #fff1e8;
         }
         .staff-invitation-heading h1,
-        .staff-invitation-result h1 {
+        .staff-invitation-result h1,
+        .staff-invitation-verification-title {
           margin: 0;
+          color: #102b50;
+          font-size: 23px;
+          font-weight: 800;
+          letter-spacing: -.04em;
+          line-height: 1.2;
+        }
+        .staff-invitation-result h1 {
           color: #102b50;
           font-size: 23px;
           font-weight: 800;
