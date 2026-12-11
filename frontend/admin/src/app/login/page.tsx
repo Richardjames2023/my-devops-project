@@ -259,7 +259,6 @@ export default function StaffLoginPage() {
           {notice && <p className="staff-auth-feedback staff-auth-feedback--notice" role="status">{notice}</p>}
         </form>
 
-        <p className="staff-auth-footnote">Access is restricted to authorized ClickClickBuy team members.</p>
         <div className="staff-auth-security">
           <ShieldCheck size={15} aria-hidden="true" />
           <span>Secure staff access</span>
