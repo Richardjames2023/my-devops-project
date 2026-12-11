@@ -15,6 +15,10 @@ type SessionContextValue = {
 };
 const SessionContext = createContext<SessionContextValue | null>(null);
 let accessToken: string | null = null;
+// Refresh tokens rotate on every successful refresh. Share one in-flight refresh
+// across concurrent API requests so parallel 401 responses cannot race and
+// trigger refresh-token reuse detection.
+let refreshInFlight: Promise<void> | null = null;
 
 async function rawRequest(path: string, init: RequestInit = {}, token?: string | null) {
   const headers = new Headers(init.headers);
@@ -45,12 +49,19 @@ export function StaffSessionProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const refresh = useCallback(async () => {
-    const response = await rawRequest("/api/v1/staff-auth/refresh", { method: "POST" });
-    if (!response.ok) throw new Error("Staff session expired");
-    const payload = await response.json() as { accessToken: string };
-    if (!payload.accessToken) throw new Error("Refresh response did not contain an access token");
-    acceptToken(payload.accessToken);
-    await loadProfile(payload.accessToken);
+    if (!refreshInFlight) {
+      refreshInFlight = (async () => {
+        const response = await rawRequest("/api/v1/staff-auth/refresh", { method: "POST" });
+        if (!response.ok) throw new Error("Staff session expired");
+        const payload = await response.json() as { accessToken: string };
+        if (!payload.accessToken) throw new Error("Refresh response did not contain an access token");
+        acceptToken(payload.accessToken);
+        await loadProfile(payload.accessToken);
+      })().finally(() => {
+        refreshInFlight = null;
+      });
+    }
+    await refreshInFlight;
   }, [acceptToken, loadProfile]);
 
   useEffect(() => {
