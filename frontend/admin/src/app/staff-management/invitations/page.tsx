@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import {
   AlertCircle, Check, Clock3, LoaderCircle, MailPlus, RefreshCw,
-  ShieldCheck, UserPlus, X,
+  ShieldCheck, UserPlus, X, Search, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,20 @@ export default function StaffInvitationsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [fieldError, setFieldError] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"PENDING" | "ALL" | "ACCEPTED" | "EXPIRED" | "REVOKED">("PENDING");
+  const [page, setPage] = useState(1);
+  const pageSize = 30;
+
+  useEffect(() => {
+    if (!success && !error) return;
+    const timeout = window.setTimeout(() => {
+      setSuccess("");
+      setError("");
+    }, 6000);
+    return () => window.clearTimeout(timeout);
+  }, [success, error]);
+
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -154,6 +168,17 @@ export default function StaffInvitationsPage() {
 
   const pendingCount = invitations.filter((item) => item.status === "PENDING").length;
   const acceptedCount = invitations.filter((item) => item.status === "ACCEPTED").length;
+  const filteredInvitations = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase();
+    return invitations.filter((item) =>
+      (statusFilter === "ALL" || item.status === statusFilter) &&
+      (!normalizedSearch || item.email.toLowerCase().includes(normalizedSearch)),
+    );
+  }, [invitations, search, statusFilter]);
+  const pageCount = Math.max(1, Math.ceil(filteredInvitations.length / pageSize));
+  const visibleInvitations = filteredInvitations.slice((page - 1) * pageSize, page * pageSize);
+  useEffect(() => { setPage(1); }, [search, statusFilter]);
+
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-10">
@@ -172,8 +197,8 @@ export default function StaffInvitationsPage() {
         </Button>
       </div>
 
-      {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><AlertCircle className="mt-0.5 size-4 shrink-0" />{error}</div>}
-      {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"><Check className="mt-0.5 size-4 shrink-0" />{success}</div>}
+      {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><span className="flex items-start gap-2"><AlertCircle className="mt-0.5 size-4 shrink-0" />{error}</span><button type="button" aria-label="Dismiss error" onClick={() => setError("")}><X className="size-4" /></button></div>}
+      {success && <div role="status" className="flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"><span className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0" />{success}</span><button type="button" aria-label="Dismiss success message" onClick={() => setSuccess("")}><X className="size-4" /></button></div>}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border bg-card p-4">
@@ -197,19 +222,32 @@ export default function StaffInvitationsPage() {
               <h2 className="font-semibold">Invitation history</h2>
               <p className="mt-1 text-xs text-muted-foreground">Track status and manage invitations already sent.</p>
             </div>
-            <Badge variant="secondary">{invitations.length} records</Badge>
+            <Badge variant="secondary">{filteredInvitations.length} records</Badge>
+          </div>
+          <div className="space-y-3 border-b p-4">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input aria-label="Search invitations by email" placeholder="Search by email…" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(["PENDING", "ALL", "ACCEPTED", "EXPIRED", "REVOKED"] as const).map((status) => (
+                <Button key={status} size="sm" variant={statusFilter === status ? "default" : "outline"} onClick={() => setStatusFilter(status)}>
+                  {status === "ALL" ? "All history" : status === "PENDING" ? "Awaiting acceptance" : roleLabel(status)}
+                </Button>
+              ))}
+            </div>
           </div>
           {loading ? (
             <div className="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading invitations…</div>
-          ) : invitations.length === 0 ? (
+          ) : filteredInvitations.length === 0 ? (
             <div className="p-10 text-center">
               <MailPlus className="mx-auto size-8 text-muted-foreground" />
               <p className="mt-3 font-medium">No invitations yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">Send your first staff invitation using the form.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Try another search or status filter, or send a new staff invitation.</p>
             </div>
           ) : (
             <div className="divide-y">
-              {invitations.map((invitation) => {
+              {visibleInvitations.map((invitation) => {
                 const pending = invitation.status === "PENDING";
                 const inviter = [invitation.createdBy?.firstName, invitation.createdBy?.lastName].filter(Boolean).join(" ") || invitation.createdBy?.email || "Administrator";
                 return (
@@ -240,6 +278,18 @@ export default function StaffInvitationsPage() {
                   </div>
                 );
               })}
+            </div>
+          )}
+          {!loading && filteredInvitations.length > 0 && (
+            <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+              <p className="text-xs text-muted-foreground">
+                Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filteredInvitations.length)} of {filteredInvitations.length}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}><ChevronLeft className="size-4" />Previous</Button>
+                <span className="text-xs text-muted-foreground">Page {page} of {pageCount}</span>
+                <Button size="sm" variant="outline" disabled={page >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))}>Next<ChevronRight className="size-4" /></Button>
+              </div>
             </div>
           )}
         </section>
