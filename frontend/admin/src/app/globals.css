@@ -633,6 +633,19 @@
   cursor: pointer;
   transition: background .16s ease, transform .16s ease, box-shadow .16s ease;
 }
+/* The completed-invitation CTA is a Link, so explicitly give it the same
+   centered button layout as the native submit buttons. */
+.staff-invitation-login-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 18px;
+  text-align: center;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
 .staff-auth-submit:hover {
   background: #df6820;
   transform: translateY(-1px);
