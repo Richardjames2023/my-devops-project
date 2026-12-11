@@ -1,9 +1,10 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { z } from "zod";
 import Link from "next/link";
-import { ArrowLeft, Eye, EyeOff, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 
 const resetPasswordSchema = z.object({
   token: z.string().min(32, "This reset link is missing or invalid. Request a new password reset email.").max(256, "This reset link is invalid. Request a new password reset email."),
@@ -20,13 +21,14 @@ export default function ResetPasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
-  const [notice, setNotice] = useState("");
   const [token, setToken] = useState("");
   const [tokenReady, setTokenReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<ResetErrors>({});
   const [submitted, setSubmitted] = useState(false);
+  const [resetComplete, setResetComplete] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
     const value = new URLSearchParams(window.location.hash.slice(1)).get("token") || "";
@@ -34,6 +36,12 @@ export default function ResetPasswordPage() {
     setTokenReady(true);
     if (value) window.history.replaceState(null, "", window.location.pathname);
   }, []);
+
+  useEffect(() => {
+    if (!resetComplete) return;
+    const redirectTimer = window.setTimeout(() => router.replace("/login?passwordReset=success"), 1800);
+    return () => window.clearTimeout(redirectTimer);
+  }, [resetComplete, router]);
 
   function validateField(field: ResetField, values: { token: string; password: string; confirm: string }) {
     const parsed = resetPasswordSchema.safeParse(values);
@@ -72,7 +80,6 @@ export default function ResetPasswordPage() {
     setFieldErrors({});
     setLoading(true);
     setError("");
-    setNotice("");
     try {
       const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/\/$/, "");
       const response = await fetch(baseUrl + "/api/v1/staff-auth/reset-password", {
@@ -82,15 +89,28 @@ export default function ResetPasswordPage() {
         body: JSON.stringify({ token: result.data.token, newPassword: result.data.password }),
       });
       const payload = await response.json().catch(() => ({})) as { message?: string };
-      if (!response.ok) throw new Error(payload.message || "Unable to reset your password. Request a new link.");
-      setNotice(payload.message || "Password reset successfully. Please sign in.");
+      if (!response.ok) {
+        if ([400, 401, 404, 410].includes(response.status)) throw new Error("RESET_LINK_INVALID");
+        if (response.status === 429) throw new Error("RESET_RATE_LIMITED");
+        throw new Error("RESET_FAILED");
+      }
+      setResetComplete(true);
       setPassword("");
       setConfirm("");
       setToken("");
       setFieldErrors({});
       setSubmitted(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to reset your password. Request a new link.");
+      const reason = err instanceof Error ? err.message : "";
+      if (reason === "RESET_LINK_INVALID") {
+        setError("This reset link is invalid or has expired. Request a new password reset email to continue.");
+      } else if (reason === "RESET_RATE_LIMITED") {
+        setError("Too many reset attempts. Please wait a few minutes before trying again.");
+      } else if (reason === "RESET_FAILED") {
+        setError("We couldn’t update your password right now. Please try again.");
+      } else {
+        setError("We couldn’t reach the server. Check your connection and try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -155,8 +175,20 @@ export default function ResetPasswordPage() {
             </div>
             <h1 id="staff-reset-title">Create a new password</h1>
           </div>
+          {resetComplete ? (
+            <div className="staff-auth-reset-result" role="status" aria-live="polite">
+              <div className="staff-auth-reset-result-icon"><CheckCircle2 size={25} aria-hidden="true" /></div>
+              <h2>Password updated</h2>
+              <p>Your staff password has been changed successfully.</p>
+              <p className="staff-auth-reset-redirect">Taking you to sign in…</p>
+              <Link href="/login?passwordReset=success" className="staff-auth-reset-login-link">Continue to sign in</Link>
+            </div>
+          ) : (
+            <>
           <p className="staff-auth-reset-intro">
-            This reset link is missing or invalid. Request a new password reset email.
+            {tokenReady && !token
+              ? "This reset link is missing or invalid. Request a new password reset email."
+              : "Choose a new password to secure your staff account."}
           </p>
 
           <form onSubmit={handleSubmit} noValidate className="staff-auth-form staff-auth-reset-fields" aria-busy={loading}>
@@ -240,6 +272,8 @@ export default function ResetPasswordPage() {
               <p role="alert" className="staff-auth-feedback staff-auth-feedback--error">{error}</p>
             )}
           </form>
+            </>
+          )}
 
           <div className="staff-auth-security">
             <ShieldCheck size={15} aria-hidden="true" />
@@ -365,6 +399,13 @@ export default function ResetPasswordPage() {
         .staff-auth-reset-spinner { animation: staff-auth-reset-spin 900ms linear infinite; }
         @keyframes staff-auth-reset-spin { to { transform: rotate(360deg); } }
         .staff-auth-reset-field-error { margin: 1px 0 0; color: #c2410c; font-size: 12px; line-height: 1.4; }
+        .staff-auth-reset-result { padding: 12px 0 4px; text-align: center; }
+        .staff-auth-reset-result-icon { display: grid; width: 54px; height: 54px; margin: 0 auto 15px; place-items: center; border-radius: 50%; color: #16845b; background: #e8f7ef; }
+        .staff-auth-reset-result h2 { margin: 0; color: #102b50; font-size: 21px; font-weight: 750; letter-spacing: -.025em; }
+        .staff-auth-reset-result > p { margin: 9px 0 0; color: #64748b; font-size: 13px; line-height: 1.55; }
+        .staff-auth-reset-result .staff-auth-reset-redirect { margin-top: 15px; color: #718096; font-size: 12px; }
+        .staff-auth-reset-login-link { display: inline-flex; justify-content: center; margin-top: 17px; color: #1769c2; font-size: 13px; font-weight: 700; text-decoration: none; }
+        .staff-auth-reset-login-link:hover { color: #0d4d9c; text-decoration: underline; }
         .staff-auth-reset-fields input[aria-invalid="true"] { border-color: #d65b55; }
         .staff-auth-reset-fields input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px rgba(214,91,85,.1); }
         .staff-auth-reset-brand-content {
