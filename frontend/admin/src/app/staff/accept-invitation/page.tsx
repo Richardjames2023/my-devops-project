@@ -407,14 +407,6 @@ export default function AcceptStaffInvitationPage() {
                     {fieldError("confirmPassword")}
                   </div>
 
-                  <div className="staff-invitation-security">
-                    <ShieldCheck size={19} aria-hidden="true" />
-                    <div>
-                      <strong>Secure account activation</strong>
-                      <span>Your access is determined by the role assigned by your administrator.</span>
-                    </div>
-                  </div>
-
                   <button
                     className="staff-auth-submit staff-invitation-submit"
                     type="submit"
