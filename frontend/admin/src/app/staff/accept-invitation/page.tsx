@@ -555,13 +555,6 @@ export default function AcceptStaffInvitationPage() {
           letter-spacing: -.04em;
           line-height: 1.2;
         }
-        .staff-invitation-result h1 {
-          color: #102b50;
-          font-size: 23px;
-          font-weight: 800;
-          letter-spacing: -.04em;
-          line-height: 1.2;
-        }
         .staff-invitation-intro {
           margin: 0 0 21px;
           color: #718096;
