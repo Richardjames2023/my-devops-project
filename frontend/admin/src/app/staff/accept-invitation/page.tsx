@@ -251,7 +251,11 @@ export default function AcceptStaffInvitationPage() {
                 <h1 id="staff-invitation-title">Set up your work account</h1>
               </div>
               <p className="staff-invitation-intro">
-                Complete your ClickClickBuy staff account to get started.
+                {invitationLinkReady && !invitationReady
+                  ? "Your invitation is ready. Continue to verify it and review the role assigned to you."
+                  : invitationReady
+                    ? "Your invitation is verified. Complete your details below to activate your staff account."
+                    : "Complete your ClickClickBuy staff account to get started."}
               </p>
 
               {checkingInvitation ? (
@@ -261,13 +265,6 @@ export default function AcceptStaffInvitationPage() {
                 </div>
               ) : invitationLinkReady && !invitationReady ? (
                 <div className="staff-invitation-result" aria-labelledby="staff-invitation-title">
-                  <div className="staff-invitation-icon" aria-hidden="true">
-                    <ShieldCheck size={22} />
-                  </div>
-                  <h2 className="staff-invitation-verification-title">Your invitation is ready</h2>
-                  <p className="staff-invitation-intro">
-                    Continue to verify your invitation and view the role assigned to you. This step will securely activate your invitation session.
-                  </p>
                   <button
                     className="staff-auth-submit staff-invitation-submit"
                     type="button"
