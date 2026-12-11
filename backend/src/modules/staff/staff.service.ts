@@ -492,6 +492,19 @@ export async function exchangeStaffInvitationToken(token: string) {
       throw new AppError("This staff invitation is invalid or expired", 400);
     }
 
+    const invitation = await tx.staffInvitation.findUnique({
+      where: { id: lockedInvitation.id },
+      select: {
+        email: true,
+        expiresAt: true,
+        roles: { select: { role: { select: { name: true } } } },
+        createdBy: { select: { firstName: true, lastName: true, email: true } },
+      },
+    });
+    if (!invitation || !invitation.roles.length) {
+      throw new AppError("This staff invitation is invalid or has no assigned roles", 409);
+    }
+
     await tx.staffInvitationAcceptanceSession.updateMany({
       where: { invitationId: lockedInvitation.id, consumedAt: null, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -507,9 +520,17 @@ export async function exchangeStaffInvitationToken(token: string) {
         expiresAt: expiry.expiresAt,
       },
     });
-    return expiry.expiresAt;
+    return {
+      expiresAt: expiry.expiresAt,
+      invitation: {
+        email: invitation.email,
+        expiresAt: invitation.expiresAt,
+        roles: invitation.roles.map(({ role }) => role.name),
+        invitedBy: [invitation.createdBy.firstName, invitation.createdBy.lastName].filter(Boolean).join(" ") || invitation.createdBy.email,
+      },
+    };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  return { sessionToken, expiresAt };
+  return { sessionToken, ...expiresAt };
 }
 
 export async function acceptStaffInvitation(input: {
