@@ -51,6 +51,7 @@ export async function exchangeInvitation(req: Request, res: Response): Promise<v
   res.status(200).json({
     message: "Invitation verified. Complete staff account setup to continue.",
     expiresAt: session.expiresAt,
+    invitation: session.invitation,
   });
 }
 
