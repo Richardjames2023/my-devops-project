@@ -119,7 +119,7 @@ export default function StaffInvitationsPage() {
       setSelectedRoles([]);
       setExpiresInDays(7);
       setFieldError("");
-      setSuccess(`Invitation sent to ${parsed.data.email}.`);
+      setSuccess(`Invitation created for ${parsed.data.email}. The invitation email has been queued for delivery.`);
       await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to send the invitation.");
