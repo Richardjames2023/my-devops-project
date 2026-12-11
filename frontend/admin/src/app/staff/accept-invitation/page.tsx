@@ -1,12 +1,21 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, LoaderCircle, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
 
 const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000";
 const API_BASE = configuredApiBase.endsWith("/") ? configuredApiBase.slice(0, -1) : configuredApiBase;
 
+const invitationFormSchema = z.object({
+  firstName: z.string().trim().min(1, "Enter your first name.").max(100, "First name must be 100 characters or fewer."),
+  lastName: z.string().trim().min(1, "Enter your last name.").max(100, "Last name must be 100 characters or fewer."),
+  password: z.string().min(12, "Use at least 12 characters for your password.").max(128, "Password must be 128 characters or fewer."),
+});
+type InvitationFormValues = z.infer<typeof invitationFormSchema>;
+type InvitationField = keyof InvitationFormValues;
+type InvitationErrors = Partial<Record<InvitationField, string>>;
 type ApiError = { message?: string };
 
 async function readError(response: Response, fallback: string): Promise<string> {
@@ -24,6 +33,8 @@ export default function AcceptStaffInvitationPage() {
   const [invitationReady, setInvitationReady] = useState(false);
   const [complete, setComplete] = useState(false);
   const [notice, setNotice] = useState("");
+  const [errors, setErrors] = useState<InvitationErrors>({});
+  const [submitted, setSubmitted] = useState(false);
   const exchangeStarted = useRef(false);
 
   useEffect(() => {
@@ -73,23 +84,55 @@ export default function AcceptStaffInvitationPage() {
     return () => { active = false; };
   }, []);
 
+  function validateField(field: InvitationField, values: InvitationFormValues) {
+    const result = invitationFormSchema.safeParse(values);
+    const issue = result.success ? undefined : result.error.issues.find((item) => item.path[0] === field);
+    setErrors((current) => ({ ...current, [field]: issue?.message }));
+  }
+
+  function updateField(field: InvitationField, value: string) {
+    const nextValues = { firstName, lastName, password, [field]: value };
+    if (field === "firstName") setFirstName(value);
+    if (field === "lastName") setLastName(value);
+    if (field === "password") setPassword(value);
+    setNotice("");
+    if (submitted) {
+      const result = invitationFormSchema.safeParse(nextValues);
+      const issue = result.success ? undefined : result.error.issues.find((item) => item.path[0] === field);
+      setErrors((current) => ({ ...current, [field]: issue?.message }));
+    } else {
+      setErrors((current) => ({ ...current, [field]: undefined }));
+    }
+  }
+
+  function fieldError(field: InvitationField) {
+    return errors[field] ? <p className="staff-invitation-field-error" id={"invite-" + field + "-error"} role="alert">{errors[field]}</p> : null;
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting || !invitationReady) return;
-
-    setSubmitting(true);
+    setSubmitted(true);
     setNotice("");
+    const result = invitationFormSchema.safeParse({ firstName, lastName, password });
+    if (!result.success) {
+      const nextErrors: InvitationErrors = {};
+      for (const issue of result.error.issues) {
+        const field = issue.path[0] as InvitationField;
+        if (!nextErrors[field]) nextErrors[field] = issue.message;
+      }
+      setErrors(nextErrors);
+      return;
+    }
+    setErrors({});
+    setSubmitting(true);
     try {
       const response = await fetch(`${API_BASE}/api/v1/staff-auth/accept-invitation`, {
         method: "POST",
         credentials: "include",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          password,
-        }),
+        body: JSON.stringify(result.data),
       });
       if (!response.ok) {
         throw new Error(await readError(response, "We couldn't activate your account. Your invitation may have expired. Please request a new invitation."));
@@ -98,6 +141,8 @@ export default function AcceptStaffInvitationPage() {
       setFirstName("");
       setLastName("");
       setPassword("");
+      setErrors({});
+      setSubmitted(false);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to activate your account. Please try again.");
     } finally {
@@ -194,7 +239,7 @@ export default function AcceptStaffInvitationPage() {
                   Verifying your invitation…
                 </div>
               ) : invitationReady ? (
-                <form onSubmit={handleSubmit} className="staff-auth-form staff-invitation-fields" aria-busy={submitting}>
+                <form onSubmit={handleSubmit} noValidate className="staff-auth-form staff-invitation-fields" aria-busy={submitting}>
                   <div className="staff-invitation-name-grid">
                     <div className="staff-auth-field">
                       <label htmlFor="first-name">First name</label>
@@ -204,10 +249,14 @@ export default function AcceptStaffInvitationPage() {
                         maxLength={100}
                         required
                         value={firstName}
-                        onChange={(event) => { setFirstName(event.target.value); setNotice(""); }}
+                        aria-invalid={Boolean(errors.firstName)}
+                        aria-describedby={errors.firstName ? "invite-firstName-error" : undefined}
+                        onBlur={() => validateField("firstName", { firstName, lastName, password })}
+                        onChange={(event) => updateField("firstName", event.target.value)}
                         placeholder="First name"
                         disabled={submitting}
                       />
+                      {fieldError("firstName")}
                     </div>
                     <div className="staff-auth-field">
                       <label htmlFor="last-name">Last name</label>
@@ -217,10 +266,14 @@ export default function AcceptStaffInvitationPage() {
                         maxLength={100}
                         required
                         value={lastName}
-                        onChange={(event) => { setLastName(event.target.value); setNotice(""); }}
+                        aria-invalid={Boolean(errors.lastName)}
+                        aria-describedby={errors.lastName ? "invite-lastName-error" : undefined}
+                        onBlur={() => validateField("lastName", { firstName, lastName, password })}
+                        onChange={(event) => updateField("lastName", event.target.value)}
                         placeholder="Last name"
                         disabled={submitting}
                       />
+                      {fieldError("lastName")}
                     </div>
                   </div>
 
@@ -236,7 +289,10 @@ export default function AcceptStaffInvitationPage() {
                         autoComplete="new-password"
                         required
                         value={password}
-                        onChange={(event) => { setPassword(event.target.value); setNotice(""); }}
+                        aria-invalid={Boolean(errors.password)}
+                        aria-describedby={errors.password ? "invite-password-error" : undefined}
+                        onBlur={() => validateField("password", { firstName, lastName, password })}
+                        onChange={(event) => updateField("password", event.target.value)}
                         placeholder="At least 12 characters"
                         disabled={submitting}
                       />
@@ -252,12 +308,13 @@ export default function AcceptStaffInvitationPage() {
                       </button>
                     </div>
                     <p className="staff-invitation-hint">Use 12–128 characters.</p>
+                    {fieldError("password")}
                   </div>
 
                   <button
                     className="staff-auth-submit staff-invitation-submit"
                     type="submit"
-                    disabled={submitting || !firstName.trim() || !lastName.trim() || password.length < 12 || password.length > 128}
+                    disabled={submitting}
                   >
                     {submitting ? (
                       <>
@@ -433,6 +490,14 @@ export default function AcceptStaffInvitationPage() {
           color: #718096;
           font-size: 11px;
         }
+        .staff-invitation-field-error {
+          margin: 1px 0 0;
+          color: #c2413b;
+          font-size: 11px;
+          line-height: 1.4;
+        }
+        .staff-invitation-fields input[aria-invalid="true"] { border-color: #d65b55; }
+        .staff-invitation-fields input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px rgba(214,91,85,.1); }
         .staff-invitation-fields .staff-auth-submit,
         .staff-invitation-login-link {
           display: inline-flex;
