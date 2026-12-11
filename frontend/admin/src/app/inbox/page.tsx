@@ -126,7 +126,7 @@ export default function InboxPage() {
         </div>
       </header>
       {presencePreference === "AWAY" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200" role="status"><span>You&apos;re Away and won&apos;t receive new conversations. Set yourself to Available when you&apos;re ready.</span><button onClick={()=>setPresencePreference("AVAILABLE")} className="shrink-0 rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700">Set Available</button></div>}
-      {effectivePresence === "BUSY" && <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground" role="status">You're at your preview workload limit. New conversations won't be assigned until capacity is available.</div>}
+      {effectivePresence === "BUSY" && <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground" role="status">You&apos;re at your preview workload limit. New conversations won&apos;t be assigned until capacity is available.</div>}
       <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground" role="status"><span>{notice}</span><button onClick={() => setNotice("Preview mode · sample conversations")} aria-label="Dismiss notice"><X size={14}/></button></div>
 
       <section className="grid min-h-0 flex-1 overflow-hidden rounded-2xl bg-card md:grid-cols-[280px_minmax(320px,1fr)] xl:grid-cols-[280px_minmax(360px,1fr)_300px]">
