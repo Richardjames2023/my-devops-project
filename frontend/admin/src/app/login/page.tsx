@@ -4,7 +4,13 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStaffSession } from "@/lib/staff-session";
 import Link from "next/link";
-import { Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, ShoppingBag } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, ShieldCheck, ShoppingBag } from "lucide-react";
+import { z } from "zod";
+
+const loginSchema = z.object({
+  email: z.string().trim().min(1, "Enter your work email address.").email("Enter a valid email address."),
+  password: z.string().min(1, "Enter your password."),
+});
 
 type LoginErrors = { email?: string; password?: string };
 
@@ -21,13 +27,15 @@ export default function StaffLoginPage() {
   const router = useRouter();
 
   function validate(values: { email: string; password: string }) {
+    const result = loginSchema.safeParse(values);
+    if (result.success) return {};
     const next: LoginErrors = {};
-    const normalizedEmail = values.email.trim();
-    if (!normalizedEmail) next.email = "Enter your work email address.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      next.email = "Enter a valid email address.";
+    for (const issue of result.error.issues) {
+      const field = issue.path[0];
+      if ((field === "email" || field === "password") && !next[field]) {
+        next[field] = issue.message;
+      }
     }
-    if (!values.password) next.password = "Enter your password.";
     return next;
   }
 
@@ -36,13 +44,16 @@ export default function StaffLoginPage() {
     setSubmitted(true);
     setNotice("");
     setError("");
-    const nextErrors = validate({ email, password });
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    const result = loginSchema.safeParse({ email, password });
+    if (!result.success) {
+      setErrors(validate({ email, password }));
+      return;
+    }
+    setErrors({});
 
     setLoading(true);
     try {
-      await signIn(email.trim(), password);
+      await signIn(result.data.email, result.data.password);
       setPassword("");
       router.replace("/");
     } catch (err) {
@@ -174,7 +185,7 @@ export default function StaffLoginPage() {
           Sign in with your work account to access your operations workspace.
         </p>
 
-        <form onSubmit={handleSubmit} noValidate className="staff-auth-form">
+        <form onSubmit={handleSubmit} noValidate className="staff-auth-form" aria-busy={loading}>
           <div className="staff-auth-field">
             <label htmlFor="staff-login-email">Work email *</label>
             <div className={`staff-auth-input ${errors.email ? "has-error" : ""}`}>
@@ -234,11 +245,17 @@ export default function StaffLoginPage() {
             </div>
           </div>
 
-          <button className="staff-auth-submit" type="submit">
-            Sign In
+          <button className="staff-auth-submit" type="submit" disabled={loading}>
+            {loading ? (
+              <>
+                <LoaderCircle size={17} className="staff-auth-login-spinner" aria-hidden="true" />
+                Signing in…
+              </>
+            ) : "Sign In"}
           </button>
 
-          {notice && <p className="staff-auth-feedback staff-auth-feedback--notice" role="status">{notice}</p>}\n          {error && <p className="staff-auth-feedback staff-auth-feedback--notice" role="alert">{error}</p>}
+          {notice && <p className="staff-auth-feedback staff-auth-feedback--notice" role="status">{notice}</p>}
+          {error && <p className="staff-auth-feedback staff-auth-feedback--error" role="alert">{error}</p>}
         </form>
 
         <p className="staff-auth-footnote">Access is restricted to authorized ClickClickBuy team members.</p>
