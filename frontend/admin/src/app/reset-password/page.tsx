@@ -1,8 +1,19 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { z } from "zod";
 import Link from "next/link";
 import { ArrowLeft, Eye, EyeOff, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(32, "This reset link is missing or invalid. Request a new password reset email.").max(256, "This reset link is invalid. Request a new password reset email."),
+  password: z.string().min(12, "Use at least 12 characters for your password.").max(128, "Password must be 128 characters or fewer."),
+  confirm: z.string().min(1, "Please confirm your new password."),
+}).superRefine((values, context) => {
+  if (values.password !== values.confirm) context.addIssue({ code: "custom", path: ["confirm"], message: "Your passwords do not match." });
+});
+type ResetField = "password" | "confirm";
+type ResetErrors = Partial<Record<ResetField, string>>;
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState("");
@@ -13,6 +24,8 @@ export default function ResetPasswordPage() {
   const [tokenReady, setTokenReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ResetErrors>({});
+  const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     const value = new URLSearchParams(window.location.hash.slice(1)).get("token") || "";
@@ -21,28 +34,51 @@ export default function ResetPasswordPage() {
     if (value) window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
+  function validateField(field: ResetField, values: { token: string; password: string; confirm: string }) {
+    const parsed = resetPasswordSchema.safeParse(values);
+    const issue = parsed.success ? undefined : parsed.error.issues.find((item) => item.path[0] === field);
+    setFieldErrors((current) => ({ ...current, [field]: issue?.message }));
+  }
+
+  function updateField(field: ResetField, value: string) {
+    const values = { token, password: field === "password" ? value : password, confirm: field === "confirm" ? value : confirm };
+    if (field === "password") setPassword(value); else setConfirm(value);
+    setError("");
+    if (submitted) {
+      const parsed = resetPasswordSchema.safeParse(values);
+      const issue = parsed.success ? undefined : parsed.error.issues.find((item) => item.path[0] === field);
+      setFieldErrors((current) => ({ ...current, [field]: issue?.message }));
+    } else setFieldErrors((current) => ({ ...current, [field]: undefined }));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading) return;
-    if (!token) {
-      setError("This password reset link is missing or invalid. Request a new link.");
+    setSubmitted(true);
+    setError("");
+    const result = resetPasswordSchema.safeParse({ token, password, confirm });
+    if (!result.success) {
+      const nextErrors: ResetErrors = {};
+      for (const issue of result.error.issues) {
+        if (issue.path[0] === "password" || issue.path[0] === "confirm") {
+          const field = issue.path[0] as ResetField;
+          if (!nextErrors[field]) nextErrors[field] = issue.message;
+        } else if (issue.path[0] === "token") setError(issue.message);
+      }
+      setFieldErrors(nextErrors);
       return;
     }
-    if (password !== confirm) {
-      setError("Your passwords do not match.");
-      return;
-    }
-
+    setFieldErrors({});
     setLoading(true);
     setError("");
     setNotice("");
     try {
-      const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/\/$/, "");
+      const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/\\/$/, "");
       const response = await fetch(baseUrl + "/api/v1/staff-auth/reset-password", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, newPassword: password }),
+        body: JSON.stringify({ token: result.data.token, newPassword: result.data.password }),
       });
       const payload = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) throw new Error(payload.message || "Unable to reset your password. Request a new link.");
@@ -50,6 +86,8 @@ export default function ResetPasswordPage() {
       setPassword("");
       setConfirm("");
       setToken("");
+      setFieldErrors({});
+      setSubmitted(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to reset your password. Request a new link.");
     } finally {
