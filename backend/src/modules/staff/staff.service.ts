@@ -929,8 +929,39 @@ export async function getStaffProfile(staffId: string) {
   };
 }
 
-export async function listStaffRoles() {
-  return prisma.role.findMany({
+export async function listStaffRoles(actorId: string) {
+  const actor = await prisma.staffAccount.findUnique({
+    where: { id: actorId },
+    select: {
+      status: true,
+      roles: {
+        select: {
+          role: {
+            select: {
+              name: true,
+              permissions: { select: { permission: { select: { name: true } } } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!actor || actor.status !== "ACTIVE") {
+    throw new AppError("Active staff account required", 403);
+  }
+
+  const actorRoleNames = actor.roles.map(({ role }) => role.name);
+  const actorPermissions = new Set(actor.roles.flatMap(({ role }) =>
+    role.permissions.map(({ permission }) => permission.name),
+  ));
+
+  // A staff.read-only user can view invitation history without receiving
+  // roles they cannot delegate.
+  if (!actorPermissions.has("staff.manage")) return [];
+
+  const isBusinessOwner = actorRoleNames.includes("BUSINESS_OWNER");
+  const roles = await prisma.role.findMany({
     where: { name: { not: "CUSTOMER" } },
     select: {
       id: true,
@@ -940,6 +971,11 @@ export async function listStaffRoles() {
     },
     orderBy: { name: "asc" },
   });
+
+  return roles.filter((role) =>
+    (role.name !== "BUSINESS_OWNER" || isBusinessOwner) &&
+    (isBusinessOwner || role.permissions.every(({ permission }) => actorPermissions.has(permission.name))),
+  );
 }
 
 export async function listStaffAccounts() {
