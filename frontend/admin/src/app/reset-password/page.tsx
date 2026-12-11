@@ -206,6 +206,15 @@ export default function ResetPasswordPage() {
                   onChange={(event) => updateField("confirm", event.target.value)}
                   placeholder="Enter your password again"
                 />
+                <button
+                  type="button"
+                  className="staff-auth-password-toggle"
+                  onClick={() => setVisible((value) => !value)}
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  aria-pressed={visible}
+                >
+                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
               {fieldErrors.confirm && <p className="staff-auth-reset-field-error" id="reset-confirm-error" role="alert">{fieldErrors.confirm}</p>}
             </div>
