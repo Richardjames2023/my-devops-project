@@ -30,7 +30,7 @@ function redactString(value: string): string {
         : match,
     )
     .replace(/(#(?:token)=)[^\s]*/gi, "$1[REDACTED]")
-    .replace(/\b(password|passphrase|token|secret|api[-_]?key|access[_-]?token|refresh[_-]?token|authorization|credential)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1$2[REDACTED]");
+    .replace(/\b(password|passphrase|token|secret|api[-_]?key|access[_-]?token|refresh[_-]?token|authorization|credential)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;?&#]+)/gi, "$1$2[REDACTED]");
 }
 
 function sanitize(
