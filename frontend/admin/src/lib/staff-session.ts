@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { usePathname, useRouter } from "next/navigation";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/[/]$/, "");
-type StaffProfile = { id: string; email: string; firstName?: string; lastName?: string; roles?: Array<{ name: string }> };
+type StaffProfile = { id: string; email: string; firstName?: string; lastName?: string; roles?: Array<{ name: string }>; permissions?: string[] };
 type SessionContextValue = {
   accessToken: string | null;
   staff: StaffProfile | null;
