@@ -37,13 +37,18 @@ export function escapeHtml(value: string): string {
 }
 
 function safeActionUrl(value: string, appBaseUrl?: string): string | null {
-  if (!value.startsWith("/") || value.startsWith("//") ||
-      value.includes("\\") || /[\u0000-\u001f\u007f]/.test(value)) return null;
+  if (!value || value.startsWith("//") || value.includes("\\") ||
+      /[\u0000-\u001f\u007f]/.test(value)) return null;
   try {
     const base = appBaseUrl ? new URL(appBaseUrl) : null;
     if (!base || !["http:", "https:"].includes(base.protocol)) return null;
     const resolved = new URL(value, base);
-    if (resolved.origin !== base.origin) return null;
+    if (
+      resolved.origin !== base.origin ||
+      !["http:", "https:"].includes(resolved.protocol) ||
+      resolved.username ||
+      resolved.password
+    ) return null;
     return resolved.toString();
   } catch {
     return null;
