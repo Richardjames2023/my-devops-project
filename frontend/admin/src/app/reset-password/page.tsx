@@ -18,7 +18,8 @@ type ResetErrors = Partial<Record<ResetField, string>>;
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [visible, setVisible] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const [notice, setNotice] = useState("");
   const [token, setToken] = useState("");
   const [tokenReady, setTokenReady] = useState(false);
@@ -165,7 +166,7 @@ export default function ResetPasswordPage() {
                 <LockKeyhole size={18} aria-hidden="true" />
                 <input
                   id="new-password"
-                  type={visible ? "text" : "password"}
+                  type={passwordVisible ? "text" : "password"}
                   minLength={12}
                   required
                   autoComplete="new-password"
@@ -179,11 +180,11 @@ export default function ResetPasswordPage() {
                 <button
                   type="button"
                   className="staff-auth-password-toggle"
-                  onClick={() => setVisible((value) => !value)}
-                  aria-label={visible ? "Hide password" : "Show password"}
-                  aria-pressed={visible}
+                  onClick={() => setPasswordVisible((value) => !value)}
+                  aria-label={passwordVisible ? "Hide password" : "Show password"}
+                  aria-pressed={passwordVisible}
                 >
-                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {passwordVisible ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
               {fieldErrors.password && <p className="staff-auth-reset-field-error" id="reset-password-error" role="alert">{fieldErrors.password}</p>}
@@ -195,7 +196,7 @@ export default function ResetPasswordPage() {
                 <LockKeyhole size={18} aria-hidden="true" />
                 <input
                   id="confirm-password"
-                  type={visible ? "text" : "password"}
+                  type={confirmVisible ? "text" : "password"}
                   minLength={12}
                   required
                   autoComplete="new-password"
@@ -209,11 +210,11 @@ export default function ResetPasswordPage() {
                 <button
                   type="button"
                   className="staff-auth-password-toggle"
-                  onClick={() => setVisible((value) => !value)}
-                  aria-label={visible ? "Hide password" : "Show password"}
-                  aria-pressed={visible}
+                  onClick={() => setConfirmVisible((value) => !value)}
+                  aria-label={confirmVisible ? "Hide password" : "Show password"}
+                  aria-pressed={confirmVisible}
                 >
-                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {confirmVisible ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
               {fieldErrors.confirm && <p className="staff-auth-reset-field-error" id="reset-confirm-error" role="alert">{fieldErrors.confirm}</p>}
