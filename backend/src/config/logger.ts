@@ -29,7 +29,8 @@ function redactString(value: string): string {
         ? separator + key + "=[REDACTED]"
         : match,
     )
-    .replace(/(#(?:token)=)[^\s]*/gi, "$1[REDACTED]");
+    .replace(/(#(?:token)=)[^\s]*/gi, "$1[REDACTED]")
+    .replace(/\b(password|passphrase|token|secret|api[-_]?key|access[_-]?token|refresh[_-]?token|authorization|credential)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1$2[REDACTED]");
 }
 
 function sanitize(
@@ -48,8 +49,14 @@ function sanitize(
     const code = "code" in value && typeof value.code === "string" && /^[A-Z0-9_.-]{1,64}$/i.test(value.code)
       ? value.code
       : undefined;
+    const message = typeof value.message === "string" ? redactString(value.message) : undefined;
+    const stack = process.env.NODE_ENV === "development" && typeof value.stack === "string"
+      ? redactString(value.stack)
+      : undefined;
     return {
       name: redactString(value.name || "Error"),
+      ...(message ? { message } : {}),
+      ...(stack ? { stack } : {}),
       ...(code ? { code } : {}),
       ...(value.cause !== undefined ? { cause: sanitize(value.cause, "cause", seen, depth + 1) } : {}),
     };
