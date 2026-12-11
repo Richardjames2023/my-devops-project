@@ -44,6 +44,7 @@ const roleLabel = (name: string) => name.replace(/_/g, " ").toLowerCase().replac
 
 export default function StaffInvitationsPage() {
   const { request, staff } = useStaffSession();
+  const canManageStaff = staff?.permissions?.includes("staff.manage") === true;
   const [roles, setRoles] = useState<Role[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [email, setEmail] = useState("");
