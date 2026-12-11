@@ -12,11 +12,22 @@ const invitationFormSchema = z.object({
   firstName: z.string().trim().min(1, "Enter your first name.").max(100, "First name must be 100 characters or fewer."),
   lastName: z.string().trim().min(1, "Enter your last name.").max(100, "Last name must be 100 characters or fewer."),
   password: z.string().min(12, "Use at least 12 characters for your password.").max(128, "Password must be 128 characters or fewer."),
+  confirmPassword: z.string().min(1, "Confirm your password."),
+}).superRefine((values, context) => {
+  if (values.password !== values.confirmPassword) {
+    context.addIssue({ code: "custom", path: ["confirmPassword"], message: "Passwords do not match." });
+  }
 });
 type InvitationFormValues = z.infer<typeof invitationFormSchema>;
 type InvitationField = keyof InvitationFormValues;
 type InvitationErrors = Partial<Record<InvitationField, string>>;
 type ApiError = { message?: string };
+type InvitationContext = {
+  email: string;
+  expiresAt: string;
+  roles: string[];
+  invitedBy: string;
+};
 
 async function readError(response: Response, fallback: string): Promise<string> {
   const payload = await response.json().catch(() => ({})) as ApiError;
@@ -27,7 +38,10 @@ export default function AcceptStaffInvitationPage() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [visible, setVisible] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
+  const [invitation, setInvitation] = useState<InvitationContext | null>(null);
   const [checkingInvitation, setCheckingInvitation] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [invitationReady, setInvitationReady] = useState(false);
@@ -67,7 +81,12 @@ export default function AcceptStaffInvitationPage() {
         if (!response.ok) {
           throw new Error(await readError(response, "This invitation link is invalid or has expired. Ask your administrator to resend it."));
         }
+        const payload = await response.json() as { invitation?: InvitationContext };
+        if (!payload.invitation?.email || !Array.isArray(payload.invitation.roles)) {
+          throw new Error("We couldn't load the invitation details. Ask your administrator to send a new invitation.");
+        }
         if (active) {
+          setInvitation(payload.invitation);
           setInvitationReady(true);
           setNotice("");
         }
@@ -91,10 +110,11 @@ export default function AcceptStaffInvitationPage() {
   }
 
   function updateField(field: InvitationField, value: string) {
-    const nextValues = { firstName, lastName, password, [field]: value };
+    const nextValues = { firstName, lastName, password, confirmPassword, [field]: value };
     if (field === "firstName") setFirstName(value);
     if (field === "lastName") setLastName(value);
     if (field === "password") setPassword(value);
+    if (field === "confirmPassword") setConfirmPassword(value);
     setNotice("");
     if (submitted) {
       const result = invitationFormSchema.safeParse(nextValues);
@@ -114,7 +134,7 @@ export default function AcceptStaffInvitationPage() {
     if (submitting || !invitationReady) return;
     setSubmitted(true);
     setNotice("");
-    const result = invitationFormSchema.safeParse({ firstName, lastName, password });
+    const result = invitationFormSchema.safeParse({ firstName, lastName, password, confirmPassword });
     if (!result.success) {
       const nextErrors: InvitationErrors = {};
       for (const issue of result.error.issues) {
@@ -132,7 +152,7 @@ export default function AcceptStaffInvitationPage() {
         credentials: "include",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(result.data),
+        body: JSON.stringify({ firstName: result.data.firstName, lastName: result.data.lastName, password: result.data.password }),
       });
       if (!response.ok) {
         throw new Error(await readError(response, "We couldn't activate your account. Your invitation may have expired. Please request a new invitation."));
@@ -141,6 +161,7 @@ export default function AcceptStaffInvitationPage() {
       setFirstName("");
       setLastName("");
       setPassword("");
+      setConfirmPassword("");
       setErrors({});
       setSubmitted(false);
     } catch (error) {
@@ -230,7 +251,7 @@ export default function AcceptStaffInvitationPage() {
                 <h1 id="staff-invitation-title">Set up your work account</h1>
               </div>
               <p className="staff-invitation-intro">
-                You’ve been invited to join the ClickClickBuy team. Complete your details to activate your staff account.
+                Complete your ClickClickBuy staff account to get started.
               </p>
 
               {checkingInvitation ? (
@@ -240,6 +261,23 @@ export default function AcceptStaffInvitationPage() {
                 </div>
               ) : invitationReady ? (
                 <form onSubmit={handleSubmit} noValidate className="staff-auth-form staff-invitation-fields" aria-busy={submitting}>
+                  {invitation && (
+                    <>
+                      <div className="staff-invitation-context">
+                        <span className="staff-invitation-context-label">YOU'VE BEEN INVITED TO JOIN</span>
+                        <strong>ClickClickBuy Operations</strong>
+                        <span>Invited by {invitation.invitedBy}</span>
+                        <div className="staff-invitation-role-list">
+                          {invitation.roles.map((role) => <span key={role}>{role.replace(/_/g, " ")}</span>)}
+                        </div>
+                      </div>
+                      <div className="staff-auth-field">
+                        <label htmlFor="invite-email">Work email</label>
+                        <input id="invite-email" type="email" value={invitation.email} readOnly aria-readonly="true" />
+                        <p className="staff-invitation-hint">The email address associated with your invitation.</p>
+                      </div>
+                    </>
+                  )}
                   <div className="staff-invitation-name-grid">
                     <div className="staff-auth-field">
                       <label htmlFor="first-name">First name</label>
@@ -311,6 +349,45 @@ export default function AcceptStaffInvitationPage() {
                     {fieldError("password")}
                   </div>
 
+                  <div className="staff-auth-field">
+                    <label htmlFor="invite-confirm-password">Confirm password</label>
+                    <div className="staff-auth-input">
+                      <LockKeyhole size={18} aria-hidden="true" />
+                      <input
+                        id="invite-confirm-password"
+                        type={confirmVisible ? "text" : "password"}
+                        autoComplete="new-password"
+                        required
+                        value={confirmPassword}
+                        aria-invalid={Boolean(errors.confirmPassword)}
+                        aria-describedby={errors.confirmPassword ? "invite-confirmPassword-error" : undefined}
+                        onBlur={() => { if (submitted) validateField("confirmPassword", { firstName, lastName, password, confirmPassword }); }}
+                        onChange={(event) => updateField("confirmPassword", event.target.value)}
+                        placeholder="Enter your password again"
+                        disabled={submitting}
+                      />
+                      <button
+                        type="button"
+                        className="staff-auth-password-toggle"
+                        onClick={() => setConfirmVisible((value) => !value)}
+                        aria-label={confirmVisible ? "Hide confirm password" : "Show confirm password"}
+                        aria-pressed={confirmVisible}
+                        disabled={submitting}
+                      >
+                        {confirmVisible ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+                    {fieldError("confirmPassword")}
+                  </div>
+
+                  <div className="staff-invitation-security">
+                    <ShieldCheck size={19} aria-hidden="true" />
+                    <div>
+                      <strong>Secure account activation</strong>
+                      <span>Your access is determined by the role assigned by your administrator.</span>
+                    </div>
+                  </div>
+
                   <button
                     className="staff-auth-submit staff-invitation-submit"
                     type="submit"
@@ -339,10 +416,7 @@ export default function AcceptStaffInvitationPage() {
             </>
           )}
 
-          <div className="staff-auth-security">
-            <ShieldCheck size={15} aria-hidden="true" />
-            <span>Secure invitation · Authorized team members only</span>
-          </div>
+
         </div>
       </section>
 
@@ -485,6 +559,50 @@ export default function AcceptStaffInvitationPage() {
           min-height: 50px;
           border-radius: 10px;
         }
+        .staff-invitation-context {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          padding: 18px;
+          border-radius: 12px;
+          color: #fff;
+          background: #102b50;
+        }
+        .staff-invitation-context-label {
+          color: #cbd5e1;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: .08em;
+        }
+        .staff-invitation-context strong { font-size: 18px; line-height: 1.3; }
+        .staff-invitation-context > span:not(.staff-invitation-context-label) { color: #cbd5e1; font-size: 12px; }
+        .staff-invitation-role-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+        .staff-invitation-role-list span {
+          padding: 4px 8px;
+          border-radius: 999px;
+          color: #fff;
+          background: rgba(255,255,255,.14);
+          font-size: 10px;
+          font-weight: 650;
+        }
+        .staff-invitation-fields input[readonly] {
+          color: #526174;
+          background: #f5f7fa;
+          cursor: not-allowed;
+        }
+        .staff-invitation-security {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          padding: 14px;
+          border-radius: 12px;
+          color: #fff;
+          background: #102b50;
+        }
+        .staff-invitation-security > svg { flex: 0 0 auto; color: #20c878; }
+        .staff-invitation-security div { display: flex; flex-direction: column; gap: 5px; }
+        .staff-invitation-security strong { font-size: 14px; }
+        .staff-invitation-security span { color: #d5deeb; font-size: 11px; line-height: 1.45; }
         .staff-invitation-hint {
           margin: 1px 0 0;
           color: #718096;
