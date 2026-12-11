@@ -60,7 +60,7 @@ function layout(title: string, body: string, actionUrl: string | null, appBaseUr
   const html = "<!doctype html><html><body style=\"margin:0;padding:24px;background:#f5f7fa;font-family:Arial,sans-serif;color:#172033\"><table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\"><tr><td align=\"center\"><table role=\"presentation\" width=\"100%\" style=\"max-width:600px;background:#ffffff;border-radius:10px;padding:32px\"><tr><td><h1 style=\"font-size:22px\">" +
     safeTitle + "</h1><p style=\"font-size:15px;line-height:1.6\">" + safeBody +
     "</p>" + button + "<p style=\"font-size:12px;color:#667085\">This is an automated transactional message.</p></td></tr></table></td></tr></table></body></html>";
-  const text = title + "\n\n" + body + (link ? "\n\nView details: " + link : "") +
+  const text = title + "\n\n" + body + (link ? "\n\n" + actionLabel + ": " + link : "") +
     "\n\nThis is an automated transactional message.";
   return { html, text };
 }
