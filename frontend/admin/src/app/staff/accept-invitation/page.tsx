@@ -251,7 +251,7 @@ export default function AcceptStaffInvitationPage() {
                         value={firstName}
                         aria-invalid={Boolean(errors.firstName)}
                         aria-describedby={errors.firstName ? "invite-firstName-error" : undefined}
-                        onBlur={() => validateField("firstName", { firstName, lastName, password })}
+                        onBlur={() => { if (submitted) validateField("firstName", { firstName, lastName, password }); }}
                         onChange={(event) => updateField("firstName", event.target.value)}
                         placeholder="First name"
                         disabled={submitting}
@@ -268,7 +268,7 @@ export default function AcceptStaffInvitationPage() {
                         value={lastName}
                         aria-invalid={Boolean(errors.lastName)}
                         aria-describedby={errors.lastName ? "invite-lastName-error" : undefined}
-                        onBlur={() => validateField("lastName", { firstName, lastName, password })}
+                        onBlur={() => { if (submitted) validateField("lastName", { firstName, lastName, password }); }}
                         onChange={(event) => updateField("lastName", event.target.value)}
                         placeholder="Last name"
                         disabled={submitting}
@@ -291,7 +291,7 @@ export default function AcceptStaffInvitationPage() {
                         value={password}
                         aria-invalid={Boolean(errors.password)}
                         aria-describedby={errors.password ? "invite-password-error" : undefined}
-                        onBlur={() => validateField("password", { firstName, lastName, password })}
+                        onBlur={() => { if (submitted) validateField("password", { firstName, lastName, password }); }}
                         onChange={(event) => updateField("password", event.target.value)}
                         placeholder="At least 12 characters"
                         disabled={submitting}
