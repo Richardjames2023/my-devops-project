@@ -50,12 +50,12 @@ function safeActionUrl(value: string, appBaseUrl?: string): string | null {
   }
 }
 
-function layout(title: string, body: string, actionUrl: string | null, appBaseUrl?: string) {
+function layout(title: string, body: string, actionUrl: string | null, appBaseUrl?: string, actionLabel = "View details") {
   const safeTitle = escapeHtml(title);
   const safeBody = escapeHtml(body);
   const link = actionUrl ? safeActionUrl(actionUrl, appBaseUrl) : null;
   const button = link
-    ? "<p><a href=\"" + escapeHtml(link) + "\" style=\"display:inline-block;padding:12px 20px;background:#082f63;color:#ffffff;text-decoration:none;border-radius:6px\">View details</a></p>"
+    ? "<p><a href=\"" + escapeHtml(link) + "\" style=\"display:inline-block;padding:12px 20px;background:#082f63;color:#ffffff;text-decoration:none;border-radius:6px\">"+ escapeHtml(actionLabel) +"</a></p>"
     : "";
   const html = "<!doctype html><html><body style=\"margin:0;padding:24px;background:#f5f7fa;font-family:Arial,sans-serif;color:#172033\"><table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\"><tr><td align=\"center\"><table role=\"presentation\" width=\"100%\" style=\"max-width:600px;background:#ffffff;border-radius:10px;padding:32px\"><tr><td><h1 style=\"font-size:22px\">" +
     safeTitle + "</h1><p style=\"font-size:15px;line-height:1.6\">" + safeBody +
@@ -103,6 +103,9 @@ export function renderNotificationEmail(
     case "staff.password-reset": {
       const firstName = requiredString(data, "firstName");
       if (!actionUrl) throw new Error("Staff password reset template requires an action URL");
+      if (!safeActionUrl(actionUrl, appBaseUrl)) {
+        throw new Error("Staff password reset template requires a valid admin reset URL and configured STAFF_PASSWORD_RESET_URL");
+      }
       return {
         subject: "Reset your ClickClickBuy staff password",
         ...layout(
@@ -110,6 +113,7 @@ export function renderNotificationEmail(
           "Hello " + firstName + ", we received a request to reset your ClickClickBuy staff account password. This secure link expires in 60 minutes. If you did not request this change, you can safely ignore this email.",
           actionUrl,
           appBaseUrl,
+          "Reset password",
         ),
       };
     }
