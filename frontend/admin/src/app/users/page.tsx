@@ -173,10 +173,10 @@ export default function UsersPage() {
   const pendingInvitationCount = periodInvitations.filter((invitation) => invitation.status === "PENDING").length;
   const periodLabel = metricPeriod === "All time" ? "all time" : "created in last " + metricPeriod;
   const staffMetricCards = [
-    { key: "ALL" as const, label: "Total staff", value: periodAccounts.length, detail: "staff accounts " + periodLabel, note: "Directory overview", icon: <Users size={17} />, tone: "neutral" },
-    { key: "ACTIVE" as const, label: "Active staff", value: activeCount, detail: "active accounts " + periodLabel, note: "Active access", icon: <UserCheck size={17} />, tone: "positive" },
-    { key: "SUSPENDED" as const, label: "Suspended staff", value: suspendedCount, detail: "suspended accounts " + periodLabel, note: suspendedCount > 0 ? "Needs review" : "None in period", icon: <UserX size={17} />, tone: suspendedCount > 0 ? "warning" : "neutral" },
-    { key: "INVITATIONS" as const, label: "Pending invitations", value: pendingInvitationCount, detail: "pending invitations " + periodLabel, note: pendingInvitationCount > 0 ? "Awaiting action" : "All caught up", icon: <Clock3 size={17} />, tone: pendingInvitationCount > 0 ? "warning" : "positive" },
+    { key: "ALL" as const, label: "Total staff", value: periodAccounts.length, detail: "Staff accounts", note: "Directory overview", icon: <Users size={17} />, tone: "neutral" },
+    { key: "ACTIVE" as const, label: "Active staff", value: activeCount, detail: "Active accounts", note: "Active access", icon: <UserCheck size={17} />, tone: "positive" },
+    { key: "SUSPENDED" as const, label: "Suspended staff", value: suspendedCount, detail: "Suspended accounts", note: suspendedCount > 0 ? "Needs review" : "None in period", icon: <UserX size={17} />, tone: suspendedCount > 0 ? "warning" : "neutral" },
+    { key: "INVITATIONS" as const, label: "Pending invitations", value: pendingInvitationCount, detail: "Pending invitations", note: pendingInvitationCount > 0 ? "Awaiting action" : "All caught up", icon: <Clock3 size={17} />, tone: pendingInvitationCount > 0 ? "warning" : "positive" },
   ];
 
   async function createInvitation() {
