@@ -4,6 +4,7 @@ import { AppError } from "../../common/errors/AppError";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import {
   claimStaffChatConversation,
+  reassignStaffChatConversation,
   heartbeatChatAgentPresence,
   listChatAgentPresence,
   closeStaffChatConversation,
@@ -189,6 +190,23 @@ export async function claimStaffChatConversationController(
     message: "Chat conversation claimed",
     data: { conversation },
   });
+}
+
+const reassignChatSchema = z.object({ targetAgentId: z.uuid() }).strict();
+
+export async function reassignStaffChatConversationController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const parsed = reassignChatSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const conversation = await reassignStaffChatConversation(
+    getConversationId(req), getStaffActor(req), parsed.data.targetAgentId,
+  );
+  res.status(200).json({ message: "Chat conversation reassigned", data: { conversation } });
 }
 
 export async function sendStaffChatMessageController(
