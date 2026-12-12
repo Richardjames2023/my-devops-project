@@ -174,9 +174,26 @@ export async function listStaffChatConversations(input: {
   const hasMore = rows.length > input.limit;
   const items = rows.slice(0, input.limit);
 
-  return {
-    items: items.map((conversation) => ({
+  const enrichedItems = await Promise.all(items.map(async (conversation) => {
+    const readState = await prisma.chatConversationReadState.findUnique({
+      where: {
+        conversationId_staffAccountId: {
+          conversationId: conversation.id,
+          staffAccountId: input.staffAccountId,
+        },
+      },
+      select: { lastReadAt: true },
+    });
+    const unreadCount = await prisma.chatMessage.count({
+      where: {
+        conversationId: conversation.id,
+        senderType: ChatSenderType.CUSTOMER,
+        ...(readState ? { createdAt: { gt: readState.lastReadAt } } : {}),
+      },
+    });
+    return {
       ...conversation,
+      unreadCount,
       customerIdentity: conversation.customer
         ? {
             type: "REGISTERED_CUSTOMER" as const,
@@ -200,9 +217,35 @@ export async function listStaffChatConversations(input: {
               email: null,
               phone: null,
             },
-    })),
+    };
+  }));
+
+  return {
+    items: enrichedItems,
     nextCursor: hasMore ? items[items.length - 1]?.id ?? null : null,
   };
+}
+
+export async function markStaffChatConversationRead(
+  conversationId: string,
+  staffAccountId: string,
+) {
+  const conversation = await prisma.chatConversation.findUnique({
+    where: { id: conversationId },
+    select: { id: true },
+  });
+  if (!conversation) throw new AppError("Conversation not found", 404);
+
+  const state = await prisma.chatConversationReadState.upsert({
+    where: {
+      conversationId_staffAccountId: { conversationId, staffAccountId },
+    },
+    create: { conversationId, staffAccountId, lastReadAt: new Date() },
+    update: { lastReadAt: new Date() },
+    select: { conversationId: true, staffAccountId: true, lastReadAt: true },
+  });
+
+  return state;
 }
 
 export async function getStaffChatConversation(
