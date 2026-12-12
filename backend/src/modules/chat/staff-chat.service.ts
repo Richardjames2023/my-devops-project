@@ -268,6 +268,9 @@ export async function getStaffChatConversation(
       closedAt: true,
       createdAt: true,
       updatedAt: true,
+      customer: {
+        select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+      },
       order: {
         select: {
           orderNumber: true,
@@ -275,6 +278,9 @@ export async function getStaffChatConversation(
           totalAmount: true,
           currency: true,
           createdAt: true,
+          customerName: true,
+          customerEmail: true,
+          customerPhone: true,
         },
       },
       assignedAgent: {
@@ -331,8 +337,25 @@ export async function getStaffChatConversation(
   const hasMore = rows.length > input.limit;
   const messages = rows.slice(0, input.limit).reverse();
 
+  const customerIdentity = conversation.customer
+    ? {
+        type: "REGISTERED_CUSTOMER" as const,
+        id: conversation.customer.id,
+        name: [conversation.customer.firstName, conversation.customer.lastName].filter(Boolean).join(" "),
+        email: conversation.customer.email,
+        phone: conversation.customer.phone,
+      }
+    : {
+        type: "GUEST" as const,
+        id: null,
+        name: conversation.order?.customerName ?? null,
+        email: conversation.order?.customerEmail ?? null,
+        phone: conversation.order?.customerPhone ?? null,
+      };
+
   return {
     ...conversation,
+    customerIdentity,
     messages,
     messagePagination: {
       hasMore,
