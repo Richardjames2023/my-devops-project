@@ -26,6 +26,9 @@ const conversationSelect = {
   status: true,
   lastMessageAt: true,
   closedAt: true,
+  followUpPromptedAt: true,
+  resolutionConfirmedAt: true,
+  customerLastActivityAt: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.ChatConversationSelect;
@@ -404,5 +407,63 @@ export async function requestHumanHandoff(
     }
   }
 
+  return result.conversation;
+}
+
+
+/**
+ * A customer can confirm resolution only while the AI assistant owns the
+ * conversation. Human-agent conversations always require agent closure.
+ */
+export async function confirmCustomerChatResolution(
+  owner: ChatOwner,
+  conversationId: string,
+) {
+  assertUuid(conversationId);
+  const result = await prisma.$transaction(async (tx) => {
+    const conversation = await tx.chatConversation.findFirst({
+      where: { id: conversationId, ...ownerWhere(owner) },
+      select: { id: true, status: true, followUpPromptedAt: true, resolutionConfirmedAt: true },
+    });
+    if (!conversation) throw new AppError("Conversation not found", 404);
+    if (conversation.status === ChatConversationStatus.CLOSED && conversation.resolutionConfirmedAt) {
+      return { conversation: await tx.chatConversation.findUniqueOrThrow({ where: { id: conversationId }, select: conversationSelect }), transitioned: false };
+    }
+    if (conversation.status !== ChatConversationStatus.BOT_ACTIVE || !conversation.followUpPromptedAt) {
+      throw new AppError("This conversation is not awaiting customer resolution confirmation", 409);
+    }
+    const now = new Date();
+    const changed = await tx.chatConversation.updateMany({
+      where: { id: conversationId, status: ChatConversationStatus.BOT_ACTIVE, resolutionConfirmedAt: null },
+      data: { status: ChatConversationStatus.CLOSED, closedAt: now, resolutionConfirmedAt: now },
+    });
+    if (changed.count !== 1) throw new AppError("Conversation could not be closed", 409);
+    await tx.chatEvent.create({
+      data: {
+        conversationId,
+        eventType: ChatEventType.CONVERSATION_CLOSED,
+        previousStatus: ChatConversationStatus.BOT_ACTIVE,
+        newStatus: ChatConversationStatus.CLOSED,
+        metadata: { source: "customer_resolution_confirmation" },
+        createdAt: now,
+      },
+    });
+    const message = await tx.chatMessage.create({
+      data: { conversationId, senderType: ChatSenderType.SYSTEM, content: "Thanks for confirming. This conversation has been closed. You can start a new conversation any time." },
+      select: messageSelect,
+    });
+    await updateConversationLastMessageAt(tx, conversationId, message.createdAt);
+    return { conversation: await tx.chatConversation.findUniqueOrThrow({ where: { id: conversationId }, select: conversationSelect }), transitioned: true, message };
+  });
+  if (result.transitioned) {
+    if ("message" in result && result.message) emitChatMessage({ ...result.message, conversationId });
+    emitChatConversationStatus({
+      conversationId,
+      status: result.conversation.status,
+      assignedAgentId: null,
+      closedAt: result.conversation.closedAt,
+      updatedAt: result.conversation.updatedAt,
+    });
+  }
   return result.conversation;
 }
