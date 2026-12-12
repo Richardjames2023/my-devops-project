@@ -1882,6 +1882,10 @@ model ChatConversation {
   assignedAgentId String?                @map("assigned_agent_id") @db.Uuid
   lastMessageAt   DateTime               @default(now()) @map("last_message_at")
   closedAt        DateTime?              @map("closed_at")
+  customerLastActivityAt DateTime?       @map("customer_last_activity_at") @db.Timestamptz(6)
+  followUpPromptedAt DateTime?           @map("follow_up_prompted_at") @db.Timestamptz(6)
+  resolutionConfirmedAt DateTime?        @map("resolution_confirmed_at") @db.Timestamptz(6)
+  handoverSummary String?                @map("handover_summary") @db.Text
   realtimeSequence Int                  @default(0) @map("realtime_sequence")
   createdAt       DateTime               @default(now()) @map("created_at")
   updatedAt       DateTime               @updatedAt @map("updated_at")
@@ -1893,6 +1897,7 @@ model ChatConversation {
   events          ChatEvent[]
   realtimeEvents  ChatRealtimeEvent[]
   readStates      ChatConversationReadState[]
+  customerPresence ChatCustomerPresence[]
 
   @@index([status, lastMessageAt])
   @@index([customerUserId, lastMessageAt])
@@ -1902,6 +1907,21 @@ model ChatConversation {
   @@map("chat_conversations")
 }
 
+
+model ChatCustomerPresence {
+  id             String           @id @default(uuid()) @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  connectionId   String           @map("connection_id") @db.VarChar(120)
+  connectedAt    DateTime         @default(now()) @map("connected_at") @db.Timestamptz(6)
+  lastSeenAt     DateTime         @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  lastActivityAt DateTime         @default(now()) @map("last_activity_at") @db.Timestamptz(6)
+  disconnectedAt DateTime?        @map("disconnected_at") @db.Timestamptz(6)
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, connectionId])
+  @@index([conversationId, disconnectedAt, lastSeenAt])
+  @@map("chat_customer_presence")
+}
 
 model ChatConversationReadState {
   id             String           @id @default(uuid()) @db.Uuid
