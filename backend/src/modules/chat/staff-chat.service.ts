@@ -140,6 +140,15 @@ export async function listStaffChatConversations(input: {
       : {}),
   };
 
+  const statusCounts = await Promise.all([
+    ChatConversationStatus.WAITING_FOR_AGENT,
+    ChatConversationStatus.HUMAN_ACTIVE,
+    ChatConversationStatus.CLOSED,
+  ].map(async (status) => ({
+    status,
+    count: await prisma.chatConversation.count({ where: { ...where, status } }),
+  })));
+
   if (input.cursor) {
     const cursorConversation = await prisma.chatConversation.findFirst({
       where: { id: input.cursor, status: input.status },
@@ -226,6 +235,11 @@ export async function listStaffChatConversations(input: {
 
   return {
     items: enrichedItems,
+    counts: {
+      waiting: statusCounts.find((item) => item.status === ChatConversationStatus.WAITING_FOR_AGENT)?.count ?? 0,
+      active: statusCounts.find((item) => item.status === ChatConversationStatus.HUMAN_ACTIVE)?.count ?? 0,
+      closed: statusCounts.find((item) => item.status === ChatConversationStatus.CLOSED)?.count ?? 0,
+    },
     nextCursor: hasMore ? items[items.length - 1]?.id ?? null : null,
   };
 }
