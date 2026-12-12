@@ -3,6 +3,7 @@ import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
 import {
   claimStaffChatConversationController,
+  reassignStaffChatConversationController,
   heartbeatChatAgentPresenceController,
   listChatAgentPresenceController,
   closeStaffChatConversationController,
@@ -63,6 +64,11 @@ router.post(
   "/conversations/:conversationId/assign",
   authorize("chat.assign"),
   claimStaffChatConversationController,
+);
+router.post(
+  "/conversations/:conversationId/reassign",
+  authorize("chat.assign"),
+  reassignStaffChatConversationController,
 );
 router.post(
   "/conversations/:conversationId/messages",
