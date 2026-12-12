@@ -50,8 +50,9 @@ export function resolveInboxSelectedId(
   mappedIds: string[],
   options: InboxConversationMergeOptions = {},
 ): string | null {
-  if (currentId && (options.quiet || options.append || mappedIds.includes(currentId))) {
-    return currentId;
-  }
-  return mappedIds[0] ?? null;
+  // Background refreshes and first-page loads must never open a conversation
+  // without an explicit staff selection.
+  void mappedIds;
+  void options;
+  return currentId;
 }
