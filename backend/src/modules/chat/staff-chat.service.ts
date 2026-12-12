@@ -424,9 +424,11 @@ export async function getStaffChatConversation(
         if (transcript.length > 0) {
           const generatedSummary = await provider.generateHandoverSummary({
             transcript,
-            orderContext: conversation.order
-              ? `Order ${conversation.order.orderNumber}; status ${conversation.order.status}; total ${conversation.order.totalAmount} ${conversation.order.currency}`
-              : undefined,
+            ...(conversation.order
+              ? {
+                  orderContext: `Order ${conversation.order.orderNumber}; status ${conversation.order.status}; total ${conversation.order.totalAmount} ${conversation.order.currency}`,
+                }
+              : {}),
           });
           const saved = await prisma.chatConversation.updateMany({
             where: { id: conversationId, handoverSummary: null },
