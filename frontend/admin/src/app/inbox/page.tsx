@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Search, Send, ShoppingBag, UserRound, X } from "lucide-react";
+import { useStaffSession } from "@/lib/staff-session";
+import { claimStaffConversation, closeStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, updateStaffChatPresence, type StaffChatConversation, type StaffChatPresence, type StaffChatStatus } from "@/lib/staff-chat";
 
 type Queue = "waiting" | "active" | "closed";
 type ListFilter = "all" | "unread" | "unassigned" | "mine";
@@ -10,64 +12,238 @@ type Message = { id: string; sender: "customer" | "agent" | "system"; text: stri
 type Conversation = {
   id: string; customer: string; initials: string; email: string; preview: string;
   time: string; queue: Queue; assignedTo: string | null; order: { number: string; status: string; total: string; currency: string; placed: string } | null;
-  messages: Message[]; unreadCount: number;
+  messages: Message[]; unreadCount: number; assignedAgentId: string | null; customerType: "REGISTERED_CUSTOMER" | "GUEST"; phone: string | null;
 };
 
-const initialConversations: Conversation[] = [
-  { id: "chat-1042", customer: "Amara Okafor", initials: "AO", email: "amara.okafor@example.com", preview: "I wanted to know when my order will arrive.", time: "2 min ago", queue: "waiting", assignedTo: null, unreadCount: 2, order: { number: "CCB-10482", status: "PROCESSING", total: "62,500", currency: "NGN", placed: "7 Dec 2026" }, messages: [
-    { id: "m1", sender: "system", text: "Conversation started · Order CCB-10482 linked", time: "10:42 AM" },
-    { id: "m2", sender: "customer", text: "Hello, please can you help me with my order?", time: "10:43 AM" },
-    { id: "m3", sender: "customer", text: "I wanted to know when my order will arrive.", time: "10:45 AM" },
-  ]},
-  { id: "chat-1041", customer: "Daniel Ibrahim", initials: "DI", email: "daniel.ibrahim@example.com", preview: "The payment went through but I can't see...", time: "18 min ago", queue: "waiting", assignedTo: null, unreadCount: 1, order: { number: "CCB-10481", status: "CONFIRMED", total: "118,000", currency: "NGN", placed: "7 Dec 2026" }, messages: [
-    { id: "m4", sender: "customer", text: "The payment went through but I can't see the order in my account.", time: "10:21 AM" },
-  ]},
-  { id: "chat-1039", customer: "Zainab Bello", initials: "ZB", email: "zainab.bello@example.com", preview: "Thank you, that solves it.", time: "35 min ago", queue: "active", assignedTo: "You", unreadCount: 0, order: null, messages: [
-    { id: "m5", sender: "customer", text: "Can I change the delivery address?", time: "9:58 AM" },
-    { id: "m6", sender: "agent", text: "Absolutely. Please share the correct delivery address and I'll guide you through the next step.", time: "10:02 AM" },
-    { id: "m7", sender: "customer", text: "Thank you, that solves it.", time: "10:08 AM" },
-  ]},
-  { id: "chat-1032", customer: "Emeka Obi", initials: "EO", email: "emeka.obi@example.com", preview: "I received the wrong item.", time: "Yesterday", queue: "closed", assignedTo: "Ada Okafor", unreadCount: 0, order: { number: "CCB-10465", status: "DELIVERED", total: "45,000", currency: "NGN", placed: "4 Dec 2026" }, messages: [
-    { id: "m8", sender: "customer", text: "I received the wrong item.", time: "Yesterday · 2:12 PM" },
-    { id: "m9", sender: "agent", text: "I'm sorry about that. I've shared the returns steps with you.", time: "Yesterday · 2:18 PM" },
-  ]},
-];
 const queueLabels: Record<Queue, string> = { waiting: "Waiting", active: "Active", closed: "Closed" };
 
 export default function InboxPage() {
-  const [conversations, setConversations] = useState(initialConversations);
+  const { staff, request, ready } = useStaffSession();
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [counts, setCounts] = useState({ waiting: 0, active: 0, closed: 0 });
   const [queue, setQueue] = useState<Queue>("waiting");
-  const [selectedId, setSelectedId] = useState("chat-1042");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
-  const [notice, setNotice] = useState("Preview mode · sample conversations");
+  const [notice, setNotice] = useState("Connecting to the support inbox…");
   const [showOrder, setShowOrder] = useState(true);
   const [listFilter, setListFilter] = useState<ListFilter>("all");
   const [pageSize, setPageSize] = useState(20);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [presencePreference, setPresencePreference] = useState<PresencePreference>("AWAY");
+  const [presenceReady, setPresenceReady] = useState(false);
+  const [agentLimit, setAgentLimit] = useState(3);
   const [atLatestMessage, setAtLatestMessage] = useState(true);
   const [showLatestButton, setShowLatestButton] = useState(false);
-  const [presencePreference, setPresencePreference] = useState<PresencePreference>("AWAY");
-  const activeAssignedCount = conversations.filter(c => c.queue === "active" && c.assignedTo === "You").length;
-  const effectivePresence = presencePreference === "AVAILABLE" && activeAssignedCount >= 3 ? "BUSY" : presencePreference;
   const messageEndRef = useRef<HTMLDivElement>(null);
+  const eventSequenceRef = useRef(0);
+  const selectedIdRef = useRef<string | null>(null);
 
+  const toQueue = (status: StaffChatStatus): Queue =>
+    status === "WAITING_FOR_AGENT" ? "waiting" : status === "HUMAN_ACTIVE" ? "active" : "closed";
+  const toStatus = (status: Queue): StaffChatStatus =>
+    status === "waiting" ? "WAITING_FOR_AGENT" : status === "active" ? "HUMAN_ACTIVE" : "CLOSED";
+  const formatTime = (value: string) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+    const age = Date.now() - date.getTime();
+    if (age < 60_000) return "Just now";
+    if (age < 3_600_000) return Math.floor(age / 60_000) + " min ago";
+    if (age < 86_400_000) return Math.floor(age / 3_600_000) + " hr ago";
+    return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  };
+  const formatClock = (value: string) => new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const mapConversation = (item: StaffChatConversation): Conversation => {
+    const name = item.customerIdentity?.name?.trim() || "Guest customer";
+    const parts = name.split(/\\s+/).filter(Boolean);
+    const order = item.order ? {
+      number: item.order.orderNumber,
+      status: item.order.status,
+      total: Number(item.order.totalAmount).toLocaleString(),
+      currency: item.order.currency,
+      placed: new Date(item.order.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }),
+    } : null;
+    const latest = item.messages?.[0];
+    return {
+      id: item.id,
+      customer: name,
+      initials: parts.slice(0, 2).map(part => part[0]).join("").toUpperCase() || "GC",
+      email: item.customerIdentity?.email || "No email provided",
+      preview: latest?.content || "No messages yet",
+      time: formatTime(item.lastMessageAt),
+      queue: toQueue(item.status),
+      assignedTo: item.assignedAgent ? [item.assignedAgent.firstName, item.assignedAgent.lastName].filter(Boolean).join(" ") : null,
+      assignedAgentId: item.assignedAgentId,
+      customerType: item.customerIdentity?.type || "GUEST",
+      phone: item.customerIdentity?.phone || null,
+      order,
+      messages: latest ? [{ id: latest.id, sender: latest.senderType === "AGENT" ? "agent" : latest.senderType === "SYSTEM" ? "system" : "customer", text: latest.content, time: formatClock(latest.createdAt) }] : [],
+      unreadCount: item.unreadCount || 0,
+    };
+  };
+  const assignment = listFilter === "unassigned" ? "UNASSIGNED" : listFilter === "mine" ? "MINE" : "ALL";
   const scrollToLatest = (behavior: ScrollBehavior = "smooth") => {
     messageEndRef.current?.scrollIntoView({ behavior, block: "end" });
     setAtLatestMessage(true);
     setShowLatestButton(false);
   };
 
-  const counts = useMemo(() => ({
-    waiting: conversations.filter(c => c.queue === "waiting").length,
-    active: conversations.filter(c => c.queue === "active").length,
-    closed: conversations.filter(c => c.queue === "closed").length,
-  }), [conversations]);
-  const filtered = conversations.filter(c => c.queue === queue &&
-    (!search.trim() || [c.customer, c.email, c.preview, c.order?.number ?? ""].some(v => v.toLowerCase().includes(search.toLowerCase()))) &&
-    (listFilter === "all" || (listFilter === "unread" && c.unreadCount > 0) ||
-      (listFilter === "unassigned" && !c.assignedTo) || (listFilter === "mine" && c.assignedTo === "You")));
+  const loadInbox = async (options: { append?: boolean; quiet?: boolean } = {}) => {
+    if (!ready || !staff || loading) return;
+    if (!options.quiet) setLoading(true);
+    try {
+      const result = await listStaffConversations(request, {
+        status: toStatus(queue),
+        search,
+        assignment,
+        ...(options.append && nextCursor ? { cursor: nextCursor } : {}),
+      });
+      const mapped = result.items.map(mapConversation);
+      setConversations(current => options.append ? [...current, ...mapped] : mapped);
+      setCounts(result.counts);
+      setNextCursor(result.nextCursor);
+      setSelectedId(current => {
+        if (current && mapped.some(item => item.id === current)) return current;
+        if (!options.append && mapped[0]) return mapped[0].id;
+        return options.append ? current : null;
+      });
+      if (!options.quiet) setNotice("Connected · live support inbox");
+    } catch (error) {
+      if (!options.quiet) setNotice(error instanceof Error ? error.message : "Unable to load support conversations.");
+    } finally {
+      if (!options.quiet) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!ready || !staff) return;
+    void loadInbox();
+    // Search is sent to the backend; the debounce avoids a request per keystroke.
+    const timer = window.setTimeout(() => { void loadInbox(); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [ready, staff?.id, queue, search, assignment]);
+
+  useEffect(() => {
+    if (!ready || !staff) return;
+    let active = true;
+    void getStaffChatAgents(request).then(({ agents }) => {
+      if (!active) return;
+      const mine = agents.find(agent => agent.id === staff.id);
+      if (mine) {
+        setPresencePreference(mine.status === "OFFLINE" ? "AWAY" : mine.status);
+        setAgentLimit(mine.maxConcurrentConversations);
+      }
+      setPresenceReady(true);
+    }).catch(error => {
+      if (active) setNotice(error instanceof Error ? error.message : "Unable to load agent availability.");
+    });
+    return () => { active = false; };
+  }, [ready, staff?.id]);
+
+  useEffect(() => {
+    if (!ready || !staff) return;
+    const heartbeat = () => { void heartbeatStaffChatPresence(request).catch(() => undefined); };
+    heartbeat();
+    const timer = window.setInterval(heartbeat, 25_000);
+    return () => window.clearInterval(timer);
+  }, [ready, staff?.id]);
+
+  useEffect(() => {
+    if (!ready || !staff) return;
+    const timer = window.setInterval(() => { void loadInbox({ quiet: true }); }, 8_000);
+    return () => window.clearInterval(timer);
+  }, [ready, staff?.id, queue, search, assignment, nextCursor]);
+
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+    eventSequenceRef.current = 0;
+    if (!selectedId || !ready || !staff) return;
+    let active = true;
+    const loadDetail = async () => {
+      try {
+        const detail = await getStaffConversation(request, selectedId);
+        if (!active || selectedIdRef.current !== selectedId) return;
+        const messages: Message[] = detail.messages.map(message => ({
+          id: message.id,
+          sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
+          text: message.content,
+          time: formatClock(message.createdAt),
+        }));
+        const name = detail.customerIdentity?.name?.trim() || "Guest customer";
+        const parts = name.split(/\\s+/).filter(Boolean);
+        const order = detail.order ? {
+          number: detail.order.orderNumber,
+          status: detail.order.status,
+          total: Number(detail.order.totalAmount).toLocaleString(),
+          currency: detail.order.currency,
+          placed: new Date(detail.order.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }),
+        } : null;
+        setConversations(current => current.map(item => item.id === selectedId ? {
+          ...item,
+          customer: name,
+          initials: parts.slice(0, 2).map(part => part[0]).join("").toUpperCase() || "GC",
+          email: detail.customerIdentity?.email || "No email provided",
+          phone: detail.customerIdentity?.phone || null,
+          customerType: detail.customerIdentity?.type || "GUEST",
+          assignedAgentId: detail.assignedAgentId,
+          assignedTo: detail.assignedAgent ? [detail.assignedAgent.firstName, detail.assignedAgent.lastName].filter(Boolean).join(" ") : null,
+          queue: toQueue(detail.status),
+          order,
+          messages,
+          preview: messages[messages.length - 1]?.text || "No messages yet",
+          time: formatTime(detail.lastMessageAt),
+        } : item));
+        await markStaffConversationRead(request, selectedId);
+        if (active) setConversations(current => current.map(item => item.id === selectedId ? { ...item, unreadCount: 0 } : item));
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "Unable to load this conversation.");
+      }
+    };
+    void loadDetail();
+    return () => { active = false; };
+  }, [selectedId, ready, staff?.id]);
+
+  useEffect(() => {
+    if (!selectedId || !ready || !staff) return;
+    let active = true;
+    const sync = async () => {
+      try {
+        const events = await getStaffChatEvents(request, selectedId, eventSequenceRef.current);
+        if (!active) return;
+        if (events.items.length) {
+          eventSequenceRef.current = events.lastSequence;
+          const detail = await getStaffConversation(request, selectedId);
+          if (!active || selectedIdRef.current !== selectedId) return;
+          const messages: Message[] = detail.messages.map(message => ({
+            id: message.id,
+            sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
+            text: message.content,
+            time: formatClock(message.createdAt),
+          }));
+          setConversations(current => current.map(item => item.id === selectedId ? {
+            ...item, messages, preview: messages[messages.length - 1]?.text || item.preview,
+            queue: toQueue(detail.status), assignedAgentId: detail.assignedAgentId,
+            assignedTo: detail.assignedAgent ? [detail.assignedAgent.firstName, detail.assignedAgent.lastName].filter(Boolean).join(" ") : null,
+            time: formatTime(detail.lastMessageAt),
+          } : item));
+          void loadInbox({ quiet: true });
+        }
+      } catch { /* A later poll or normal API request will recover transient failures. */ }
+    };
+    void sync();
+    const timer = window.setInterval(() => { void sync(); }, 3_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [selectedId, ready, staff?.id]);
+
+  const selected = conversations.find(c => c.id === selectedId) ?? null;
+  const activeAssignedCount = conversations.filter(c => c.queue === "active" && c.assignedAgentId === staff?.id).length;
+  const effectivePresence = presencePreference === "AVAILABLE" && activeAssignedCount >= agentLimit ? "BUSY" : presencePreference;
+  const filtered = conversations.filter(c =>
+    listFilter !== "unread" || c.unreadCount > 0
+  );
   const visible = filtered.slice(0, pageSize);
-  const selected = conversations.find(c => c.id === selectedId && c.queue === queue) ?? visible[0] ?? null;
   const previousConversationId = useRef<string | null>(null);
   useEffect(() => {
     const switchedConversation = previousConversationId.current !== (selected?.id ?? null);
@@ -75,38 +251,74 @@ export default function InboxPage() {
     else setShowLatestButton(true);
     previousConversationId.current = selected?.id ?? null;
   }, [selected?.id, selected?.messages.length, atLatestMessage]);
-  const updateConversation = (id: string, updater: (c: Conversation) => Conversation) =>
-    setConversations(current => current.map(c => c.id === id ? updater(c) : c));
 
+  const runAction = async (action: () => Promise<unknown>, success: string) => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      await action();
+      setNotice(success);
+      await loadInbox({ quiet: true });
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "The action could not be completed.");
+    } finally {
+      setActionBusy(false);
+    }
+  };
   const claim = () => {
     if (!selected) return;
-    updateConversation(selected.id, c => ({ ...c, queue: "active", assignedTo: "You" }));
-    setQueue("active");
-    setNotice("You claimed " + selected.customer + "'s conversation. Preview only — no backend action was sent.");
+    void runAction(async () => {
+      await claimStaffConversation(request, selected.id);
+      setQueue("active");
+      setListFilter("mine");
+      setDraft("");
+      setSelectedId(selected.id);
+      await getStaffConversation(request, selected.id);
+    }, "Conversation claimed successfully.");
   };
   const close = () => {
     if (!selected) return;
-    updateConversation(selected.id, c => ({ ...c, queue: "closed" }));
-    setQueue("closed");
-    setNotice("Conversation closed in the local preview.");
+    void runAction(async () => {
+      await closeStaffConversation(request, selected.id);
+      setQueue("closed");
+      setListFilter("all");
+    }, "Conversation closed.");
   };
   const sendReply = () => {
     if (!selected || !draft.trim() || selected.queue !== "active") return;
-    const message: Message = { id: "local-" + Date.now(), sender: "agent", text: draft.trim(), time: "Just now" };
-    updateConversation(selected.id, c => ({ ...c, preview: message.text, time: "Just now", messages: [...c.messages, message] }));
-    setDraft("");
-    setNotice("Reply added to the local preview. It has not been sent to a customer.");
+    const content = draft.trim();
+    void runAction(async () => {
+      await replyToStaffConversation(request, selected.id, content, crypto.randomUUID());
+      setDraft("");
+      const detail = await getStaffConversation(request, selected.id);
+      const messages: Message[] = detail.messages.map(message => ({
+        id: message.id,
+        sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
+        text: message.content,
+        time: formatClock(message.createdAt),
+      }));
+      setConversations(current => current.map(item => item.id === selected.id ? { ...item, messages, preview: content } : item));
+    }, "Reply sent to the customer.");
   };
   const selectQueue = (next: Queue) => {
     setQueue(next);
     setListFilter("all");
     setPageSize(20);
-    const first = conversations.find(c => c.queue === next);
-    if (first) setSelectedId(first.id);
+    setNextCursor(null);
+    setSelectedId(null);
   };
   const selectConversation = (conversation: Conversation) => {
     setSelectedId(conversation.id);
-    updateConversation(conversation.id, c => ({ ...c, unreadCount: 0 }));
+    setConversations(current => current.map(item => item.id === conversation.id ? { ...item, unreadCount: 0 } : item));
+  };
+  const changePresence = async (status: PresencePreference) => {
+    try {
+      await updateStaffChatPresence(request, status);
+      setPresencePreference(status);
+      setNotice("Availability updated.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to update availability.");
+    }
   };
   const badgeClass = (status: Queue) => status === "waiting" ? "bg-amber-500/10 text-amber-700" : status === "active" ? "bg-emerald-500/10 text-emerald-700" : "bg-muted";
 
@@ -118,16 +330,16 @@ export default function InboxPage() {
           <div className="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2">
             <span className={"h-2 w-2 rounded-full " + (effectivePresence === "AVAILABLE" ? "bg-emerald-500" : effectivePresence === "BUSY" ? "bg-amber-500" : "bg-muted-foreground/50")}/>
             <span className="text-xs font-medium">{effectivePresence === "AVAILABLE" ? "Available" : effectivePresence === "BUSY" ? "Busy" : "Away"}</span>
-            <select aria-label="Chat availability" value={presencePreference} onChange={e=>setPresencePreference(e.target.value as PresencePreference)} className="ml-1 rounded-md bg-background px-2 py-1.5 text-xs outline-none">
+            <select aria-label="Chat availability" value={presencePreference} onChange={e=>void changePresence(e.target.value as PresencePreference)} className="ml-1 rounded-md bg-background px-2 py-1.5 text-xs outline-none">
               <option value="AWAY">Away</option><option value="AVAILABLE">Available</option><option value="BUSY">Busy</option>
             </select>
           </div>
-          <span className="rounded-full bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">Preview mode · sample data</span>
+          <span className="rounded-full bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">Live support inbox</span>
         </div>
       </header>
-      {presencePreference === "AWAY" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200" role="status"><span>You&apos;re Away and won&apos;t receive new conversations. Set yourself to Available when you&apos;re ready.</span><button onClick={()=>setPresencePreference("AVAILABLE")} className="shrink-0 rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700">Set Available</button></div>}
-      {effectivePresence === "BUSY" && <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground" role="status">You&apos;re at your preview workload limit. New conversations won&apos;t be assigned until capacity is available.</div>}
-      <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground" role="status"><span>{notice}</span><button onClick={() => setNotice("Preview mode · sample conversations")} aria-label="Dismiss notice"><X size={14}/></button></div>
+      {presenceReady && presencePreference === "AWAY" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200" role="status"><span>You&apos;re Away and won&apos;t receive new conversations. Set yourself to Available when you&apos;re ready.</span><button onClick={()=>void changePresence("AVAILABLE")} className="shrink-0 rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700">Set Available</button></div>}
+      {effectivePresence === "BUSY" && <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground" role="status">You&apos;re at your current workload limit. New conversations won&apos;t be assigned until capacity is available.</div>}
+      <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground" role="status"><span>{notice}</span><button onClick={() => setNotice("Connected · live support inbox")} aria-label="Dismiss notice"><X size={14}/></button></div>
 
       <section className="grid min-h-0 flex-1 overflow-hidden rounded-2xl bg-card md:grid-cols-[280px_minmax(320px,1fr)] xl:grid-cols-[280px_minmax(360px,1fr)_300px]">
         <aside className="flex min-h-0 flex-col border-r border-border/70">
@@ -142,8 +354,8 @@ export default function InboxPage() {
             {visible.map(c=><button key={c.id} onClick={()=>selectConversation(c)} className={"w-full border-t border-border/50 px-4 py-3 text-left transition hover:bg-muted/50 " + (selected?.id===c.id ? "bg-primary/5" : "")}>
               <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{c.initials}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{c.customer}</span><span className="shrink-0 text-[10px] text-muted-foreground">{c.time}</span></span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{c.preview}</span><span className="mt-2 flex items-center gap-2">{c.unreadCount>0&&<span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold text-primary-foreground">{c.unreadCount}</span>}{c.order&&<span className="rounded bg-muted px-1.5 py-0.5 text-[9px] text-muted-foreground">{c.order.number}</span>}{c.assignedTo&&<span className="text-[9px] text-muted-foreground">· {c.assignedTo}</span>}</span></span></div>
             </button>)}
-            {visible.length===0&&<div className="px-4 py-10 text-center text-xs text-muted-foreground">No conversations in this view.</div>}
-            {filtered.length>visible.length&&<button onClick={()=>setPageSize(n=>n+20)} className="m-3 w-[calc(100%-1.5rem)] rounded-lg border border-border px-3 py-2 text-[11px] font-medium text-muted-foreground hover:bg-muted">Load 20 more · {filtered.length-visible.length} remaining</button>}
+            {visible.length===0&&<div className="px-4 py-10 text-center text-xs text-muted-foreground">{loading ? "Loading conversations…" : "No conversations in this view."}</div>}
+            {nextCursor&&<button onClick={()=>{setPageSize(n=>n+20);void loadInbox({append:true});}} disabled={loading} className="m-3 w-[calc(100%-1.5rem)] rounded-lg border border-border px-3 py-2 text-[11px] font-medium text-muted-foreground hover:bg-muted disabled:opacity-50">Load 20 more conversations</button>}
           </div>
         </aside>
 
@@ -151,18 +363,18 @@ export default function InboxPage() {
           {selected ? <>
             <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
               <div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{selected.initials}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{selected.customer}</span><span className="block truncate text-[11px] text-muted-foreground">{selected.email}</span></span></div>
-              <div className="flex shrink-0 items-center gap-2">{selected.queue==="waiting"&&<button onClick={claim} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90">Claim conversation</button>}{selected.queue==="active"&&<button onClick={close} className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted">Close</button>}<button onClick={()=>setShowOrder(v=>!v)} className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted xl:hidden" aria-label="Toggle order context"><ShoppingBag size={15}/></button></div>
+              <div className="flex shrink-0 items-center gap-2">{selected.queue==="waiting"&&<button onClick={claim} disabled={actionBusy || effectivePresence !== "AVAILABLE"} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">Claim conversation</button>}{selected.queue==="active"&&<button onClick={close} disabled={actionBusy} className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-40">Close</button>}<button onClick={()=>setShowOrder(v=>!v)} className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted xl:hidden" aria-label="Toggle order context"><ShoppingBag size={15}/></button></div>
             </div>
             <div className="flex items-center gap-2 border-b border-border/50 px-5 py-2.5 text-[10px] text-muted-foreground"><span className={"rounded-full px-2 py-1 font-medium " + badgeClass(selected.queue)}>{queueLabels[selected.queue]}</span><span>·</span><span>{selected.assignedTo ? "Assigned to " + selected.assignedTo : "Unassigned"}</span><span className="ml-auto flex items-center gap-1"><Clock3 size={12}/> Updated {selected.time}</span></div>
             <div onScroll={e=>{const el=e.currentTarget;const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;setAtLatestMessage(nearBottom);if(nearBottom)setShowLatestButton(false);}} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
-              <div className="mx-auto max-w-md rounded-lg bg-background px-3 py-2 text-center text-[10px] text-muted-foreground">Preview conversation · sample content only</div>
+              
               {selected.messages.map(m=><div key={m.id} className={"flex " + (m.sender==="customer" ? "justify-start" : m.sender==="agent" ? "justify-end" : "justify-center")}>{m.sender==="system"?<span className="rounded-full bg-muted px-3 py-1.5 text-[10px] text-muted-foreground">{m.text}</span>:<div className={"max-w-[82%] " + (m.sender==="agent" ? "items-end" : "items-start")}><div className={"rounded-2xl px-4 py-3 text-xs leading-relaxed " + (m.sender==="agent" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card")}>{m.text}</div><span className="mt-1 flex items-center gap-1 px-1 text-[9px] text-muted-foreground">{m.time}{m.sender==="agent"&&<CheckCheck size={11}/>}</span></div>}</div>)}
               <div ref={messageEndRef}/>
               {showLatestButton&&<button onClick={()=>scrollToLatest()} className="sticky bottom-2 left-1/2 z-10 mx-auto flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-medium shadow-lg">↓ New messages</button>}
             </div>
             <div className="border-t border-border/70 p-4">
-              {selected.queue==="active"?<div className="flex items-end gap-2"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendReply();}}} rows={2} placeholder="Write a reply…" className="min-h-[44px] flex-1 resize-none rounded-xl bg-muted/60 px-3 py-3 text-xs outline-none focus:bg-muted"/><button disabled={!draft.trim()} onClick={sendReply} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground disabled:opacity-40"><Send size={14}/> Send</button></div>:<div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-3 text-xs text-muted-foreground"><span>{selected.queue==="closed"?"This conversation is closed.":"Claim this conversation to reply to the customer."}</span>{selected.queue==="waiting"&&<span className="font-medium text-primary">Awaiting agent</span>}</div>}
-              <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground"><span>Enter to send · Shift + Enter for a new line</span><span className="flex items-center gap-1"><Paperclip size={11}/> Attachments not enabled in preview</span></div>
+              {selected.queue==="active"?<div className="flex items-end gap-2"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendReply();}}} rows={2} placeholder="Write a reply…" className="min-h-[44px] flex-1 resize-none rounded-xl bg-muted/60 px-3 py-3 text-xs outline-none focus:bg-muted"/><button disabled={!draft.trim() || actionBusy} onClick={sendReply} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground disabled:opacity-40"><Send size={14}/> Send</button></div>:<div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-3 text-xs text-muted-foreground"><span>{selected.queue==="closed"?"This conversation is closed.":"Claim this conversation to reply to the customer."}</span>{selected.queue==="waiting"&&<span className="font-medium text-primary">Awaiting agent</span>}</div>}
+              <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground"><span>Enter to send · Shift + Enter for a new line</span><span className="flex items-center gap-1"><Paperclip size={11}/> Attachments are not enabled</span></div>
             </div>
           </> : <div className="flex flex-1 flex-col items-center justify-center text-center text-muted-foreground"><MessageCircle size={28}/><p className="mt-3 text-sm font-medium">Select a conversation</p><p className="mt-1 text-xs">Choose a customer from the inbox to view the conversation.</p></div>}
         </main>
@@ -171,7 +383,7 @@ export default function InboxPage() {
           {selected ? <>
             <div className="flex items-center justify-between border-b border-border/70 px-4 py-4"><h2 className="text-sm font-semibold">Customer context</h2><button onClick={()=>setShowOrder(false)} className="text-muted-foreground hover:text-foreground xl:hidden" aria-label="Hide customer context"><X size={15}/></button></div>
             <div className="space-y-5 overflow-y-auto p-4">
-              <section><div className="mb-3 flex items-center gap-2 text-xs font-semibold"><UserRound size={14}/> Customer</div><div className="rounded-xl bg-muted/40 p-3"><p className="text-xs font-semibold">{selected.customer}</p><p className="mt-1 break-all text-[10px] text-muted-foreground">{selected.email}</p><p className="mt-3 text-[10px] text-muted-foreground">Customer identity</p><p className="mt-1 text-xs">Registered customer</p></div></section>
+              <section><div className="mb-3 flex items-center gap-2 text-xs font-semibold"><UserRound size={14}/> Customer</div><div className="rounded-xl bg-muted/40 p-3"><p className="text-xs font-semibold">{selected.customer}</p><p className="mt-1 break-all text-[10px] text-muted-foreground">{selected.email}</p><p className="mt-3 text-[10px] text-muted-foreground">Customer identity</p><p className="mt-1 text-xs">{selected.customerType === "REGISTERED_CUSTOMER" ? "Registered customer" : "Guest customer"}</p>{selected.phone && <p className="mt-2 text-[10px] text-muted-foreground">{selected.phone}</p>}</div></section>
               <section><div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-xs font-semibold"><ShoppingBag size={14}/> Linked order</div>{selected.order&&<span className="text-[9px] text-emerald-700">Linked</span>}</div>{selected.order?<div className="rounded-xl bg-muted/40 p-3"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">{selected.order.number}</span><span className="rounded-md bg-blue-500/10 px-2 py-1 text-[9px] font-medium text-blue-700">{selected.order.status}</span></div><p className="mt-3 text-[10px] text-muted-foreground">Order total</p><p className="mt-1 text-lg font-semibold tabular-nums">{selected.order.currency==="NGN"?"₦":selected.order.currency} {selected.order.total}</p><div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground"><span>Placed</span><span>{selected.order.placed}</span></div></div>:<div className="rounded-xl bg-muted/40 p-3 text-[11px] text-muted-foreground">No order is linked to this conversation.</div>}</section>
               <section><div className="mb-3 flex items-center gap-2 text-xs font-semibold"><Archive size={14}/> Conversation details</div><div className="space-y-3 rounded-xl bg-muted/40 p-3 text-[10px]"><div className="flex justify-between gap-2"><span className="text-muted-foreground">Conversation ID</span><span className="font-mono">{selected.id}</span></div><div className="flex justify-between gap-2"><span className="text-muted-foreground">Assigned to</span><span>{selected.assignedTo??"Unassigned"}</span></div><div className="flex justify-between gap-2"><span className="text-muted-foreground">Status</span><span>{queueLabels[selected.queue]}</span></div></div></section>
             </div>
