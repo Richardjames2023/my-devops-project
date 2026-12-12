@@ -253,7 +253,7 @@ export default function StaffInvitationsPage() {
                 return (
                   <div key={invitation.id} className="flex flex-col gap-3 rounded-lg px-3 py-4 transition-colors duration-200 hover:bg-muted/50 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0 space-y-1">
-                      <p className="break-all text-sm font-medium">{invitation.email}</p>
+                      <div className="flex flex-wrap items-center gap-2"><p className="break-all text-sm font-medium">{invitation.email}</p><Badge variant="outline" className={invitation.status === "PENDING" ? "border-amber-500/30 bg-amber-500/10 text-amber-400" : invitation.status === "ACCEPTED" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : "border-muted-foreground/30 bg-muted text-muted-foreground"}>{roleLabel(invitation.status)}</Badge></div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {invitation.roles.map(({ role }) => <Badge key={role.id} variant="secondary">{roleLabel(role.name)}</Badge>)}
                       </div>
@@ -261,7 +261,6 @@ export default function StaffInvitationsPage() {
                       <p className="flex items-center gap-1 text-xs text-muted-foreground"><Clock3 className="size-3.5" />{pending ? `Expires ${dateTime(invitation.expiresAt)}` : invitation.acceptedAt ? `Accepted ${dateTime(invitation.acceptedAt)}` : `Updated ${dateTime(invitation.expiresAt)}`}</p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      <Badge variant={invitation.status === "ACCEPTED" ? "default" : invitation.status === "PENDING" ? "secondary" : "outline"}>{invitation.status}</Badge>
                       {pending && (
                         <>
                           <Button size="sm" variant="outline" disabled={busyId === invitation.id} onClick={() => void invitationAction(invitation, "resend")}>
