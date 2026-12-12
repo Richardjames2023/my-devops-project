@@ -67,6 +67,9 @@ export default function InboxPage() {
   const [counts, setCounts] = useState({ waiting: 0, active: 0, closed: 0 });
   const [queue, setQueue] = useState<Queue>("waiting");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [messageCursor, setMessageCursor] = useState<string | null>(null);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState("Connecting to the support inbox…");
@@ -164,12 +167,17 @@ export default function InboxPage() {
   useEffect(() => {
     selectedIdRef.current = selectedId;
     eventSequenceRef.current = 0;
-    if (!selectedId || !ready || !staff) return;
+    setMessageCursor(null);
+    setHasOlderMessages(false);
+    setLoadingOlderMessages(false);
+    if (!selectedId || !ready || !staffId) return;
     let active = true;
     const loadDetail = async () => {
       try {
         const detail = await getStaffConversation(request, selectedId);
         if (!active || selectedIdRef.current !== selectedId) return;
+        setMessageCursor(detail.messagePagination.nextCursor);
+        setHasOlderMessages(detail.messagePagination.hasMore);
         const messages: Message[] = detail.messages.map(message => ({
           id: message.id,
           sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
@@ -227,12 +235,17 @@ export default function InboxPage() {
             text: message.content,
             time: formatClock(message.createdAt),
           }));
-          setConversations(current => current.map(item => item.id === selectedId ? {
-            ...item, messages, preview: messages[messages.length - 1]?.text || item.preview,
+          setConversations(current => current.map(item => {
+            if (item.id !== selectedId) return item;
+            const existingIds = new Set(item.messages.map(message => message.id));
+            const mergedMessages = [...item.messages, ...messages.filter(message => !existingIds.has(message.id))];
+            return {
+            ...item, messages: mergedMessages, preview: mergedMessages[mergedMessages.length - 1]?.text || item.preview,
             queue: toQueue(detail.status), assignedAgentId: detail.assignedAgentId,
             assignedTo: detail.assignedAgent ? [detail.assignedAgent.firstName, detail.assignedAgent.lastName].filter(Boolean).join(" ") : null,
             time: formatTime(detail.lastMessageAt),
-          } : item));
+            };
+          }));
           void loadInbox({ quiet: true });
         }
       } catch { /* A later poll or normal API request will recover transient failures. */ }
@@ -314,7 +327,12 @@ export default function InboxPage() {
         text: message.content,
         time: formatClock(message.createdAt),
       }));
-      setConversations(current => current.map(item => item.id === selected.id ? { ...item, messages, preview: content } : item));
+      setConversations(current => current.map(item => {
+        if (item.id !== selected.id) return item;
+        const existingIds = new Set(item.messages.map(message => message.id));
+        const mergedMessages = [...item.messages, ...messages.filter(message => !existingIds.has(message.id))];
+        return { ...item, messages: mergedMessages, preview: content };
+      }));
     }, "Reply sent to the customer.");
   };
   const selectQueue = (next: Queue) => {
@@ -327,6 +345,32 @@ export default function InboxPage() {
   const selectConversation = (conversation: Conversation) => {
     setSelectedId(conversation.id);
     setConversations(current => current.map(item => item.id === conversation.id ? { ...item, unreadCount: 0 } : item));
+  };
+  const loadOlderMessages = async () => {
+    if (!selectedId || !messageCursor || loadingOlderMessages) return;
+    const conversationId = selectedId;
+    setLoadingOlderMessages(true);
+    try {
+      const detail = await getStaffConversation(request, conversationId, messageCursor);
+      if (selectedIdRef.current !== conversationId) return;
+      const olderMessages: Message[] = detail.messages.map(message => ({
+        id: message.id,
+        sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
+        text: message.content,
+        time: formatClock(message.createdAt),
+      }));
+      setConversations(current => current.map(item => {
+        if (item.id !== conversationId) return item;
+        const existingIds = new Set(item.messages.map(message => message.id));
+        return { ...item, messages: [...olderMessages.filter(message => !existingIds.has(message.id)), ...item.messages] };
+      }));
+      setMessageCursor(detail.messagePagination.nextCursor);
+      setHasOlderMessages(detail.messagePagination.hasMore);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to load earlier messages.");
+    } finally {
+      setLoadingOlderMessages(false);
+    }
   };
   const changePresence = async (status: PresencePreference) => {
     try {
@@ -384,7 +428,7 @@ export default function InboxPage() {
             </div>
             <div className="flex items-center gap-2 border-b border-border/50 px-5 py-2.5 text-[10px] text-muted-foreground"><span className={"rounded-full px-2 py-1 font-medium " + badgeClass(selected.queue)}>{queueLabels[selected.queue]}</span><span>·</span><span>{selected.assignedTo ? "Assigned to " + selected.assignedTo : "Unassigned"}</span><span className="ml-auto flex items-center gap-1"><Clock3 size={12}/> Updated {selected.time}</span></div>
             <div onScroll={e=>{const el=e.currentTarget;const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;setAtLatestMessage(nearBottom);if(nearBottom)setShowLatestButton(false);}} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
-              
+              {hasOlderMessages && <div className="flex justify-center"><button type="button" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages} className="rounded-full bg-card px-3 py-2 text-[11px] font-medium text-muted-foreground shadow-sm hover:bg-muted disabled:opacity-50">{loadingOlderMessages ? "Loading earlier messages…" : "Load earlier messages"}</button></div>}
               {selected.messages.map(m=><div key={m.id} className={"flex " + (m.sender==="customer" ? "justify-start" : m.sender==="agent" ? "justify-end" : "justify-center")}>{m.sender==="system"?<span className="rounded-full bg-muted px-3 py-1.5 text-[10px] text-muted-foreground">{m.text}</span>:<div className={"max-w-[82%] " + (m.sender==="agent" ? "items-end" : "items-start")}><div className={"rounded-2xl px-4 py-3 text-xs leading-relaxed " + (m.sender==="agent" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card")}>{m.text}</div><span className="mt-1 flex items-center gap-1 px-1 text-[9px] text-muted-foreground">{m.time}{m.sender==="agent"&&<CheckCheck size={11}/>}</span></div>}</div>)}
               <div ref={messageEndRef}/>
               {showLatestButton&&<button onClick={()=>scrollToLatest()} className="sticky bottom-2 left-1/2 z-10 mx-auto flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-medium shadow-lg">↓ New messages</button>}
