@@ -128,7 +128,6 @@ export default function InboxPage() {
         });
 
         if (options.append) {
-          const refreshedIds = new Set(refreshed.map(item => item.id));
           return [...current.map(item => refreshed.find(next => next.id === item.id) ?? item),
             ...refreshed.filter(item => !current.some(existing => existing.id === item.id))];
         }
