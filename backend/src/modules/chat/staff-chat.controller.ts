@@ -9,6 +9,7 @@ import {
   closeStaffChatConversation,
   getStaffChatConversation,
   listStaffChatConversations,
+  markStaffChatConversationRead,
   sendStaffChatMessage,
   updateChatAgentPresence,
 } from "./staff-chat.service";
@@ -158,6 +159,21 @@ export async function listStaffChatRealtimeEventsController(
   res.status(200).json({
     message: "Staff chat realtime events retrieved",
     data: result,
+  });
+}
+
+
+export async function markStaffChatConversationReadController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const state = await markStaffChatConversationRead(
+    getConversationId(req),
+    getStaffActor(req),
+  );
+  res.status(200).json({
+    message: "Conversation marked as read",
+    data: { readState: state },
   });
 }
 
