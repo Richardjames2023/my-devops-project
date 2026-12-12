@@ -108,13 +108,42 @@ export default function InboxPage() {
         ...(options.append && nextCursor ? { cursor: nextCursor } : {}),
       });
       const mapped = result.items.map(mapConversation);
-      setConversations(current => options.append ? [...current, ...mapped] : mapped);
+      setConversations(current => {
+        if (!options.quiet && !options.append) return mapped;
+
+        const existingById = new Map(current.map(item => [item.id, item]));
+        const refreshed = mapped.map(item => {
+          const existing = existingById.get(item.id);
+          if (!existing) return item;
+
+          // The inbox list endpoint intentionally returns only the latest
+          // message. Keep the already-loaded transcript when refreshing list
+          // metadata, and merge in a newly arrived preview without duplicates.
+          const existingMessageIds = new Set(existing.messages.map(message => message.id));
+          const messages = [
+            ...existing.messages,
+            ...item.messages.filter(message => !existingMessageIds.has(message.id)),
+          ];
+          return { ...item, messages };
+        });
+
+        if (options.append) {
+          const refreshedIds = new Set(refreshed.map(item => item.id));
+          return [...current.map(item => refreshed.find(next => next.id === item.id) ?? item),
+            ...refreshed.filter(item => !current.some(existing => existing.id === item.id))];
+        }
+
+        // Quiet polling refreshes the first server page; retain conversations
+        // from additional pages already loaded by the agent.
+        const refreshedIds = new Set(refreshed.map(item => item.id));
+        return [...refreshed, ...current.filter(item => !refreshedIds.has(item.id))];
+      });
       setCounts(result.counts);
       setNextCursor(result.nextCursor);
       setSelectedId(current => {
-        if (current && mapped.some(item => item.id === current)) return current;
-        if (!options.append && mapped[0]) return mapped[0].id;
-        return options.append ? current : null;
+        if (current && (options.quiet || options.append || mapped.some(item => item.id === current))) return current;
+        if (mapped[0]) return mapped[0].id;
+        return null;
       });
       if (!options.quiet) setNotice("Connected · live support inbox");
     } catch (error) {
