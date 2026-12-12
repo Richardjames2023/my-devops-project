@@ -15,6 +15,7 @@ import {
   requestHumanHandoffController,
   sendCustomerMessageController,
   confirmCustomerChatResolutionController,
+  dismissCustomerChatFollowUpController,
 } from "./chat.controller";
 
 const router = Router();
@@ -38,6 +39,11 @@ router.post(
   "/conversations/:conversationId/messages",
   chatMessageLimiter,
   sendCustomerMessageController,
+);
+router.post(
+  "/conversations/:conversationId/dismiss-follow-up",
+  chatMessageLimiter,
+  dismissCustomerChatFollowUpController,
 );
 router.post(
   "/conversations/:conversationId/confirm-resolution",
