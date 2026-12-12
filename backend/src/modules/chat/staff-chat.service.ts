@@ -527,6 +527,93 @@ export async function claimStaffChatConversation(
 }
 
 /**
+ * Transfer an active human conversation to another available agent.
+ * Conversation and target-agent presence rows are locked in the same transaction
+ * so concurrent transfers cannot overbook the receiving agent.
+ */
+export async function reassignStaffChatConversation(
+  conversationId: string,
+  actorStaffAccountId: string,
+  targetStaffAccountId: string,
+) {
+  assertUuid(conversationId, "conversation ID");
+  assertUuid(targetStaffAccountId, "target agent ID");
+  if (targetStaffAccountId === actorStaffAccountId) {
+    throw new AppError("Choose a different agent to reassign this conversation", 400);
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const current = await lockStaffConversation(tx, conversationId);
+    if (!current) throw new AppError("Conversation not found", 404);
+    if (current.status !== ChatConversationStatus.HUMAN_ACTIVE || !current.assignedAgentId) {
+      throw new AppError("Only an active human conversation can be reassigned", 409);
+    }
+    if (current.assignedAgentId === targetStaffAccountId) {
+      throw new AppError("Conversation is already assigned to this agent", 409);
+    }
+
+    const presenceRows = await tx.$queryRaw<Array<{ staffAccountId: string }>>`
+      SELECT "staff_account_id" AS "staffAccountId"
+      FROM "chat_agent_presence"
+      WHERE "staff_account_id" = ${targetStaffAccountId}::uuid
+      FOR UPDATE
+    `;
+    if (!presenceRows.length) throw new AppError("The selected agent has not set their availability", 409);
+
+    const [target, targetStaff] = await Promise.all([
+      tx.chatAgentPresence.findUniqueOrThrow({
+        where: { staffAccountId: targetStaffAccountId },
+        select: { status: true, maxConcurrentConversations: true, lastSeenAt: true },
+      }),
+      tx.staffAccount.findFirst({
+        where: { id: targetStaffAccountId, status: "ACTIVE" },
+        select: { id: true, firstName: true, lastName: true },
+      }),
+    ]);
+    const online = Date.now() - target.lastSeenAt.getTime() <= CHAT_AGENT_HEARTBEAT_TTL_MS;
+    if (!targetStaff || !online || target.status !== "AVAILABLE") {
+      throw new AppError("The selected agent is not currently available", 409);
+    }
+
+    const activeCount = await tx.chatConversation.count({
+      where: { assignedAgentId: targetStaffAccountId, status: ChatConversationStatus.HUMAN_ACTIVE },
+    });
+    if (activeCount >= target.maxConcurrentConversations) {
+      throw new AppError("The selected agent has reached their concurrent conversation limit", 409);
+    }
+
+    const changed = await tx.chatConversation.updateMany({
+      where: { id: conversationId, status: ChatConversationStatus.HUMAN_ACTIVE, assignedAgentId: current.assignedAgentId },
+      data: { assignedAgentId: targetStaffAccountId },
+    });
+    if (changed.count !== 1) throw new AppError("Conversation assignment changed; refresh and try again", 409);
+
+    await tx.chatEvent.create({
+      data: {
+        conversationId,
+        eventType: ChatEventType.AGENT_ASSIGNED,
+        previousStatus: ChatConversationStatus.HUMAN_ACTIVE,
+        newStatus: ChatConversationStatus.HUMAN_ACTIVE,
+        actorAgentId: actorStaffAccountId,
+        metadata: { source: "staff_reassignment", previousAgentId: current.assignedAgentId, assignedAgentId: targetStaffAccountId },
+      },
+    });
+
+    return tx.chatConversation.findUniqueOrThrow({
+      where: { id: conversationId },
+      select: inboxConversationSelect,
+    });
+  });
+
+  emitChatConversationStatus({
+    conversationId, status: result.status, assignedAgentId: result.assignedAgentId,
+    assignedAgent: result.assignedAgent, closedAt: result.closedAt, updatedAt: result.updatedAt,
+  });
+  if (result.assignedAgent) emitChatConversationAssigned({ conversationId, assignedAgent: result.assignedAgent });
+  return result;
+}
+
+/**
  * Only the currently assigned agent may reply. Locking the conversation row
  * serializes replies with closure so no message can be committed after close.
  * clientMessageId makes network retries idempotent for the assigned agent.
