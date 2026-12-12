@@ -19,7 +19,7 @@ const pool = new Pool({ connectionString: databaseUrl, max: 4 });
 const [
   { default: app },
   { generateAccessToken },
-  { createConversation, requestHumanHandoff },
+  { createConversation, requestHumanHandoff, sendCustomerMessage },
   { updateChatAgentPresence },
   { disconnectDatabase },
 ] = await Promise.all([
@@ -326,6 +326,68 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
       .get(`/api/v1/staff/chat/conversations/${conversationId}?messageLimit=101`)
       .set("Authorization", `Bearer ${readOnlyStaff.token}`)
       .expect(400);
+  });
+
+  it("filters unread conversations server-side and paginates in the selected activity order", async () => {
+    const fixtures = await Promise.all([
+      createActor({ identityType: "CUSTOMER" }),
+      createActor({ identityType: "CUSTOMER" }),
+      createActor({ identityType: "CUSTOMER" }),
+    ]);
+    const ids = await Promise.all(fixtures.map(createWaitingConversation));
+    const fixtureTimes = [
+      "2024-01-01T00:00:00.000Z",
+      "2024-01-02T00:00:00.000Z",
+      "2024-01-03T00:00:00.000Z",
+    ];
+
+    for (let index = 0; index < fixtures.length; index += 1) {
+      await pool.query(
+        'UPDATE users SET "firstName" = \'QueueFixture\' WHERE id = $1',
+        [fixtures[index].id],
+      );
+      await sendCustomerMessage(
+        { type: "CUSTOMER", id: fixtures[index].id },
+        ids[index],
+        { content: `Unread queue fixture ${index}`, clientMessageId: randomUUID() },
+      );
+      await pool.query(
+        'UPDATE chat_conversations SET "last_message_at" = $2::timestamptz WHERE id = $1',
+        [ids[index], fixtureTimes[index]],
+      );
+    }
+
+    await request(app)
+      .post(`/api/v1/staff/chat/conversations/${ids[1]}/read`)
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+
+    const allSorted = await request(app)
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&search=QueueFixture&limit=3&sort=OLDEST")
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+
+    expect(allSorted.body.data.items.map((item: { id: string }) => item.id)).toEqual(ids);
+    expect(allSorted.body.data.counts.waiting).toBe(3);
+
+    const unreadFirstPage = await request(app)
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&search=QueueFixture&unreadOnly=true&sort=OLDEST&limit=1")
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+
+    expect(unreadFirstPage.body.data.items.map((item: { id: string }) => item.id)).toEqual([ids[0]]);
+    expect(unreadFirstPage.body.data.items[0].unreadCount).toBe(1);
+    expect(unreadFirstPage.body.data.counts.waiting).toBe(3);
+    expect(unreadFirstPage.body.data.nextCursor).toBe(ids[0]);
+
+    const unreadSecondPage = await request(app)
+      .get(`/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&search=QueueFixture&unreadOnly=true&sort=OLDEST&limit=1&cursor=${unreadFirstPage.body.data.nextCursor}`)
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+
+    expect(unreadSecondPage.body.data.items.map((item: { id: string }) => item.id)).toEqual([ids[2]]);
+    expect(unreadSecondPage.body.data.items[0].unreadCount).toBe(1);
+    expect(unreadSecondPage.body.data.nextCursor).toBeNull();
   });
 
   it("requires chat.assign and refuses inactive staff even when the token claims permission", async () => {
