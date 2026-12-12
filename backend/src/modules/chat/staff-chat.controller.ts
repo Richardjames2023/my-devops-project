@@ -21,6 +21,8 @@ const inboxQuerySchema = z.object({
   ),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.uuid().optional(),
+  search: z.string().trim().max(120).optional(),
+  assignment: z.enum(["ALL", "UNASSIGNED", "MINE", "OTHER"]).default("ALL"),
 });
 
 const conversationIdSchema = z.object({ conversationId: z.uuid() });
@@ -100,6 +102,9 @@ export async function listStaffChatConversationsController(
   const result = await listStaffChatConversations({
     status: parsed.data.status,
     limit: parsed.data.limit,
+    staffAccountId: getStaffActor(req),
+    assignment: parsed.data.assignment,
+    ...(parsed.data.search ? { search: parsed.data.search } : {}),
     ...(parsed.data.cursor ? { cursor: parsed.data.cursor } : {}),
   });
   res.status(200).json({
