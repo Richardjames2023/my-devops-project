@@ -325,6 +325,31 @@ export function createChatRealtimeServer(
       clearInterval(identityTimer);
     });
 
+    socket.on("chat:conversation:leave", (payload: unknown, callback?: unknown) => {
+      const conversationId =
+        typeof payload === "object" && payload !== null && !Array.isArray(payload)
+          ? (payload as Record<string, unknown>).conversationId
+          : undefined;
+
+      if (
+        typeof conversationId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)
+      ) {
+        acknowledge(callback, { ok: false, error: "Invalid conversation ID" });
+        return;
+      }
+
+      const room = getChatConversationRoomName(conversationId);
+      if (!socket.rooms.has(room)) {
+        acknowledge(callback, { ok: true, conversationId });
+        return;
+      }
+
+      void Promise.resolve(socket.leave(room))
+        .then(() => acknowledge(callback, { ok: true, conversationId }))
+        .catch(() => acknowledge(callback, { ok: false, error: "Unable to leave conversation" }));
+    });
+
     socket.on("chat:conversation:join", (payload: unknown, callback?: unknown) => {
       void (async () => {
         const conversationId =
