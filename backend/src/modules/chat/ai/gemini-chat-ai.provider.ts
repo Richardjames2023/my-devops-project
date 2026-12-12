@@ -144,7 +144,7 @@ export class GeminiChatAiProvider implements ChatAiProvider {
     }
   }
 
-  async generateHandoverSummary(input: { transcript: Array<{ role: "CUSTOMER" | "BOT"; content: string }>; orderContext?: string }): Promise<string> {
+  async generateHandoverSummary(input: { transcript: Array<{ role: "CUSTOMER" | "BOT" | "AGENT"; content: string }>; orderContext?: string }): Promise<string> {
     const transcript = input.transcript.slice(-20).map((entry) => ({
       role: entry.role,
       content: entry.content.slice(0, 2000),
