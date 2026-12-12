@@ -33,7 +33,7 @@ type AvailableRole = {
 type ApiPayload<T> = T & { message?: string };
 
 const API = "/api/v1/staff";
-const roleLabel = (name: string) => name.replace(/_/g, " ").toLowerCase().replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+const roleLabel = (name: string) => name.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 const dateLabel = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value));
 
 export default function UsersPage() {
