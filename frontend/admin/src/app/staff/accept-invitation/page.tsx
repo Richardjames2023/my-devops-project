@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, LoaderCircle, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, LoaderCircle, LockKeyhole, UserRound } from "lucide-react";
 
 const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000";
 const API_BASE = configuredApiBase.endsWith("/") ? configuredApiBase.slice(0, -1) : configuredApiBase;

@@ -176,7 +176,6 @@ export default function StaffInvitationsPage() {
   const pendingCount = periodInvitations.filter((item) => item.status === "PENDING").length;
   const acceptedCount = periodInvitations.filter((item) => item.status === "ACCEPTED").length;
   const closedCount = periodInvitations.filter((item) => item.status === "EXPIRED" || item.status === "REVOKED").length;
-  const periodLabel = metricPeriod === "All time" ? "all time" : "created in last " + metricPeriod;
   const filteredInvitations = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
     return invitations.filter((item) =>
