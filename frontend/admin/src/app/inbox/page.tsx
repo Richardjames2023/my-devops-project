@@ -340,7 +340,7 @@ export default function InboxPage() {
         const events = await getStaffChatEvents(request, selectedId, eventSequenceRef.current);
         if (!active) return;
         if (events.items.length) {
-          eventSequenceRef.current = events.lastSequence;
+          eventSequenceRef.current = Math.max(eventSequenceRef.current, events.lastSequence);
           await refreshSelectedConversation();
         }
       } catch {
