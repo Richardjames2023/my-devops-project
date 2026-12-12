@@ -13,6 +13,7 @@ import {
   requestHumanHandoff,
   sendCustomerMessage,
   confirmCustomerChatResolution,
+  dismissCustomerChatFollowUp,
 } from "./chat.service";
 import {
   chatConversationIdSchema,
@@ -258,4 +259,9 @@ export async function confirmCustomerChatResolutionController(
     message: "Conversation resolution confirmed",
     data: { conversation },
   });
+}
+
+export async function dismissCustomerChatFollowUpController(req: ChatOwnerRequest, res: Response): Promise<void> {
+  const conversation = await dismissCustomerChatFollowUp(getOwner(req), getConversationId(req.params.conversationId));
+  res.status(200).json({ message: "Follow-up dismissed", data: { conversation } });
 }
