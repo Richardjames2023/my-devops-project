@@ -5,11 +5,6 @@ export type InboxConversationMergeOptions = {
 
 type ConversationMessage = { id: string };
 
-type InboxConversation = {
-  id: string;
-  messages: ConversationMessage[];
-};
-
 /**
  * Merge the lightweight inbox list response into conversations already held
  * in state. The list endpoint returns only the latest message, so a refresh
