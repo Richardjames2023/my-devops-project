@@ -26,6 +26,8 @@ type PaymentFixture = {
 type StaffFixture = { staffId: string; roleId: string };
 
 const paymentFixtures: PaymentFixture[] = [];
+const returnRequestIds: string[] = [];
+const refundIds: string[] = [];
 const staffFixtures: StaffFixture[] = [];
 const outboxIds: string[] = [];
 const roleIds: string[] = [];
@@ -110,6 +112,57 @@ async function insertOutboxEvent(input: {
   outboxIds.push(input.id);
 }
 
+async function createLifecycleEvent(options: {
+  eventType: "return.reviewed" | "return.inspection_completed" | "refund.succeeded" | "refund.failed";
+  status?: "APPROVED" | "REJECTED" | "INSPECTED";
+}): Promise<{ fixture: PaymentFixture; entityId: string }> {
+  const fixture = await createPaymentEvent({ eventType: options.eventType });
+  const isReturn = options.eventType.startsWith("return.");
+  const entityId = randomUUID();
+
+  if (isReturn) {
+    await pool.query(
+      `INSERT INTO return_requests
+       (id, "orderId", "userId", status, reason, "requestedAt", "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, 'Notification lifecycle test', NOW(), NOW(), NOW())`,
+      [entityId, fixture.orderId, fixture.userId, options.status ?? (options.eventType === "return.inspection_completed" ? "INSPECTED" : "APPROVED")],
+    );
+    returnRequestIds.push(entityId);
+  } else {
+    await pool.query(
+      `INSERT INTO refunds
+       (id, "orderId", "paymentId", reference, status, amount, currency, reason, "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, $5, 12500, 'NGN', 'Notification lifecycle test', NOW(), NOW())`,
+      [
+        entityId,
+        fixture.orderId,
+        fixture.paymentId,
+        `NOTIFY-REFUND-${entityId}`,
+        options.eventType === "refund.succeeded" ? "SUCCESS" : "FAILED",
+      ],
+    );
+    refundIds.push(entityId);
+  }
+
+  await pool.query(
+    `UPDATE notification_outbox
+     SET "aggregateType" = $2, "aggregateId" = $3, payload = $4::jsonb
+     WHERE id = $1`,
+    [
+      fixture.outboxId,
+      isReturn ? "RETURN" : "REFUND",
+      entityId,
+      JSON.stringify({
+        ...(isReturn
+          ? { returnRequestId: entityId, ...(options.eventType === "return.reviewed" ? { status: options.status ?? "APPROVED" } : {}) }
+          : { refundId: entityId, orderId: fixture.orderId }),
+      }),
+    ],
+  );
+
+  return { fixture, entityId };
+}
+
 async function createStaff(options: { active: boolean; canManagePayments: boolean }): Promise<StaffFixture> {
   const staffId = randomUUID();
   const roleId = randomUUID();
@@ -183,6 +236,8 @@ async function cleanupFixtures() {
     staffFixtures.map(({ staffId }) => staffId),
   ]);
   await pool.query(`DELETE FROM notification_outbox WHERE id = ANY($1::uuid[])`, [outboxIds]);
+  await pool.query(`DELETE FROM return_requests WHERE id = ANY($1::uuid[])`, [returnRequestIds]);
+  await pool.query(`DELETE FROM refunds WHERE id = ANY($1::uuid[])`, [refundIds]);
   await pool.query(`DELETE FROM payments WHERE id = ANY($1::uuid[])`, [
     paymentFixtures.map(({ paymentId }) => paymentId),
   ]);
@@ -450,4 +505,53 @@ describe("PostgreSQL notification outbox processing", () => {
     );
     expect(counts.rows[0]).toEqual({ notifications: 1, emails: 1 });
   });
+
+  it.each([
+    ["return.reviewed", "APPROVED", "Return request approved", "RETURN"],
+    ["return.reviewed", "REJECTED", "Return request declined", "RETURN"],
+    ["return.inspection_completed", undefined, "Return inspection completed", "RETURN"],
+    ["refund.succeeded", undefined, "Refund completed", "REFUND"],
+    ["refund.failed", undefined, "Refund unsuccessful", "REFUND"],
+  ] as const)(
+    "fans %s (%s) to the registered customer in-app only",
+    async (eventType, status, expectedTitle, expectedCategory) => {
+      const { fixture } = await createLifecycleEvent({
+        eventType,
+        ...(status ? { status } : {}),
+      });
+
+      const result = await processNotificationOutboxBatch({ eventId: fixture.outboxId });
+      expect(result).toEqual({ claimed: 1, processed: 1, failed: 0 });
+
+      const notifications = await pool.query(
+        `SELECT "recipientType", "customerUserId", "staffAccountId",
+                category, title, "actionUrl"
+         FROM notifications WHERE "outboxEventId" = $1`,
+        [fixture.outboxId],
+      );
+      expect(notifications.rows).toHaveLength(1);
+      expect(notifications.rows[0]).toMatchObject({
+        recipientType: "CUSTOMER",
+        customerUserId: fixture.userId,
+        staffAccountId: null,
+        category: expectedCategory,
+        title: expectedTitle,
+      });
+      if (expectedCategory === "RETURN") {
+        expect(notifications.rows[0].actionUrl).toMatch(/^\/account\/returns\//);
+      } else {
+        expect(notifications.rows[0].actionUrl).toBe(`/account/orders/${fixture.orderId}`);
+      }
+
+      const emails = await pool.query(
+        `SELECT id FROM notification_email_deliveries
+         WHERE "notificationId" IN (
+           SELECT id FROM notifications WHERE "outboxEventId" = $1
+         ) OR "recipientEmail" = $2`,
+        [fixture.outboxId, fixture.customerEmail],
+      );
+      expect(emails.rows).toHaveLength(0);
+    },
+  );
+
 });

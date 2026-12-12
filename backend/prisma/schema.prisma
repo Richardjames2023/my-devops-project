@@ -58,11 +58,32 @@ model User {
   notificationPreferences                 NotificationPreference[]
   chatConversations                       ChatConversation[]
   socialAccounts                          SocialAccount[]
+  customerAddresses                       CustomerAddress[]
 
   @@index([email])
   @@index([phone])
   @@index([isActive])
   @@map("users")
+}
+
+model CustomerAddress {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @db.Uuid
+  label            String   @db.VarChar(80)
+  fullName         String   @db.VarChar(160)
+  phone            String   @db.VarChar(40)
+  address          String   @db.VarChar(500)
+  city             String   @db.VarChar(120)
+  state            String   @db.VarChar(120)
+  postalCode       String   @db.VarChar(24)
+  nearestLandmark  String?  @db.VarChar(200)
+  isDefault        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isDefault, createdAt])
+  @@map("customer_addresses")
 }
 
 model RefreshToken {
@@ -135,13 +156,16 @@ model StaffAccount {
   passwordHash                            String?
   status                                  StaffAccountStatus               @default(PENDING_SETUP)
   emailVerifiedAt                         DateTime?
+  sessionVersion                          Int                              @default(0)
   createdAt                               DateTime                         @default(now())
   updatedAt                               DateTime                         @updatedAt
   roles                                   StaffAccountRole[]
   assignedDeliveries                      Delivery[]                       @relation("DeliveryAssignedStaff")
   refreshTokens                           StaffRefreshToken[]
+  passwordResetTokens                     StaffPasswordResetToken[]
   auditLogs                               AuditLog[]
   createdPromotionBanners                 PromotionBanner[]                @relation("PromotionBannerCreator")
+  createdPromotions                        Promotion[]                       @relation("PromotionCreator")
   updatedPromotionDefaults                PromotionBannerDefault[]         @relation("PromotionBannerDefaultUpdater")
   createdInvitations                      StaffInvitation[]                @relation("StaffInvitationCreator")
   assignedRoleRecords                     StaffAccountRole[]               @relation("StaffRoleAssigner")
@@ -150,8 +174,18 @@ model StaffAccount {
   notifications                           Notification[]
   notificationPreferences                 NotificationPreference[]
   assignedChatConversations               ChatConversation[]               @relation("ChatConversationAssignedAgent")
+  chatPresence                             ChatAgentPresence?
   chatMessages                            ChatMessage[]                    @relation("ChatMessageAgent")
   chatEvents                              ChatEvent[]                      @relation("ChatEventActor")
+  chatConversationReadStates               ChatConversationReadState[]
+  createdPurchaseOrders                   PurchaseOrder[]                   @relation("PurchaseOrderCreator")
+  receivedGoodsReceipts                   GoodsReceipt[]                    @relation("GoodsReceiptReceiver")
+  performedGoodsInspections                GoodsInspection[]                 @relation("GoodsInspectionInspector")
+  performedPutawayMovements                 PutawayMovement[]                 @relation("PutawayMovementActor")
+  deliveryAgentProfile                     DeliveryAgentProfile?
+  managedAgentHubAssignments               DeliveryAgentHubAssignment[]     @relation("DeliveryAgentHubAssigner")
+  reviewedAgentVehicles                     AgentVehicle[]                    @relation("AgentVehicleReviewer")
+  agentVehicleReviews                       AgentVehicleReview[]
 
   @@index([status])
   @@map("staff_accounts")
@@ -172,6 +206,123 @@ model StaffAccountRole {
   @@index([roleId])
   @@index([assignedByStaffAccountId])
   @@map("staff_account_roles")
+}
+
+model DeliveryHub {
+  id          String                       @id @default(uuid()) @db.Uuid
+  code        String                       @unique @db.VarChar(40)
+  name        String                       @db.VarChar(160)
+  address     String?
+  city        String?                      @db.VarChar(100)
+  state       String?                      @db.VarChar(100)
+  country     String                       @default("Nigeria") @db.VarChar(100)
+  isActive    Boolean                      @default(true)
+  assignments DeliveryAgentHubAssignment[]
+  createdAt   DateTime                     @default(now())
+  updatedAt   DateTime                     @updatedAt
+
+  @@index([isActive, name])
+  @@map("delivery_hubs")
+}
+
+model DeliveryAgentProfile {
+  id                         String                       @id @default(uuid()) @db.Uuid
+  staffAccountId             String                       @unique @db.Uuid
+  agentCode                  String                       @unique @db.VarChar(40)
+  phone                      String?                      @db.VarChar(30)
+  photoUrl                   String?
+  emergencyContactName       String?                      @db.VarChar(160)
+  emergencyContactPhone      String?                      @db.VarChar(30)
+  emergencyContactRelationship String?                     @db.VarChar(80)
+  availabilityStatus         DeliveryAgentAvailability    @default(OFFLINE)
+  staffAccount               StaffAccount                 @relation(fields: [staffAccountId], references: [id], onDelete: Cascade)
+  hubAssignments             DeliveryAgentHubAssignment[]
+  vehicles                   AgentVehicle[]
+  shifts                     AgentShift[]
+  createdAt                  DateTime                     @default(now())
+  updatedAt                  DateTime                     @updatedAt
+
+  @@index([availabilityStatus])
+  @@map("delivery_agent_profiles")
+}
+
+model DeliveryAgentHubAssignment {
+  id                       String               @id @default(uuid()) @db.Uuid
+  deliveryAgentProfileId   String               @db.Uuid
+  deliveryHubId            String               @db.Uuid
+  assignedByStaffAccountId String?              @db.Uuid
+  assignedAt               DateTime             @default(now())
+  unassignedAt             DateTime?
+  profile                  DeliveryAgentProfile @relation(fields: [deliveryAgentProfileId], references: [id], onDelete: Cascade)
+  hub                      DeliveryHub          @relation(fields: [deliveryHubId], references: [id], onDelete: Restrict)
+  assignedBy               StaffAccount?        @relation("DeliveryAgentHubAssigner", fields: [assignedByStaffAccountId], references: [id], onDelete: SetNull)
+
+  @@index([deliveryAgentProfileId, unassignedAt])
+  @@index([deliveryHubId, unassignedAt])
+  @@index([assignedByStaffAccountId])
+  @@map("delivery_agent_hub_assignments")
+}
+
+model AgentVehicle {
+  id                       String                       @id @default(uuid()) @db.Uuid
+  deliveryAgentProfileId   String                       @db.Uuid
+  vehicleType              AgentVehicleType
+  ownershipType            AgentVehicleOwnership        @default(PERSONAL)
+  registrationNumber       String                       @unique @db.VarChar(40)
+  make                     String?                      @db.VarChar(100)
+  model                    String?                      @db.VarChar(100)
+  registrationDocumentUrl  String?                      @db.VarChar(2048)
+  insuranceDocumentUrl     String?                      @db.VarChar(2048)
+  roadworthinessDocumentUrl String?                     @db.VarChar(2048)
+  registrationDocumentPublicId String?                  @db.VarChar(2048)
+  insuranceDocumentPublicId    String?                  @db.VarChar(2048)
+  roadworthinessDocumentPublicId String?                @db.VarChar(2048)
+  verificationNotes        String?                      @db.VarChar(1000)
+  verifiedByStaffAccountId String?                      @db.Uuid
+  verificationStatus       AgentVehicleVerification     @default(PENDING)
+  verifiedAt               DateTime?
+  isActive                 Boolean                      @default(true)
+  profile                  DeliveryAgentProfile         @relation(fields: [deliveryAgentProfileId], references: [id], onDelete: Cascade)
+  verifiedBy               StaffAccount?                @relation("AgentVehicleReviewer", fields: [verifiedByStaffAccountId], references: [id], onDelete: SetNull)
+  reviewHistory             AgentVehicleReview[]
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime                     @updatedAt
+
+  @@index([deliveryAgentProfileId, isActive])
+  @@index([verificationStatus])
+  @@index([verifiedByStaffAccountId])
+  @@map("agent_vehicles")
+}
+
+model AgentVehicleReview {
+  id                    String                   @id @default(uuid()) @db.Uuid
+  agentVehicleId        String                   @db.Uuid
+  reviewerStaffAccountId String?                 @db.Uuid
+  decision              AgentVehicleVerification
+  notes                 String?                  @db.VarChar(1000)
+  reviewedAt            DateTime                 @default(now())
+  vehicle               AgentVehicle            @relation(fields: [agentVehicleId], references: [id], onDelete: Cascade)
+  reviewer              StaffAccount?           @relation(fields: [reviewerStaffAccountId], references: [id], onDelete: SetNull)
+
+  @@index([agentVehicleId, reviewedAt])
+  @@index([reviewerStaffAccountId])
+  @@map("agent_vehicle_reviews")
+}
+
+model AgentShift {
+  id                       String               @id @default(uuid()) @db.Uuid
+  deliveryAgentProfileId   String               @db.Uuid
+  startsAt                 DateTime
+  endsAt                   DateTime
+  status                   AgentShiftStatus     @default(SCHEDULED)
+  notes                    String?
+  profile                  DeliveryAgentProfile @relation(fields: [deliveryAgentProfileId], references: [id], onDelete: Cascade)
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+
+  @@index([deliveryAgentProfileId, startsAt])
+  @@index([status, startsAt])
+  @@map("agent_shifts")
 }
 
 model StaffInvitation {
@@ -223,6 +374,19 @@ model StaffInvitationRole {
   @@index([invitationId])
   @@index([roleId])
   @@map("staff_invitation_roles")
+}
+
+model StaffPasswordResetToken {
+  id             String       @id @default(uuid()) @db.Uuid
+  staffAccountId String       @db.Uuid
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  staffAccount   StaffAccount @relation(fields: [staffAccountId], references: [id], onDelete: Cascade)
+
+  @@index([staffAccountId, expiresAt])
+  @@map("staff_password_reset_tokens")
 }
 
 model StaffRefreshToken {
@@ -332,16 +496,22 @@ model AuditLog {
 }
 
 model Category {
-  id          String    @id @default(uuid()) @db.Uuid
-  name        String    @unique
-  slug        String    @unique
-  description String?
-  isActive    Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  products    Product[]
+  id              String     @id @default(uuid()) @db.Uuid
+  parentId        String?    @db.Uuid
+  name            String     @unique
+  slug            String     @unique
+  description     String?
+  sortOrder       Int        @default(0)
+  isActive        Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  parent          Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children        Category[] @relation("CategoryHierarchy")
+  products        Product[]
+  promotionTargets PromotionCategory[]
 
   @@index([isActive])
+  @@index([parentId, sortOrder, name])
   @@map("categories")
 }
 
@@ -352,14 +522,18 @@ model Product {
   slug             String           @unique
   description      String?
   basePrice        Decimal          @db.Decimal(12, 2)
+  compareAtPrice   Decimal?         @db.Decimal(12, 2)
   hasWarranty      Boolean          @default(false)
   warrantyDuration Int?
   warrantyTerms    String?
   isActive         Boolean          @default(true)
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
+  promotionTargets PromotionProduct[]
   images           ProductImage[]
   variants         ProductVariant[]
+  options          ProductOption[]
+  customizations   ProductCustomization[]
   reviews          ProductReview[]
   wishlistItems    WishlistItem[]
   category         Category         @relation(fields: [categoryId], references: [id])
@@ -460,18 +634,21 @@ model PromotionBannerDefault {
 }
 
 model ProductImage {
-  id        String   @id @default(uuid()) @db.Uuid
-  productId String   @db.Uuid
-  url       String
-  publicId  String?  @unique
-  altText   String?
-  sortOrder Int      @default(0)
-  isPrimary Boolean  @default(false)
-  createdAt DateTime @default(now())
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id               String          @id @default(uuid()) @db.Uuid
+  productId        String          @db.Uuid
+  productVariantId String?         @db.Uuid
+  url              String
+  publicId         String?         @unique
+  altText          String?
+  sortOrder        Int             @default(0)
+  isPrimary        Boolean         @default(false)
+  createdAt        DateTime        @default(now())
+  product          Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant          ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
 
   @@index([productId])
   @@index([productId, sortOrder])
+  @@index([productVariantId, sortOrder])
   @@map("product_images")
 }
 
@@ -481,7 +658,9 @@ model ProductVariant {
   sku              String      @unique
   name             String
   price            Decimal     @db.Decimal(12, 2)
+  compareAtPrice   Decimal?    @db.Decimal(12, 2)
   costPrice        Decimal?    @db.Decimal(12, 2)
+  isDefault        Boolean     @default(false)
   hasWarranty      Boolean?
   warrantyDuration Int?
   warrantyTerms    String?
@@ -490,8 +669,13 @@ model ProductVariant {
   updatedAt        DateTime    @updatedAt
   cartItems        CartItem[]
   inventory        Inventory?
+  barcodes         ProductVariantBarcode[]
+  purchaseOrderLines PurchaseOrderLine[]
+  locationBalances   InventoryLocationBalance[]
   orderItems       OrderItem[]
   product          Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  optionValues     ProductVariantOptionValue[]
+  images           ProductImage[]
 
   @@index([productId])
   @@index([sku])
@@ -532,6 +716,231 @@ model StockMovement {
   @@map("stock_movements")
 }
 
+model ProductVariantBarcode {
+  id               String         @id @default(uuid()) @db.Uuid
+  productVariantId String         @db.Uuid
+  barcode          String         @unique @db.VarChar(64)
+  symbology        String         @default("GTIN") @db.VarChar(24)
+  packagingLevel   String         @default("UNIT") @db.VarChar(24)
+  isPrimary        Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+
+  @@index([productVariantId])
+  @@map("product_variant_barcodes")
+}
+
+model PurchaseOrder {
+  id                      String              @id @default(uuid()) @db.Uuid
+  reference               String              @unique @db.VarChar(80)
+  supplierName            String              @db.VarChar(180)
+  supplierReference       String?             @db.VarChar(120)
+  currency                String              @default("NGN") @db.VarChar(3)
+  status                  PurchaseOrderStatus @default(DRAFT)
+  overReceiptTolerancePct Decimal             @default(0) @db.Decimal(5, 2)
+  notes                   String?             @db.VarChar(1000)
+  createdByStaffAccountId String              @db.Uuid
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+  createdBy               StaffAccount        @relation("PurchaseOrderCreator", fields: [createdByStaffAccountId], references: [id], onDelete: Restrict)
+  lines                   PurchaseOrderLine[]
+  receipts                GoodsReceipt[]
+
+  @@index([status, createdAt])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id               String              @id @default(uuid()) @db.Uuid
+  purchaseOrderId  String              @db.Uuid
+  productVariantId String              @db.Uuid
+  orderedQuantity  Int
+  unitCost         Decimal             @db.Decimal(12, 2)
+  currency         String              @default("NGN") @db.VarChar(3)
+  purchaseOrder    PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant      @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  receiptLines     GoodsReceiptLine[]
+
+  @@unique([purchaseOrderId, productVariantId])
+  @@index([productVariantId])
+  @@map("purchase_order_lines")
+}
+
+model GoodsReceipt {
+  id                      String              @id @default(uuid()) @db.Uuid
+  receiptNumber            String              @unique @db.VarChar(80)
+  purchaseOrderId          String              @db.Uuid
+  receivedByStaffAccountId String              @db.Uuid
+  idempotencyKey           String              @unique @db.VarChar(120)
+  notes                    String?             @db.VarChar(1000)
+  receivedAt               DateTime            @default(now())
+  warehouseId              String?             @db.Uuid
+  receivingLocationId      String?             @db.Uuid
+  quarantineLocationId      String?             @db.Uuid
+  warehouse                Warehouse?          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  receivingLocation        WarehouseLocation?  @relation("GoodsReceiptReceivingLocation", fields: [receivingLocationId], references: [id], onDelete: Restrict)
+  quarantineLocation       WarehouseLocation?  @relation("GoodsReceiptQuarantineLocation", fields: [quarantineLocationId], references: [id], onDelete: Restrict)
+  purchaseOrder            PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  receivedBy               StaffAccount        @relation("GoodsReceiptReceiver", fields: [receivedByStaffAccountId], references: [id], onDelete: Restrict)
+  lines                    GoodsReceiptLine[]
+  inspections              GoodsInspection[]
+
+  @@index([purchaseOrderId, receivedAt])
+  @@index([receivedByStaffAccountId, receivedAt])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptLine {
+  id                 String            @id @default(uuid()) @db.Uuid
+  goodsReceiptId     String            @db.Uuid
+  purchaseOrderLineId String           @db.Uuid
+  deliveredQuantity  Int
+  acceptedQuantity   Int
+  damagedQuantity    Int               @default(0)
+  inspectionStatus   GoodsInspectionStatus @default(PENDING)
+  unitCost           Decimal           @db.Decimal(12, 2)
+  damageReason       String?           @db.VarChar(500)
+  inspectionLines    GoodsInspectionLine[]
+  putawayTasks       PutawayTask[]
+  goodsReceipt       GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderLine  PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
+
+  @@unique([goodsReceiptId, purchaseOrderLineId])
+  @@index([purchaseOrderLineId])
+  @@map("goods_receipt_lines")
+}
+
+
+model Warehouse {
+  id          String              @id @default(uuid()) @db.Uuid
+  code        String              @unique @db.VarChar(40)
+  name        String              @db.VarChar(160)
+  isActive    Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  locations   WarehouseLocation[]
+  receipts    GoodsReceipt[]
+  putawayTasks PutawayTask[]
+
+  @@index([isActive, name])
+  @@map("warehouses")
+}
+
+model WarehouseLocation {
+  id                    String                       @id @default(uuid()) @db.Uuid
+  warehouseId           String                       @db.Uuid
+  parentId              String?                      @db.Uuid
+  code                  String                       @db.VarChar(80)
+  name                  String                       @db.VarChar(160)
+  type                  WarehouseLocationType
+  isActive              Boolean                      @default(true)
+  createdAt             DateTime                     @default(now())
+  updatedAt             DateTime                     @updatedAt
+  warehouse             Warehouse                    @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  parent                WarehouseLocation?           @relation("WarehouseLocationHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children              WarehouseLocation[]          @relation("WarehouseLocationHierarchy")
+  receivingReceipts     GoodsReceipt[]               @relation("GoodsReceiptReceivingLocation")
+  quarantinedReceipts    GoodsReceipt[]               @relation("GoodsReceiptQuarantineLocation")
+  balances              InventoryLocationBalance[]
+  sourcePutawayMoves    PutawayMovement[]            @relation("PutawayMovementSource")
+  destinationPutawayMoves PutawayMovement[]          @relation("PutawayMovementDestination")
+  putawayTasks          PutawayTask[]
+
+  @@unique([warehouseId, code])
+  @@index([warehouseId, type, isActive])
+  @@index([parentId])
+  @@map("warehouse_locations")
+}
+
+model InventoryLocationBalance {
+  id               String           @id @default(uuid()) @db.Uuid
+  locationId       String           @db.Uuid
+  productVariantId String           @db.Uuid
+  quantity         Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  location         WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  productVariant   ProductVariant   @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+
+  @@unique([locationId, productVariantId])
+  @@index([productVariantId])
+  @@map("inventory_location_balances")
+}
+
+model GoodsInspection {
+  id                      String                    @id @default(uuid()) @db.Uuid
+  reference               String                    @unique @db.VarChar(80)
+  goodsReceiptId          String                    @db.Uuid
+  inspectedByStaffAccountId String                  @db.Uuid
+  idempotencyKey          String                    @unique @db.VarChar(120)
+  notes                   String?                   @db.VarChar(1000)
+  inspectedAt             DateTime                  @default(now())
+  goodsReceipt            GoodsReceipt              @relation(fields: [goodsReceiptId], references: [id], onDelete: Restrict)
+  inspectedBy             StaffAccount              @relation("GoodsInspectionInspector", fields: [inspectedByStaffAccountId], references: [id], onDelete: Restrict)
+  lines                   GoodsInspectionLine[]
+
+  @@index([goodsReceiptId, inspectedAt])
+  @@index([inspectedByStaffAccountId, inspectedAt])
+  @@map("goods_inspections")
+}
+
+model GoodsInspectionLine {
+  id                 String           @id @default(uuid()) @db.Uuid
+  goodsInspectionId  String           @db.Uuid
+  goodsReceiptLineId String           @db.Uuid
+  inspectedQuantity  Int
+  acceptedQuantity   Int
+  rejectedQuantity   Int
+  reason             String?          @db.VarChar(500)
+  goodsInspection    GoodsInspection  @relation(fields: [goodsInspectionId], references: [id], onDelete: Cascade)
+  goodsReceiptLine   GoodsReceiptLine @relation(fields: [goodsReceiptLineId], references: [id], onDelete: Restrict)
+
+  @@unique([goodsInspectionId, goodsReceiptLineId])
+  @@index([goodsReceiptLineId])
+  @@map("goods_inspection_lines")
+}
+
+model PutawayTask {
+  id                 String             @id @default(uuid()) @db.Uuid
+  reference          String             @unique @db.VarChar(80)
+  goodsReceiptLineId String             @db.Uuid
+  warehouseId        String             @db.Uuid
+  sourceLocationId   String             @db.Uuid
+  eligibleQuantity   Int
+  movedQuantity      Int                @default(0)
+  status             PutawayTaskStatus  @default(PENDING)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  goodsReceiptLine   GoodsReceiptLine   @relation(fields: [goodsReceiptLineId], references: [id], onDelete: Restrict)
+  warehouse          Warehouse          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  sourceLocation     WarehouseLocation  @relation(fields: [sourceLocationId], references: [id], onDelete: Restrict)
+  movements          PutawayMovement[]
+
+  @@index([status, createdAt])
+  @@index([warehouseId, status])
+  @@index([goodsReceiptLineId])
+  @@map("putaway_tasks")
+}
+
+model PutawayMovement {
+  id                  String            @id @default(uuid()) @db.Uuid
+  putawayTaskId       String            @db.Uuid
+  sourceLocationId    String            @db.Uuid
+  destinationLocationId String          @db.Uuid
+  movedByStaffAccountId String           @db.Uuid
+  quantity            Int
+  idempotencyKey      String            @unique @db.VarChar(120)
+  movedAt             DateTime          @default(now())
+  putawayTask         PutawayTask       @relation(fields: [putawayTaskId], references: [id], onDelete: Restrict)
+  sourceLocation      WarehouseLocation @relation("PutawayMovementSource", fields: [sourceLocationId], references: [id], onDelete: Restrict)
+  destinationLocation WarehouseLocation @relation("PutawayMovementDestination", fields: [destinationLocationId], references: [id], onDelete: Restrict)
+  movedBy             StaffAccount      @relation("PutawayMovementActor", fields: [movedByStaffAccountId], references: [id], onDelete: Restrict)
+
+  @@index([putawayTaskId, movedAt])
+  @@index([destinationLocationId, movedAt])
+  @@map("putaway_movements")
+}
+
 model Cart {
   id        String        @id @default(uuid()) @db.Uuid
   userId    String?       @unique @db.Uuid
@@ -546,19 +955,99 @@ model Cart {
 }
 
 model CartItem {
-  id               String         @id @default(uuid()) @db.Uuid
-  cartId           String         @db.Uuid
-  productVariantId String         @db.Uuid
-  quantity         Int
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
-  cart             Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+  id                String                   @id @default(uuid()) @db.Uuid
+  cartId            String                   @db.Uuid
+  productVariantId  String                   @db.Uuid
+  configurationHash String                   @default("default") @db.VarChar(64)
+  quantity          Int
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  cart              Cart                     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productVariant    ProductVariant           @relation(fields: [productVariantId], references: [id])
+  customizations    CartItemCustomization[]
 
-  @@unique([cartId, productVariantId])
+  @@unique([cartId, productVariantId, configurationHash])
   @@index([cartId])
   @@index([productVariantId])
   @@map("cart_items")
+}
+
+model Promotion {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  name               String
+  description        String?
+  applicationMethod  PromotionApplicationMethod @default(AUTOMATIC)
+  code               String?                   @unique
+  discountType       PromotionDiscountType
+  discountValue      Decimal?                  @db.Decimal(12, 2)
+  maxDiscountAmount  Decimal?                  @db.Decimal(12, 2)
+  minimumSubtotal    Decimal                   @default(0) @db.Decimal(12, 2)
+  minimumQuantity    Int?
+  usageLimit         Int?
+  perCustomerLimit   Int?
+  priority           Int                       @default(0)
+  isStackable        Boolean                   @default(false)
+  startsAt           DateTime
+  endsAt             DateTime
+  status             PromotionStatus           @default(DRAFT)
+  createdByStaffAccountId String               @db.Uuid
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+  createdBy          StaffAccount              @relation("PromotionCreator", fields: [createdByStaffAccountId], references: [id], onDelete: Restrict)
+  productTargets     PromotionProduct[]
+  categoryTargets    PromotionCategory[]
+  redemptions        PromotionRedemption[]
+
+  @@index([status, applicationMethod, startsAt, endsAt, priority])
+  @@index([createdByStaffAccountId, createdAt])
+  @@map("promotions")
+}
+
+model PromotionProduct {
+  promotionId String    @db.Uuid
+  productId   String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, productId])
+  @@index([productId])
+  @@map("promotion_products")
+}
+
+model PromotionCategory {
+  promotionId String    @db.Uuid
+  categoryId  String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, categoryId])
+  @@index([categoryId])
+  @@map("promotion_categories")
+}
+
+model PromotionRedemption {
+  id                    String                    @id @default(uuid()) @db.Uuid
+  promotionId           String                    @db.Uuid
+  orderId               String                    @db.Uuid
+  customerKeyHash       String
+  discountAmount        Decimal                   @default(0) @db.Decimal(12, 2)
+  deliveryDiscountAmount Decimal                  @default(0) @db.Decimal(12, 2)
+  status                PromotionRedemptionStatus @default(RESERVED)
+  expiresAt             DateTime?
+  redeemedAt            DateTime?
+  releasedAt            DateTime?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  promotion             Promotion                 @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  order                 Order                     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([promotionId, orderId])
+  @@index([promotionId, status])
+  @@index([promotionId, customerKeyHash, status])
+  @@index([status, expiresAt])
+  @@map("promotion_redemptions")
 }
 
 model Coupon {
@@ -640,6 +1129,8 @@ model Order {
   deliveryZone              DeliveryZone?                    @relation(fields: [deliveryZoneId], references: [id], onDelete: SetNull)
   coupon                    Coupon?                          @relation(fields: [couponId], references: [id], onDelete: SetNull)
   couponRedemption          CouponRedemption?
+  promotionRedemptions       PromotionRedemption[]
+  chatConversations          ChatConversation[]
 
   @@index([userId])
   @@index([status])
@@ -697,6 +1188,7 @@ model OrderItem {
   createdAt         DateTime        @default(now())
   order             Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productVariant    ProductVariant  @relation(fields: [productVariantId], references: [id])
+  customizations    OrderItemCustomization[]
   packageItems      PackageItem[]
   returnItems       ReturnItem[]
   warrantyClaims    WarrantyClaim[]
@@ -705,6 +1197,128 @@ model OrderItem {
   @@index([orderId])
   @@index([productVariantId])
   @@map("order_items")
+}
+
+
+model ProductOption {
+  id        String                      @id @default(uuid()) @db.Uuid
+  productId String                      @db.Uuid
+  name      String                      @db.VarChar(100)
+  sortOrder Int                         @default(0)
+  isRequired Boolean                    @default(true)
+  createdAt DateTime                    @default(now())
+  updatedAt DateTime                    @updatedAt
+  product   Product                     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  values    ProductOptionValue[]
+  variants  ProductVariantOptionValue[]
+
+  @@unique([productId, name])
+  @@index([productId, sortOrder])
+  @@map("product_options")
+}
+
+model ProductOptionValue {
+  id         String                      @id @default(uuid()) @db.Uuid
+  optionId   String                      @db.Uuid
+  value      String                      @db.VarChar(120)
+  label      String                      @db.VarChar(120)
+  sortOrder  Int                         @default(0)
+  createdAt  DateTime                    @default(now())
+  option     ProductOption               @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  variants   ProductVariantOptionValue[]
+
+  @@unique([optionId, value])
+  @@index([optionId, sortOrder])
+  @@map("product_option_values")
+}
+
+model ProductVariantOptionValue {
+  id            String            @id @default(uuid()) @db.Uuid
+  variantId     String            @db.Uuid
+  optionId      String            @db.Uuid
+  optionValueId String            @db.Uuid
+  variant       ProductVariant   @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  option        ProductOption    @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  optionValue   ProductOptionValue @relation(fields: [optionValueId], references: [id], onDelete: Cascade)
+
+  @@unique([variantId, optionId])
+  @@unique([variantId, optionValueId])
+  @@index([optionId, optionValueId])
+  @@map("product_variant_option_values")
+}
+
+model ProductCustomization {
+  id               String                       @id @default(uuid()) @db.Uuid
+  productId        String                       @db.Uuid
+  name             String                       @db.VarChar(120)
+  type             String                       @default("TEXT") @db.VarChar(20)
+  isRequired       Boolean                      @default(false)
+  priceAdjustment  Decimal                      @default(0) @db.Decimal(12, 2)
+  minLength        Int?
+  maxLength        Int?
+  sortOrder        Int                          @default(0)
+  isActive         Boolean                      @default(true)
+  createdAt        DateTime                     @default(now())
+  updatedAt        DateTime                     @updatedAt
+  product          Product                      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  options          ProductCustomizationOption[]
+  cartSelections   CartItemCustomization[]
+  orderSelections  OrderItemCustomization[]
+
+  @@unique([productId, name])
+  @@index([productId, isActive, sortOrder])
+  @@map("product_customizations")
+}
+
+model ProductCustomizationOption {
+  id              String                    @id @default(uuid()) @db.Uuid
+  customizationId String                    @db.Uuid
+  label           String                    @db.VarChar(120)
+  value           String                    @db.VarChar(120)
+  priceAdjustment Decimal                   @default(0) @db.Decimal(12, 2)
+  sortOrder       Int                       @default(0)
+  customization   ProductCustomization     @relation(fields: [customizationId], references: [id], onDelete: Cascade)
+  cartSelections  CartItemCustomization[]
+  orderSelections OrderItemCustomization[]
+
+  @@unique([customizationId, value])
+  @@index([customizationId, sortOrder])
+  @@map("product_customization_options")
+}
+
+model CartItemCustomization {
+  id                String                       @id @default(uuid()) @db.Uuid
+  cartItemId        String                       @db.Uuid
+  customizationId   String                       @db.Uuid
+  optionId          String?                      @db.Uuid
+  inputValue        String?                      @db.VarChar(500)
+  nameSnapshot      String                       @db.VarChar(120)
+  valueSnapshot     String                       @db.VarChar(500)
+  priceAdjustment   Decimal                      @default(0) @db.Decimal(12, 2)
+  cartItem          CartItem                     @relation(fields: [cartItemId], references: [id], onDelete: Cascade)
+  customization    ProductCustomization         @relation(fields: [customizationId], references: [id], onDelete: Restrict)
+  option            ProductCustomizationOption?  @relation(fields: [optionId], references: [id], onDelete: SetNull)
+
+  @@unique([cartItemId, customizationId])
+  @@index([customizationId])
+  @@map("cart_item_customizations")
+}
+
+model OrderItemCustomization {
+  id                String                       @id @default(uuid()) @db.Uuid
+  orderItemId       String                       @db.Uuid
+  customizationId   String?                      @db.Uuid
+  optionId          String?                      @db.Uuid
+  nameSnapshot      String                       @db.VarChar(120)
+  valueSnapshot     String                       @db.VarChar(500)
+  priceAdjustment   Decimal                      @default(0) @db.Decimal(12, 2)
+  orderItem         OrderItem                    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  customization    ProductCustomization?        @relation(fields: [customizationId], references: [id], onDelete: SetNull)
+  option            ProductCustomizationOption?  @relation(fields: [optionId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+  @@index([customizationId])
+  @@map("order_item_customizations")
 }
 
 model ProductReview {
@@ -776,6 +1390,7 @@ model Package {
   id             String        @id @default(uuid()) @db.Uuid
   fulfillmentId  String        @db.Uuid
   trackingNumber String?       @unique
+  trackingNumberSource TrackingReferenceSource @default(MANUAL)
   status         PackageStatus @default(PENDING)
   weight         Decimal?      @db.Decimal(10, 3)
   dimensions     Json?
@@ -807,22 +1422,129 @@ model PackageItem {
 }
 
 model Delivery {
-  id                     String            @id @default(uuid()) @db.Uuid
-  packageId              String            @unique @db.Uuid
+  id                     String                    @id @default(uuid()) @db.Uuid
+  packageId              String                    @unique @db.Uuid
+  channel                DeliveryChannel            @default(INTERNAL)
   provider               String?
+  providerCode            String?                   @db.VarChar(64)
   externalReference      String?
-  status                 DeliveryStatus    @default(PENDING)
+  status                 DeliveryStatus            @default(PENDING)
   shippedAt              DateTime?
   deliveredAt            DateTime?
-  assignedStaffAccountId String?           @db.Uuid
-  package                Package           @relation(fields: [packageId], references: [id])
-  assignedStaff          StaffAccount?     @relation("DeliveryAssignedStaff", fields: [assignedStaffAccountId], references: [id], onDelete: SetNull)
+  assignedStaffAccountId String?                   @db.Uuid
+  package                Package                   @relation(fields: [packageId], references: [id])
+  assignedStaff          StaffAccount?             @relation("DeliveryAssignedStaff", fields: [assignedStaffAccountId], references: [id], onDelete: SetNull)
+  courierProvider        CourierProvider?          @relation(fields: [providerCode], references: [code], onDelete: SetNull)
   attempts               DeliveryAttempt[]
+  trackingEvents         DeliveryTrackingEvent[]
+  shipments              CourierShipment[]
+  externalReferenceSource TrackingReferenceSource @default(MANUAL)
 
   @@index([status])
+  @@index([channel, status])
   @@index([provider])
+  @@index([providerCode])
   @@index([assignedStaffAccountId])
   @@map("deliveries")
+}
+
+model CourierProvider {
+  id                String     @id @default(uuid()) @db.Uuid
+  code              String     @unique @db.VarChar(64)
+  displayName       String
+  isActive          Boolean    @default(true)
+  coverageAreas     String[]   @default([])
+  supportsWebhooks  Boolean    @default(false)
+  supportsLiveTrack Boolean    @default(false)
+  configuration     Json?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  deliveries        Delivery[]
+  credential       CourierProviderCredential?
+  shipments        CourierShipment[]
+
+  @@index([isActive])
+  @@map("courier_providers")
+}
+
+model DeliveryTrackingEvent {
+  id                String         @id @default(uuid()) @db.Uuid
+  deliveryId        String         @db.Uuid
+  source            String         @db.VarChar(32)
+  externalEventId   String?        @db.VarChar(191)
+  deduplicationKey  String?        @unique @db.VarChar(191)
+  rawStatus         String         @db.VarChar(100)
+  normalizedStatus DeliveryStatus?
+  occurredAt        DateTime
+  receivedAt        DateTime       @default(now())
+  location          Json?
+  payload           Json?
+  delivery          Delivery       @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@unique([deliveryId, source, externalEventId])
+  @@index([deliveryId, occurredAt])
+  @@index([source, receivedAt])
+  @@index([normalizedStatus])
+  @@map("delivery_tracking_events")
+}
+
+model CourierProviderCredential {
+  id                   String         @id @default(uuid()) @db.Uuid
+  providerCode         String         @unique @db.VarChar(64)
+  encryptedCredentials Json
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  provider             CourierProvider @relation(fields: [providerCode], references: [code], onDelete: Cascade)
+
+  @@map("courier_provider_credentials")
+}
+
+model CourierShipment {
+  id                        String                @id @default(uuid()) @db.Uuid
+  deliveryId                String                @db.Uuid
+  providerCode              String                @db.VarChar(64)
+  idempotencyKey            String                @unique @db.VarChar(191)
+  providerShipmentReference String?               @db.VarChar(191)
+  trackingNumber            String?               @db.VarChar(191)
+  trackingNumberSource      TrackingReferenceSource?
+  trackingUrl               String?
+  labelUrl                  String?
+  status                    CourierShipmentStatus @default(REQUESTED)
+  lastKnownRawStatus        String?               @db.VarChar(100)
+  createdAt                 DateTime              @default(now())
+  updatedAt                 DateTime              @updatedAt
+  delivery                  Delivery              @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  provider                  CourierProvider       @relation(fields: [providerCode], references: [code], onDelete: Restrict)
+  operations                CourierShipmentOperation[]
+
+  @@unique([providerCode, providerShipmentReference])
+  @@index([deliveryId, createdAt])
+  @@index([providerCode, status, updatedAt])
+  @@index([trackingNumber])
+  @@map("courier_shipments")
+}
+
+model CourierShipmentOperation {
+  id             String                        @id @default(uuid()) @db.Uuid
+  shipmentId     String                        @db.Uuid
+  operation      CourierShipmentOperationType
+  status         CourierShipmentOperationStatus @default(PENDING)
+  requestKey     String                        @unique @db.VarChar(191)
+  attemptCount   Int                           @default(0)
+  availableAt    DateTime                      @default(now())
+  lockedAt       DateTime?
+  lockedBy       String?                       @db.VarChar(64)
+  lastError      String?
+  requestPayload Json?
+  resultPayload  Json?
+  completedAt    DateTime?
+  createdAt      DateTime                      @default(now())
+  updatedAt      DateTime                      @updatedAt
+  shipment       CourierShipment               @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([status, availableAt, createdAt])
+  @@index([shipmentId, createdAt])
+  @@map("courier_shipment_operations")
 }
 
 model DeliveryAttempt {
@@ -1155,6 +1877,7 @@ model ChatConversation {
   id              String                 @id @default(uuid()) @db.Uuid
   customerUserId  String?                @map("customer_user_id") @db.Uuid
   guestSessionId  String?                @map("guest_session_id") @db.Uuid
+  orderId         String?                @map("order_id") @db.Uuid
   status          ChatConversationStatus @default(BOT_ACTIVE)
   assignedAgentId String?                @map("assigned_agent_id") @db.Uuid
   lastMessageAt   DateTime               @default(now()) @map("last_message_at")
@@ -1164,16 +1887,49 @@ model ChatConversation {
   updatedAt       DateTime               @updatedAt @map("updated_at")
   customer        User?                  @relation(fields: [customerUserId], references: [id], onDelete: SetNull)
   guestSession    GuestSession?          @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
+  order           Order?                 @relation(fields: [orderId], references: [id], onDelete: SetNull)
   assignedAgent   StaffAccount?          @relation("ChatConversationAssignedAgent", fields: [assignedAgentId], references: [id], onDelete: SetNull)
   messages        ChatMessage[]
   events          ChatEvent[]
   realtimeEvents  ChatRealtimeEvent[]
+  readStates      ChatConversationReadState[]
 
   @@index([status, lastMessageAt])
   @@index([customerUserId, lastMessageAt])
   @@index([guestSessionId, lastMessageAt])
+  @@index([orderId])
   @@index([assignedAgentId, status, lastMessageAt])
   @@map("chat_conversations")
+}
+
+
+model ChatConversationReadState {
+  id             String           @id @default(uuid()) @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  staffAccountId String           @map("staff_account_id") @db.Uuid
+  lastReadAt     DateTime         @default(now()) @map("last_read_at") @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  staffAccount   StaffAccount     @relation(fields: [staffAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, staffAccountId])
+  @@index([staffAccountId, lastReadAt])
+  @@map("chat_conversation_read_states")
+}
+
+model ChatAgentPresence {
+  id                         String                  @id @default(uuid()) @db.Uuid
+  staffAccountId             String                  @unique @map("staff_account_id") @db.Uuid
+  status                     ChatAgentPresenceStatus @default(AWAY)
+  maxConcurrentConversations Int                     @default(3) @map("max_concurrent_conversations")
+  lastSeenAt                 DateTime                @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  createdAt                  DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  staffAccount               StaffAccount            @relation(fields: [staffAccountId], references: [id], onDelete: Cascade)
+
+  @@index([status, lastSeenAt])
+  @@map("chat_agent_presence")
 }
 
 model ChatRealtimeEvent {
@@ -1355,13 +2111,69 @@ enum InventoryReconciliationStatus {
   RESOLVED_REFUNDED
 }
 
+enum PurchaseOrderStatus {
+  DRAFT
+  OPEN
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum WarehouseLocationType {
+  RECEIVING
+  STORAGE
+  QUARANTINE
+}
+
+enum GoodsInspectionStatus {
+  PENDING
+  PARTIAL
+  PASSED
+  PARTIALLY_ACCEPTED
+  FAILED
+}
+
+enum PutawayTaskStatus {
+  PENDING
+  IN_PROGRESS
+  PARTIALLY_COMPLETED
+  COMPLETED
+  CANCELLED
+}
+
 enum StockMovementType {
+  STAGED
   RECEIVED
   SOLD
   RETURNED
   DAMAGED
   LOST
   ADJUSTMENT
+}
+
+enum PromotionStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum PromotionApplicationMethod {
+  AUTOMATIC
+  CODE
+}
+
+enum PromotionDiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  FREE_DELIVERY
+}
+
+enum PromotionRedemptionStatus {
+  RESERVED
+  REDEEMED
+  RELEASED
 }
 
 enum CouponDiscountType {
@@ -1422,6 +2234,82 @@ enum PackageStatus {
   LOST
   DAMAGED
   RETURNED
+}
+
+enum DeliveryChannel {
+  INTERNAL
+  EXTERNAL
+}
+
+enum DeliveryAgentAvailability {
+  OFFLINE
+  AVAILABLE
+  ON_DELIVERY
+  UNAVAILABLE
+}
+
+enum AgentVehicleType {
+  MOTORCYCLE
+  CAR
+  VAN
+  BICYCLE
+  TRUCK
+  OTHER
+}
+
+enum AgentVehicleOwnership {
+  PERSONAL
+  COMPANY
+  LEASED
+  OTHER
+}
+
+enum AgentVehicleVerification {
+  PENDING
+  VERIFIED
+  REJECTED
+  EXPIRED
+}
+
+enum AgentShiftStatus {
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum TrackingReferenceSource {
+  MANUAL
+  COURIER_API
+  COURIER_WEBHOOK
+}
+
+enum CourierShipmentStatus {
+  REQUESTED
+  CREATING
+  CREATED
+  CREATION_UNKNOWN
+  RECONCILING
+  CANCEL_PENDING
+  CANCEL_UNKNOWN
+  CANCELLED
+  FAILED
+}
+
+enum CourierShipmentOperationType {
+  CREATE
+  TRACK
+  CANCEL
+  RECONCILE
+}
+
+enum CourierShipmentOperationStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  RETRY
+  UNKNOWN
+  DEAD
 }
 
 enum DeliveryStatus {
@@ -1502,6 +2390,12 @@ enum CustomerAccountDeletionStatus {
   REQUESTED
   CANCELLED
   COMPLETED
+}
+
+enum ChatAgentPresenceStatus {
+  AVAILABLE
+  BUSY
+  AWAY
 }
 
 enum ChatConversationStatus {

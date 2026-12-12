@@ -4,10 +4,15 @@ import { AppError } from "../../common/errors/AppError";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import {
   claimStaffChatConversation,
+  reassignStaffChatConversation,
+  heartbeatChatAgentPresence,
+  listChatAgentPresence,
   closeStaffChatConversation,
   getStaffChatConversation,
   listStaffChatConversations,
+  markStaffChatConversationRead,
   sendStaffChatMessage,
+  updateChatAgentPresence,
 } from "./staff-chat.service";
 import { listChatRealtimeEvents } from "./chat-realtime.service";
 import { getChatAiUsageReport } from "./ai/chat-ai-usage.service";
@@ -18,6 +23,10 @@ const inboxQuerySchema = z.object({
   ),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.uuid().optional(),
+  search: z.string().trim().max(120).optional(),
+  assignment: z.enum(["ALL", "UNASSIGNED", "MINE", "OTHER"]).default("ALL"),
+  unreadOnly: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  sort: z.enum(["NEWEST", "OLDEST"]).default("NEWEST"),
 });
 
 const conversationIdSchema = z.object({ conversationId: z.uuid() });
@@ -97,6 +106,11 @@ export async function listStaffChatConversationsController(
   const result = await listStaffChatConversations({
     status: parsed.data.status,
     limit: parsed.data.limit,
+    staffAccountId: getStaffActor(req),
+    assignment: parsed.data.assignment,
+    unreadOnly: parsed.data.unreadOnly,
+    sort: parsed.data.sort,
+    ...(parsed.data.search ? { search: parsed.data.search } : {}),
     ...(parsed.data.cursor ? { cursor: parsed.data.cursor } : {}),
   });
   res.status(200).json({
@@ -153,6 +167,21 @@ export async function listStaffChatRealtimeEventsController(
   });
 }
 
+
+export async function markStaffChatConversationReadController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const state = await markStaffChatConversationRead(
+    getConversationId(req),
+    getStaffActor(req),
+  );
+  res.status(200).json({
+    message: "Conversation marked as read",
+    data: { readState: state },
+  });
+}
+
 export async function claimStaffChatConversationController(
   req: AuthenticatedRequest,
   res: Response,
@@ -165,6 +194,23 @@ export async function claimStaffChatConversationController(
     message: "Chat conversation claimed",
     data: { conversation },
   });
+}
+
+const reassignChatSchema = z.object({ targetAgentId: z.uuid() }).strict();
+
+export async function reassignStaffChatConversationController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const parsed = reassignChatSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const conversation = await reassignStaffChatConversation(
+    getConversationId(req), getStaffActor(req), parsed.data.targetAgentId,
+  );
+  res.status(200).json({ message: "Chat conversation reassigned", data: { conversation } });
 }
 
 export async function sendStaffChatMessageController(
@@ -202,5 +248,52 @@ export async function closeStaffChatConversationController(
   res.status(200).json({
     message: "Chat conversation closed",
     data: { conversation },
+  });
+}
+
+
+const agentPresenceSchema = z.object({
+  status: z.enum(["AVAILABLE", "BUSY", "AWAY"]),
+}).strict();
+
+export async function listChatAgentPresenceController(
+  _req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const agents = await listChatAgentPresence();
+  res.status(200).json({
+    message: "Chat agent presence retrieved",
+    data: { agents },
+  });
+}
+
+export async function updateChatAgentPresenceController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const parsed = agentPresenceSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: z.flattenError(parsed.error).fieldErrors,
+    });
+    return;
+  }
+
+  const presence = await updateChatAgentPresence(getStaffActor(req), parsed.data.status);
+  res.status(200).json({
+    message: "Chat agent presence updated",
+    data: { presence },
+  });
+}
+
+export async function heartbeatChatAgentPresenceController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const presence = await heartbeatChatAgentPresence(getStaffActor(req));
+  res.status(200).json({
+    message: "Chat agent heartbeat recorded",
+    data: { presence },
   });
 }

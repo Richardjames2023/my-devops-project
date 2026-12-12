@@ -51,7 +51,20 @@ export async function createConversationController(
   req: ChatOwnerRequest,
   res: Response,
 ): Promise<void> {
-  const conversation = await createConversation(getOwner(req));
+  const parsed = z.object({ orderId: z.uuid().optional() }).strict().safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: z.flattenError(parsed.error).fieldErrors,
+    });
+    return;
+  }
+
+  const guestOrderAccessToken = req.get("x-guest-order-token") ?? undefined;
+  const conversation = await createConversation(getOwner(req), {
+    ...(parsed.data.orderId ? { orderId: parsed.data.orderId } : {}),
+    ...(guestOrderAccessToken ? { guestOrderAccessToken } : {}),
+  });
   res.status(201).json({
     message: "Chat conversation created",
     data: { conversation },

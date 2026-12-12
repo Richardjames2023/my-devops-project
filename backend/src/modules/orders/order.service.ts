@@ -10,7 +10,9 @@ import { createAuditLog } from "../../common/utils/audit-log";
 import { publishNotificationEvent } from "../notifications/notification-outbox.publisher";
 import { findDeliveryZoneForLocation } from "../delivery-zones/delivery-zone.service";
 import { calculateCouponForOrder } from "../coupons/coupon.service";
+import { calculatePromotionsForCheckout, reservePromotionRedemptions } from "../promotions/promotion-checkout.service";
 import { hashGuestOrderAccessToken } from "./guest-order-access";
+import { resolveCartCustomizations, type CartCustomizationInput } from "../cart/cart-customization.service";
 
 const MAX_TRANSACTION_RETRIES = 3;
 const RETRY_DELAY_MS = 100;
@@ -98,6 +100,7 @@ async function createOrderFromCart(
       include: {
         items: {
           include: {
+            customizations: true,
             productVariant: {
               include: {
                 product: true,
@@ -114,8 +117,43 @@ async function createOrderFromCart(
     }
     let subtotal = new Prisma.Decimal(0);
 
-    const orderItems = cart.items.map((item) => {
+    // All customization configurations of one variant consume the same stock.
+    const quantityByVariant = new Map<string, number>();
+    for (const item of cart.items) {
+      quantityByVariant.set(
+        item.productVariantId,
+        (quantityByVariant.get(item.productVariantId) ?? 0) + item.quantity,
+      );
+    }
+
+    const orderItems = await Promise.all(cart.items.map(async (item) => {
       const variant = item.productVariant;
+      const customizationTypes = await tx.productCustomization.findMany({
+        where: { id: { in: item.customizations.map((selection) => selection.customizationId) } },
+        select: { id: true, type: true },
+      });
+      const typeById = new Map(customizationTypes.map((definition) => [definition.id, definition.type]));
+      const submittedCustomizations: CartCustomizationInput[] = item.customizations.map((selection) => {
+        const type = typeById.get(selection.customizationId);
+        return {
+          customizationId: selection.customizationId,
+          ...(selection.optionId ? { optionId: selection.optionId } : {}),
+          ...(selection.inputValue !== null
+            ? { value: type === "BOOLEAN"
+                ? selection.inputValue === "true"
+                : selection.inputValue }
+            : {}),
+        };
+      });
+      const resolvedCustomizations = await resolveCartCustomizations(
+        tx,
+        variant.productId,
+        submittedCustomizations,
+      );
+      const customizationTotal = resolvedCustomizations.selections.reduce(
+        (total, selection) => total.plus(selection.priceAdjustment),
+        new Prisma.Decimal(0),
+      );
       const product = variant.product;
       const inventory = variant.inventory;
 
@@ -172,14 +210,15 @@ async function createOrderFromCart(
           inventory.quarantineQuantity,
       );
 
-      if (item.quantity > availableStock) {
+      const totalVariantQuantity = quantityByVariant.get(variant.id) ?? item.quantity;
+      if (totalVariantQuantity > availableStock) {
         throw new AppError(
           `Insufficient stock for ${product.name} - ${variant.name}. Available quantity: ${availableStock}`,
           409,
         );
       }
 
-      const unitPrice = variant.price;
+      const unitPrice = variant.price.plus(customizationTotal);
       const unitCostSnapshot = variant.costPrice;
       const totalPrice = unitPrice.mul(item.quantity);
 
@@ -187,6 +226,8 @@ async function createOrderFromCart(
 
       return {
         productVariantId: variant.id,
+        productId: product.id,
+        categoryId: product.categoryId,
         productName: product.name,
         variantName: variant.name,
         sku: variant.sku,
@@ -195,13 +236,14 @@ async function createOrderFromCart(
         unitCostSnapshot,
         discountAmount: new Prisma.Decimal(0),
         totalPrice,
+        customizations: resolvedCustomizations.selections,
 
         // Warranty snapshot at purchase time.
         hasWarranty,
         warrantyDuration,
         warrantyTerms,
       };
-    });
+    }));
 
     const couponResult = input.couponCode
       ? await calculateCouponForOrder(tx, {
@@ -211,8 +253,10 @@ async function createOrderFromCart(
           customerKey: userId ? `user:${userId}` : `guest:${("customerEmail" in input ? input.customerEmail : "").trim().toLowerCase()}`,
         })
       : null;
-    const finalOrderItems = couponResult ? couponResult.items : orderItems;
-    const discountAmount = couponResult?.discountAmount ?? new Prisma.Decimal(0);
+    if (input.couponCode && input.promotionCode) {
+      throw new AppError("A coupon code and promotion code cannot be combined on the same order", 422);
+    }
+
     const deliveryZone = await findDeliveryZoneForLocation(
       tx,
       input.shippingAddress.state,
@@ -226,7 +270,28 @@ async function createOrderFromCart(
       );
     }
 
-    const deliveryFee = deliveryZone.deliveryFee;
+    // Preserve the existing coupon calculation unchanged. When a coupon is
+    // supplied, automatic campaigns are not layered on top of it.
+    const promotionResult = couponResult
+      ? null
+      : await calculatePromotionsForCheckout(tx, {
+          ...(input.promotionCode ? { promotionCode: input.promotionCode } : {}),
+          subtotal,
+          deliveryFee: deliveryZone.deliveryFee,
+          items: orderItems,
+          customerKey: userId
+            ? `user:${userId}`
+            : `guest:${("customerEmail" in input ? input.customerEmail : "").trim().toLowerCase()}`,
+        });
+
+    const finalOrderItems = couponResult
+      ? couponResult.items
+      : promotionResult?.items ?? orderItems;
+    const discountAmount = (couponResult?.discountAmount ?? new Prisma.Decimal(0))
+      .plus(promotionResult?.discountAmount ?? new Prisma.Decimal(0));
+    const deliveryFee = deliveryZone.deliveryFee.minus(
+      promotionResult?.deliveryDiscountAmount ?? new Prisma.Decimal(0),
+    );
     const totalAmount = subtotal.minus(discountAmount).plus(deliveryFee);
 
     const isGuestOrder = Boolean(guestAccessToken);
@@ -279,10 +344,33 @@ async function createOrderFromCart(
         currency: "NGN",
         shippingAddress: input.shippingAddress,
         items: {
-          create: finalOrderItems,
+          create: finalOrderItems.map((item) => {
+            const { productId, categoryId, customizations, ...persistableItem } = item;
+            void productId;
+            void categoryId;
+            // Keep productVariantId as a scalar FK; this selects Prisma's
+            // unchecked nested create input and preserves the order snapshot.
+            return {
+              ...persistableItem,
+              customizations: {
+                create: customizations.map((selection) => ({
+                  customizationId: selection.customizationId,
+                  optionId: selection.optionId,
+                  nameSnapshot: selection.nameSnapshot,
+                  valueSnapshot: selection.valueSnapshot,
+                  priceAdjustment: selection.priceAdjustment,
+                })),
+              },
+            };
+          }),
         },
       },
       include: {
+        promotionRedemptions: {
+          include: {
+            promotion: { select: { id: true, name: true, code: true, discountType: true } },
+          },
+        },
         items: {
           select: {
             id: true,
@@ -300,10 +388,21 @@ async function createOrderFromCart(
             warrantyStartedAt: true,
             warrantyExpiresAt: true,
             createdAt: true,
+            customizations: {
+              select: {
+                nameSnapshot: true,
+                valueSnapshot: true,
+                priceAdjustment: true,
+              },
+            },
           },
         },
       },
     });
+    if (promotionResult?.appliedPromotions.length) {
+      await reservePromotionRedemptions(tx, order.id, promotionResult);
+    }
+
     if (couponResult) {
       await tx.couponRedemption.create({
         data: {
@@ -341,7 +440,14 @@ async function createOrderFromCart(
       },
     });
 
-    return order;
+    const promotionRedemptions = await tx.promotionRedemption.findMany({
+      where: { orderId: order.id },
+      include: {
+        promotion: { select: { id: true, name: true, code: true, discountType: true } },
+      },
+    });
+
+    return { ...order, promotionRedemptions };
   });
 }
 
@@ -397,6 +503,14 @@ export async function getGuestOrder(orderId: string, guestAccessToken: string) {
       couponCode: true,
       couponDiscountType: true,
       couponDiscountValue: true,
+      promotionRedemptions: {
+        select: {
+          discountAmount: true,
+          deliveryDiscountAmount: true,
+          status: true,
+          promotion: { select: { id: true, name: true, code: true, discountType: true } },
+        },
+      },
       deliveryFee: true,
       deliveryZoneName: true,
       totalAmount: true,
@@ -421,6 +535,13 @@ export async function getGuestOrder(orderId: string, guestAccessToken: string) {
             warrantyStartedAt: true,
             warrantyExpiresAt: true,
             createdAt: true,
+            customizations: {
+              select: {
+                nameSnapshot: true,
+                valueSnapshot: true,
+                priceAdjustment: true,
+              },
+            },
           },
         },
       payments: {
@@ -648,6 +769,12 @@ async function cancelOrderTransaction({
             data: { status: "RELEASED", releasedAt: new Date(), expiresAt: null },
           });
 
+          // Campaign reservations are released atomically with coupon and stock reservations.
+          await tx.promotionRedemption.updateMany({
+            where: { orderId: order.id, status: "RESERVED" },
+            data: { status: "RELEASED", releasedAt: new Date(), expiresAt: null },
+          });
+
           // Change the order status only after all reservation releases succeed.
           const updatedOrder = await tx.order.update({
             where: {
@@ -772,6 +899,14 @@ export async function listCustomerOrders(
         couponCode: true,
         couponDiscountType: true,
         couponDiscountValue: true,
+        promotionRedemptions: {
+          select: {
+            discountAmount: true,
+            deliveryDiscountAmount: true,
+            status: true,
+            promotion: { select: { id: true, name: true, code: true, discountType: true } },
+          },
+        },
         deliveryFee: true,
         deliveryZoneName: true,
         totalAmount: true,
@@ -789,8 +924,20 @@ export async function listCustomerOrders(
             discountAmount: true,
             totalPrice: true,
             hasWarranty: true,
+            productVariant: {
+              select: {
+                product: { select: { id: true, slug: true } },
+              },
+            },
             warrantyStartedAt: true,
             warrantyExpiresAt: true,
+            customizations: {
+              select: {
+                nameSnapshot: true,
+                valueSnapshot: true,
+                priceAdjustment: true,
+              },
+            },
           },
         },
         payments: {

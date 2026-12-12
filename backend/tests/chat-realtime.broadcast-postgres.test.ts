@@ -59,6 +59,7 @@ describe("Chat realtime event broadcasting (PostgreSQL)", () => {
        VALUES ($1, $2, 'Realtime', 'Agent', 'ACTIVE', NOW(), NOW())`,
       [staffId, `chat-realtime-agent-${staffId}@test.local`],
     );
+    await staffChatService.updateChatAgentPresence(staffId, "AVAILABLE");
 
     setChatRealtimeServer({
       to: (room: string) => ({

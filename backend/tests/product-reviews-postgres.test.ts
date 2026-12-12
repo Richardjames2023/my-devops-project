@@ -12,6 +12,7 @@ const pool = new Pool({ connectionString: databaseUrl, max: 2 });
 
 const ids = {
   user: randomUUID(),
+  otherUser: randomUUID(),
   category: randomUUID(),
   product: randomUUID(),
   variant: randomUUID(),
@@ -36,6 +37,11 @@ describe("PostgreSQL verified product reviews", () => {
       `INSERT INTO users (id,email,"passwordHash","firstName","lastName","createdAt","updatedAt")
        VALUES ($1,$2,'test','Verified','Buyer',NOW(),NOW())`,
       [ids.user, `review-${ids.user}@example.test`],
+    );
+    await pool.query(
+      `INSERT INTO users (id,email,"passwordHash","firstName","lastName","createdAt","updatedAt")
+       VALUES ($1,$2,'test','Other','Buyer',NOW(),NOW())`,
+      [ids.otherUser, `review-other-${ids.otherUser}@example.test`],
     );
     await pool.query(
       `INSERT INTO categories (id,name,slug,"createdAt","updatedAt")
@@ -100,7 +106,7 @@ describe("PostgreSQL verified product reviews", () => {
     await pool.query("DELETE FROM product_variants WHERE id=$1", [ids.variant]);
     await pool.query("DELETE FROM products WHERE id=$1", [ids.product]);
     await pool.query("DELETE FROM categories WHERE id=$1", [ids.category]);
-    await pool.query("DELETE FROM users WHERE id=$1", [ids.user]);
+    await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [[ids.user, ids.otherUser]]);
     await database.disconnectDatabase();
     await pool.end();
   });
@@ -162,6 +168,25 @@ describe("PostgreSQL verified product reviews", () => {
     }
     const review = created.value;
     expect(review.status).toBe("PENDING");
+
+    const otherReviewId = randomUUID();
+    await pool.query(
+      `INSERT INTO product_reviews
+       (id,"productId","userId","orderItemId",rating,title,comment,status,"createdAt","updatedAt")
+       VALUES ($1,$2,$3,$4,3,'Other customer','A separate customer review','REJECTED',NOW(),NOW())`,
+      [otherReviewId, ids.product, ids.otherUser, ids.item],
+    );
+
+    const ownReviews = await service.listOwnProductReviews(ids.user, { page: 1, limit: 10 });
+    expect(ownReviews.pagination.total).toBe(1);
+    expect(ownReviews.reviews).toMatchObject([
+      { id: review.id, product: { name: "Review Product" } },
+    ]);
+
+    const otherReviews = await service.listOwnProductReviews(ids.otherUser, { page: 1, limit: 10 });
+    expect(otherReviews.pagination.total).toBe(1);
+    expect(otherReviews.reviews).toMatchObject([{ id: otherReviewId }]);
+    expect(otherReviews.reviews.some((item) => item.id === review.id)).toBe(false);
 
     await expect(
       service.createProductReview(ids.user, ids.product, input),

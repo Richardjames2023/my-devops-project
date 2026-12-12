@@ -6,11 +6,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, Phone, ShoppingBag } from "lucide-react";
 import { ApiError, apiRequest, setAuthTokens } from "@/lib/api/client";
+import SocialAuthButtons from "@/components/SocialAuthButtons";
 
 type LoginMethod = "email" | "phone";
 type LoginResponse = {
   accessToken: string;
-  refreshToken: string;
   user: { id: string; email: string; firstName: string; lastName: string; emailVerified: boolean };
 };
 
@@ -25,7 +25,20 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [verificationNotice, setVerificationNotice] = useState("");
+  const [resendingVerification, setResendingVerification] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  async function handleResendVerification() {
+    if (!email.trim() || resendingVerification) return;
+    setResendingVerification(true);
+    try {
+      const result = await apiRequest<{message:string}>("/auth/verify-email/resend", {method:"POST",body:{email:email.trim()}});
+      setVerificationNotice(result.message);
+    } catch (cause) {
+      setVerificationNotice(cause instanceof ApiError ? cause.message : "We could not resend the verification email.");
+    } finally { setResendingVerification(false); }
+  }
 
   async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,11 +49,14 @@ export default function LoginPage() {
       const result = await apiRequest<LoginResponse>("/auth/login", {
         method: "POST",
         body: { email: email.trim(), password },
+        credentials: "include",
       });
-      setAuthTokens({ accessToken: result.accessToken, refreshToken: result.refreshToken });
+      setAuthTokens({ accessToken: result.accessToken });
       router.replace("/account");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "We couldn't sign you in. Please try again.");
+      const message = err instanceof ApiError ? err.message : "We could not sign you in. Please try again.";
+      setError(message);
+      if (err instanceof ApiError && err.status === 403 && /verify your email address/i.test(message)) setVerificationNotice("Your account needs email verification before you can sign in.");
     } finally {
       setLoading(false);
     }
@@ -78,17 +94,7 @@ export default function LoginPage() {
       </div>
       <h1>Welcome back</h1>
       <p className="customer-auth-intro">Sign in to continue to your everyday finds.</p>
-      <div className="customer-auth-socials">
-        <button type="button" onClick={() => setNotice("Google sign-in will be available when the authentication integration is enabled.")} aria-label="Continue with Google"><svg className="customer-auth-provider-icon" viewBox="0 0 48 48" aria-hidden="true">
-            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/>
-            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.91c-.58 2.96-2.25 5.48-4.73 7.18l7.65 5.94c4.47-4.13 7.15-10.21 7.15-17.59Z"/>
-            <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z"/>
-            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.45-4.86 2.3-8.25 2.3-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/>
-          </svg>Continue with Google</button>
-        <button type="button" onClick={() => setNotice("Facebook sign-in will be available when the authentication integration is enabled.")} aria-label="Continue with Facebook"><svg className="customer-auth-provider-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#1877F2" d="M24 12a12 12 0 1 0-13.875 11.86v-8.39H7.08V12h3.045V9.35c0-3.005 1.79-4.665 4.53-4.665 1.312 0 2.685.234 2.685.234v2.95h-1.513c-1.49 0-1.955.925-1.955 1.874V12h3.328l-.532 3.47h-2.796v8.39A12.002 12.002 0 0 0 24 12Z"/>
-          </svg>Continue with Facebook</button>
-      </div>
+      <SocialAuthButtons />
       <div className="customer-auth-divider"><span>OR CONTINUE WITH</span></div>
       <div className="customer-auth-methods" role="tablist" aria-label="Sign-in method">
         <button type="button" role="tab" aria-selected={method === "email"} className={method === "email" ? "is-active" : ""} onClick={() => selectMethod("email")}><Mail size={15}/>Email</button>
@@ -126,6 +132,7 @@ export default function LoginPage() {
         </form>
       )}
       {notice && <p className="customer-auth-info customer-auth-panel-enter" role="status">{notice}</p>}
+      {verificationNotice && <div className="customer-auth-info customer-auth-panel-enter" role="status"><p>{verificationNotice}</p>{verificationNotice.includes("needs email verification") && <button type="button" onClick={handleResendVerification} disabled={resendingVerification || !email.trim()}>{resendingVerification ? "Sending..." : "Resend verification email"}</button>}</div>}
       <p className="customer-auth-footnote">New to ClickClickBuy? <Link href="/register">Create an account</Link></p>
     </section></div>
   );

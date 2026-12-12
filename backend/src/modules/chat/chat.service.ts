@@ -9,9 +9,20 @@ import prisma from "../../infrastructure/prisma/client";
 import type { ChatOwner } from "./chat.types";
 import { publishNotificationEvent } from "../notifications/notification-outbox.publisher";
 import { emitChatConversationStatus, emitChatMessage } from "./chat-realtime.events";
+import { hashGuestOrderAccessToken, isValidGuestOrderAccessToken } from "../orders/guest-order-access";
 
 const conversationSelect = {
   id: true,
+  orderId: true,
+  order: {
+    select: {
+      orderNumber: true,
+      status: true,
+      totalAmount: true,
+      currency: true,
+      createdAt: true,
+    },
+  },
   status: true,
   lastMessageAt: true,
   closedAt: true,
@@ -38,22 +49,60 @@ function ownerWhere(owner: ChatOwner): Prisma.ChatConversationWhereInput {
     : { guestSessionId: owner.id };
 }
 
-function assertUuid(value: string): void {
+function assertUuid(value: string, label = "conversation ID"): void {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
-    throw new AppError("Invalid conversation ID", 400);
+    throw new AppError(`Invalid ${label}`, 400);
   }
 }
 
-export async function createConversation(owner: ChatOwner) {
+export async function createConversation(
+  owner: ChatOwner,
+  input: { orderId?: string; guestOrderAccessToken?: string } = {},
+) {
+  let orderId: string | undefined;
+
+  if (input.orderId) {
+    assertUuid(input.orderId, "order ID");
+    if (owner.type === "CUSTOMER") {
+      const order = await prisma.order.findFirst({
+        where: { id: input.orderId, userId: owner.id },
+        select: { id: true },
+      });
+      if (!order) throw new AppError("Order not found", 404);
+      orderId = order.id;
+    } else {
+      if (!isValidGuestOrderAccessToken(input.guestOrderAccessToken)) {
+        throw new AppError("Order not found", 404);
+      }
+      const order = await prisma.order.findFirst({
+        where: {
+          id: input.orderId,
+          guestAccessTokenHash: hashGuestOrderAccessToken(input.guestOrderAccessToken),
+          guestAccessTokenExpiresAt: { gt: new Date() },
+          guestAccessTokenRevokedAt: null,
+          userId: null,
+        },
+        select: { id: true },
+      });
+      if (!order) throw new AppError("Order not found", 404);
+      orderId = order.id;
+    }
+  } else if (input.guestOrderAccessToken) {
+    throw new AppError("An order ID is required with guest order access", 400);
+  }
+
   return prisma.chatConversation.create({
     data: {
       ...(owner.type === "CUSTOMER"
         ? { customerUserId: owner.id }
         : { guestSessionId: owner.id }),
+      ...(orderId ? { orderId } : {}),
       messages: {
         create: {
           senderType: ChatSenderType.SYSTEM,
-          content: "Thanks for contacting customer support. How can we help you today?",
+          content: orderId
+            ? "Thanks for contacting customer support. We have your order context. How can we help?"
+            : "Thanks for contacting customer support. How can we help you today?",
         },
       },
     },

@@ -12,11 +12,17 @@ import productVariantRoutes from "./modules/products/product-variant.routes";
 import inventoryRoutes from "./modules/inventory/inventory.routes";
 import stockMovementRoutes from "./modules/inventory/stock-movement.routes";
 import inventoryReservationRoutes from "./modules/inventory/inventory-reservation.routes";
+import warehouseReceivingRoutes from "./modules/warehouse-receiving/receiving.routes";
 import orderRoutes from "./modules/orders/order.routes";
 import staffOrderRoutes from "./modules/orders/staff-order.routes";
 import paymentRoutes from "./modules/payment/payment.routes";
 import fulfillmentRoutes from "./modules/fulfillment/fulfillment.routes";
 import deliveryRoutes from "./modules/delivery/delivery.routes";
+import hybridDeliveryRoutes from "./modules/delivery/hybrid-delivery.routes";
+import courierWebhookRoutes from "./modules/delivery/courier-webhook.routes";
+// Register the explicit development/test sandbox adapter; production providers
+// must register their own adapter implementations.
+import "./modules/delivery/sandbox-courier-adapter";
 import returnRoutes from "./modules/return/return.routes";
 import { paystackWebhook } from "./modules/payment/payment.controller";
 import refundRoutes from "./modules/refund/refund.routes";
@@ -42,8 +48,10 @@ import deliveryZoneRoutes from "./modules/delivery-zones/delivery-zone.routes";
 import deliveryZonePublicRoutes from "./modules/delivery-zones/delivery-zone.public.routes";
 import couponRoutes from "./modules/coupons/coupon.routes";
 import customerProfileRoutes from "./modules/customer-profile/customer-profile.routes";
+import customerAddressRoutes from "./modules/customer-profile/customer-address.routes";
 import analyticsRoutes from "./modules/analytics/analytics.routes";
 import promotionBannerRoutes from "./modules/promotions/promotion-banner.routes";
+import promotionRoutes from "./modules/promotions/promotion.routes";
 import chatRoutes from "./modules/chat/chat.routes";
 import staffChatRoutes from "./modules/chat/staff-chat.routes";
 
@@ -78,6 +86,12 @@ app.post(
   paystackWebhook,
 );
 
+app.use(
+  "/api/v1/deliveries/webhooks",
+  express.raw({ type: "application/json", limit: "100kb" }),
+  courierWebhookRoutes,
+);
+
 app.post(
   "/api/v1/notifications/webhooks/resend",
   express.raw({ type: "application/json", limit: "100kb" }),
@@ -90,8 +104,11 @@ app.use("/health", healthRoutes);
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/customer", customerProfileRoutes);
+app.use("/api/v1/customer", customerAddressRoutes);
 app.use("/api/v1/staff/analytics", analyticsRoutes);
+// Mount the more specific banner routes before the generic /:promotionId routes.
 app.use("/api/v1/promotions/banners", promotionBannerRoutes);
+app.use("/api/v1/promotions", promotionRoutes);
 app.use("/api/v1/notifications", notificationInboxRoutes);
 app.use("/api/v1/staff/notifications", staffNotificationInboxRoutes);
 app.use("/api/v1/notifications/preferences", notificationPreferenceRoutes);
@@ -108,11 +125,13 @@ app.use("/api/v1/cart", cartRoutes);
 app.use("/api/v1/wishlist", wishlistRoutes);
 app.use("/api/v1/inventory/movements", stockMovementRoutes);
 app.use("/api/v1/inventory", inventoryRoutes);
+app.use("/api/v1/warehouse", warehouseReceivingRoutes);
 app.use("/api/v1/inventory/reservations", inventoryReservationRoutes);
 app.use("/api/v1/orders", orderRoutes);
 app.use("/api/v1/coupons", couponRoutes);
 app.use("/api/v1/fulfillments", fulfillmentRoutes);
 app.use("/api/v1/payments", paymentRoutes);
+app.use("/api/v1/deliveries", hybridDeliveryRoutes);
 app.use("/api/v1/deliveries", deliveryRoutes);
 app.use("/api/v1/delivery-zones", deliveryZonePublicRoutes);
 app.use("/api/v1/staff/delivery-zones", deliveryZoneRoutes);

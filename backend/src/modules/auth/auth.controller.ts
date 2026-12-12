@@ -10,7 +10,7 @@ import {
   resetPasswordSchema,
 } from "./auth.validation";
 
-import { registerUser, loginUser, refreshAccessToken, verifyCustomerEmail, resendCustomerEmailVerification, requestCustomerPasswordReset, resetCustomerPassword } from "./auth.service";
+import { registerUser, loginUser, refreshAccessToken, revokeCustomerRefreshToken, verifyCustomerEmail, resendCustomerEmailVerification, requestCustomerPasswordReset, resetCustomerPassword } from "./auth.service";
 
 import { mergeGuestCartIntoUserCart } from "../cart/cart.service";
 
@@ -26,6 +26,20 @@ import {
 import prisma from "../../infrastructure/prisma/client";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { verifyCustomerRegistrationTurnstile } from "../security/turnstile.service";
+import { CUSTOMER_REFRESH_COOKIE, setCustomerRefreshCookie, clearCustomerRefreshCookie } from "./customer-refresh-cookie";
+
+function maskPhoneNumber(phone: string | null): string | null {
+  if (!phone) {
+    return phone;
+  }
+
+  // Keep the international prefix and final four digits visible for recognition.
+  if (phone.length <= 8) {
+    return "*".repeat(phone.length);
+  }
+
+  return `${phone.slice(0, 4)}${"*".repeat(phone.length - 8)}${phone.slice(-4)}`;
+}
 
 async function mergeGuestCartIfPresent(
   req: Request,
@@ -143,22 +157,38 @@ export async function login(req: Request, res: Response): Promise<void> {
 
   const resultData = await loginUser(result.data);
   await mergeGuestCartIfPresent(req, res, resultData.user.id);
-  res.status(200).json(resultData);
+  setCustomerRefreshCookie(res, resultData.refreshToken);
+  const { refreshToken: _refreshToken, ...session } = resultData;
+  res.status(200).json(session);
 }
 
 export async function refresh(req: Request, res: Response): Promise<void> {
-  const result = refreshTokenSchema.safeParse(req.body);
+  const refreshToken = req.cookies?.[CUSTOMER_REFRESH_COOKIE];
+  const result = refreshTokenSchema.safeParse({ refreshToken });
 
   if (!result.success) {
-    res.status(400).json({
-      message: "Validation failed",
-      errors: result.error.flatten().fieldErrors,
-    });
+    clearCustomerRefreshCookie(res);
+    res.status(401).json({ message: "Your session has expired. Please sign in again." });
     return;
   }
 
-  const resultData = await refreshAccessToken(result.data);
-  res.status(200).json(resultData);
+  try {
+    const resultData = await refreshAccessToken(result.data);
+    setCustomerRefreshCookie(res, resultData.refreshToken);
+    res.status(200).json({ accessToken: resultData.accessToken });
+  } catch (error) {
+    clearCustomerRefreshCookie(res);
+    throw error;
+  }
+}
+
+export async function logout(req: Request, res: Response): Promise<void> {
+  const token = req.cookies?.[CUSTOMER_REFRESH_COOKIE];
+  if (typeof token === "string" && token.length > 0) {
+    await revokeCustomerRefreshToken(token);
+  }
+  clearCustomerRefreshCookie(res);
+  res.status(204).send();
 }
 
 export async function getMe(
@@ -181,22 +211,6 @@ export async function getMe(
       emailVerified: true,
       isActive: true,
       createdAt: true,
-      userRoles: {
-        select: {
-          role: {
-            select: {
-              name: true,
-              permissions: {
-                select: {
-                  permission: {
-                    select: { name: true },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
     },
   });
 
@@ -205,18 +219,11 @@ export async function getMe(
     return;
   }
 
-  const roles = user.userRoles.map(({ role }) => role.name);
-  const permissions = [
-    ...new Set(
-      user.userRoles.flatMap(({ role }) =>
-        role.permissions.map(({ permission }) => permission.name),
-      ),
-    ),
-  ];
-
-  const { userRoles: _userRoles, isActive: _isActive, ...profile } = user;
+  // Roles and permissions remain server-side authorization data. The customer
+  // profile endpoint returns only fields needed to render the account UI.
+  const { isActive: _isActive, ...profile } = user;
   res.status(200).json({
     message: "Profile retrieved successfully",
-    user: { ...profile, roles, permissions },
+    user: { ...profile, phone: maskPhoneNumber(profile.phone) },
   });
 }

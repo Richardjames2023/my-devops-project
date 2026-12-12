@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { Bot, Headphones, MessageCircle, Minimize2, Send, ShieldCheck, X } from "lucide-react";
-import { apiRequest, getApiOrigin } from "@/lib/api/client";
+import { apiRequest, getAccessToken, getApiOrigin, restoreAuthSession } from "@/lib/api/client";
 
 type ChatStatus = "BOT_ACTIVE" | "WAITING_FOR_AGENT" | "HUMAN_ACTIVE" | "CLOSED";
 type ChatMessage = {
@@ -11,9 +11,8 @@ type ChatMessage = {
   senderType: "CUSTOMER" | "BOT" | "AGENT" | "SYSTEM";
   content: string;
   createdAt: string;
-  senderAgent?: { firstName: string; lastName: string } | null;
 };
-type Conversation = { id: string; status: ChatStatus };
+type Conversation = { id: string; status: ChatStatus; orderId?: string | null };
 type ApiEnvelope<T> = { data: T };
 type MessagePage = { items: ChatMessage[]; nextCursor: string | null };
 type RealtimePage = {
@@ -41,7 +40,7 @@ function isChatMessage(value: unknown): value is ChatMessage {
     typeof item.createdAt === "string";
 }
 
-export default function CustomerSupportChat() {
+export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: { orderId?: string; guestOrderAccessToken?: string }) {
   const [open, setOpen] = useState(false);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -50,6 +49,8 @@ export default function CustomerSupportChat() {
   const [starting, setStarting] = useState(false);
   const [connection, setConnection] = useState<"connecting" | "connected" | "offline">("offline");
   const [error, setError] = useState("");
+  const [contextOrderId, setContextOrderId] = useState(orderId);
+  const [contextGuestOrderToken, setContextGuestOrderToken] = useState(guestOrderAccessToken);
   const socketRef = useRef<ChatSocket | null>(null);
   const sequenceRef = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -61,12 +62,14 @@ export default function CustomerSupportChat() {
   }, []);
 
   const syncEvents = useCallback(async (conversationId: string) => {
+    const authenticated = await restoreAuthSession();
+    const requestOptions = { credentials: "include" as const, ...(authenticated ? { authenticated: true } : {}) };
     let cursor = sequenceRef.current;
     let hasMore = true;
     while (hasMore) {
       const response = await apiRequest<ApiEnvelope<RealtimePage>>(
         `/chat/conversations/${conversationId}/events?after=${cursor}&limit=100`,
-        { credentials: "include" },
+        requestOptions,
       );
       const page = response.data;
       for (const event of page.items) {
@@ -93,29 +96,41 @@ export default function CustomerSupportChat() {
     setStarting(true);
     setError("");
     try {
-      const session = await apiRequest<{ guestSession?: { expiresAt: string } | null; authenticated?: boolean }>(
-        "/guest-session/status",
-        { credentials: "include" },
-      );
-      if (!session.guestSession) {
-        await apiRequest("/guest-session", { method: "POST", credentials: "include" });
+      const authenticated = await restoreAuthSession();
+      if (!authenticated) {
+        const session = await apiRequest<{ guestSession?: { expiresAt: string } | null }>(
+          "/guest-session/status",
+          { credentials: "include" },
+        );
+        if (!session.guestSession) {
+          await apiRequest("/guest-session", { method: "POST", credentials: "include" });
+        }
       }
+      const requestOptions = { credentials: "include" as const, ...(authenticated ? { authenticated: true } : {}) };
       const list = await apiRequest<ApiEnvelope<{ items: Conversation[] }>>(
-        "/chat/conversations?limit=1",
-        { credentials: "include" },
+        "/chat/conversations?limit=20",
+        requestOptions,
       );
-      let active = list.data.items.find((item) => item.status !== "CLOSED") ?? null;
+      let active = list.data.items.find((item) =>
+        item.status !== "CLOSED" && (!contextOrderId || item.orderId === contextOrderId),
+      ) ?? null;
       if (!active) {
         const created = await apiRequest<ApiEnvelope<{ conversation: Conversation }>>(
           "/chat/conversations",
-          { method: "POST", credentials: "include" },
+          {
+            method: "POST",
+            credentials: "include",
+            ...(authenticated ? { authenticated: true } : {}),
+            ...(contextOrderId ? { body: { orderId: contextOrderId } } : {}),
+            ...(contextGuestOrderToken ? { headers: { "x-guest-order-token": contextGuestOrderToken } } : {}),
+          },
         );
         active = created.data.conversation;
       }
       setConversation(active);
       const history = await apiRequest<ApiEnvelope<MessagePage>>(
         `/chat/conversations/${active.id}/messages?limit=50`,
-        { credentials: "include" },
+        requestOptions,
       );
       setMessages(history.data.items);
       sequenceRef.current = 0;
@@ -125,13 +140,34 @@ export default function CustomerSupportChat() {
     } finally {
       setStarting(false);
     }
-  }, [syncEvents]);
+  }, [syncEvents, contextOrderId, contextGuestOrderToken]);
+
+  useEffect(() => {
+    const handleOpenSupport = (event: Event) => {
+      const detail = (event as CustomEvent<{ orderId?: string; guestOrderAccessToken?: string }>).detail;
+      if (!detail?.orderId) return;
+      setContextOrderId(detail.orderId);
+      setContextGuestOrderToken(detail.guestOrderAccessToken);
+      setConversation(null);
+      setMessages([]);
+      setOpen(true);
+    };
+    window.addEventListener("ccb:open-support-chat", handleOpenSupport);
+    return () => window.removeEventListener("ccb:open-support-chat", handleOpenSupport);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    void loadConversation();
+  }, [open, loadConversation]);
 
   useEffect(() => {
     if (!open || !conversation) return;
     let cancelled = false;
+    const accessToken = getAccessToken();
     const socket = io(getApiOrigin(), {
       withCredentials: true,
+      ...(accessToken ? { auth: { accessToken } } : {}),
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
@@ -181,11 +217,13 @@ export default function CustomerSupportChat() {
     setError("");
     setDraft("");
     try {
+      const authenticated = await restoreAuthSession();
       const response = await apiRequest<ApiEnvelope<{ message: ChatMessage; automation?: { status: string; botMessage?: ChatMessage } }>>(
         `/chat/conversations/${conversation.id}/messages`,
         {
           method: "POST",
           credentials: "include",
+          ...(authenticated ? { authenticated: true } : {}),
           body: { content, clientMessageId: crypto.randomUUID() },
         },
       );
@@ -208,9 +246,10 @@ export default function CustomerSupportChat() {
     setBusy(true);
     setError("");
     try {
+      const authenticated = await restoreAuthSession();
       const response = await apiRequest<ApiEnvelope<{ conversation: Conversation }>>(
         `/chat/conversations/${conversation.id}/handoff`,
-        { method: "POST", credentials: "include" },
+        { method: "POST", credentials: "include", ...(authenticated ? { authenticated: true } : {}) },
       );
       setConversation(response.data.conversation);
       await syncEvents(conversation.id);
@@ -247,7 +286,7 @@ export default function CustomerSupportChat() {
                 <div className="ccb-chat-intro-note">Welcome to ClickClickBuy. Tell us what you need help with.</div>
                 {messages.map((message) => (
                   <div key={message.id} className={`ccb-chat-message ccb-chat-message--${message.senderType.toLowerCase()}`}>
-                    {message.senderType === "AGENT" && <span className="ccb-chat-sender">{message.senderAgent ? `${message.senderAgent.firstName} ${message.senderAgent.lastName}` : "Customer care"}</span>}
+                    {message.senderType === "AGENT" && <span className="ccb-chat-sender">Customer care</span>}
                     <p>{message.content}</p>
                     <time>{new Intl.DateTimeFormat("en-NG", { hour: "2-digit", minute: "2-digit" }).format(new Date(message.createdAt))}</time>
                   </div>
@@ -269,7 +308,7 @@ export default function CustomerSupportChat() {
           )}
         </section>
       )}
-      <button type="button" className="ccb-chat-launcher" onClick={() => { setOpen((value) => !value); if (!open && !conversation) void loadConversation(); }} aria-label={open ? "Close customer support chat" : "Open customer support chat"}>
+      <button type="button" className="ccb-chat-launcher" onClick={() => setOpen((value) => !value)} aria-label={open ? "Close customer support chat" : "Open customer support chat"}>
         {open ? <X size={22}/> : <><MessageCircle size={21}/><span>Need help?</span></>}
       </button>
     </div>

@@ -37,30 +37,35 @@ export function escapeHtml(value: string): string {
 }
 
 function safeActionUrl(value: string, appBaseUrl?: string): string | null {
-  if (!value.startsWith("/") || value.startsWith("//") ||
-      value.includes("\\") || /[\u0000-\u001f\u007f]/.test(value)) return null;
+  if (!value || value.startsWith("//") || value.includes("\\") ||
+      /[\u0000-\u001f\u007f]/.test(value)) return null;
   try {
     const base = appBaseUrl ? new URL(appBaseUrl) : null;
     if (!base || !["http:", "https:"].includes(base.protocol)) return null;
     const resolved = new URL(value, base);
-    if (resolved.origin !== base.origin) return null;
+    if (
+      resolved.origin !== base.origin ||
+      !["http:", "https:"].includes(resolved.protocol) ||
+      resolved.username ||
+      resolved.password
+    ) return null;
     return resolved.toString();
   } catch {
     return null;
   }
 }
 
-function layout(title: string, body: string, actionUrl: string | null, appBaseUrl?: string) {
+function layout(title: string, body: string, actionUrl: string | null, appBaseUrl?: string, actionLabel = "View details") {
   const safeTitle = escapeHtml(title);
   const safeBody = escapeHtml(body);
   const link = actionUrl ? safeActionUrl(actionUrl, appBaseUrl) : null;
   const button = link
-    ? "<p><a href=\"" + escapeHtml(link) + "\" style=\"display:inline-block;padding:12px 20px;background:#082f63;color:#ffffff;text-decoration:none;border-radius:6px\">View details</a></p>"
+    ? "<p><a href=\"" + escapeHtml(link) + "\" style=\"display:inline-block;padding:12px 20px;background:#082f63;color:#ffffff;text-decoration:none;border-radius:6px\">"+ escapeHtml(actionLabel) +"</a></p>"
     : "";
   const html = "<!doctype html><html><body style=\"margin:0;padding:24px;background:#f5f7fa;font-family:Arial,sans-serif;color:#172033\"><table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\"><tr><td align=\"center\"><table role=\"presentation\" width=\"100%\" style=\"max-width:600px;background:#ffffff;border-radius:10px;padding:32px\"><tr><td><h1 style=\"font-size:22px\">" +
     safeTitle + "</h1><p style=\"font-size:15px;line-height:1.6\">" + safeBody +
     "</p>" + button + "<p style=\"font-size:12px;color:#667085\">This is an automated transactional message.</p></td></tr></table></td></tr></table></body></html>";
-  const text = title + "\n\n" + body + (link ? "\n\nView details: " + link : "") +
+  const text = title + "\n\n" + body + (link ? "\n\n" + actionLabel + ": " + link : "") +
     "\n\nThis is an automated transactional message.";
   return { html, text };
 }
@@ -97,6 +102,23 @@ export function renderNotificationEmail(
           "Hello " + firstName + ", we received a request to reset your account password. This link expires in 60 minutes. If you did not request this change, you can safely ignore this email.",
           actionUrl,
           appBaseUrl,
+        ),
+      };
+    }
+    case "staff.password-reset": {
+      const firstName = requiredString(data, "firstName");
+      if (!actionUrl) throw new Error("Staff password reset template requires an action URL");
+      if (!safeActionUrl(actionUrl, appBaseUrl)) {
+        throw new Error("Staff password reset template requires a valid admin reset URL and configured STAFF_PASSWORD_RESET_URL");
+      }
+      return {
+        subject: "Reset your ClickClickBuy staff password",
+        ...layout(
+          "Reset your staff password",
+          "Hello " + firstName + ", we received a request to reset your ClickClickBuy staff account password. This secure link expires in 60 minutes. If you did not request this change, you can safely ignore this email.",
+          actionUrl,
+          appBaseUrl,
+          "Reset password",
         ),
       };
     }

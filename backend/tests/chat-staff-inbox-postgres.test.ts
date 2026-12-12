@@ -26,6 +26,9 @@ const [
     claimStaffChatConversation,
     getStaffChatConversation,
     listStaffChatConversations,
+    markStaffChatConversationRead,
+    updateChatAgentPresence,
+    heartbeatChatAgentPresence,
   },
   { default: prisma, disconnectDatabase },
 ] = await Promise.all([
@@ -135,6 +138,59 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
     );
   });
 
+  it("returns customer identity, filters by search, and tracks unread messages per agent", async () => {
+    const owner = await createCustomerOwner();
+    const conversation = await createConversation(owner);
+    conversationIds.push(conversation.id);
+    await requestHumanHandoff(owner, conversation.id);
+    const staffAccountId = await createStaffAccount("ReadState");
+
+    await prisma.chatMessage.createMany({
+      data: [
+        { conversationId: conversation.id, senderType: "CUSTOMER", content: "First unread message" },
+        { conversationId: conversation.id, senderType: "CUSTOMER", content: "Second unread message" },
+      ],
+    });
+
+    const beforeRead = await listStaffChatConversations({
+      status: "WAITING_FOR_AGENT",
+      limit: 20,
+      search: `staff-chat-${owner.id}@test.local`,
+      staffAccountId,
+    });
+    const match = beforeRead.items.find((item) => item.id === conversation.id);
+    expect(match?.customerIdentity).toMatchObject({
+      type: "REGISTERED_CUSTOMER",
+      email: expect.stringContaining("staff-chat-"),
+      name: "Chat Customer",
+    });
+    expect(match?.unreadCount).toBe(2);
+
+    await markStaffChatConversationRead(conversation.id, staffAccountId);
+    await prisma.chatMessage.create({
+      data: {
+        conversationId: conversation.id,
+        senderType: "CUSTOMER",
+        content: "A new message after the read marker",
+      },
+    });
+
+    const afterRead = await listStaffChatConversations({
+      status: "WAITING_FOR_AGENT",
+      limit: 20,
+      staffAccountId,
+    });
+    expect(afterRead.items.find((item) => item.id === conversation.id)?.unreadCount).toBe(1);
+
+    const filteredOut = await listStaffChatConversations({
+      status: "WAITING_FOR_AGENT",
+      limit: 20,
+      search: "does-not-match",
+      staffAccountId,
+    });
+    expect(filteredOut.items.some((item) => item.id === conversation.id)).toBe(false);
+  });
+
   it("returns the transcript and lifecycle audit events to staff services", async () => {
     const owner = await createCustomerOwner();
     const conversation = await createConversation(owner);
@@ -193,6 +249,8 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
 
     const firstAgentId = await createStaffAccount("First");
     const secondAgentId = await createStaffAccount("Second");
+    await updateChatAgentPresence(firstAgentId, "AVAILABLE");
+    await updateChatAgentPresence(secondAgentId, "AVAILABLE");
 
     const results = await Promise.allSettled([
       claimStaffChatConversation(conversation.id, firstAgentId),
@@ -256,4 +314,61 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
       claimStaffChatConversation(conversation.id, agentId),
     ).rejects.toMatchObject({ statusCode: 409 });
   });
+
+  it("tracks agent presence and enforces availability and concurrent workload limits", async () => {
+    const owner = await createCustomerOwner();
+    const firstConversation = await createConversation(owner);
+    conversationIds.push(firstConversation.id);
+    await requestHumanHandoff(owner, firstConversation.id);
+
+    const secondOwner = await createCustomerOwner();
+    const secondConversation = await createConversation(secondOwner);
+    conversationIds.push(secondConversation.id);
+    await requestHumanHandoff(secondOwner, secondConversation.id);
+
+    const agentId = await createStaffAccount("Presence");
+    const away = await updateChatAgentPresence(agentId, "AWAY");
+    expect(away).toMatchObject({
+      status: "AWAY",
+      maxConcurrentConversations: 3,
+    });
+
+    await expect(
+      claimStaffChatConversation(firstConversation.id, agentId),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    const available = await updateChatAgentPresence(agentId, "AVAILABLE");
+    expect(available.status).toBe("AVAILABLE");
+
+    await prisma.chatAgentPresence.update({
+      where: { staffAccountId: agentId },
+      data: { maxConcurrentConversations: 1 },
+    });
+
+    await claimStaffChatConversation(firstConversation.id, agentId);
+    await expect(
+      claimStaffChatConversation(secondConversation.id, agentId),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    const beforeHeartbeat = await prisma.chatAgentPresence.findUniqueOrThrow({
+      where: { staffAccountId: agentId },
+      select: { lastSeenAt: true },
+    });
+    const heartbeat = await heartbeatChatAgentPresence(agentId);
+    expect(heartbeat.lastSeenAt.getTime()).toBeGreaterThanOrEqual(
+      beforeHeartbeat.lastSeenAt.getTime(),
+    );
+
+    await prisma.chatAgentPresence.update({
+      where: { staffAccountId: agentId },
+      data: { lastSeenAt: new Date(Date.now() - 90_000), status: "AVAILABLE" },
+    });
+    const afterStaleReconnect = await heartbeatChatAgentPresence(agentId);
+    expect(afterStaleReconnect.status).toBe("AWAY");
+
+    const firstHeartbeatAgentId = await createStaffAccount("First heartbeat");
+    const firstHeartbeat = await heartbeatChatAgentPresence(firstHeartbeatAgentId);
+    expect(firstHeartbeat.status).toBe("AWAY");
+  });
+
 });

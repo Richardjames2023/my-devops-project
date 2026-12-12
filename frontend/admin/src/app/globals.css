@@ -1,3 +1,13 @@
+/* ClickClickBuy brand typography — shared Aftika font files */
+@font-face { font-family: "Aftika"; src: url("/fonts/aftika/aftika-regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: "Aftika"; src: url("/fonts/aftika/aftika-semibold.woff2") format("woff2"); font-style: normal; font-weight: 600; font-display: swap; }
+@font-face { font-family: "Aftika"; src: url("/fonts/aftika/aftika-bold.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: "Aftika Soft"; src: url("/fonts/aftika-soft/aftika-soft-regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: "Aftika Soft"; src: url("/fonts/aftika-soft/aftika-soft-semibold.woff2") format("woff2"); font-style: normal; font-weight: 600; font-display: swap; }
+@font-face { font-family: "Aftika Soft"; src: url("/fonts/aftika-soft/aftika-soft-bold.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
+
+:root { --font-aftika: "Aftika"; --font-aftika-soft: "Aftika Soft"; }
+
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -6,7 +16,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: "Aftika", Arial, sans-serif;
   --font-mono: var(--font-geist-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -123,3 +133,1098 @@
     @apply bg-background text-foreground;
   }
 }
+
+
+@layer utilities {
+  .warehouse-page-enter {
+    animation: warehouse-page-enter 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .warehouse-stage-card {
+    transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  }
+
+  .warehouse-stage-card:hover {
+    transform: translateY(-2px);
+    background-color: color-mix(in oklab, var(--card) 94%, var(--primary) 6%);
+    box-shadow: 0 8px 24px -18px rgb(0 0 0 / 35%);
+  }
+}
+
+@keyframes warehouse-page-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .warehouse-page-enter,
+  .warehouse-stage-card,
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .warehouse-stage-card:hover {
+    transform: none;
+  }
+}
+
+@layer base {
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #0D62F1;
+    outline-offset: 2px;
+  }
+}
+
+
+/* Delivery agent workspace motion */
+@layer utilities {
+  .agent-screen-enter {
+    animation: agent-screen-enter 520ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .agent-card-enter {
+    animation: agent-card-enter 480ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .agent-support-enter {
+    animation: agent-support-enter 560ms cubic-bezier(.2,.75,.25,1) 120ms both;
+  }
+}
+
+@keyframes agent-screen-enter {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes agent-card-enter {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes agent-support-enter {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-screen-enter, .agent-card-enter, .agent-support-enter {
+    animation: none !important;
+  }
+}
+
+@layer utilities {
+  .agent-map-enter {
+    animation: agent-map-enter 620ms cubic-bezier(.2,.75,.25,1) both;
+  }
+}
+@keyframes agent-map-enter {
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-map-enter { animation: none !important; }
+}
+
+@layer utilities {
+  .agent-proof-enter {
+    animation: agent-proof-enter 560ms cubic-bezier(.2,.75,.25,1) both;
+    transform-origin: 50% 0;
+  }
+  .agent-stage-row {
+    animation: agent-stage-row 420ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .agent-stage-row:nth-child(2) { animation-delay: 45ms; }
+  .agent-stage-row:nth-child(3) { animation-delay: 90ms; }
+  .agent-stage-row:nth-child(4) { animation-delay: 135ms; }
+  .agent-stage-row:nth-child(5) { animation-delay: 180ms; }
+}
+@keyframes agent-proof-enter {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes agent-stage-row {
+  from { opacity: 0; transform: translate3d(-8px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-proof-enter, .agent-stage-row { animation: none !important; }
+}
+
+
+/* ClickClickBuy brand typography for the mobile-first delivery agent workspace.
+   Reuse the self-hosted Aftika and Aftika Soft files already in admin/public/fonts. */
+.delivery-agent-workspace {
+  font-family: "Aftika", Arial, sans-serif;
+  font-synthesis: none;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.delivery-agent-workspace :is(h1, h2, h3, h4, h5, h6) {
+  font-family: "Aftika Soft", "Aftika", Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.delivery-agent-workspace :is(button, input, textarea, select) {
+  font-family: "Aftika", Arial, sans-serif;
+}
+
+.delivery-agent-workspace :is(input, textarea, select)::placeholder {
+  font-family: "Aftika", Arial, sans-serif;
+  font-weight: 400;
+}
+
+.delivery-agent-workspace :is(small, [class*="text-\[9px\]"], [class*="text-\[10px\]"]) {
+  letter-spacing: 0.005em;
+}
+
+
+/* Refined ClickClickBuy agent UI: clearer hierarchy, readable type and keyboard access. */
+.delivery-agent-workspace {
+  --agent-focus: #1459d9;
+  --agent-muted: #536176;
+  font-size: 16px;
+}
+
+.delivery-agent-workspace :is(p, li, label, input, textarea, select, button) {
+  line-height: 1.5;
+}
+
+/* Lift the smallest utility text sizes without changing the layout structure. */
+.delivery-agent-workspace [class*="text-[9px]"] { font-size: 11px !important; }
+.delivery-agent-workspace [class*="text-[10px]"] { font-size: 12px !important; }
+.delivery-agent-workspace [class*="text-[11px]"] { font-size: 13px !important; }
+.delivery-agent-workspace .text-xs { font-size: 14px !important; line-height: 1.5 !important; }
+.delivery-agent-workspace .text-sm { font-size: 15px !important; line-height: 1.45 !important; }
+
+/* Make interactive targets comfortable for touch and expose a strong focus ring. */
+.delivery-agent-workspace button,
+.delivery-agent-workspace a,
+.delivery-agent-workspace input,
+.delivery-agent-workspace select,
+.delivery-agent-workspace textarea {
+  scroll-margin-block: 6rem;
+}
+
+.delivery-agent-workspace button:focus-visible,
+.delivery-agent-workspace a:focus-visible,
+.delivery-agent-workspace input:focus-visible,
+.delivery-agent-workspace select:focus-visible,
+.delivery-agent-workspace textarea:focus-visible,
+.delivery-agent-workspace canvas:focus-visible {
+  outline: 3px solid var(--agent-focus) !important;
+  outline-offset: 3px !important;
+}
+
+.delivery-agent-workspace button[aria-current="page"] {
+  font-weight: 700;
+}
+
+.delivery-agent-workspace :is(.text-slate-400, .text-slate-500) {
+  color: var(--agent-muted);
+}
+
+.delivery-agent-workspace #agent-main-content:focus { outline: none; }
+
+@media (max-width: 640px) {
+  .delivery-agent-workspace {
+    font-size: 16px;
+  }
+  .delivery-agent-workspace button {
+    min-height: 42px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .delivery-agent-workspace :is(.text-slate-400, .text-slate-500, .text-blue-100) {
+    color: #344256 !important;
+  }
+  .delivery-agent-workspace :is(button, a, input, textarea, select) {
+    outline-offset: 3px;
+  }
+}
+
+
+/* Delivery-agent palette: warm peach canvas, retained ClickClickBuy blue,
+   and the approved orange action colour. Scoped to this workspace only. */
+.delivery-agent-workspace#delivery-agent-app {
+  --agent-peach: #FFF1E8;
+  --agent-peach-deep: #FCE2D3;
+  --agent-blue: #0D62F1;
+  --agent-orange: #FD6800;
+  background-color: var(--agent-peach) !important;
+}
+
+/* Keep the main workspace warm while cards and overlays stay clean white. */
+.delivery-agent-workspace :is(header, aside > div > div, main article, main section > div, main .bg-white) {
+  color-scheme: light;
+}
+.delivery-agent-workspace :is(.bg-emerald-50, .bg-amber-50, .bg-rose-50) {
+  background-color: var(--agent-peach) !important;
+}
+.delivery-agent-workspace :is(.text-emerald-700, .text-emerald-600, .text-amber-700, .text-amber-600, .text-rose-700) {
+  color: #173B73 !important;
+}
+.delivery-agent-workspace :is(.bg-emerald-500, .bg-amber-500) {
+  background-color: var(--agent-blue) !important;
+}
+
+/* Orange is reserved for actions, not navigation or brand identity. */
+.delivery-agent-workspace button[class*="bg-[#1767f5]"],
+.delivery-agent-workspace button[class*="bg-[#0d62f1]"],
+.delivery-agent-workspace button[class*="bg-blue-600"],
+.delivery-agent-workspace button[class*="bg-blue-700"] {
+  background-color: var(--agent-orange) !important;
+  color: #FFFFFF !important;
+  border-color: var(--agent-orange) !important;
+}
+.delivery-agent-workspace button[class*="bg-[#1767f5]"]:hover,
+.delivery-agent-workspace button[class*="bg-[#0d62f1]"]:hover,
+.delivery-agent-workspace button[class*="bg-blue-600"]:hover,
+.delivery-agent-workspace button[class*="bg-blue-700"]:hover {
+  background-color: #E85D00 !important;
+  border-color: #E85D00 !important;
+}
+
+/* Preserve blue for navigation, selected states, links and focus indicators. */
+.delivery-agent-workspace :is(.bg-[#e7efff], .bg-[#eaf1ff], .bg-blue-50, .bg-blue-100) {
+  background-color: #EAF1FF !important;
+}
+.delivery-agent-workspace :is(.text-[#0d62f1], .text-[#1767f5], .text-blue-700, .text-blue-800, .text-blue-900) {
+  color: var(--agent-blue) !important;
+}
+.delivery-agent-workspace :is(.border-blue-100, .border-blue-200) {
+  border-color: #C9D9F8 !important;
+}
+
+/* Remove unrelated purple/green/amber status styling while preserving meaning. */
+.delivery-agent-workspace :is(.bg-emerald-100, .bg-amber-100) {
+  background-color: #FCE2D3 !important;
+}
+.delivery-agent-workspace :is(.text-emerald-800, .text-amber-800) {
+  color: #173B73 !important;
+}
+
+
+/* Delivery summary icons — expressive Lucide marks with a consistent brand treatment. */
+.delivery-agent-workspace .agent-stat-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+.delivery-agent-workspace .agent-stat-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -34px;
+  right: -34px;
+  width: 92px;
+  height: 92px;
+  border-radius: 9999px;
+  background: #FFF1E8;
+  opacity: .72;
+}
+.delivery-agent-workspace .agent-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px -20px rgb(23 59 115 / 35%);
+}
+.delivery-agent-workspace .agent-stat-icon {
+  display: flex;
+  width: 52px;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 75%), 0 5px 12px -8px rgb(23 59 115 / 30%);
+}
+.delivery-agent-workspace .agent-stat-icon-blue {
+  color: #0D62F1;
+  background: linear-gradient(145deg, #EAF1FF 0%, #DCE8FF 100%);
+}
+.delivery-agent-workspace .agent-stat-icon-orange {
+  color: #FD6800;
+  background: linear-gradient(145deg, #FFF0E5 0%, #FFE0CC 100%);
+}
+.delivery-agent-workspace .agent-stat-icon-peach {
+  color: #173B73;
+  background: linear-gradient(145deg, #FFF1E8 0%, #FCE2D3 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .delivery-agent-workspace .agent-stat-card { transition: none; }
+  .delivery-agent-workspace .agent-stat-card:hover { transform: none; }
+}
+
+
+/* Compact mobile delivery workspace and consistent form controls. */
+@media (max-width: 640px) {
+  .delivery-agent-workspace .agent-stat-icon { width: 38px; height: 38px; border-radius: 13px; }
+  .delivery-agent-workspace .agent-stat-card { min-width: 0; }
+  .delivery-agent-workspace .agent-stat-card > p { overflow-wrap: anywhere; }
+  .delivery-agent-workspace main section { min-width: 0; }
+  .delivery-agent-workspace main .rounded-2xl { scroll-margin-inline: 8px; }
+  .delivery-agent-workspace [role="dialog"] { max-width: calc(100vw - 24px); }
+}
+.delivery-agent-workspace input:not([type="file"]),
+.delivery-agent-workspace textarea {
+  border-radius: 12px;
+  background: #fff;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.delivery-agent-workspace input:not([type="file"]):focus,
+.delivery-agent-workspace textarea:focus {
+  border-color: #0D62F1;
+  box-shadow: 0 0 0 4px rgb(13 98 241 / 10%);
+  outline: none;
+}
+
+
+/* Staff login — intentionally mirrors the customer login visual system. */
+.staff-auth-page {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: clamp(28px, 4vh, 52px) 20px;
+  background:
+    radial-gradient(ellipse at 12% 12%, rgba(246, 126, 48, .075), transparent 34%),
+    radial-gradient(ellipse at 88% 86%, rgba(29, 73, 125, .065), transparent 38%),
+    linear-gradient(135deg, #fbfaf8 0%, #f4f7fb 52%, #fbfcfd 100%);
+}
+.staff-auth-card {
+  width: min(100%, 520px);
+  padding: 34px;
+  border: 1px solid #e6ebf2;
+  border-radius: 18px;
+  background: rgba(255,255,255,.97);
+  box-shadow: 0 18px 55px rgba(16,43,80,.075);
+}
+.staff-auth-card-heading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 0 17px;
+  text-align: center;
+}
+.staff-auth-join {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #FD6800;
+  font-size: 13px;
+  font-weight: 850;
+  letter-spacing: .14em;
+  line-height: 1.35;
+}
+.staff-auth-card h1 {
+  margin: 0;
+  color: #102b50;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -.05em;
+}
+.staff-auth-intro {
+  margin: 8px 0 24px;
+  color: #718096;
+  font-size: 13px;
+  line-height: 1.65;
+  text-align: center;
+}
+.staff-auth-form {
+  display: grid;
+  gap: 10px;
+}
+.staff-auth-form label {
+  margin-top: 7px;
+  color: #263b58;
+  font-size: 12px;
+  font-weight: 750;
+}
+.staff-auth-password-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.staff-auth-password-heading label { margin: 0; }
+.staff-auth-password-heading a {
+  color: #1769c2;
+  font-size: 11px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.staff-auth-password-heading a:hover { text-decoration: underline; }
+.staff-auth-input {
+  position: relative;
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  padding: 0 11px;
+  color: #7c8ba0;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.staff-auth-input:focus-within {
+  border-color: #438bd4;
+  box-shadow: 0 0 0 3px rgba(67,139,212,.12);
+}
+.staff-auth-input.has-error {
+  border-color: #d92d20;
+  background: #fffafa;
+}
+.staff-auth-input input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  color: #172b49;
+  background: transparent;
+  font-size: 13px;
+  box-shadow: none !important;
+}
+.staff-auth-input input::placeholder { color: #8793a4; }
+.staff-auth-input button {
+  display: grid;
+  width: 30px;
+  height: 34px;
+  flex: 0 0 30px;
+  place-items: center;
+  border: 0;
+  color: #75849a;
+  background: transparent;
+  cursor: pointer;
+}
+.staff-auth-field-error {
+  margin: 5px 0 0;
+  color: #c62828;
+  font-size: 11px;
+  font-weight: 650;
+}
+.staff-auth-submit {
+  width: 100%;
+  min-height: 47px;
+  margin-top: 13px;
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  background: #f0782c;
+  font-size: 13px;
+  font-weight: 850;
+  cursor: pointer;
+  transition: background .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+/* The completed-invitation CTA is a Link, so explicitly give it the same
+   centered button layout as the native submit buttons. */
+.staff-invitation-login-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 18px;
+  text-align: center;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.staff-auth-submit:hover {
+  background: #df6820;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(236,112,46,.2);
+}
+.staff-auth-submit:disabled {
+  opacity: .65;
+  cursor: wait;
+  transform: none;
+}
+.staff-auth-feedback {
+  margin-top: 12px;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.staff-auth-feedback--error {
+  border: 1px solid #f4c7c3;
+  color: #a52822;
+  background: #fff7f6;
+}
+.staff-auth-feedback--notice {
+  border: 1px solid #dce7f6;
+  color: #173457;
+  background: #f5f8fd;
+}
+.staff-auth-footnote {
+  margin: 20px 0 0;
+  color: #78869a;
+  text-align: center;
+  font-size: 12px;
+}
+.staff-auth-security {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 16px;
+  color: #8793a4;
+  font-size: 11px;
+  text-align: center;
+}
+@media (max-width: 620px) {
+  .staff-auth-page { min-height: 100dvh; padding: 22px 13px 34px; }
+  .staff-auth-card { padding: 25px 20px; border-radius: 15px; }
+  .staff-auth-card h1 { font-size: 27px; }
+}
+@media (min-width: 701px) {
+  .staff-auth-input { min-height: 52px; }
+  .staff-auth-input input { min-height: 48px; }
+  .staff-auth-input button { min-width: 42px; min-height: 42px; }
+  .staff-auth-submit { min-height: 48px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .staff-auth-input, .staff-auth-submit { transition: none !important; }
+}
+
+
+/* Staff auth field errors follow the storefront auth pattern:
+   red field outline with the message inside the control at its lower edge. */
+.staff-auth-card { width: min(100%, 760px); }
+.staff-auth-field { display: grid; gap: 7px; min-width: 0; }
+.staff-auth-field > label,
+.staff-auth-password-heading > label {
+  margin: 0;
+  color: #263b58;
+  font-size: 12px;
+  font-weight: 750;
+}
+.staff-auth-input {
+  min-height: 46px;
+}
+.staff-auth-input.has-error {
+  min-height: 52px;
+  padding-bottom: 13px;
+  border-color: #d92d20;
+  background: #fffafa;
+}
+.staff-auth-input.has-error:focus-within {
+  border-color: #d92d20;
+  box-shadow: 0 0 0 3px rgba(217,45,32,.10);
+}
+.staff-auth-input.has-error input {
+  min-height: 42px;
+  padding-bottom: 12px;
+}
+.staff-auth-field-error {
+  position: absolute;
+  right: 9px;
+  bottom: 4px;
+  left: 11px;
+  display: block;
+  overflow: hidden;
+  margin: 0;
+  color: #c62828;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (min-width: 701px) {
+  .staff-auth-input { min-height: 52px; }
+  .staff-auth-input input { min-height: 48px; }
+  .staff-auth-input.has-error { min-height: 58px; }
+  .staff-auth-input.has-error input { min-height: 48px; }
+}
+@media (max-width: 620px) {
+  .staff-auth-card { width: 100%; }
+}
+
+
+/* Staff login composition: inspired by the supplied purple/blue commerce-suite
+   reference. The sign-in card and its fields retain their existing design. */
+.staff-auth-shell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 360px) minmax(0, 322px);
+  justify-content: center;
+  column-gap: 64px;
+  align-items: center;
+  overflow: hidden;
+  padding: 64px 24px 76px;
+  color: #fff;
+  background:
+    linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%);
+}
+.staff-auth-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 25% 35%, rgba(104, 20, 178, .48), transparent 48%),
+    radial-gradient(ellipse at 82% 18%, rgba(42, 104, 205, .34), transparent 42%),
+    linear-gradient(130deg, rgba(20, 4, 48, .22), transparent 60%);
+}
+.staff-auth-glow {
+  position: absolute;
+  display: block;
+  border-radius: 9999px;
+  filter: blur(1px);
+}
+.staff-auth-glow--violet {
+  width: 620px;
+  height: 620px;
+  left: -250px;
+  bottom: -430px;
+  background: rgba(107, 39, 177, .16);
+}
+.staff-auth-glow--blue {
+  width: 680px;
+  height: 680px;
+  right: -390px;
+  top: -430px;
+  border: 1px solid rgba(255,255,255,.09);
+  box-shadow: 0 0 0 55px rgba(255,255,255,.018), 0 0 0 110px rgba(255,255,255,.014);
+}
+.staff-auth-brand-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 24px 0;
+  text-align: center;
+}
+.staff-auth-brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.staff-auth-brand-mark {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  border-radius: 12px;
+  color: #fff;
+  background: #FD6800;
+  box-shadow: 0 8px 25px rgba(253,104,0,.28);
+}
+.staff-auth-brand-name {
+  color: #fff;
+  font-size: clamp(25px, 2.2vw, 34px);
+  font-weight: 800;
+  letter-spacing: -.065em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.staff-auth-brand-name span { color: #ff9a4d; }
+.staff-auth-brand-divider {
+  width: 1px;
+  height: 38px;
+  margin: 0 3px 0 8px;
+  background: rgba(255,255,255,.38);
+}
+.staff-auth-brand-suite {
+  color: rgba(255,255,255,.86);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.staff-auth-brand-tagline {
+  margin: 24px 0 0 61px;
+  color: rgba(255,255,255,.78);
+  font-size: clamp(15px, 1.25vw, 19px);
+  font-weight: 400;
+  line-height: 1.65;
+}
+.staff-auth-brand-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 58px 0 0 61px;
+  color: rgba(255,255,255,.62);
+  font-size: 12px;
+  letter-spacing: .015em;
+}
+.staff-auth-form-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  justify-content: center;
+  align-items: center;
+}
+.staff-auth-form-panel .staff-auth-card {
+  width: min(100%, 322px);
+  padding: 27px 24px;
+  border: 1px solid rgba(255,255,255,.72);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(12, 5, 42, .24);
+}
+.staff-auth-copyright {
+  position: absolute;
+  right: 0;
+  bottom: 25px;
+  left: 0;
+  z-index: 1;
+  color: rgba(255,255,255,.58);
+  font-size: 11px;
+  text-align: center;
+}
+@media (max-width: 900px) {
+  .staff-auth-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 322px);
+    column-gap: 34px;
+    padding-inline: 30px;
+  }
+  .staff-auth-brand-lockup { flex-wrap: wrap; }
+  .staff-auth-brand-divider { display: none; }
+  .staff-auth-brand-suite { flex-basis: 100%; margin-left: 61px; }
+  .staff-auth-brand-tagline,
+  .staff-auth-brand-footer { margin-left: 0; }
+  .staff-auth-form-panel .staff-auth-card { padding: 30px 27px; }
+}
+@media (max-width: 680px) {
+  .staff-auth-shell {
+    min-height: 100dvh;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 28px;
+    padding: 38px 18px 68px;
+  }
+  .staff-auth-brand-panel {
+    align-items: center;
+    padding: 0;
+    text-align: center;
+  }
+  .staff-auth-brand-lockup { justify-content: center; }
+  .staff-auth-brand-suite { display: none; }
+  .staff-auth-brand-tagline {
+    margin: 14px 0 0;
+    font-size: 13px;
+  }
+  .staff-auth-brand-footer { display: none; }
+  .staff-auth-form-panel .staff-auth-card {
+    width: min(100%, 470px);
+    padding: 26px 21px;
+  }
+  .staff-auth-copyright { bottom: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .staff-auth-backdrop, .staff-auth-glow { scroll-behavior: auto; }
+}
+
+
+/* Staff login responsive composition and brand lockup refinements. */
+@media (max-width: 980px) {
+  .staff-auth-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 410px) !important;
+    column-gap: 28px !important;
+    padding-inline: 28px !important;
+  }
+  .staff-auth-brand-panel > div:first-child { gap: 16px !important; }
+  .staff-auth-brand-panel img { width: 92px !important; height: 92px !important; flex-basis: 92px !important; }
+  .staff-auth-brand-panel > div:first-child > span[aria-hidden="true"] { height: 72px !important; }
+  .staff-auth-brand-panel p:first-child { font-size: 19px !important; }
+}
+@media (max-width: 760px) {
+  .staff-auth-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+    column-gap: 0 !important;
+    row-gap: 28px !important;
+    align-content: center !important;
+    padding: 36px 18px 64px !important;
+  }
+  .staff-auth-brand-panel > div:first-child { justify-content: center; }
+  .staff-auth-brand-panel img { width: 76px !important; height: 76px !important; flex-basis: 76px !important; }
+  .staff-auth-brand-panel > div:first-child > span[aria-hidden="true"] { height: 62px !important; }
+  .staff-auth-brand-panel p:first-child { font-size: 16px !important; }
+  .staff-auth-brand-footer { display: none !important; }
+  .staff-auth-form-panel .staff-auth-card { width: min(100%, 410px) !important; }
+}
+@media (max-width: 420px) {
+  .staff-auth-brand-panel > div:first-child { gap: 12px !important; }
+  .staff-auth-brand-panel img { width: 64px !important; height: 64px !important; flex-basis: 64px !important; }
+  .staff-auth-brand-panel p:first-child { font-size: 14px !important; }
+}
+
+
+/* Keep browser-autofilled staff credentials on the clean white input surface. */
+.staff-auth-input input:-webkit-autofill,
+.staff-auth-input input:-webkit-autofill:hover,
+.staff-auth-input input:-webkit-autofill:focus,
+.staff-auth-input input:-webkit-autofill:active {
+  -webkit-text-fill-color: #172b49;
+  -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+  box-shadow: 0 0 0 1000px #fff inset !important;
+  caret-color: #172b49;
+  transition: background-color 9999s ease-out 0s;
+}
+
+
+/* Force staff login inputs and browser autofill to remain white. */
+main.staff-auth-shell .staff-auth-card .staff-auth-input {
+  background-color: #fff !important;
+}
+main.staff-auth-shell .staff-auth-card .staff-auth-input input {
+  background-color: #fff !important;
+  color: #172b49 !important;
+  -webkit-text-fill-color: #172b49 !important;
+}
+main.staff-auth-shell .staff-auth-card .staff-auth-input input:-webkit-autofill,
+main.staff-auth-shell .staff-auth-card .staff-auth-input input:-webkit-autofill:hover,
+main.staff-auth-shell .staff-auth-card .staff-auth-input input:-webkit-autofill:focus,
+main.staff-auth-shell .staff-auth-card .staff-auth-input input:-webkit-autofill:active {
+  background-color: #fff !important;
+  -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+  box-shadow: 0 0 0 1000px #fff inset !important;
+  -webkit-text-fill-color: #172b49 !important;
+  color: #172b49 !important;
+}
+main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
+  background-color: #fff !important;
+  box-shadow: 0 0 0 1000px #fff inset !important;
+  color: #172b49 !important;
+}
+
+
+/* Staff login production polish: rhythm, readable controls and responsive behaviour. */
+.staff-auth-card { padding: 34px !important; }
+.staff-auth-card-heading { margin-bottom: 15px; }
+.staff-auth-card h1 { font-size: 29px; line-height: 1.2; }
+.staff-auth-intro { margin: 10px 0 25px; font-size: 14px; line-height: 1.55; }
+.staff-auth-form { gap: 13px; }
+.staff-auth-field > label, .staff-auth-password-heading > label { font-size: 13px; }
+.staff-auth-password-heading a { font-size: 12px; }
+.staff-auth-input { min-height: 50px; background: #fff !important; }
+.staff-auth-input input { min-height: 46px; background: #fff !important; font-size: 14px; }
+.staff-auth-input button.staff-auth-password-toggle { width: 42px; min-width: 42px; height: 42px; min-height: 42px; border-radius: 8px; }
+.staff-auth-input button.staff-auth-password-toggle:focus-visible, .staff-auth-submit:focus-visible, .staff-auth-password-heading a:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px; }
+.staff-auth-submit { min-height: 50px; margin-top: 10px; }
+.staff-auth-footnote { margin-top: 18px; font-size: 12px; line-height: 1.55; }
+.staff-auth-security { margin-top: 14px; font-size: 12px; }
+.staff-auth-brand-panel > div:first-child { gap: 28px !important; }
+.staff-auth-brand-panel p.staff-auth-brand-headline { line-height: 1.28; }
+.staff-auth-brand-panel p.staff-auth-brand-support { margin-top: 10px; }
+.staff-auth-brand-panel p.staff-auth-brand-tagline { margin-top: 6px; }
+.staff-auth-copyright { bottom: max(24px, env(safe-area-inset-bottom)); }
+@media (max-width: 1120px) and (min-width: 761px) {
+  .staff-auth-shell { column-gap: 30px !important; padding-inline: 24px !important; }
+  .staff-auth-brand-panel img { width: 82px !important; height: 82px !important; flex-basis: 82px !important; }
+  .staff-auth-brand-panel p.staff-auth-brand-headline { font-size: 18px !important; white-space: normal !important; }
+  .staff-auth-brand-panel p.staff-auth-brand-support, .staff-auth-brand-panel p.staff-auth-brand-tagline { font-size: 13px !important; }
+}
+@media (max-width: 760px) {
+  .staff-auth-shell { min-height: 100svh; overflow-y: auto; padding: 30px 18px calc(64px + env(safe-area-inset-bottom)) !important; row-gap: 24px !important; }
+  .staff-auth-brand-panel > div:first-child { max-width: 560px; width: 100%; gap: 16px !important; }
+  .staff-auth-brand-panel p.staff-auth-brand-headline { font-size: clamp(16px, 4vw, 20px) !important; white-space: normal !important; }
+  .staff-auth-brand-panel p.staff-auth-brand-support { font-size: 13px !important; }
+  .staff-auth-brand-panel p.staff-auth-brand-tagline { font-size: 12px !important; }
+  .staff-auth-form-panel .staff-auth-card { width: min(100%, 450px) !important; padding: 27px 22px !important; }
+}
+@media (max-width: 420px) {
+  .staff-auth-shell { padding-inline: 14px !important; }
+  .staff-auth-brand-panel > div:first-child { gap: 12px !important; }
+  .staff-auth-brand-panel img { width: 58px !important; height: 58px !important; flex-basis: 58px !important; }
+  .staff-auth-brand-panel > div:first-child > span[aria-hidden=true] { height: 58px !important; }
+  .staff-auth-card { padding: 24px 18px !important; }
+  .staff-auth-join { font-size: 11px; letter-spacing: .1em; }
+  .staff-auth-card h1 { font-size: 26px; }
+}
+@media (max-height: 700px) and (min-width: 761px) {
+  .staff-auth-shell { min-height: 100svh; padding-block: 24px 56px !important; }
+  .staff-auth-card { padding-block: 24px !important; }
+  .staff-auth-intro { margin-bottom: 16px; }
+  .staff-auth-footnote { margin-top: 13px; }
+  .staff-auth-security { margin-top: 10px; }
+}
+@media (prefers-contrast: more) { .staff-auth-input { border-color: #68778c; } .staff-auth-footnote, .staff-auth-security { color: #536174; } }
+
+/* Staff authentication mobile lockup: keep the brand above every auth form. */
+@media (max-width: 760px) {
+  main.staff-auth-shell > .staff-auth-brand-panel,
+  main.staff-auth-shell > .staff-auth-reset-brand,
+  main.staff-auth-shell > .staff-auth-recovery-brand,
+  main.staff-auth-shell > .staff-invitation-brand {
+    order: -1 !important;
+    width: 100%;
+    margin-bottom: 2px;
+  }
+
+  main.staff-auth-shell > .staff-auth-form-panel,
+  main.staff-auth-shell > .staff-auth-reset-form,
+  main.staff-auth-shell > .staff-auth-recovery-form,
+  main.staff-auth-shell > .staff-invitation-form {
+    order: 0 !important;
+    width: 100%;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel > div:first-child,
+  main.staff-auth-shell .staff-auth-reset-brand-content,
+  main.staff-auth-shell .staff-invitation-brand-content {
+    display: flex;
+    flex-flow: row nowrap !important;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 100%;
+    gap: clamp(8px, 2.5vw, 14px) !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel img,
+  main.staff-auth-shell .staff-auth-reset-brand-content img,
+  main.staff-auth-shell .staff-invitation-brand-content img {
+    width: clamp(48px, 15vw, 64px) !important;
+    height: clamp(48px, 15vw, 64px) !important;
+    flex: 0 0 clamp(48px, 15vw, 64px) !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel > div:first-child > span[aria-hidden="true"],
+  main.staff-auth-shell .staff-auth-reset-divider,
+  main.staff-auth-shell .staff-invitation-divider {
+    display: block !important;
+    width: 1px !important;
+    height: 54px !important;
+    flex: 0 0 1px !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel > div:first-child > div,
+  main.staff-auth-shell .staff-auth-reset-brand-content > div,
+  main.staff-auth-shell .staff-invitation-brand-content > div {
+    flex: 0 1 auto;
+    min-width: 0;
+    text-align: left;
+  }
+
+  main.staff-auth-shell .staff-auth-brand-headline,
+  main.staff-auth-shell .staff-auth-brand-support,
+  main.staff-auth-shell .staff-auth-brand-tagline {
+    white-space: nowrap !important;
+    overflow: visible;
+    word-break: keep-all;
+  }
+
+  main.staff-auth-shell .staff-auth-brand-headline {
+    font-size: clamp(11px, 3.45vw, 15px) !important;
+    line-height: 1.25 !important;
+  }
+
+  main.staff-auth-shell .staff-auth-brand-support {
+    margin-top: 5px !important;
+    font-size: clamp(9px, 2.8vw, 11px) !important;
+    line-height: 1.3 !important;
+  }
+
+  main.staff-auth-shell .staff-auth-brand-tagline {
+    margin-top: 3px !important;
+    font-size: clamp(8px, 2.55vw, 10px) !important;
+    line-height: 1.3 !important;
+  }
+}
+
+@media (max-width: 360px) {
+  main.staff-auth-shell > .staff-auth-brand-panel > div:first-child,
+  main.staff-auth-shell .staff-auth-reset-brand-content,
+  main.staff-auth-shell .staff-invitation-brand-content {
+    gap: 7px !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel img,
+  main.staff-auth-shell .staff-auth-reset-brand-content img,
+  main.staff-auth-shell .staff-invitation-brand-content img {
+    width: 46px !important;
+    height: 46px !important;
+    flex-basis: 46px !important;
+  }
+
+  main.staff-auth-shell .staff-auth-brand-headline { font-size: 10px !important; }
+  main.staff-auth-shell .staff-auth-brand-support { font-size: 8px !important; }
+  main.staff-auth-shell .staff-auth-brand-tagline { font-size: 7.5px !important; }
+}
+
+/* Tablet login layout: stack the brand above the form before the two-column
+   composition becomes cramped, while keeping the brand lockup horizontal. */
+@media (max-width: 900px) and (min-width: 681px) {
+  .staff-auth-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row;
+    align-content: center !important;
+    justify-items: center;
+    row-gap: 30px !important;
+    padding: 38px 28px 68px !important;
+  }
+
+  .staff-auth-brand-panel {
+    width: min(100%, 650px);
+    align-items: center !important;
+    padding: 0 !important;
+    text-align: left !important;
+  }
+
+  .staff-auth-brand-panel > div:first-child {
+    width: 100%;
+    justify-content: center;
+    gap: 18px !important;
+  }
+
+  .staff-auth-brand-panel img {
+    width: 76px !important;
+    height: 76px !important;
+    flex: 0 0 76px !important;
+  }
+
+  .staff-auth-brand-panel > div:first-child > span[aria-hidden="true"] {
+    display: block !important;
+    height: 66px !important;
+  }
+
+  .staff-auth-brand-panel p.staff-auth-brand-headline {
+    font-size: 17px !important;
+    line-height: 1.25 !important;
+    white-space: nowrap !important;
+  }
+
+  .staff-auth-brand-panel p.staff-auth-brand-support,
+  .staff-auth-brand-panel p.staff-auth-brand-tagline {
+    font-size: 13px !important;
+    white-space: nowrap !important;
+  }
+
+  .staff-auth-form-panel {
+    width: 100%;
+  }
+
+  .staff-auth-form-panel .staff-auth-card {
+    width: min(100%, 450px) !important;
+    padding: 30px 28px !important;
+  }
+}
+

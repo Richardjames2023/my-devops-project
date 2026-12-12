@@ -36,6 +36,7 @@ describe("staff order management HTTP endpoints", () => {
     vi.resetAllMocks();
     mocks.findStaffAccount.mockImplementation(async () => ({
       status: "ACTIVE",
+      sessionVersion: 0,
       roles: [{
         role: {
           name: "ORDER_OPERATOR",
@@ -59,6 +60,7 @@ describe("staff order management HTTP endpoints", () => {
   it("requires the orders.read permission", async () => {
     mocks.findStaffAccount.mockResolvedValue({
       status: "ACTIVE",
+      sessionVersion: 0,
       roles: [{ role: { name: "DELIVERY_AGENT", permissions: [] } }],
     });
     const response = await request(app)

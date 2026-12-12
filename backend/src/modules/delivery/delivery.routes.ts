@@ -5,7 +5,29 @@ import {
   listAssignedDeliveriesController,
   updateStatus,
   createDeliveryAttemptController,
+  listDispatchDeliveriesController,
+  listDeliveryAgentsController,
+  getMyDeliveryAgentProfileController,
+  updateMyDeliveryAgentProfileController,
+  listDeliveryHubsController,
+  createDeliveryHubController,
+  updateDeliveryHubController,
+  assignDeliveryAgentToHubController,
+  unassignDeliveryAgentFromHubController,
+  listMyAgentVehiclesController,
+  createMyAgentVehicleController,
+  updateMyAgentVehicleController,
+  deactivateMyAgentVehicleController,
+  resubmitMyAgentVehicleController,
+  listAgentVehiclesForReviewController,
+  reviewAgentVehicleController,
 } from "./delivery.controller";
+import {
+  uploadMyAgentVehicleDocumentController,
+  getMyAgentVehicleDocumentController,
+  getAgentVehicleDocumentForReviewController,
+} from "./agent-vehicle-document.controller";
+import { uploadAgentVehicleDocument } from "./agent-vehicle-document.upload";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize, requireCustomer } from "../../common/middleware/authorize";
 import { guestOrderRetrievalLimiter } from "../../common/middleware/rate-limit.middleware";
@@ -26,6 +48,68 @@ router.get(
   guestOrderRetrievalLimiter,
   getGuestTracking,
 );
+
+router.get(
+  "/dispatch",
+  authenticate,
+  authorize("orders.manage"),
+  listDispatchDeliveriesController,
+);
+
+router.get(
+  "/agents",
+  authenticate,
+  authorize("orders.manage"),
+  listDeliveryAgentsController,
+);
+
+router.get("/hubs", authenticate, authorize("orders.manage"), listDeliveryHubsController);
+router.post("/hubs", authenticate, authorize("orders.manage"), createDeliveryHubController);
+router.patch("/hubs/:hubId", authenticate, authorize("orders.manage"), updateDeliveryHubController);
+router.post("/hubs/:hubId/agents/:staffAccountId", authenticate, authorize("orders.manage"), assignDeliveryAgentToHubController);
+router.delete("/hubs/:hubId/agents/:staffAccountId", authenticate, authorize("orders.manage"), unassignDeliveryAgentFromHubController);
+
+router.get(
+  "/agent-profile/me",
+  authenticate,
+  getMyDeliveryAgentProfileController,
+);
+
+router.patch(
+  "/agent-profile/me",
+  authenticate,
+  updateMyDeliveryAgentProfileController,
+);
+
+// Delivery agents manage only their own registered vehicles.
+router.get("/agent-profile/me/vehicles", authenticate, listMyAgentVehiclesController);
+router.post("/agent-profile/me/vehicles", authenticate, createMyAgentVehicleController);
+router.patch("/agent-profile/me/vehicles/:vehicleId", authenticate, updateMyAgentVehicleController);
+router.post("/agent-profile/me/vehicles/:vehicleId/resubmit", authenticate, resubmitMyAgentVehicleController);
+router.delete("/agent-profile/me/vehicles/:vehicleId", authenticate, deactivateMyAgentVehicleController);
+router.post(
+  "/agent-profile/me/vehicles/:vehicleId/documents/:documentType",
+  authenticate,
+  uploadAgentVehicleDocument,
+  uploadMyAgentVehicleDocumentController,
+);
+router.get(
+  "/agent-profile/me/vehicles/:vehicleId/documents/:documentType",
+  authenticate,
+  getMyAgentVehicleDocumentController,
+);
+
+
+// Operations staff review submitted vehicle registrations and evidence.
+router.get("/agent-vehicles/review", authenticate, authorize("orders.manage"), listAgentVehiclesForReviewController);
+router.patch("/agent-vehicles/:vehicleId/review", authenticate, authorize("orders.manage"), reviewAgentVehicleController);
+router.get(
+  "/agent-vehicles/:vehicleId/documents/:documentType",
+  authenticate,
+  authorize("orders.manage"),
+  getAgentVehicleDocumentForReviewController,
+);
+
 
 router.get(
   "/mine",

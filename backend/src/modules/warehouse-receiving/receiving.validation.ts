@@ -1,0 +1,111 @@
+import { z } from "zod";
+
+const money = z.string().regex(/^\d+(?:\.\d{1,2})?$/, "Enter a valid amount");
+
+export const createPurchaseOrderSchema = z.object({
+  reference: z.string().trim().min(2).max(80),
+  supplierName: z.string().trim().min(2).max(180),
+  supplierReference: z.string().trim().max(120).optional(),
+  currency: z.string().trim().length(3).default("NGN"),
+  overReceiptTolerancePct: z.number().min(0).max(100).default(0),
+  notes: z.string().trim().max(1000).optional(),
+  lines: z.array(z.object({
+    productVariantId: z.uuid(),
+    orderedQuantity: z.number().int().positive().max(1_000_000),
+    unitCost: money,
+  })).min(1).max(200),
+}).superRefine((data, ctx) => {
+  const ids = data.lines.map((line) => line.productVariantId);
+  if (new Set(ids).size !== ids.length) {
+    ctx.addIssue({ code: "custom", path: ["lines"], message: "A product variant may appear only once on a purchase order" });
+  }
+});
+
+export const receiveGoodsSchema = z.object({
+  idempotencyKey: z.string().trim().min(8).max(120),
+  receiptNumber: z.string().trim().min(2).max(80),
+  warehouseId: z.uuid(),
+  receivingLocationId: z.uuid(),
+  quarantineLocationId: z.uuid(),
+  notes: z.string().trim().max(1000).optional(),
+  lines: z.array(z.object({
+    purchaseOrderLineId: z.uuid(),
+    deliveredQuantity: z.number().int().positive().max(1_000_000),
+    acceptedQuantity: z.number().int().min(0).max(1_000_000),
+    damagedQuantity: z.number().int().min(0).max(1_000_000),
+    damageReason: z.string().trim().max(500).optional(),
+  }).superRefine((line, ctx) => {
+    if (line.acceptedQuantity + line.damagedQuantity !== line.deliveredQuantity) {
+      ctx.addIssue({ code: "custom", path: ["acceptedQuantity"], message: "Accepted plus damaged quantity must equal delivered quantity" });
+    }
+    if (line.damagedQuantity > 0 && !line.damageReason?.trim()) {
+      ctx.addIssue({ code: "custom", path: ["damageReason"], message: "A reason is required for damaged units" });
+    }
+  })).min(1).max(200),
+}).superRefine((data, ctx) => {
+  const ids = data.lines.map((line) => line.purchaseOrderLineId);
+  if (new Set(ids).size !== ids.length) {
+    ctx.addIssue({ code: "custom", path: ["lines"], message: "A purchase order line may appear only once per receipt" });
+  }
+});
+
+export const amendPurchaseOrderToleranceSchema = z.object({
+  overReceiptTolerancePct: z.number().min(0).max(100),
+  reason: z.string().trim().min(5).max(500),
+});
+
+export type CreatePurchaseOrderInput = z.infer<typeof createPurchaseOrderSchema>;
+export type ReceiveGoodsInput = z.infer<typeof receiveGoodsSchema>;
+
+export const registerBarcodeSchema = z.object({
+  barcode: z.string().trim().min(1).max(64).regex(/^[0-9A-Za-z-]+$/, "Barcode must be a string of letters, digits or hyphens"),
+  symbology: z.enum(["GTIN", "EAN13", "UPC_A", "CODE128", "QR"]).default("GTIN"),
+  packagingLevel: z.enum(["UNIT", "INNER_PACK", "CARTON", "PALLET"]).default("UNIT"),
+  isPrimary: z.boolean().default(false),
+});
+
+export const inspectGoodsSchema = z.object({
+  reference: z.string().trim().min(2).max(80),
+  idempotencyKey: z.string().trim().min(8).max(120),
+  notes: z.string().trim().max(1000).optional(),
+  lines: z.array(z.object({
+    goodsReceiptLineId: z.uuid(),
+    inspectedQuantity: z.number().int().positive().max(1_000_000),
+    acceptedQuantity: z.number().int().min(0).max(1_000_000),
+    rejectedQuantity: z.number().int().min(0).max(1_000_000),
+    reason: z.string().trim().max(500).optional(),
+  }).superRefine((line, ctx) => {
+    if (line.acceptedQuantity + line.rejectedQuantity !== line.inspectedQuantity) {
+      ctx.addIssue({ code: "custom", path: ["acceptedQuantity"], message: "Accepted plus rejected quantity must equal inspected quantity" });
+    }
+    if (line.rejectedQuantity > 0 && !line.reason?.trim()) {
+      ctx.addIssue({ code: "custom", path: ["reason"], message: "A reason is required for rejected units" });
+    }
+  })).min(1).max(200),
+}).superRefine((data, ctx) => {
+  const ids = data.lines.map((line) => line.goodsReceiptLineId);
+  if (new Set(ids).size !== ids.length) {
+    ctx.addIssue({ code: "custom", path: ["lines"], message: "A receipt line may appear only once per inspection" });
+  }
+});
+
+export const completePutawaySchema = z.object({
+  destinationLocationId: z.uuid(),
+  quantity: z.number().int().positive().max(1_000_000),
+  idempotencyKey: z.string().trim().min(8).max(120),
+});
+
+export type InspectGoodsInput = z.infer<typeof inspectGoodsSchema>;
+export type CompletePutawayInput = z.infer<typeof completePutawaySchema>;
+
+export const createWarehouseSchema = z.object({
+  code: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9-]+$/),
+  name: z.string().trim().min(2).max(160),
+});
+
+export const createWarehouseLocationSchema = z.object({
+  code: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(2).max(160),
+  type: z.enum(["RECEIVING", "STORAGE", "QUARANTINE"]),
+  parentId: z.uuid().optional(),
+});

@@ -19,6 +19,21 @@ const inboxConversationSelect = {
   closedAt: true,
   createdAt: true,
   updatedAt: true,
+  customer: {
+    select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+  },
+  order: {
+    select: {
+      orderNumber: true,
+      status: true,
+      totalAmount: true,
+      currency: true,
+      createdAt: true,
+      customerName: true,
+      customerEmail: true,
+      customerPhone: true,
+    },
+  },
   assignedAgent: {
     select: {
       id: true,
@@ -91,18 +106,94 @@ async function lockStaffConversation(
   return rows[0] ?? null;
 }
 
+export type StaffChatAssignmentFilter = "ALL" | "UNASSIGNED" | "MINE" | "OTHER";
+export type StaffChatSort = "NEWEST" | "OLDEST";
+
 export async function listStaffChatConversations(input: {
   status: ChatConversationStatus;
   limit: number;
   cursor?: string;
+  search?: string;
+  assignment?: StaffChatAssignmentFilter;
+  unreadOnly?: boolean;
+  sort?: StaffChatSort;
+  staffAccountId?: string;
 }) {
+  const search = input.search?.trim();
+  if ((input.assignment === "MINE" || input.assignment === "OTHER") && !input.staffAccountId) {
+    throw new AppError("Staff account is required for this assignment filter", 400);
+  }
+
   const where: Prisma.ChatConversationWhereInput = {
     status: input.status,
+    ...(input.assignment === "UNASSIGNED"
+      ? { assignedAgentId: null }
+      : input.assignment === "MINE" && input.staffAccountId
+        ? { assignedAgentId: input.staffAccountId }
+        : input.assignment === "OTHER" && input.staffAccountId
+          ? { assignedAgentId: { not: null, notIn: [input.staffAccountId] } }
+          : {}),
+    ...(search
+      ? {
+          OR: [
+            { customer: { is: { firstName: { contains: search, mode: "insensitive" } } } },
+            { customer: { is: { lastName: { contains: search, mode: "insensitive" } } } },
+            { customer: { is: { email: { contains: search, mode: "insensitive" } } } },
+            { order: { is: { orderNumber: { contains: search, mode: "insensitive" } } } },
+            { order: { is: { customerName: { contains: search, mode: "insensitive" } } } },
+            { order: { is: { customerEmail: { contains: search, mode: "insensitive" } } } },
+          ],
+        }
+      : {}),
   };
+
+  const sort = input.sort ?? "NEWEST";
+  const direction = sort === "OLDEST" ? "asc" : "desc";
+
+  const statusCounts = await Promise.all([
+    ChatConversationStatus.WAITING_FOR_AGENT,
+    ChatConversationStatus.HUMAN_ACTIVE,
+    ChatConversationStatus.CLOSED,
+  ].map(async (status) => ({
+    status,
+    count: await prisma.chatConversation.count({ where: { ...where, status } }),
+  })));
+
+  const cursorWhere = { ...where };
+
+  if (input.unreadOnly) {
+    if (!input.staffAccountId) {
+      throw new AppError("Staff account is required for the unread filter", 400);
+    }
+    const unreadAssignmentFilter = input.assignment === "UNASSIGNED"
+      ? Prisma.sql`AND conversation."assigned_agent_id" IS NULL`
+      : input.assignment === "MINE"
+        ? Prisma.sql`AND conversation."assigned_agent_id" = ${input.staffAccountId}::uuid`
+        : input.assignment === "OTHER"
+          ? Prisma.sql`AND conversation."assigned_agent_id" IS NOT NULL AND conversation."assigned_agent_id" <> ${input.staffAccountId}::uuid`
+          : Prisma.empty;
+    const unreadRows = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT conversation."id" AS "id"
+      FROM "chat_conversations" conversation
+      LEFT JOIN "chat_conversation_read_states" read_state
+        ON read_state."conversation_id" = conversation."id"
+       AND read_state."staff_account_id" = ${input.staffAccountId}::uuid
+      WHERE conversation."status"::text = ${input.status}
+        ${unreadAssignmentFilter}
+        AND EXISTS (
+          SELECT 1
+          FROM "chat_messages" message
+          WHERE message."conversation_id" = conversation."id"
+            AND message."sender_type" = 'CUSTOMER'
+            AND (read_state."last_read_at" IS NULL OR message."created_at" > read_state."last_read_at")
+        )
+    `;
+    where.id = { in: unreadRows.map((row) => row.id) };
+  }
 
   if (input.cursor) {
     const cursorConversation = await prisma.chatConversation.findFirst({
-      where: { id: input.cursor, status: input.status },
+      where: { ...cursorWhere, id: input.cursor },
       select: { id: true, lastMessageAt: true },
     });
 
@@ -110,18 +201,23 @@ export async function listStaffChatConversations(input: {
       throw new AppError("Invalid conversation cursor", 400);
     }
 
-    where.OR = [
-      { lastMessageAt: { lt: cursorConversation.lastMessageAt } },
+    where.AND = [
+      ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
       {
-        lastMessageAt: cursorConversation.lastMessageAt,
-        id: { lt: cursorConversation.id },
+        OR: [
+          { lastMessageAt: { [direction === "asc" ? "gt" : "lt"]: cursorConversation.lastMessageAt } },
+          {
+            lastMessageAt: cursorConversation.lastMessageAt,
+            id: { [direction === "asc" ? "gt" : "lt"]: cursorConversation.id },
+          },
+        ],
       },
     ];
   }
 
   const rows = await prisma.chatConversation.findMany({
     where,
-    orderBy: [{ lastMessageAt: "desc" }, { id: "desc" }],
+    orderBy: [{ lastMessageAt: direction }, { id: direction }],
     take: input.limit + 1,
     select: inboxConversationSelect,
   });
@@ -129,10 +225,87 @@ export async function listStaffChatConversations(input: {
   const hasMore = rows.length > input.limit;
   const items = rows.slice(0, input.limit);
 
+  const enrichedItems = await Promise.all(items.map(async (conversation) => {
+    const readState = input.staffAccountId
+      ? await prisma.chatConversationReadState.findUnique({
+          where: {
+            conversationId_staffAccountId: {
+              conversationId: conversation.id,
+              staffAccountId: input.staffAccountId,
+            },
+          },
+          select: { lastReadAt: true },
+        })
+      : null;
+    const unreadCount = input.staffAccountId
+      ? await prisma.chatMessage.count({
+          where: {
+            conversationId: conversation.id,
+            senderType: ChatSenderType.CUSTOMER,
+            ...(readState ? { createdAt: { gt: readState.lastReadAt } } : {}),
+          },
+        })
+      : 0;
+    return {
+      ...conversation,
+      unreadCount,
+      customerIdentity: conversation.customer
+        ? {
+            type: "REGISTERED_CUSTOMER" as const,
+            id: conversation.customer.id,
+            name: [conversation.customer.firstName, conversation.customer.lastName].filter(Boolean).join(" "),
+            email: conversation.customer.email,
+            phone: conversation.customer.phone,
+          }
+        : conversation.order?.customerName || conversation.order?.customerEmail
+          ? {
+              type: "GUEST" as const,
+              id: null,
+              name: conversation.order.customerName,
+              email: conversation.order.customerEmail,
+              phone: conversation.order.customerPhone,
+            }
+          : {
+              type: "GUEST" as const,
+              id: null,
+              name: null,
+              email: null,
+              phone: null,
+            },
+    };
+  }));
+
   return {
-    items,
+    items: enrichedItems,
+    counts: {
+      waiting: statusCounts.find((item) => item.status === ChatConversationStatus.WAITING_FOR_AGENT)?.count ?? 0,
+      active: statusCounts.find((item) => item.status === ChatConversationStatus.HUMAN_ACTIVE)?.count ?? 0,
+      closed: statusCounts.find((item) => item.status === ChatConversationStatus.CLOSED)?.count ?? 0,
+    },
     nextCursor: hasMore ? items[items.length - 1]?.id ?? null : null,
   };
+}
+
+export async function markStaffChatConversationRead(
+  conversationId: string,
+  staffAccountId: string,
+) {
+  const conversation = await prisma.chatConversation.findUnique({
+    where: { id: conversationId },
+    select: { id: true },
+  });
+  if (!conversation) throw new AppError("Conversation not found", 404);
+
+  const state = await prisma.chatConversationReadState.upsert({
+    where: {
+      conversationId_staffAccountId: { conversationId, staffAccountId },
+    },
+    create: { conversationId, staffAccountId, lastReadAt: new Date() },
+    update: { lastReadAt: new Date() },
+    select: { conversationId: true, staffAccountId: true, lastReadAt: true },
+  });
+
+  return state;
 }
 
 export async function getStaffChatConversation(
@@ -151,6 +324,21 @@ export async function getStaffChatConversation(
       closedAt: true,
       createdAt: true,
       updatedAt: true,
+      customer: {
+        select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+      },
+      order: {
+        select: {
+          orderNumber: true,
+          status: true,
+          totalAmount: true,
+          currency: true,
+          createdAt: true,
+          customerName: true,
+          customerEmail: true,
+          customerPhone: true,
+        },
+      },
       assignedAgent: {
         select: { id: true, firstName: true, lastName: true },
       },
@@ -205,8 +393,25 @@ export async function getStaffChatConversation(
   const hasMore = rows.length > input.limit;
   const messages = rows.slice(0, input.limit).reverse();
 
+  const customerIdentity = conversation.customer
+    ? {
+        type: "REGISTERED_CUSTOMER" as const,
+        id: conversation.customer.id,
+        name: [conversation.customer.firstName, conversation.customer.lastName].filter(Boolean).join(" "),
+        email: conversation.customer.email,
+        phone: conversation.customer.phone,
+      }
+    : {
+        type: "GUEST" as const,
+        id: null,
+        name: conversation.order?.customerName ?? null,
+        email: conversation.order?.customerEmail ?? null,
+        phone: conversation.order?.customerPhone ?? null,
+      };
+
   return {
     ...conversation,
+    customerIdentity,
     messages,
     messagePagination: {
       hasMore,
@@ -244,6 +449,37 @@ export async function claimStaffChatConversation(
         }),
         transitioned: false,
       };
+    }
+
+    // Serialize claims per agent so concurrent requests cannot exceed
+    // the configured workload limit.
+    const lockedPresence = await tx.$queryRaw<Array<{ staffAccountId: string }>>`
+      SELECT "staff_account_id" AS "staffAccountId"
+      FROM "chat_agent_presence"
+      WHERE "staff_account_id" = ${staffAccountId}::uuid
+      FOR UPDATE
+    `;
+    if (!lockedPresence.length) {
+      throw new AppError("Agent must explicitly set availability before claiming conversations", 409);
+    }
+    {
+      const presence = await tx.chatAgentPresence.findUniqueOrThrow({
+        where: { staffAccountId },
+        select: { status: true, maxConcurrentConversations: true, lastSeenAt: true },
+      });
+      const isOnline = Date.now() - presence.lastSeenAt.getTime() <= CHAT_AGENT_HEARTBEAT_TTL_MS;
+      if (!isOnline || presence.status !== "AVAILABLE") {
+        throw new AppError("Agent is not available to accept conversations", 409);
+      }
+      const activeCount = await tx.chatConversation.count({
+        where: {
+          assignedAgentId: staffAccountId,
+          status: ChatConversationStatus.HUMAN_ACTIVE,
+        },
+      });
+      if (activeCount >= presence.maxConcurrentConversations) {
+        throw new AppError("Agent has reached the concurrent conversation limit", 409);
+      }
     }
 
     if (
@@ -326,6 +562,93 @@ export async function claimStaffChatConversation(
   }
 
   return result.conversation;
+}
+
+/**
+ * Transfer an active human conversation to another available agent.
+ * Conversation and target-agent presence rows are locked in the same transaction
+ * so concurrent transfers cannot overbook the receiving agent.
+ */
+export async function reassignStaffChatConversation(
+  conversationId: string,
+  actorStaffAccountId: string,
+  targetStaffAccountId: string,
+) {
+  assertUuid(conversationId, "conversation ID");
+  assertUuid(targetStaffAccountId, "target agent ID");
+  if (targetStaffAccountId === actorStaffAccountId) {
+    throw new AppError("Choose a different agent to reassign this conversation", 400);
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const current = await lockStaffConversation(tx, conversationId);
+    if (!current) throw new AppError("Conversation not found", 404);
+    if (current.status !== ChatConversationStatus.HUMAN_ACTIVE || !current.assignedAgentId) {
+      throw new AppError("Only an active human conversation can be reassigned", 409);
+    }
+    if (current.assignedAgentId === targetStaffAccountId) {
+      throw new AppError("Conversation is already assigned to this agent", 409);
+    }
+
+    const presenceRows = await tx.$queryRaw<Array<{ staffAccountId: string }>>`
+      SELECT "staff_account_id" AS "staffAccountId"
+      FROM "chat_agent_presence"
+      WHERE "staff_account_id" = ${targetStaffAccountId}::uuid
+      FOR UPDATE
+    `;
+    if (!presenceRows.length) throw new AppError("The selected agent has not set their availability", 409);
+
+    const [target, targetStaff] = await Promise.all([
+      tx.chatAgentPresence.findUniqueOrThrow({
+        where: { staffAccountId: targetStaffAccountId },
+        select: { status: true, maxConcurrentConversations: true, lastSeenAt: true },
+      }),
+      tx.staffAccount.findFirst({
+        where: { id: targetStaffAccountId, status: "ACTIVE" },
+        select: { id: true, firstName: true, lastName: true },
+      }),
+    ]);
+    const online = Date.now() - target.lastSeenAt.getTime() <= CHAT_AGENT_HEARTBEAT_TTL_MS;
+    if (!targetStaff || !online || target.status !== "AVAILABLE") {
+      throw new AppError("The selected agent is not currently available", 409);
+    }
+
+    const activeCount = await tx.chatConversation.count({
+      where: { assignedAgentId: targetStaffAccountId, status: ChatConversationStatus.HUMAN_ACTIVE },
+    });
+    if (activeCount >= target.maxConcurrentConversations) {
+      throw new AppError("The selected agent has reached their concurrent conversation limit", 409);
+    }
+
+    const changed = await tx.chatConversation.updateMany({
+      where: { id: conversationId, status: ChatConversationStatus.HUMAN_ACTIVE, assignedAgentId: current.assignedAgentId },
+      data: { assignedAgentId: targetStaffAccountId },
+    });
+    if (changed.count !== 1) throw new AppError("Conversation assignment changed; refresh and try again", 409);
+
+    await tx.chatEvent.create({
+      data: {
+        conversationId,
+        eventType: ChatEventType.AGENT_ASSIGNED,
+        previousStatus: ChatConversationStatus.HUMAN_ACTIVE,
+        newStatus: ChatConversationStatus.HUMAN_ACTIVE,
+        actorAgentId: actorStaffAccountId,
+        metadata: { source: "staff_reassignment", previousAgentId: current.assignedAgentId, assignedAgentId: targetStaffAccountId },
+      },
+    });
+
+    return tx.chatConversation.findUniqueOrThrow({
+      where: { id: conversationId },
+      select: inboxConversationSelect,
+    });
+  });
+
+  emitChatConversationStatus({
+    conversationId, status: result.status, assignedAgentId: result.assignedAgentId,
+    assignedAgent: result.assignedAgent, closedAt: result.closedAt, updatedAt: result.updatedAt,
+  });
+  if (result.assignedAgent) emitChatConversationAssigned({ conversationId, assignedAgent: result.assignedAgent });
+  return result;
 }
 
 /**
@@ -492,4 +815,140 @@ export async function closeStaffChatConversation(
   }
 
   return result.conversation;
+}
+
+
+const CHAT_AGENT_HEARTBEAT_TTL_MS = 60_000;
+
+export async function listChatAgentPresence() {
+  const now = new Date();
+  const agents = await prisma.staffAccount.findMany({
+    where: {
+      status: "ACTIVE",
+      roles: {
+        some: {
+          role: {
+            AND: [
+              { permissions: { some: { permission: { name: "chat.read" } } } },
+              { permissions: { some: { permission: { name: "chat.assign" } } } },
+            ],
+          },
+        },
+      },
+    },
+    orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      chatPresence: {
+        select: {
+          status: true,
+          maxConcurrentConversations: true,
+          lastSeenAt: true,
+        },
+      },
+      _count: {
+        select: {
+          assignedChatConversations: {
+            where: { status: "HUMAN_ACTIVE" },
+          },
+        },
+      },
+    },
+  });
+
+  return agents.map((agent) => {
+    const presence = agent.chatPresence;
+    const isOnline = Boolean(
+      presence && now.getTime() - presence.lastSeenAt.getTime() <= CHAT_AGENT_HEARTBEAT_TTL_MS,
+    );
+    const activeConversationCount = agent._count.assignedChatConversations;
+    const maxConcurrentConversations = presence?.maxConcurrentConversations ?? 3;
+    const status = !isOnline
+      ? "OFFLINE"
+      : presence?.status === "AVAILABLE" && activeConversationCount >= maxConcurrentConversations
+        ? "BUSY"
+        : presence?.status ?? "OFFLINE";
+
+    return {
+      id: agent.id,
+      firstName: agent.firstName,
+      lastName: agent.lastName,
+      status,
+      isOnline,
+      activeConversationCount,
+      maxConcurrentConversations,
+      lastSeenAt: presence?.lastSeenAt ?? null,
+    };
+  });
+}
+
+export async function updateChatAgentPresence(
+  staffAccountId: string,
+  status: "AVAILABLE" | "BUSY" | "AWAY",
+) {
+  const staff = await prisma.staffAccount.findFirst({
+    where: { id: staffAccountId, status: "ACTIVE" },
+    select: { id: true },
+  });
+  if (!staff) throw new AppError("Active staff account not found", 404);
+
+  const now = new Date();
+  const presence = await prisma.chatAgentPresence.upsert({
+    where: { staffAccountId },
+    create: { staffAccountId, status, lastSeenAt: now },
+    update: { status, lastSeenAt: now },
+    select: {
+      status: true,
+      maxConcurrentConversations: true,
+      lastSeenAt: true,
+    },
+  });
+
+  return {
+    status: presence.status,
+    maxConcurrentConversations: presence.maxConcurrentConversations,
+    lastSeenAt: presence.lastSeenAt,
+  };
+}
+
+export async function heartbeatChatAgentPresence(staffAccountId: string) {
+  const staff = await prisma.staffAccount.findFirst({
+    where: { id: staffAccountId, status: "ACTIVE" },
+    select: { id: true },
+  });
+  if (!staff) throw new AppError("Active staff account not found", 404);
+
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - CHAT_AGENT_HEARTBEAT_TTL_MS);
+
+  return prisma.$transaction(async (tx) => {
+    await tx.chatAgentPresence.upsert({
+      where: { staffAccountId },
+      create: { staffAccountId, status: "AWAY", lastSeenAt: now },
+      update: {},
+    });
+
+    const [locked] = await tx.$queryRaw<Array<{ status: "AVAILABLE" | "BUSY" | "AWAY"; last_seen_at: Date }>>`
+      SELECT "status", "last_seen_at"
+      FROM "chat_agent_presence"
+      WHERE "staff_account_id" = ${staffAccountId}::uuid
+      FOR UPDATE
+    `;
+
+    if (!locked) {
+      throw new AppError("Chat agent presence record not found", 404);
+    }
+    const status = locked.last_seen_at < staleBefore ? "AWAY" : locked.status;
+    return tx.chatAgentPresence.update({
+      where: { staffAccountId },
+      data: { status, lastSeenAt: now },
+      select: {
+        status: true,
+        maxConcurrentConversations: true,
+        lastSeenAt: true,
+      },
+    });
+  });
 }

@@ -1,9 +1,10 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import { completeStaffInvitationSchema, exchangeStaffInvitationSchema, staffLoginSchema, staffRefreshSchema } from "./staff.validation";
-import { acceptStaffInvitation, exchangeStaffInvitationToken, getStaffProfile, loginStaff, refreshStaffAccessToken } from "./staff.service";
+import { completeStaffInvitationSchema, exchangeStaffInvitationSchema, staffLoginSchema, staffRefreshSchema, staffForgotPasswordSchema, staffResetPasswordSchema } from "./staff.validation";
+import { acceptStaffInvitation, exchangeStaffInvitationToken, getStaffProfile, loginStaff, refreshStaffAccessToken, revokeStaffRefreshToken, requestStaffPasswordReset, resetStaffPassword } from "./staff.service";
 import { env } from "../../config/env";
+import { STAFF_REFRESH_COOKIE, setStaffRefreshCookie, clearStaffRefreshCookie } from "./staff-refresh-cookie";
 
 const invitationSessionCookie = "staff_invitation_session";
 const invitationSessionCookiePath = "/api/v1/staff-auth";
@@ -50,6 +51,7 @@ export async function exchangeInvitation(req: Request, res: Response): Promise<v
   res.status(200).json({
     message: "Invitation verified. Complete staff account setup to continue.",
     expiresAt: session.expiresAt,
+    invitation: session.invitation,
   });
 }
 
@@ -84,16 +86,67 @@ export async function login(req: Request, res: Response): Promise<void> {
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
   }
-  res.status(200).json(await loginStaff(parsed.data));
+  const session = await loginStaff(parsed.data, {
+    ...(req.ip ? { ipAddress: req.ip } : {}),
+    ...(req.get("user-agent") ? { userAgent: req.get("user-agent")! } : {}),
+  });
+  setStaffRefreshCookie(res, session.refreshToken);
+  const { refreshToken: _refreshToken, ...safeSession } = session;
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.status(200).json(safeSession);
 }
 export async function refresh(req: Request, res: Response): Promise<void> {
-  const parsed = staffRefreshSchema.safeParse(req.body);
+  const parsed = staffRefreshSchema.safeParse({ refreshToken: req.cookies?.[STAFF_REFRESH_COOKIE] });
+  if (!parsed.success) {
+    clearStaffRefreshCookie(res);
+    res.status(401).json({ message: "Your staff session has expired. Please sign in again." });
+    return;
+  }
+  try {
+    const session = await refreshStaffAccessToken(parsed.data);
+    setStaffRefreshCookie(res, session.refreshToken);
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json({ accessToken: session.accessToken });
+  } catch (error) {
+    clearStaffRefreshCookie(res);
+    throw error;
+  }
+}
+export async function logout(req: Request, res: Response): Promise<void> {
+  const token = req.cookies?.[STAFF_REFRESH_COOKIE];
+  if (typeof token === "string" && token.length > 0) {
+    await revokeStaffRefreshToken(token, {
+      ...(req.ip ? { ipAddress: req.ip } : {}),
+      ...(req.get("user-agent") ? { userAgent: req.get("user-agent")! } : {}),
+    });
+  }
+  clearStaffRefreshCookie(res);
+  res.status(204).send();
+}
+export async function forgotPassword(req: Request, res: Response): Promise<void> {
+  const parsed = staffForgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "A valid work email address is required" });
+    return;
+  }
+  await requestStaffPasswordReset(parsed.data.email);
+  res.status(200).json({
+    message: "If an eligible staff account exists for this email, password reset instructions will be sent.",
+  });
+}
+
+export async function resetPassword(req: Request, res: Response): Promise<void> {
+  const parsed = staffResetPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
   }
-  res.status(200).json(await refreshStaffAccessToken(parsed.data));
+  await resetStaffPassword(parsed.data);
+  clearStaffRefreshCookie(res);
+  res.status(200).json({ message: "Staff password reset successfully. Please sign in with your new password." });
 }
+
 export async function me(req: AuthenticatedRequest, res: Response): Promise<void> {
   if (!req.user) { res.status(401).json({ message: "Authentication required" }); return; }
   const staff = await getStaffProfile(req.user.id);

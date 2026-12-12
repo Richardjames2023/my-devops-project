@@ -70,6 +70,7 @@ describe("order cancellation HTTP endpoints", () => {
     mocks.adminCancelOrder.mockResolvedValue(successfulCancellation);
     mocks.findStaffAccount.mockImplementation(async ({ where }) => ({
       status: "ACTIVE",
+      sessionVersion: 0,
       roles:
         where.id === "test-admin"
           ? [

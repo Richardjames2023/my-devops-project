@@ -4,15 +4,23 @@ export type NotificationEventType =
   | "payment.succeeded"
   | "payment.reconciliation_required"
   | "delivery.delivered"
+  | "delivery.progress"
+  | "delivery.assigned"
   | "delivery.exception"
   | "staff.security_event"
   | "order.created"
   | "return.requested"
   | "return.received"
+  | "return.reviewed"
+  | "return.inspection_completed"
+  | "refund.succeeded"
+  | "refund.failed"
   | "warranty.claim.created"
   | "refund.needs_attention"
   | "inventory.low_stock"
-  | "chat.handoff_requested";
+  | "chat.handoff_requested"
+  | "chat.waiting_customer_update"
+  | "chat.waiting_staff_escalation";
 
 export type NotificationAggregateType = "PAYMENT" | "DELIVERY" | "ORDER" | "RETURN" | "WARRANTY" | "REFUND" | "INVENTORY" | "STAFF" | "CHAT";
 

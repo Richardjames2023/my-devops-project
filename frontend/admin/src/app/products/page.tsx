@@ -1,129 +1,274 @@
-import { Product, columns } from "./columns";
-import { DataTable } from "./data-table";
+"use client";
 
-const getData = async (): Promise<Product[]> => {
-  return [
-    {
-      id: 1,
-      name: "Adidas CoreFit T-Shirt",
-      shortDescription:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      description:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      price: 39.9,
-      sizes: ["s", "m", "l", "xl", "xxl"],
-      colors: ["gray", "purple", "green"],
-      images: {
-        gray: "/products/1g.png",
-        purple: "/products/1p.png",
-        green: "/products/1gr.png",
-      },
-    },
-    {
-      id: 2,
-      name: "Puma Ultra Warm Zip",
-      shortDescription:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      description:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      price: 59.9,
-      sizes: ["s", "m", "l", "xl"],
-      colors: ["gray", "green"],
-      images: { gray: "/products/2g.png", green: "/products/2gr.png" },
-    },
-    {
-      id: 3,
-      name: "Nike Air Essentials Pullover",
-      shortDescription:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      description:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      price: 69.9,
-      sizes: ["s", "m", "l"],
-      colors: ["green", "blue", "black"],
-      images: {
-        green: "/products/3gr.png",
-        blue: "/products/3b.png",
-        black: "/products/3bl.png",
-      },
-    },
-    {
-      id: 4,
-      name: "Nike Dri Flex T-Shirt",
-      shortDescription:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      description:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      price: 29.9,
-      sizes: ["s", "m", "l"],
-      colors: ["white", "pink"],
-      images: { white: "/products/4w.png", pink: "/products/4p.png" },
-    },
-    {
-      id: 5,
-      name: "Under Armour StormFleece",
-      shortDescription:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      description:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      price: 49.9,
-      sizes: ["s", "m", "l"],
-      colors: ["red", "orange", "black"],
-      images: {
-        red: "/products/5r.png",
-        orange: "/products/5o.png",
-        black: "/products/5bl.png",
-      },
-    },
-    {
-      id: 6,
-      name: "Nike Air Max 270",
-      shortDescription:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      description:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      price: 59.9,
-      sizes: ["40", "42", "43", "44"],
-      colors: ["gray", "white"],
-      images: { gray: "/products/6g.png", white: "/products/6w.png" },
-    },
-    {
-      id: 7,
-      name: "Nike Ultraboost Pulse ",
-      shortDescription:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      description:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      price: 69.9,
-      sizes: ["40", "42", "43"],
-      colors: ["gray", "pink"],
-      images: { gray: "/products/7g.png", pink: "/products/7p.png" },
-    },
-    {
-      id: 8,
-      name: "Levi’s Classic Denim",
-      shortDescription:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      description:
-        "Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit. Lorem ipsum dolor sit amet consect adipisicing elit lorem ipsum dolor sit.",
-      price: 59.9,
-      sizes: ["s", "m", "l"],
-      colors: ["blue", "green"],
-      images: { blue: "/products/8b.png", green: "/products/8gr.png" },
-    },
-  ];
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Archive, ArrowDownUp, ArrowUpRight, Boxes, Check,
+  Copy, Eye, Grid2X2, Image as ImageIcon, List, MoreHorizontal, Package,
+  Pencil, Plus, Search, SlidersHorizontal, Tag, TrendingDown,
+  TrendingUp, Trash2, X,
+} from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
+} from "@/components/ui/sheet";
+
+type ProductStatus = "Active" | "Draft" | "Archived";
+type VariantDraft = { id:string; name:string; sku:string; price:number; compareAtPrice:number|null; costPrice:number|null; isActive:boolean; hasWarranty:boolean|null; warrantyDuration:number|null; warrantyTerms:string; quantity:number; reservedQuantity:number; quarantineQuantity:number; lowStockThreshold:number };
+type Product = {
+  id: string; name: string; sku: string; slug?: string; description?: string; hasWarranty?: boolean; warrantyDuration?: number; warrantyTerms?: string; category: string; price: number; compareAtPrice?: number|null; promotionId?: string;
+  stock: number; status: ProductStatus; variants: number; image: string; images?: string[];
+  updated: string; sales: number; isActive?: boolean; variantItems?: VariantDraft[]; imageAltTexts?: string[];
 };
 
-const PaymentsPage = async () => {
-  const data = await getData();
+const initialProducts: Product[] = [
+  { id:"CCB-1001",name:"Everyday Leather Tote",sku:"BAG-ELT-001",category:"Bags",price:48500,stock:42,status:"Active",variants:4,image:"https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=640&auto=format&fit=crop&q=85",updated:"Today",sales:128 },
+  { id:"CCB-1002",name:"Classic Court Sneakers",sku:"SHO-CCS-002",category:"Footwear",price:62500,stock:8,status:"Active",variants:6,image:"https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=640&auto=format&fit=crop&q=85",updated:"Today",sales:96 },
+  { id:"CCB-1003",name:"Minimalist Wristwatch",sku:"ACC-MWW-003",category:"Accessories",price:78500,compareAtPrice:92500,promotionId:"summer-15",stock:0,status:"Active",variants:2,image:"https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=640&auto=format&fit=crop&q=85",updated:"Yesterday",sales:74 },
+  { id:"CCB-1004",name:"Essential Cotton Shirt",sku:"APP-ECS-004",category:"Clothing",price:24500,stock:116,status:"Active",variants:5,image:"https://images.unsplash.com/photo-1598033129183-c4f50c736f10?w=640&auto=format&fit=crop&q=85",updated:"Yesterday",sales:213 },
+  { id:"CCB-1005",name:"Studio Crossbody Bag",sku:"BAG-SCB-005",category:"Bags",price:39500,stock:23,status:"Active",variants:3,image:"https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=640&auto=format&fit=crop&q=85",updated:"2 days ago",sales:61 },
+  { id:"CCB-1006",name:"Everyday Running Shoes",sku:"SHO-ERS-006",category:"Footwear",price:55000,stock:5,status:"Draft",variants:4,image:"https://images.unsplash.com/photo-1460343093972-9a1c7d6c7c9d?w=640&auto=format&fit=crop&q=85",updated:"3 days ago",sales:0 },
+  { id:"CCB-1007",name:"Sculpted Gold Earrings",sku:"ACC-SGE-007",category:"Jewellery",price:18500,stock:67,status:"Active",variants:2,image:"https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?w=640&auto=format&fit=crop&q=85",updated:"4 days ago",sales:89 },
+  { id:"CCB-1008",name:"Relaxed Linen Trousers",sku:"APP-RLT-008",category:"Clothing",price:32000,stock:31,status:"Active",variants:5,image:"https://images.unsplash.com/photo-1506629905607-d9d3b6e8f9f1?w=640&auto=format&fit=crop&q=85",updated:"5 days ago",sales:47 },
+];
+
+const samplePromotions = [{id:"none",name:"No promotion"},{id:"summer-15",name:"Summer Sale · 15% off"},{id:"flash-5000",name:"Flash Sale · ₦5,000 off"},{id:"delivery",name:"Free delivery promotion"}];
+const money = (value:number) => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(value);
+function StatusPill({status}:{status:ProductStatus}) {
+  const style = status==="Active" ? "bg-emerald-500/10 text-emerald-600" : status==="Draft" ? "bg-amber-500/10 text-amber-600" : "bg-muted text-muted-foreground";
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${style}`}><span className={`h-1.5 w-1.5 rounded-full ${status==="Active"?"bg-emerald-500":status==="Draft"?"bg-amber-500":"bg-muted-foreground"}`}/>{status}</span>;
+}
+
+function StockPill({stock}:{stock:number}) {
+  const tone=stock===0?"bg-rose-500/10 text-rose-600":stock<=10?"bg-amber-500/10 text-amber-600":"bg-emerald-500/10 text-emerald-600";
+  return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums ${tone}`}>{stock===0?"Out of stock":stock<=10?`Low stock · ${stock}`:`${stock} in stock`}</span>;
+}
+
+export default function ProductsPage() {
+  const [products,setProducts]=useState(initialProducts);
+  const categoryOptions=["Accessories","Bags","Clothing","Footwear","Home & living","Jewellery","Kitchen & dining","Tools & hardware"];
+  const categoryChoices=["All categories",...categoryOptions];
+  const [search,setSearch]=useState("");
+  const [status,setStatus]=useState("All products");
+  const [category,setCategory]=useState("All categories");
+  const [categoryScope,setCategoryScope]=useState<string[]>([]);
+  useEffect(()=>{ const params=new URLSearchParams(window.location.search); setCategoryScope(params.getAll("category")); setPage(1); },[]);
+  const [sort,setSort]=useState("Recently updated");
+  const [layout,setLayout]=useState<"grid"|"list">("list");
+  const [stockFilter,setStockFilter]=useState("All stock");
+  const [metricPeriod,setMetricPeriod]=useState("7 days");
+  const [page,setPage]=useState(1);
+  const [selectedImages,setSelectedImages]=useState<string[]>([]);
+  const [selectedImageAltTexts,setSelectedImageAltTexts]=useState<string[]>([]);
+  const [variantDrafts,setVariantDrafts]=useState<VariantDraft[]>([]);
+  const pageSize=6;
+  const [selected,setSelected]=useState<Product|null>(null);
+  const [editing,setEditing]=useState(false);
+  const [notice,setNotice]=useState("");
+  const [showArchived,setShowArchived]=useState(false);
+
+  const visible=useMemo(()=>{
+    const q=search.trim().toLowerCase();
+    const rows=products.filter(p=>(showArchived?p.status==="Archived":p.status!=="Archived")&&
+      (status==="All products"||(status==="Active"&&p.status==="Active")||(status==="Draft"&&p.status==="Draft")||(status==="Archived"&&p.status==="Archived"))&&
+      (category==="All categories"||p.category===category)&&(categoryScope.length===0||categoryScope.includes(p.category))&&(stockFilter==="All stock"||(stockFilter==="Out of stock"&&p.stock===0)||(stockFilter==="Low stock"&&p.stock>0&&p.stock<=10)||(stockFilter==="In stock"&&p.stock>10))&&
+      (!q||[p.name,p.sku,p.category,p.id].some(v=>v.toLowerCase().includes(q))));
+    return rows.sort((a,b)=>sort==="Name A–Z"?a.name.localeCompare(b.name):sort==="Price: low to high"?a.price-b.price:sort==="Price: high to low"?b.price-a.price:sort==="Best selling"?b.sales-a.sales:b.updated.localeCompare(a.updated));
+  },[products,search,status,category,categoryScope,sort,showArchived,stockFilter]);
+  const pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
+  const paginated=visible.slice((page-1)*pageSize,page*pageSize);
+
+  const active=products.filter(p=>p.status==="Active").length;
+
+  function updateProduct(id:string,patch:Partial<Product>) { setProducts(current=>current.map(p=>p.id===id?{...p,...patch}:p)); }
+  function duplicateProduct(product:Product) {
+    const copy={...product,id:`CCB-${Math.floor(2000+Math.random()*7000)}`,name:`${product.name} (Copy)`,sku:`${product.sku}-COPY`,status:"Draft" as const,updated:"Just now",sales:0};
+    setProducts(current=>[copy,...current]);setNotice("Product duplicated as a draft.");
+  }
+  function archiveProduct(product:Product) { updateProduct(product.id,{status:"Archived"});setNotice(`${product.name} moved to archived products.`); }
+  function copySku(product:Product) { void navigator.clipboard?.writeText(product.sku);setNotice("SKU copied to clipboard."); }
+
+  const openDetails=(product:Product,edit=false)=>{setSelected({...product,isActive:product.isActive??product.status==="Active",});setSelectedImages(product.images?.length?product.images:(product.image?[product.image]:[]));setSelectedImageAltTexts(product.images?.map(()=>product.name)||[]);setVariantDrafts(product.variantItems||[]);setEditing(edit);};
+
   return (
-    <div className="">
-      <div className="mb-8 px-4 py-2 bg-secondary rounded-md">
-        <h1 className="font-semibold">All Products</h1>
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-12 pt-5">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground"><Package size={14}/> Catalogue <span className="opacity-50">/</span><span className="text-foreground">Products</span></div>
+          <h1 className="font-[family-name:var(--font-aftika-soft)] text-3xl font-bold tracking-tight">Products</h1>
+          <p className="text-sm text-muted-foreground">Manage your products, variants, pricing and availability.</p>
+        </div>
+        <button type="button" onClick={()=>{setSelected({id:"NEW",name:"",sku:"",slug:"",description:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft",variants:0,image:"",images:[],updated:"Just now",sales:0});setSelectedImages([]);setSelectedImageAltTexts([]);setVariantDrafts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>
       </div>
-      <DataTable columns={columns} data={data} />
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard icon={<Package size={17}/>} label="Total products" value="1,248" trend={metricPeriod==="7 days"?"+4.2%":metricPeriod==="30 days"?"+8.1%":metricPeriod==="12 months"?"+18.6%":"+24.3%"} positive detail="catalogue growth" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
+        <MetricCard icon={<Tag size={17}/>} label="Active products" value="1,106" trend={metricPeriod==="7 days"?"+6.8%":metricPeriod==="30 days"?"+9.4%":metricPeriod==="12 months"?"+21.2%":"+29.1%"} positive detail="active catalogue items" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
+        <MetricCard icon={<Boxes size={17}/>} label="Total stock units" value="8,492" trend={metricPeriod==="7 days"?"+2.4%":metricPeriod==="30 days"?"+5.7%":metricPeriod==="12 months"?"+14.8%":"+19.6%"} positive detail="across all variants" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
+        <MetricCard icon={<TrendingDown size={17}/>} label="Low stock alerts" value="18" trend={metricPeriod==="7 days"?"Needs attention":metricPeriod==="30 days"?"21 previously":"24 previously"} positive={false} detail="10 or fewer available" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
+      </section>
+
+      <section className="space-y-5 rounded-2xl bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="relative min-w-0 flex-1 xl:max-w-[420px]">
+            <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"/>
+            <input value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}} placeholder="Search products, SKU or category..." className="h-11 w-full rounded-xl bg-muted/55 pl-10 pr-10 text-sm outline-none transition-all placeholder:text-muted-foreground focus:bg-muted focus:ring-2 focus:ring-[#0D62F1]/20"/>
+            {search&&<button onClick={()=>setSearch("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X size={15}/></button>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={category} onValueChange={v=>{setCategory(v);setPage(1);}}>
+              <SelectTrigger className="h-10 w-[172px] rounded-xl border-0 bg-muted/55 text-xs shadow-none focus:ring-2 focus:ring-[#0D62F1]/20"><SlidersHorizontal size={14}/><SelectValue placeholder="Category"/></SelectTrigger>
+              <SelectContent className="rounded-xl border-0 shadow-xl">{categoryChoices.map(c=><SelectItem key={c} value={c} className="rounded-lg text-xs">{c}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={sort} onValueChange={setSort}>
+              <SelectTrigger className="h-10 w-[184px] rounded-xl border-0 bg-muted/55 text-xs shadow-none focus:ring-2 focus:ring-[#0D62F1]/20"><ArrowDownUp size={14}/><SelectValue/></SelectTrigger>
+              <SelectContent className="rounded-xl border-0 shadow-xl">{["Recently updated","Name A–Z","Price: low to high","Price: high to low","Best selling"].map(s=><SelectItem key={s} value={s} className="rounded-lg text-xs">{s}</SelectItem>)}</SelectContent>
+            </Select>
+            <div className="flex h-10 items-center rounded-xl bg-muted/55 p-1">
+              <button type="button" aria-label="Grid view" title="Grid view" onClick={()=>setLayout("grid")} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${layout==="grid"?"bg-background text-foreground shadow-sm":"text-muted-foreground hover:text-foreground"}`}><Grid2X2 size={16}/></button>
+              <button type="button" aria-label="List view" title="List view" onClick={()=>setLayout("list")} className={`flex h-8 w-9 items-center justify-center rounded-lg transition-colors ${layout==="list"?"bg-background text-foreground shadow-sm":"text-muted-foreground hover:text-foreground"}`}><List size={17}/></button>
+            </div>
+          </div>
+        </div>
+
+        {categoryScope.length>0&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0D62F1]/10 px-4 py-3"><div className="flex min-w-0 items-start gap-3"><span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0D62F1] text-white"><Tag size={15}/></span><div className="min-w-0"><p className="text-xs font-semibold text-foreground">Category filter applied</p><p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{categoryScope.join(" · ")}</p></div></div><button type="button" onClick={()=>{setCategoryScope([]);setPage(1);window.history.replaceState(null,"",window.location.pathname);}} className="shrink-0 rounded-lg bg-[#0D62F1] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700">Clear category filter</button></div>}
+        <div className="flex flex-wrap items-center gap-2">
+          {["All products","Active","Draft","Archived"].map(item=><button key={item} type="button" onClick={()=>{setStatus(item);setShowArchived(item==="Archived");setPage(1);}} className={`rounded-full px-4 py-2 text-xs font-semibold transition-all ${status===item?"bg-foreground text-background shadow-sm":"bg-muted/55 text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{item}<span className="ml-2 opacity-60">{item==="All products"?products.filter(p=>p.status!=="Archived").length:item==="Active"?active:item==="Draft"?products.filter(p=>p.status==="Draft").length:products.filter(p=>p.status==="Archived").length}</span></button>)}
+          <span className="ml-auto text-xs text-muted-foreground">{visible.length} products</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/20 p-2"><span className="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Inventory</span>{(["All stock","In stock","Low stock","Out of stock"]).map(item=><button key={item} type="button" onClick={()=>{setStockFilter(item);setPage(1);}} className={"rounded-lg px-3 py-2 text-xs font-medium "+(stockFilter===item?"bg-background text-foreground shadow-sm":"text-muted-foreground hover:bg-muted/60")}>{item}</button>)}</div>
+        {visible.length===0 ? <div className="rounded-2xl bg-muted/20 py-16 text-center"><Package className="mx-auto mb-3 text-muted-foreground" size={28}/><p className="font-semibold">{categoryScope.length>0?"No products assigned to this category yet":"No products found"}</p><p className="mt-1 text-sm text-muted-foreground">{categoryScope.length>0?"The local product preview has no matching category assignments.":"Try a different search or filter."}</p></div> : layout==="grid" ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {paginated.map(product=><article key={product.id} className="group overflow-hidden rounded-2xl bg-background shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
+              <div className="relative aspect-[4/3] overflow-hidden bg-muted/50">
+                {product.image?<img src={product.image} alt={product.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"/>:<div className="flex h-full items-center justify-center"><ImageIcon className="text-muted-foreground" size={30}/></div>}
+                <div className="absolute left-3 top-3"><StatusPill status={product.status}/></div>
+                <div className="absolute right-3 top-3"><ProductMenu product={product} onView={()=>openDetails(product)} onEdit={()=>openDetails(product,true)} onDuplicate={()=>duplicateProduct(product)} onArchive={()=>archiveProduct(product)} onCopy={()=>copySku(product)}/></div>
+              </div>
+              <div className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{product.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{product.sku}</p></div><p className="shrink-0 text-sm font-bold tabular-nums">{money(product.price)}</p></div>
+                <div className="flex items-center justify-between gap-2"><span className="rounded-full bg-muted/70 px-2.5 py-1 text-[11px] text-muted-foreground">{product.category}</span><StockPill stock={product.stock}/></div>
+              </div>
+            </article>)}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[850px] text-left">
+              <thead><tr className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"><th className="px-3 py-3">Product</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Inventory</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Last updated</th><th className="px-3 py-3"/></tr></thead>
+              <tbody>{paginated.map(product=><tr key={product.id} className="group transition-colors hover:bg-muted/25">
+                <td className="px-3 py-3"><div className="flex items-center gap-3"><div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-muted/50"><img src={product.image} alt={product.name} className="h-full w-full object-cover"/></div><div className="min-w-0"><p className="max-w-[260px] truncate text-sm font-semibold">{product.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{product.sku} · {product.variants} variants</p></div></div></td>
+                <td className="px-3 py-3 text-sm text-muted-foreground">{product.category}</td><td className="px-3 py-3 text-sm font-semibold tabular-nums">{money(product.price)}</td><td className="px-3 py-3"><StockPill stock={product.stock}/></td><td className="px-3 py-3"><StatusPill status={product.status}/></td><td className="px-3 py-3 text-xs text-muted-foreground">{product.updated}</td>
+                <td className="px-3 py-3 text-right"><ProductMenu product={product} onView={()=>openDetails(product)} onEdit={()=>openDetails(product,true)} onDuplicate={()=>duplicateProduct(product)} onArchive={()=>archiveProduct(product)} onCopy={()=>copySku(product)}/></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        )}
+        <div className="flex flex-col gap-3 pt-3 sm:flex-row sm:items-center sm:justify-between"><span className="text-xs text-muted-foreground">Showing {visible.length===0?0:(page-1)*pageSize+1}–{Math.min(page*pageSize,visible.length)} of {visible.length} products · sample catalogue data</span><div className="flex items-center gap-2"><button type="button" onClick={()=>setPage(p=>Math.max(1,p-1))} disabled={page===1} className="rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium disabled:opacity-40">Previous</button><span className="min-w-20 text-center text-xs tabular-nums text-muted-foreground">Page {page} of {pageCount}</span><button type="button" onClick={()=>setPage(p=>Math.min(pageCount,p+1))} disabled={page>=pageCount} className="rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium disabled:opacity-40">Next</button></div></div>
+      </section>
+
+      {notice&&<div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-foreground px-4 py-3 text-sm text-background shadow-xl"><Check size={16}/>{notice}<button onClick={()=>setNotice("")} className="ml-2 opacity-70 hover:opacity-100" aria-label="Dismiss"><X size={14}/></button></div>}
+
+      <Sheet open={!!selected} onOpenChange={open=>{if(!open){setSelected(null);setEditing(false);}}}>
+        <SheetContent side="right" className="w-full overflow-y-auto border-0 sm:max-w-[640px]">
+          {selected&&<><SheetHeader className="pb-5 text-left"><SheetTitle className="font-[family-name:var(--font-aftika-soft)] text-xl">{editing?(selected.id==="NEW"?"Create product":"Edit product"):"Product details"}</SheetTitle><SheetDescription>{editing?"Design preview of the product editor. Changes are kept locally in this preview.":"Review product information and catalogue performance."}</SheetDescription></SheetHeader>
+            <div className="mx-auto w-full max-w-[600px] space-y-4 pb-6">
+              {editing&&<section className="space-y-3 rounded-2xl bg-muted/25 p-4 sm:p-5"><div className="flex items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Product images</h3><p className="mt-1 text-xs text-muted-foreground">One primary image and up to three additional images.</p></div><span className="text-xs text-muted-foreground">{selectedImages.filter(Boolean).length}/4</span></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{Array.from({length:4},(_,index)=><label key={index} className="relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-muted/70 text-xs text-muted-foreground hover:bg-muted">{selectedImages[index]?<img src={selectedImages[index]} alt={selectedImageAltTexts[index]|| (index===0?"Main product image":"Additional product image")} className="h-full w-full object-cover"/>:<span className="flex flex-col items-center gap-2"><Plus size={20}/>{index===0?"Main image":"Image "+(index+1)}</span>}{selectedImages[index]&&<><span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-1 text-[9px] text-white">{index===0?"Primary":"Image "+(index+1)}</span><button type="button" onClick={event=>{event.preventDefault();setSelectedImages(current=>current.filter((image,i)=>i!==index));setSelectedImageAltTexts(current=>current.filter((alt,i)=>i!==index));}} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white" aria-label={"Remove image "+(index+1)}><X size={12}/></button></>}<input type="file" accept="image/*" className="sr-only" onChange={event=>{const file=event.target.files?.[0];if(file){const url=URL.createObjectURL(file);setSelectedImages(current=>{const next=[...current];next[index]=url;return next.slice(0,4);});setSelectedImageAltTexts(current=>{const next=[...current];next[index]=file.name.replace(/\.[^.]+$/,"");return next.slice(0,4);});}event.currentTarget.value="";}}/></label>)}</div>{selectedImages.some(Boolean)&&<div className="space-y-2">{selectedImages.map((image,index)=>image?<label key={index} className="block space-y-1 text-[11px] font-medium text-muted-foreground">Image {index+1} alt text<input value={selectedImageAltTexts[index]||""} onChange={e=>setSelectedImageAltTexts(current=>{const next=[...current];next[index]=e.target.value;return next;})} placeholder="Describe this image for accessibility" className="h-9 w-full rounded-lg bg-muted/60 px-3 text-xs font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label>:null)}</div>}</section>}
+              {editing?<div className="space-y-5">
+                <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5">
+                  <div><h3 className="text-sm font-semibold">Basic information</h3><p className="mt-1 text-xs text-muted-foreground">The product identity and storefront content.</p></div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <PrototypeField label="Product name" value={selected.name} onChange={v=>setSelected({...selected,name:v})}/>
+                    <PrototypeField label="URL slug" value={selected.slug||""} onChange={v=>setSelected({...selected,slug:v})}/>
+                    <label className="block space-y-2 text-xs font-medium sm:col-span-2"><span className="flex items-center justify-between gap-2">Category<Link href="/categories" className="text-[11px] font-semibold text-[#0D62F1] hover:underline">Manage categories</Link></span><Select value={selected.category||undefined} onValueChange={v=>setSelected({...selected,category:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a category"/></SelectTrigger><SelectContent>{categoryOptions.map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select><span className="text-[11px] font-normal text-muted-foreground">Local preview only · <Link href="/categories" className="text-[#0D62F1] hover:underline">Manage categories</Link></span></label>
+                    <label className="block space-y-2 text-xs font-medium sm:col-span-2">Product description<textarea value={selected.description||""} onChange={e=>setSelected({...selected,description:e.target.value})} rows={4} placeholder="Describe the product, its features and details..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm outline-none transition focus:ring-2 focus:ring-[#0D62F1]/20"/></label>
+                  </div>
+                </section>
+                <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5"><div><h3 className="text-sm font-semibold">Pricing & promotion</h3><p className="mt-1 text-xs text-muted-foreground">Set the regular selling price, optional original price and promotion preview.</p></div><div className="grid gap-3 sm:grid-cols-2"><PrototypeField label="Selling price (₦)" value={String(selected.price)} onChange={v=>setSelected({...selected,price:Number(v)||0})}/><PrototypeField label="Compare-at price (₦) · optional" value={selected.compareAtPrice==null?"":String(selected.compareAtPrice)} onChange={v=>setSelected({...selected,compareAtPrice:v.trim()===""?null:Number(v)||0})}/></div>{selected.compareAtPrice!=null&&selected.compareAtPrice>selected.price&&selected.price>0?<p className="text-xs text-emerald-600">Storefront preview: <span className="line-through text-muted-foreground">{money(selected.compareAtPrice)}</span> <strong>{money(selected.price)}</strong> · {Math.round((1-selected.price/selected.compareAtPrice)*100)}% off</p>:selected.compareAtPrice!=null&&selected.compareAtPrice>0?<p className="text-xs text-amber-600">Compare-at price must be greater than the selling price.</p>:null}<div className="space-y-2 border-t border-border/60 pt-3"><div><h4 className="text-xs font-semibold">Promotion assignment</h4><p className="mt-1 text-[11px] text-muted-foreground">Preview only · these are sample promotions, not live offers.</p></div><Select value={selected.promotionId||"none"} onValueChange={v=>setSelected({...selected,promotionId:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a promotion"/></SelectTrigger><SelectContent>{samplePromotions.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>{selected.promotionId==="summer-15"&&<p className="text-xs text-emerald-600">Sample promotion preview: {money(selected.price*0.85)} after 15% off.</p>}{selected.promotionId==="flash-5000"&&<p className="text-xs text-emerald-600">Sample promotion preview: {money(Math.max(0,selected.price-5000))} after ₦5,000 off.</p>}{selected.promotionId==="delivery"&&<p className="text-xs text-emerald-600">Sample promotion preview: free delivery · product price unchanged.</p>}<p className="text-[11px] text-muted-foreground">Promotions are managed separately and can target products or categories. This selector does not create or activate a promotion.</p></div></section>
+                <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-4"><div><h3 className="text-sm font-semibold">Warranty</h3><p className="mt-1 text-xs text-muted-foreground">Optionally provide warranty coverage for this product.</p></div><button type="button" role="switch" aria-checked={!!selected.hasWarranty} onClick={()=>setSelected({...selected,hasWarranty:!selected.hasWarranty,warrantyDuration:0,warrantyTerms:""})} className={"relative h-6 w-11 shrink-0 rounded-full transition-colors "+(selected.hasWarranty?"bg-[#0D62F1]":"bg-muted-foreground/30")}><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition-transform "+(selected.hasWarranty?"translate-x-6":"translate-x-1")}/></button></div>
+                  {selected.hasWarranty&&<div className="grid gap-4 sm:grid-cols-2"><PrototypeField label="Warranty duration (months)" value={String(selected.warrantyDuration||"")} onChange={v=>setSelected({...selected,warrantyDuration:Number(v)||0})}/><label className="block space-y-2 text-xs font-medium sm:col-span-2">Warranty terms<textarea value={selected.warrantyTerms||""} onChange={e=>setSelected({...selected,warrantyTerms:e.target.value})} rows={3} placeholder="Describe what the warranty covers..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label></div>}
+                </section>
+                <section className="space-y-4 rounded-2xl bg-muted/20 p-4">
+                  <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold">Variants</h3><p className="mt-1 text-xs text-muted-foreground">Each variant has its own SKU, selling price, cost price and availability.</p></div><button type="button" onClick={()=>setVariantDrafts(current=>[...current,{id:crypto.randomUUID(),name:"",sku:"",price:selected.price||0,compareAtPrice:null,costPrice:null,isActive:true,hasWarranty:null,warrantyDuration:null,warrantyTerms:"",quantity:0,reservedQuantity:0,quarantineQuantity:0,lowStockThreshold:5}])} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#0D62F1]/10 px-3 text-xs font-semibold text-[#0D62F1] hover:bg-[#0D62F1]/15"><Plus size={14}/> Add variant</button></div>
+                  {variantDrafts.length===0?<div className="rounded-xl border border-dashed border-border/70 px-4 py-7 text-center"><Boxes className="mx-auto mb-2 text-muted-foreground" size={22}/><p className="text-sm font-medium">No variants added yet</p><p className="mt-1 text-xs text-muted-foreground">Add a variant to define its SKU, price and inventory.</p></div>:<div className="space-y-3">{variantDrafts.map((variant,index)=><article key={variant.id} className="space-y-3 rounded-xl bg-background/75 p-3 sm:p-4">
+                    <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted text-xs font-semibold">{index+1}</span><span className="text-xs font-semibold">Variant {index+1}</span><span className={variant.isActive?"rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-600":"rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground"}>{variant.isActive?"Active":"Inactive"}</span></div><button type="button" aria-label={"Remove variant "+(index+1)} onClick={()=>setVariantDrafts(current=>current.filter(item=>item.id!==variant.id))} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600"><Trash2 size={14}/></button></div>
+                    <div className="grid gap-3 sm:grid-cols-2"><PrototypeField label="Variant name" value={variant.name} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,name:v}:item))}/><PrototypeField label="SKU" value={variant.sku} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,sku:v}:item))}/><PrototypeField label="Selling price (₦)" value={String(variant.price)} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,price:Number(v)||0}:item))}/><PrototypeField label="Compare-at price (₦) · optional" value={variant.compareAtPrice==null?"":String(variant.compareAtPrice)} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,compareAtPrice:v.trim()===""?null:Number(v)||0}:item))}/><PrototypeField label="Cost price (₦) · optional" value={variant.costPrice===null?"":String(variant.costPrice)} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,costPrice:v===""?null:Number(v)||0}:item))}/></div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">{variant.compareAtPrice!=null&&variant.compareAtPrice>variant.price&&variant.price>0?<span className="text-[11px] text-emerald-600"><span className="line-through text-muted-foreground">{money(variant.compareAtPrice)}</span> {money(variant.price)} · {Math.round((1-variant.price/variant.compareAtPrice)*100)}% off</span>:variant.compareAtPrice!=null?<span className="text-[11px] text-amber-600">Original price must exceed selling price</span>:null}<label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={variant.isActive} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,isActive:e.target.checked}:item))} className="accent-[#0D62F1]"/> Variant is active</label><label className="flex items-center gap-2 text-xs text-muted-foreground">Warranty<select value={variant.hasWarranty===null?"inherit":variant.hasWarranty?"enabled":"disabled"} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,hasWarranty:e.target.value==="inherit"?null:e.target.value==="enabled"}:item))} className="h-8 rounded-lg bg-muted/60 px-2 text-xs text-foreground"><option value="inherit">Use product setting</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label></div>
+                    {variant.hasWarranty===true&&<div className="grid gap-3 sm:grid-cols-2"><PrototypeField label="Variant warranty (months)" value={String(variant.warrantyDuration??"")} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,warrantyDuration:v===""?null:Number(v)||0}:item))}/><label className="block space-y-2 text-xs font-medium sm:col-span-2">Variant warranty terms<textarea value={variant.warrantyTerms} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,warrantyTerms:e.target.value}:item))} rows={2} className="w-full rounded-xl bg-muted/60 px-3 py-2.5 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label></div>}
+                    <div className="space-y-2 rounded-lg bg-muted/35 p-3"><div className="flex items-center gap-2"><Package size={14}/><span className="text-xs font-semibold">Initial inventory</span></div><div className="grid grid-cols-2 gap-3"><label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">Opening quantity<input type="number" min="0" value={variant.quantity} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,quantity:Math.max(0,Number(e.target.value)||0)}:item))} className="h-9 w-full rounded-lg bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label><label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">Low-stock alert<input type="number" min="0" value={variant.lowStockThreshold} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,lowStockThreshold:Math.max(0,Number(e.target.value)||0)}:item))} className="h-9 w-full rounded-lg bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label></div><p className="text-[10px] text-muted-foreground">Available at setup: {Math.max(0,variant.quantity-variant.reservedQuantity-variant.quarantineQuantity)} units. Reservations, quarantine and future stock adjustments are managed in Inventory.</p></div>
+                  </article>)}</div>}
+                </section>
+                <section className="flex items-center justify-between gap-4 rounded-xl bg-muted/20 p-4"><div><h3 className="text-sm font-semibold">Product visibility</h3><p className="mt-1 text-xs text-muted-foreground">Controls the product&apos;s isActive field.</p></div><label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={selected.isActive!==false} onChange={e=>setSelected({...selected,isActive:e.target.checked})} className="h-4 w-4 accent-[#0D62F1]"/> Active</label></section>
+                <div className="space-y-2 pt-1"><button onClick={()=>{if((selected.compareAtPrice!=null&&selected.compareAtPrice<=selected.price)||(variantDrafts.some(v=>v.compareAtPrice!=null&&v.compareAtPrice<=v.price))){setNotice("Compare-at prices must be greater than their selling prices.");return;}const withImages: Product={...selected,image:selectedImages[0]||"",images:selectedImages.filter(Boolean).slice(0,4),imageAltTexts:selectedImageAltTexts.filter((_,index)=>Boolean(selectedImages[index])).slice(0,4),variantItems:variantDrafts,variants:variantDrafts.length,sku:variantDrafts[0]?.sku||"",stock:variantDrafts.reduce((sum,v)=>sum+Math.max(0,v.quantity-v.reservedQuantity-v.quarantineQuantity),0),status:(selected.isActive===false?"Draft":"Active") as ProductStatus};if(selected.id==="NEW"){setProducts(p=>[{...withImages,id:"CCB-"+Math.floor(2000+Math.random()*7000),updated:"Just now"},...p]);setNotice("Sample product created locally.");}else updateProduct(selected.id,withImages);setSelected(null);setEditing(false);}} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700">Save preview changes</button><p className="text-center text-[11px] text-muted-foreground">Prototype only. Changes stay in this browser preview; nothing is sent to the backend.</p></div>
+              </div>:<>
+                <section className="overflow-hidden rounded-2xl bg-muted/20">
+                  <div className="grid gap-4 p-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center sm:p-5">
+                    <div className="aspect-square overflow-hidden rounded-xl bg-muted/60">
+                      {selected.image?<img src={selected.image} alt={selected.name} className="h-full w-full object-cover"/>:<div className="flex h-full items-center justify-center text-xs text-muted-foreground">No product image</div>}
+                    </div>
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2"><StatusPill status={selected.status}/><span className="rounded-full bg-background/80 px-2.5 py-1 text-[10px] font-medium text-muted-foreground">{selected.category||"Uncategorised"}</span></div>
+                      <div><h3 className="text-lg font-semibold leading-tight">{selected.name}</h3><p className="mt-1 text-xs text-muted-foreground">SKU: {selected.sku||"Not assigned"} <span className="px-1 opacity-50">·</span> Product ID: {selected.id}</p></div>
+                      <div className="flex flex-wrap items-baseline gap-2"><span className="text-xl font-bold tabular-nums">{money(selected.price)}</span>{selected.compareAtPrice!=null&&selected.compareAtPrice>selected.price&&<><span className="text-sm text-muted-foreground line-through">{money(selected.compareAtPrice)}</span><span className="rounded-md bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-600">{Math.round((1-selected.price/selected.compareAtPrice)*100)}% off</span></>}</div>
+                      {selected.promotionId&&selected.promotionId!=="none"&&<p className="text-xs text-muted-foreground">Promotion preview: <span className="font-medium text-foreground">{samplePromotions.find(p=>p.id===selected.promotionId)?.name||"Assigned promotion"}</span></p>}
+                    </div>
+                  </div>
+                  {selected.images&&selected.images.length>1&&<div className="flex gap-2 overflow-x-auto border-t border-border/50 px-4 py-3">{selected.images.slice(0,4).map((image,index)=><img key={image+index} src={image} alt={selected.name+" image "+(index+1)} className="h-14 w-14 shrink-0 rounded-lg object-cover"/>)}</div>}
+                </section>
+                <section className="space-y-3">
+                  <div><h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Catalogue performance</h4><p className="mt-1 text-[11px] text-muted-foreground">Summary of this product&apos;s current sample metrics.</p></div>
+                  <div className="grid grid-cols-2 gap-3"><DetailMetric label="Available stock" value={String(selected.stock)}/><DetailMetric label="Variants" value={String(selected.variants)}/><DetailMetric label="Units sold" value={String(selected.sales)}/><DetailMetric label="Last updated" value={selected.updated}/></div>
+                </section>
+                <section className="space-y-3 rounded-xl bg-muted/25 p-4">
+                  <h4 className="text-sm font-semibold">Product information</h4>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                    <div><p className="text-[11px] text-muted-foreground">Category</p><p className="mt-1 text-sm font-medium">{selected.category||"Not set"}</p></div>
+                    <div><p className="text-[11px] text-muted-foreground">URL slug</p><p className="mt-1 break-all text-sm font-medium">{selected.slug||"Not set"}</p></div>
+                    <div><p className="text-[11px] text-muted-foreground">Product status</p><p className="mt-1 text-sm font-medium">{selected.status}</p></div>
+                    <div><p className="text-[11px] text-muted-foreground">Warranty</p><p className="mt-1 text-sm font-medium">{selected.hasWarranty?(`${selected.warrantyDuration||"—"} months`):"Not included"}</p></div>
+                  </div>
+                  {selected.description&&<div className="border-t border-border/60 pt-3"><p className="text-[11px] text-muted-foreground">Description</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{selected.description}</p></div>}
+                  {selected.hasWarranty&&selected.warrantyTerms&&<div className="border-t border-border/60 pt-3"><p className="text-[11px] text-muted-foreground">Warranty terms</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{selected.warrantyTerms}</p></div>}
+                </section>
+                <section className="space-y-3 rounded-xl bg-muted/25 p-4">
+                  <div className="flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold">Variants</h4><p className="mt-1 text-[11px] text-muted-foreground">Variant-level pricing and availability</p></div><span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold">{selected.variantItems?.length||selected.variants}</span></div>
+                  {selected.variantItems?.length?selected.variantItems.map((variant,index)=><div key={variant.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3 first:border-0 first:pt-0"><div className="min-w-0"><p className="text-sm font-medium">{variant.name||`Variant ${index+1}`}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{variant.sku||"No SKU"} · {variant.isActive?"Active":"Inactive"}</p></div><div className="text-right"><p className="text-sm font-semibold tabular-nums">{money(variant.price)}</p><p className="text-[11px] text-muted-foreground">{Math.max(0,variant.quantity-variant.reservedQuantity-variant.quarantineQuantity)} available</p></div></div>):<p className="border-t border-border/60 pt-3 text-xs text-muted-foreground">There are {selected.variants} variants in the catalogue. Variant-level records are not included in this sample preview.</p>}
+                </section>
+                <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border/70 p-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-[11px] text-muted-foreground">Sample catalogue preview · values are not loaded from the backend.</p><p className="shrink-0 text-[11px] text-muted-foreground">Updated {selected.updated}</p></div>
+                <button onClick={()=>setEditing(true)} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700"><Pencil className="mr-2 inline" size={15}/> Edit product</button>
+              </>}
+            </div>
+          </>}
+        </SheetContent>
+      </Sheet>
     </div>
   );
-};
+}
 
-export default PaymentsPage;
+function MetricCard({icon,label,value,trend,positive,detail,period,onPeriodChange}:{icon:React.ReactNode;label:string;value:string;trend:string;positive:boolean;detail:string;period:string;onPeriodChange:(period:string)=>void}) {
+  const periodLabel=period==="7 days"?"Last 7 days":period==="30 days"?"Last 30 days":period==="12 months"?"Last 12 months":"All time";
+  return <article className="group rounded-2xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5">
+    <div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">{icon}</span><span className="text-xs font-semibold tracking-wide text-muted-foreground">{label}</span></div>
+      <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label={"Change "+label+" time range"} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><MoreHorizontal size={18}/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-44 rounded-xl border-0 p-1.5 shadow-xl"><DropdownMenuLabel className="px-2 py-2 text-[11px] text-muted-foreground">Compare period</DropdownMenuLabel>{["7 days","30 days","12 months","All time"].map(option=><DropdownMenuItem key={option} onSelect={()=>onPeriodChange(option)} className="cursor-pointer rounded-lg text-xs">{period===option?"✓ ":""}{option==="7 days"?"Last 7 days":option==="30 days"?"Last 30 days":option==="12 months"?"Last 12 months":"All time"}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+    </div>
+    <div className="mt-4 flex items-end justify-between gap-2"><p className="text-3xl font-bold tracking-tight tabular-nums">{value}</p><span className={"mb-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold "+(positive?"bg-emerald-500/10 text-emerald-600":"bg-amber-500/10 text-amber-600")}>{positive?<TrendingUp size={12}/>:<ArrowUpRight size={12}/>}{trend}</span></div>
+    <p className="mt-2 text-[11px] text-muted-foreground">{detail} · {periodLabel}</p>
+  </article>;
+}
+function ProductMenu({product,onView,onEdit,onDuplicate,onArchive,onCopy}:{product:Product;onView:()=>void;onEdit:()=>void;onDuplicate:()=>void;onArchive:()=>void;onCopy:()=>void}) {
+  return <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label={`Actions for ${product.name}`} className="flex h-9 w-9 items-center justify-center rounded-xl bg-background/90 text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/40"><MoreHorizontal size={18}/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-52 rounded-xl border-0 p-1.5 shadow-xl"><DropdownMenuLabel className="px-2 py-2 text-[11px] text-muted-foreground">{product.name}</DropdownMenuLabel><DropdownMenuItem onSelect={onView} className="cursor-pointer gap-2 rounded-lg py-2 text-xs"><Eye size={14}/> View details</DropdownMenuItem><DropdownMenuItem onSelect={onEdit} className="cursor-pointer gap-2 rounded-lg py-2 text-xs"><Pencil size={14}/> Edit product</DropdownMenuItem><DropdownMenuItem onSelect={onCopy} className="cursor-pointer gap-2 rounded-lg py-2 text-xs"><Copy size={14}/> Copy SKU</DropdownMenuItem><DropdownMenuItem onSelect={onDuplicate} className="cursor-pointer gap-2 rounded-lg py-2 text-xs"><Copy size={14}/> Duplicate product</DropdownMenuItem><DropdownMenuSeparator className="my-1"/><DropdownMenuItem onSelect={onArchive} disabled={product.status==="Archived"} className="cursor-pointer gap-2 rounded-lg py-2 text-xs text-rose-600 focus:text-rose-600"><Archive size={14}/> Archive product</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
+}
+
+function PrototypeField({label,value,onChange}:{label:string;value:string;onChange:(value:string)=>void}) {
+  return <label className="block space-y-2 text-xs font-medium">{label}<input value={value} onChange={e=>onChange(e.target.value)} className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label>;
+}
+function DetailMetric({label,value}:{label:string;value:string}) {
+  return <div className="rounded-xl bg-muted/40 p-4"><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-2 text-lg font-bold tabular-nums">{value}</p></div>;
+}

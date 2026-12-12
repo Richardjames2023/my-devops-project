@@ -8,6 +8,11 @@ export const addCartItemSchema = z.object({
     .int("Quantity must be a whole number")
     .min(1, "Quantity must be at least 1")
     .max(100, "Quantity cannot exceed 100"),
+  customizations: z.array(z.object({
+    customizationId: z.uuid("Invalid customisation ID"),
+    optionId: z.uuid("Invalid customisation option ID").optional(),
+    value: z.union([z.string().max(500), z.boolean()]).optional(),
+  })).max(20).optional(),
 });
 
 export const updateCartItemSchema = z.object({

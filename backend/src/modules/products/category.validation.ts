@@ -9,10 +9,15 @@ const categorySlugSchema = z
     "Slug must contain only lowercase letters, numbers, and hyphens",
   );
 
+const parentIdSchema = z.uuid("Invalid parent category ID").nullable();
+const sortOrderSchema = z.number().int().min(0, "Sort order cannot be negative");
+
 export const createCategorySchema = z.object({
   name: z.string().trim().min(1, "Category name is required"),
   slug: categorySlugSchema,
   description: z.string().trim().nullable().optional(),
+  parentId: parentIdSchema.optional(),
+  sortOrder: sortOrderSchema.optional(),
 });
 
 export const updateCategorySchema = createCategorySchema

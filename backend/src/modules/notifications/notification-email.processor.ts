@@ -388,9 +388,7 @@ async function markFailed(
   const retryable =
     error instanceof EmailProviderError ? error.retryable : false;
   const terminal = !retryable || delivery.attemptCount >= MAX_ATTEMPTS;
-  const message = (
-    error instanceof Error ? error.message : String(error)
-  ).slice(0, 2000);
+  const message = JSON.stringify(safeEmailErrorContext(error)).slice(0, 2000);
 
   await prisma.notificationEmailDelivery.updateMany({
     where: {
@@ -469,7 +467,9 @@ export async function processNotificationEmailBatch(
       const rendered = renderNotificationEmail(
         delivery.templateKey,
         delivery.templateData,
-        env.APP_BASE_URL,
+        delivery.templateKey === "staff.password-reset"
+          ? (env.STAFF_PASSWORD_RESET_URL ?? env.APP_BASE_URL)
+          : env.APP_BASE_URL,
       );
       const result = await provider.send({
         to: delivery.recipientEmail,

@@ -27,3 +27,11 @@ export const staffLoginSchema = z.object({
   password: z.string().min(1),
 });
 export const staffRefreshSchema = z.object({ refreshToken: z.string().min(1) });
+
+export const staffForgotPasswordSchema = z.object({
+  email: z.string().trim().email().transform((value) => value.toLowerCase()),
+});
+export const staffResetPasswordSchema = z.object({
+  token: z.string().min(32).max(256),
+  newPassword: z.string().min(12, "Password must be at least 12 characters long").max(128, "Password must be at most 128 characters long"),
+});
