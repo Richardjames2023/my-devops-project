@@ -138,24 +138,42 @@ export default function InboxPage() {
     return () => window.clearTimeout(timer);
   }, [ready, staffId, loadInbox]);
 
+  const refreshChatAgents = useCallback(async () => {
+    const { agents } = await getStaffChatAgents(request);
+    setChatAgents(agents);
+    const mine = agents.find(agent => agent.id === staffId);
+    if (mine) {
+      setAgentLimit(mine.maxConcurrentConversations);
+      setAgentActiveCount(mine.activeConversationCount);
+    }
+    return agents;
+  }, [request, staffId]);
+
   useEffect(() => {
     if (!ready || !staffId) return;
     let active = true;
-    void getStaffChatAgents(request).then(({ agents }) => {
-      if (!active) return;
-      setChatAgents(agents);
-      const mine = agents.find(agent => agent.id === staffId);
-      if (mine) {
-        setPresencePreference(mine.status === "OFFLINE" ? "AWAY" : mine.status);
-        setAgentLimit(mine.maxConcurrentConversations);
-        setAgentActiveCount(mine.activeConversationCount);
+    const refresh = async () => {
+      try {
+        const agents = await refreshChatAgents();
+        if (!active) return;
+        const mine = agents.find(agent => agent.id === staffId);
+        if (mine) setPresencePreference(mine.status === "OFFLINE" ? "AWAY" : mine.status);
+        setPresenceReady(true);
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "Unable to load agent availability.");
       }
-      setPresenceReady(true);
-    }).catch(error => {
-      if (active) setNotice(error instanceof Error ? error.message : "Unable to load agent availability.");
-    });
-    return () => { active = false; };
-  }, [ready, staffId, request]);
+    };
+    void refresh();
+    const timer = window.setInterval(() => {
+      void refreshChatAgents().catch(error => {
+        if (active) setNotice(error instanceof Error ? error.message : "Unable to refresh agent availability.");
+      });
+    }, 8_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [ready, staffId, refreshChatAgents]);
 
   useEffect(() => {
     if (!ready || !staffId) return;
@@ -385,7 +403,10 @@ export default function InboxPage() {
     try {
       await action();
       setNotice(success);
-      await loadInbox({ quiet: true });
+      await Promise.all([
+        loadInbox({ quiet: true }),
+        refreshChatAgents().catch(() => undefined),
+      ]);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "The action could not be completed.");
     } finally {
@@ -496,6 +517,7 @@ export default function InboxPage() {
     try {
       await updateStaffChatPresence(request, status);
       setPresencePreference(status);
+      await refreshChatAgents();
       setNotice("Availability updated.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to update availability.");
