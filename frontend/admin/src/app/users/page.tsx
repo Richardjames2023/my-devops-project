@@ -171,7 +171,6 @@ export default function UsersPage() {
   const deactivatedCount = periodAccounts.filter((account) => account.status === "DEACTIVATED").length;
   const pendingSetupCount = periodAccounts.filter((account) => account.status === "PENDING_SETUP").length;
   const pendingInvitationCount = periodInvitations.filter((invitation) => invitation.status === "PENDING").length;
-  const periodLabel = metricPeriod === "All time" ? "all time" : "created in last " + metricPeriod;
   const staffMetricCards = [
     { key: "ALL" as const, label: "Total staff", value: periodAccounts.length, detail: "Staff accounts", note: "Directory overview", icon: <Users size={17} />, tone: "neutral" },
     { key: "ACTIVE" as const, label: "Active staff", value: activeCount, detail: "Active accounts", note: "Active access", icon: <UserCheck size={17} />, tone: "positive" },
