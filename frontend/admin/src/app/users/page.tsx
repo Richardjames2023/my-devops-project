@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, Users, ShieldCheck, LoaderCircle, Pencil, UserRound, X, Check, UserPlus, RefreshCw, UserCheck, UserX, Clock3, ArrowUpRight } from "lucide-react";
+import { Search, Users, ShieldCheck, LoaderCircle, Pencil, UserRound, X, Check, UserPlus, RefreshCw, UserCheck, UserX, Clock3, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useStaffSession } from "@/lib/staff-session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter,
   SheetHeader, SheetTitle,
@@ -26,6 +27,7 @@ type StaffAccount = {
 };
 type StaffInvitation = { id: string; email: string; status: string; };
 type StaffFilter = "ALL" | "ACTIVE" | "SUSPENDED" | "DEACTIVATED" | "PENDING_SETUP";
+type MetricPeriod = "7 days" | "30 days" | "12 months" | "All time";
 type AvailableRole = {
   id: string;
   name: string;
@@ -50,6 +52,7 @@ export default function UsersPage() {
   const [inviteSaving, setInviteSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StaffFilter>("ALL");
+  const [metricPeriod, setMetricPeriod] = useState<MetricPeriod>("7 days");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -159,15 +162,22 @@ export default function UsersPage() {
     }
   }
 
-  const activeCount = accounts.filter((account) => account.status === "ACTIVE").length;
-  const suspendedCount = accounts.filter((account) => account.status === "SUSPENDED").length;
-  const deactivatedCount = accounts.filter((account) => account.status === "DEACTIVATED").length;
-  const pendingSetupCount = accounts.filter((account) => account.status === "PENDING_SETUP").length;
-  const pendingInvitationCount = invitations.filter((invitation) => invitation.status === "PENDING").length;
+  const periodStart = metricPeriod === "All time" ? null : new Date();
+  if (periodStart) periodStart.setDate(periodStart.getDate() - (metricPeriod === "7 days" ? 7 : metricPeriod === "30 days" ? 30 : 365));
+  const inSelectedPeriod = (date: string) => !periodStart || new Date(date) >= periodStart;
+  const periodAccounts = accounts.filter((account) => inSelectedPeriod(account.createdAt));
+  const periodInvitations = invitations.filter((invitation) => inSelectedPeriod(invitation.createdAt));
+  const activeCount = periodAccounts.filter((account) => account.status === "ACTIVE").length;
+  const suspendedCount = periodAccounts.filter((account) => account.status === "SUSPENDED").length;
+  const deactivatedCount = periodAccounts.filter((account) => account.status === "DEACTIVATED").length;
+  const pendingSetupCount = periodAccounts.filter((account) => account.status === "PENDING_SETUP").length;
+  const pendingInvitationCount = periodInvitations.filter((invitation) => invitation.status === "PENDING").length;
+  const periodLabel = metricPeriod === "All time" ? "all time" : "created in last " + metricPeriod;
   const staffMetricCards = [
-    { key: "ALL" as const, label: "Total staff", value: accounts.length, detail: "all staff accounts", note: "View entire directory", icon: <Users size={17} />, tone: "neutral" },
-    { key: "ACTIVE" as const, label: "Active staff", value: activeCount, detail: "accounts with active access", note: "Currently active", icon: <UserCheck size={17} />, tone: "positive" },
-    { key: "SUSPENDED" as const, label: "Suspended staff", value: suspendedCount, detail: "access temporarily restricted", note: suspendedCount > 0 ? "Needs review" : "No suspended accounts", icon: <UserX size={17} />, tone: suspendedCount > 0 ? "warning" : "neutral" },
+    { key: "ALL" as const, label: "Total staff", value: periodAccounts.length, detail: "staff accounts " + periodLabel, note: "Directory overview", icon: <Users size={17} />, tone: "neutral" },
+    { key: "ACTIVE" as const, label: "Active staff", value: activeCount, detail: "active accounts " + periodLabel, note: "Active access", icon: <UserCheck size={17} />, tone: "positive" },
+    { key: "SUSPENDED" as const, label: "Suspended staff", value: suspendedCount, detail: "suspended accounts " + periodLabel, note: suspendedCount > 0 ? "Needs review" : "None in period", icon: <UserX size={17} />, tone: suspendedCount > 0 ? "warning" : "neutral" },
+    { key: "INVITATIONS" as const, label: "Pending invitations", value: pendingInvitationCount, detail: "pending invitations " + periodLabel, note: pendingInvitationCount > 0 ? "Awaiting action" : "All caught up", icon: <Clock3 size={17} />, tone: pendingInvitationCount > 0 ? "warning" : "positive" },
   ];
 
   async function createInvitation() {
@@ -207,19 +217,15 @@ export default function UsersPage() {
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {staffMetricCards.map((metric) => {
-          const selected = statusFilter === metric.key;
           const tone = metric.tone === "positive" ? "bg-emerald-500/10 text-emerald-600" : metric.tone === "warning" ? "bg-amber-500/10 text-amber-600" : "bg-muted/70 text-muted-foreground";
-          return <button key={metric.key} type="button" aria-pressed={selected} onClick={() => setStatusFilter(metric.key)} className={`group min-w-0 rounded-2xl bg-card p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:p-5 ${selected ? "ring-2 ring-primary/40" : ""}`}>
-            <div className="flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">{metric.icon}</span><span className="truncate text-xs font-semibold tracking-wide text-muted-foreground">{metric.label}</span></div><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors group-hover:bg-muted group-hover:text-foreground"><ArrowUpRight size={17}/></span></div>
+          return <article key={metric.key} className="group min-w-0 rounded-2xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5">
+            <div className="flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">{metric.icon}</span><span className="truncate text-xs font-semibold tracking-wide text-muted-foreground">{metric.label}</span></div>
+              <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label={"Change " + metric.label + " time range"} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><MoreHorizontal size={18}/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-44 rounded-xl border-0 p-1.5 shadow-xl"><DropdownMenuLabel className="px-2 py-2 text-[11px] text-muted-foreground">Compare period</DropdownMenuLabel>{(["7 days", "30 days", "12 months", "All time"] as const).map((option) => <DropdownMenuItem key={option} onSelect={() => setMetricPeriod(option)} className="cursor-pointer rounded-lg text-xs">{metricPeriod === option ? "✓ " : ""}{option === "7 days" ? "Last 7 days" : option === "30 days" ? "Last 30 days" : option === "12 months" ? "Last 12 months" : "All time"}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+            </div>
             <div className="mt-4 flex items-end justify-between gap-2"><p className="text-3xl font-bold tracking-tight tabular-nums">{metric.value.toLocaleString()}</p><span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${tone}`}>{metric.note}</span></div>
-            <p className="mt-2 text-[11px] text-muted-foreground">{metric.detail} · {selected ? "Selected filter" : "Click to filter"}</p>
-          </button>;
+            <p className="mt-2 text-[11px] text-muted-foreground">{metric.detail} · {metricPeriod === "7 days" ? "Last 7 days" : metricPeriod === "30 days" ? "Last 30 days" : metricPeriod === "12 months" ? "Last 12 months" : "All time"}</p>
+          </article>;
         })}
-        <Link href="/staff-management/invitations" className="group min-w-0 rounded-2xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:p-5">
-          <div className="flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground"><Clock3 size={17}/></span><span className="truncate text-xs font-semibold tracking-wide text-muted-foreground">Pending invitations</span></div><span className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors group-hover:bg-muted group-hover:text-foreground"><ArrowUpRight size={17}/></span></div>
-          <div className="mt-4 flex items-end justify-between gap-2"><p className="text-3xl font-bold tracking-tight tabular-nums">{pendingInvitationCount.toLocaleString()}</p><span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${pendingInvitationCount > 0 ? "bg-amber-500/10 text-amber-600" : "bg-emerald-500/10 text-emerald-600"}`}>{pendingInvitationCount > 0 ? "Awaiting action" : "All caught up"}</span></div>
-          <p className="mt-2 text-[11px] text-muted-foreground">Invitations awaiting acceptance · Manage invitations</p>
-        </Link>
       </section>
 
       <section className="overflow-hidden rounded-xl border bg-card">
