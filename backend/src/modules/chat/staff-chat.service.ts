@@ -419,8 +419,8 @@ export async function getStaffChatConversation(
       const provider = createChatAiProvider();
       if (provider?.generateHandoverSummary) {
         const transcript = messages
-          .filter((message) => message.senderType === ChatSenderType.CUSTOMER || message.senderType === ChatSenderType.BOT)
-          .map((message) => ({ role: message.senderType as "CUSTOMER" | "BOT", content: message.content }));
+          .filter((message) => message.senderType === ChatSenderType.CUSTOMER || message.senderType === ChatSenderType.BOT || message.senderType === ChatSenderType.AGENT)
+          .map((message) => ({ role: message.senderType as "CUSTOMER" | "BOT" | "AGENT", content: message.content }));
         if (transcript.length > 0) {
           const generatedSummary = await provider.generateHandoverSummary({
             transcript,
