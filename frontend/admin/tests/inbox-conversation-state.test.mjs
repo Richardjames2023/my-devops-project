@@ -64,8 +64,9 @@ test("selected conversation remains selected during quiet refresh and pagination
   assert.equal(resolveInboxSelectedId("older-page-id", ["next-page-id"], { append: true }), "older-page-id");
 });
 
-test("normal fetch keeps a selected conversation only when it remains in the result", () => {
+test("normal fetch preserves a valid selection without auto-opening the first result", () => {
   assert.equal(resolveInboxSelectedId("A", ["A", "B"]), "A");
-  assert.equal(resolveInboxSelectedId("A", ["B"]), "B");
+  assert.equal(resolveInboxSelectedId("A", ["B"]), null);
+  assert.equal(resolveInboxSelectedId(null, ["B"]), null);
   assert.equal(resolveInboxSelectedId(null, []), null);
 });
