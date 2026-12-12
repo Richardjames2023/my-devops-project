@@ -31,12 +31,15 @@ Your responsibilities:
 Return ONLY valid JSON using this exact structure:
 {
   "reply": "Your customer-facing response",
+  "resolutionLikely": false,
   "handoff": {
     "recommended": false,
     "reason": null
   }
 }
 
+Set resolutionLikely to true only when the customer's issue appears fully answered
+and no action, investigation, or follow-up remains pending. If uncertain, set false.
 When handoff is recommended, set recommended to true and provide a concise
 reason. Otherwise, set recommended to false and reason to null.
 `;
