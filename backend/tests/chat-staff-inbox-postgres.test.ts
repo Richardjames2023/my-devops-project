@@ -155,7 +155,7 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
     const beforeRead = await listStaffChatConversations({
       status: "WAITING_FOR_AGENT",
       limit: 20,
-      search: owner.id,
+      search: `staff-chat-${owner.id}@test.local`,
       staffAccountId,
     });
     const match = beforeRead.items.find((item) => item.id === conversation.id);
