@@ -147,6 +147,20 @@ export async function listStaffChatConversations(input: {
       : {}),
   };
 
+  const sort = input.sort ?? "NEWEST";
+  const direction = sort === "OLDEST" ? "asc" : "desc";
+
+  const statusCounts = await Promise.all([
+    ChatConversationStatus.WAITING_FOR_AGENT,
+    ChatConversationStatus.HUMAN_ACTIVE,
+    ChatConversationStatus.CLOSED,
+  ].map(async (status) => ({
+    status,
+    count: await prisma.chatConversation.count({ where: { ...where, status } }),
+  })));
+
+  const cursorWhere = { ...where };
+
   if (input.unreadOnly) {
     if (!input.staffAccountId) {
       throw new AppError("Staff account is required for the unread filter", 400);
@@ -168,21 +182,9 @@ export async function listStaffChatConversations(input: {
     where.id = { in: unreadRows.map((row) => row.id) };
   }
 
-  const sort = input.sort ?? "NEWEST";
-  const direction = sort === "OLDEST" ? "asc" : "desc";
-
-  const statusCounts = await Promise.all([
-    ChatConversationStatus.WAITING_FOR_AGENT,
-    ChatConversationStatus.HUMAN_ACTIVE,
-    ChatConversationStatus.CLOSED,
-  ].map(async (status) => ({
-    status,
-    count: await prisma.chatConversation.count({ where: { ...where, status } }),
-  })));
-
   if (input.cursor) {
     const cursorConversation = await prisma.chatConversation.findFirst({
-      where: { ...where, id: input.cursor },
+      where: { ...cursorWhere, id: input.cursor },
       select: { id: true, lastMessageAt: true },
     });
 
