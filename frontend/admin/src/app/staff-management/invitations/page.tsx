@@ -211,10 +211,10 @@ export default function StaffInvitationsPage() {
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {([
-          { label: "Total invitations", value: periodInvitations.length, detail: "invitations " + periodLabel, icon: <MailPlus size={17}/>, tone: "neutral" },
-          { label: "Pending", value: pendingCount, detail: "awaiting acceptance " + periodLabel, icon: <Clock3 size={17}/>, tone: pendingCount > 0 ? "warning" : "positive" },
-          { label: "Accepted", value: acceptedCount, detail: "accepted invitations " + periodLabel, icon: <Check size={17}/>, tone: "positive" },
-          { label: "Expired / revoked", value: closedCount, detail: "closed invitations " + periodLabel, icon: <X size={17}/>, tone: closedCount > 0 ? "warning" : "neutral" },
+          { label: "Total invitations", value: periodInvitations.length, detail: "Invitations created", icon: <MailPlus size={17}/>, tone: "neutral" },
+          { label: "Pending", value: pendingCount, detail: "Awaiting acceptance", icon: <Clock3 size={17}/>, tone: pendingCount > 0 ? "warning" : "positive" },
+          { label: "Accepted", value: acceptedCount, detail: "Accepted invitations", icon: <Check size={17}/>, tone: "positive" },
+          { label: "Expired / revoked", value: closedCount, detail: "Expired or revoked invitations", icon: <X size={17}/>, tone: closedCount > 0 ? "warning" : "neutral" },
         ]).map((metric) => {
           const tone = metric.tone === "positive" ? "bg-emerald-500/10 text-emerald-600" : metric.tone === "warning" ? "bg-amber-500/10 text-amber-600" : "bg-muted/70 text-muted-foreground";
           return <article key={metric.label} className="group min-w-0 rounded-2xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5">
