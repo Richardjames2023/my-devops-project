@@ -1884,6 +1884,7 @@ model ChatConversation {
   closedAt        DateTime?              @map("closed_at")
   customerLastActivityAt DateTime?       @map("customer_last_activity_at") @db.Timestamptz(6)
   followUpPromptedAt DateTime?           @map("follow_up_prompted_at") @db.Timestamptz(6)
+  followUpDismissedAt DateTime?          @map("follow_up_dismissed_at") @db.Timestamptz(6)
   resolutionConfirmedAt DateTime?        @map("resolution_confirmed_at") @db.Timestamptz(6)
   handoverSummary String?                @map("handover_summary") @db.Text
   realtimeSequence Int                  @default(0) @map("realtime_sequence")
