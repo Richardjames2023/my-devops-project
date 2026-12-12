@@ -19,6 +19,9 @@ const inboxConversationSelect = {
   closedAt: true,
   createdAt: true,
   updatedAt: true,
+  customer: {
+    select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+  },
   order: {
     select: {
       orderNumber: true,
@@ -26,6 +29,9 @@ const inboxConversationSelect = {
       totalAmount: true,
       currency: true,
       createdAt: true,
+      customerName: true,
+      customerEmail: true,
+      customerPhone: true,
     },
   },
   assignedAgent: {
@@ -100,14 +106,48 @@ async function lockStaffConversation(
   return rows[0] ?? null;
 }
 
+export type StaffChatAssignmentFilter = "ALL" | "UNASSIGNED" | "MINE" | "OTHER";
+
 export async function listStaffChatConversations(input: {
   status: ChatConversationStatus;
   limit: number;
   cursor?: string;
+  search?: string;
+  assignment?: StaffChatAssignmentFilter;
+  staffAccountId?: string;
 }) {
+  const search = input.search?.trim();
   const where: Prisma.ChatConversationWhereInput = {
     status: input.status,
+    ...(input.assignment === "UNASSIGNED"
+      ? { assignedAgentId: null }
+      : input.assignment === "MINE"
+        ? { assignedAgentId: input.staffAccountId }
+        : input.assignment === "OTHER"
+          ? { assignedAgentId: { not: null, notIn: [input.staffAccountId] } }
+          : {}),
+    ...(search
+      ? {
+          OR: [
+            { customer: { is: { firstName: { contains: search, mode: "insensitive" } } } },
+            { customer: { is: { lastName: { contains: search, mode: "insensitive" } } } },
+            { customer: { is: { email: { contains: search, mode: "insensitive" } } } },
+            { order: { is: { orderNumber: { contains: search, mode: "insensitive" } } } },
+            { order: { is: { customerName: { contains: search, mode: "insensitive" } } } },
+            { order: { is: { customerEmail: { contains: search, mode: "insensitive" } } } },
+          ],
+        }
+      : {}),
   };
+
+  const statusCounts = await Promise.all([
+    ChatConversationStatus.WAITING_FOR_AGENT,
+    ChatConversationStatus.HUMAN_ACTIVE,
+    ChatConversationStatus.CLOSED,
+  ].map(async (status) => ({
+    status,
+    count: await prisma.chatConversation.count({ where: { ...where, status } }),
+  })));
 
   if (input.cursor) {
     const cursorConversation = await prisma.chatConversation.findFirst({
@@ -119,11 +159,16 @@ export async function listStaffChatConversations(input: {
       throw new AppError("Invalid conversation cursor", 400);
     }
 
-    where.OR = [
-      { lastMessageAt: { lt: cursorConversation.lastMessageAt } },
+    where.AND = [
+      ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
       {
-        lastMessageAt: cursorConversation.lastMessageAt,
-        id: { lt: cursorConversation.id },
+        OR: [
+          { lastMessageAt: { lt: cursorConversation.lastMessageAt } },
+          {
+            lastMessageAt: cursorConversation.lastMessageAt,
+            id: { lt: cursorConversation.id },
+          },
+        ],
       },
     ];
   }
@@ -138,10 +183,87 @@ export async function listStaffChatConversations(input: {
   const hasMore = rows.length > input.limit;
   const items = rows.slice(0, input.limit);
 
+  const enrichedItems = await Promise.all(items.map(async (conversation) => {
+    const readState = input.staffAccountId
+      ? await prisma.chatConversationReadState.findUnique({
+          where: {
+            conversationId_staffAccountId: {
+              conversationId: conversation.id,
+              staffAccountId: input.staffAccountId,
+            },
+          },
+          select: { lastReadAt: true },
+        })
+      : null;
+    const unreadCount = input.staffAccountId
+      ? await prisma.chatMessage.count({
+          where: {
+            conversationId: conversation.id,
+            senderType: ChatSenderType.CUSTOMER,
+            ...(readState ? { createdAt: { gt: readState.lastReadAt } } : {}),
+          },
+        })
+      : 0;
+    return {
+      ...conversation,
+      unreadCount,
+      customerIdentity: conversation.customer
+        ? {
+            type: "REGISTERED_CUSTOMER" as const,
+            id: conversation.customer.id,
+            name: [conversation.customer.firstName, conversation.customer.lastName].filter(Boolean).join(" "),
+            email: conversation.customer.email,
+            phone: conversation.customer.phone,
+          }
+        : conversation.order?.customerName || conversation.order?.customerEmail
+          ? {
+              type: "GUEST" as const,
+              id: null,
+              name: conversation.order.customerName,
+              email: conversation.order.customerEmail,
+              phone: conversation.order.customerPhone,
+            }
+          : {
+              type: "GUEST" as const,
+              id: null,
+              name: null,
+              email: null,
+              phone: null,
+            },
+    };
+  }));
+
   return {
-    items,
+    items: enrichedItems,
+    counts: {
+      waiting: statusCounts.find((item) => item.status === ChatConversationStatus.WAITING_FOR_AGENT)?.count ?? 0,
+      active: statusCounts.find((item) => item.status === ChatConversationStatus.HUMAN_ACTIVE)?.count ?? 0,
+      closed: statusCounts.find((item) => item.status === ChatConversationStatus.CLOSED)?.count ?? 0,
+    },
     nextCursor: hasMore ? items[items.length - 1]?.id ?? null : null,
   };
+}
+
+export async function markStaffChatConversationRead(
+  conversationId: string,
+  staffAccountId: string,
+) {
+  const conversation = await prisma.chatConversation.findUnique({
+    where: { id: conversationId },
+    select: { id: true },
+  });
+  if (!conversation) throw new AppError("Conversation not found", 404);
+
+  const state = await prisma.chatConversationReadState.upsert({
+    where: {
+      conversationId_staffAccountId: { conversationId, staffAccountId },
+    },
+    create: { conversationId, staffAccountId, lastReadAt: new Date() },
+    update: { lastReadAt: new Date() },
+    select: { conversationId: true, staffAccountId: true, lastReadAt: true },
+  });
+
+  return state;
 }
 
 export async function getStaffChatConversation(
@@ -160,6 +282,9 @@ export async function getStaffChatConversation(
       closedAt: true,
       createdAt: true,
       updatedAt: true,
+      customer: {
+        select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+      },
       order: {
         select: {
           orderNumber: true,
@@ -167,6 +292,9 @@ export async function getStaffChatConversation(
           totalAmount: true,
           currency: true,
           createdAt: true,
+          customerName: true,
+          customerEmail: true,
+          customerPhone: true,
         },
       },
       assignedAgent: {
@@ -223,8 +351,25 @@ export async function getStaffChatConversation(
   const hasMore = rows.length > input.limit;
   const messages = rows.slice(0, input.limit).reverse();
 
+  const customerIdentity = conversation.customer
+    ? {
+        type: "REGISTERED_CUSTOMER" as const,
+        id: conversation.customer.id,
+        name: [conversation.customer.firstName, conversation.customer.lastName].filter(Boolean).join(" "),
+        email: conversation.customer.email,
+        phone: conversation.customer.phone,
+      }
+    : {
+        type: "GUEST" as const,
+        id: null,
+        name: conversation.order?.customerName ?? null,
+        email: conversation.order?.customerEmail ?? null,
+        phone: conversation.order?.customerPhone ?? null,
+      };
+
   return {
     ...conversation,
+    customerIdentity,
     messages,
     messagePagination: {
       hasMore,

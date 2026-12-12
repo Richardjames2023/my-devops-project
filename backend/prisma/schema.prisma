@@ -177,6 +177,7 @@ model StaffAccount {
   chatPresence                             ChatAgentPresence?
   chatMessages                            ChatMessage[]                    @relation("ChatMessageAgent")
   chatEvents                              ChatEvent[]                      @relation("ChatEventActor")
+  chatConversationReadStates               ChatConversationReadState[]
   createdPurchaseOrders                   PurchaseOrder[]                   @relation("PurchaseOrderCreator")
   receivedGoodsReceipts                   GoodsReceipt[]                    @relation("GoodsReceiptReceiver")
   performedGoodsInspections                GoodsInspection[]                 @relation("GoodsInspectionInspector")
@@ -1891,6 +1892,7 @@ model ChatConversation {
   messages        ChatMessage[]
   events          ChatEvent[]
   realtimeEvents  ChatRealtimeEvent[]
+  readStates      ChatConversationReadState[]
 
   @@index([status, lastMessageAt])
   @@index([customerUserId, lastMessageAt])
@@ -1898,6 +1900,22 @@ model ChatConversation {
   @@index([orderId])
   @@index([assignedAgentId, status, lastMessageAt])
   @@map("chat_conversations")
+}
+
+
+model ChatConversationReadState {
+  id             String           @id @default(uuid()) @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  staffAccountId String           @map("staff_account_id") @db.Uuid
+  lastReadAt     DateTime         @default(now()) @map("last_read_at") @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  staffAccount   StaffAccount     @relation(fields: [staffAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, staffAccountId])
+  @@index([staffAccountId, lastReadAt])
+  @@map("chat_conversation_read_states")
 }
 
 model ChatAgentPresence {

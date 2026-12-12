@@ -26,6 +26,7 @@ const [
     claimStaffChatConversation,
     getStaffChatConversation,
     listStaffChatConversations,
+    markStaffChatConversationRead,
     updateChatAgentPresence,
     heartbeatChatAgentPresence,
   },
@@ -135,6 +136,59 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
         ],
       }),
     );
+  });
+
+  it("returns customer identity, filters by search, and tracks unread messages per agent", async () => {
+    const owner = await createCustomerOwner();
+    const conversation = await createConversation(owner);
+    conversationIds.push(conversation.id);
+    await requestHumanHandoff(owner, conversation.id);
+    const staffAccountId = await createStaffAccount("ReadState");
+
+    await prisma.chatMessage.createMany({
+      data: [
+        { conversationId: conversation.id, senderType: "CUSTOMER", content: "First unread message" },
+        { conversationId: conversation.id, senderType: "CUSTOMER", content: "Second unread message" },
+      ],
+    });
+
+    const beforeRead = await listStaffChatConversations({
+      status: "WAITING_FOR_AGENT",
+      limit: 20,
+      search: `staff-chat-${owner.id}@test.local`,
+      staffAccountId,
+    });
+    const match = beforeRead.items.find((item) => item.id === conversation.id);
+    expect(match?.customerIdentity).toMatchObject({
+      type: "REGISTERED_CUSTOMER",
+      email: expect.stringContaining("staff-chat-"),
+      name: "Chat Customer",
+    });
+    expect(match?.unreadCount).toBe(2);
+
+    await markStaffChatConversationRead(conversation.id, staffAccountId);
+    await prisma.chatMessage.create({
+      data: {
+        conversationId: conversation.id,
+        senderType: "CUSTOMER",
+        content: "A new message after the read marker",
+      },
+    });
+
+    const afterRead = await listStaffChatConversations({
+      status: "WAITING_FOR_AGENT",
+      limit: 20,
+      staffAccountId,
+    });
+    expect(afterRead.items.find((item) => item.id === conversation.id)?.unreadCount).toBe(1);
+
+    const filteredOut = await listStaffChatConversations({
+      status: "WAITING_FOR_AGENT",
+      limit: 20,
+      search: "does-not-match",
+      staffAccountId,
+    });
+    expect(filteredOut.items.some((item) => item.id === conversation.id)).toBe(false);
   });
 
   it("returns the transcript and lifecycle audit events to staff services", async () => {

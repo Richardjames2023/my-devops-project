@@ -9,6 +9,7 @@ import {
   closeStaffChatConversation,
   getStaffChatConversation,
   listStaffChatConversations,
+  markStaffChatConversationRead,
   sendStaffChatMessage,
   updateChatAgentPresence,
 } from "./staff-chat.service";
@@ -21,6 +22,8 @@ const inboxQuerySchema = z.object({
   ),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.uuid().optional(),
+  search: z.string().trim().max(120).optional(),
+  assignment: z.enum(["ALL", "UNASSIGNED", "MINE", "OTHER"]).default("ALL"),
 });
 
 const conversationIdSchema = z.object({ conversationId: z.uuid() });
@@ -100,6 +103,9 @@ export async function listStaffChatConversationsController(
   const result = await listStaffChatConversations({
     status: parsed.data.status,
     limit: parsed.data.limit,
+    staffAccountId: getStaffActor(req),
+    assignment: parsed.data.assignment,
+    ...(parsed.data.search ? { search: parsed.data.search } : {}),
     ...(parsed.data.cursor ? { cursor: parsed.data.cursor } : {}),
   });
   res.status(200).json({
@@ -153,6 +159,21 @@ export async function listStaffChatRealtimeEventsController(
   res.status(200).json({
     message: "Staff chat realtime events retrieved",
     data: result,
+  });
+}
+
+
+export async function markStaffChatConversationReadController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  const state = await markStaffChatConversationRead(
+    getConversationId(req),
+    getStaffActor(req),
+  );
+  res.status(200).json({
+    message: "Conversation marked as read",
+    data: { readState: state },
   });
 }
 
