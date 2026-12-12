@@ -111,7 +111,7 @@ export default function InboxPage() {
       setConversations(current => {
         if (!options.quiet && !options.append) return mapped;
 
-        const existingById = new Map(current.map(item => [item.id, item]));
+        const existingById = new Map(current.map(item => [item.id, item] as const));
         const refreshed = mapped.map(item => {
           const existing = existingById.get(item.id);
           if (!existing) return item;
