@@ -421,6 +421,7 @@ export default function InboxPage() {
   }, [selectedId, ready, staffId, request, loadInbox, socketConnected]);
 
   const selected = conversations.find(c => c.id === selectedId) ?? null;
+  const aiFollowUpSuggestion = selected?.handoverSummary?.match(/Suggested follow-up message:\s*([\\s\\S]*?)(?:\\n[A-Z][^\\n]*:|$)/i)?.[1]?.trim();
   const effectivePresence = presencePreference === "AVAILABLE" && agentActiveCount >= agentLimit ? "BUSY" : presencePreference;
   const visible = conversations.slice(0, pageSize);
   const previousLatestMessageRef = useRef<{ conversationId: string | null; messageId: string | null }>({ conversationId: null, messageId: null });
@@ -633,7 +634,7 @@ export default function InboxPage() {
                     <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">No customer activity for {Math.floor((Date.now() - new Date(selected.customerLastActivityAt ?? selected.lastMessageAt).getTime()) / 60_000)} minutes. The customer is {selected.customerConnected ? "still connected" : "offline"}. Check whether they still need help before closing.</p>
                     <p className="mt-2 text-xs text-foreground">“Hi {selected.customer.split(" ")[0]}, I’m checking in to see whether you still need any help. I’m here if there’s anything else I can assist with.”</p>
                   </div>
-                  <button type="button" onClick={() => setDraft(`Hi ${selected.customer.split(" ")[0]}, I’m checking in to see whether you still need any help. I’m here if there’s anything else I can assist with.`)} className="shrink-0 rounded-lg border border-sky-300/70 px-3 py-2 text-[11px] font-medium text-sky-800 transition hover:bg-sky-500/10 dark:border-sky-800 dark:text-sky-300">Use suggestion</button>
+                  <button type="button" onClick={() => setDraft(aiFollowUpSuggestion || `Hi ${selected.customer.split(" ")[0]}, I’m checking in to see whether you still need any help. I’m here if there’s anything else I can assist with.`)} className="shrink-0 rounded-lg border border-sky-300/70 px-3 py-2 text-[11px] font-medium text-sky-800 transition hover:bg-sky-500/10 dark:border-sky-800 dark:text-sky-300">Use suggestion</button>
                 </div>
               </div>
             )}
