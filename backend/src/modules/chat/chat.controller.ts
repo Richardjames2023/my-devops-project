@@ -39,6 +39,36 @@ const realtimeSyncQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+/**
+ * Detect clear, explicit requests to speak with a human.
+ *
+ * This is intentionally deterministic: an explicit customer request must
+ * not depend on the language model correctly classifying the intent.
+ */
+export function isExplicitHumanHandoffRequest(content: string): boolean {
+  const normalized = content
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/[^a-z0-9'\\s-]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
+
+  if (/\\b(?:don't|do not|never|no need to)\\b.{0,24}\\b(?:connect|transfer|send|put|refer)\\b/.test(normalized)) {
+    return false;
+  }
+
+  const humanTarget = "(?:a )?(?:human(?: agent)?|real person|live agent|customer care(?: agent)?|customer support agent|support representative|representative)";
+  const requestVerb = "(?:speak|talk|chat|connect|transfer|refer|put|send|escalate|let me speak|let me talk)";
+
+  return new RegExp(
+    "\\\\b" + requestVerb + "\\\\b.{0,55}\\\\b(?:to )?" + humanTarget + "\\\\b",
+  ).test(normalized) ||
+    new RegExp(
+      "\\\\b(?:i need|i want|i would like|can i speak|can i talk|please connect|please transfer)\\\\b.{0,45}\\\\b" + humanTarget + "\\\\b",
+    ).test(normalized) ||
+    /\\b(?:human agent|real person|live agent|customer care agent|customer support agent)\\b.{0,24}\\b(?:please|now|instead)\\b/.test(normalized);
+}
+
 function parsePagination(query: unknown) {
   const parsed = chatPaginationSchema.safeParse(query);
   if (!parsed.success) {
@@ -161,7 +191,15 @@ export async function sendCustomerMessageController(
 
   let automation: Awaited<ReturnType<typeof generateChatAiReply>>;
 
-  try {
+  if (isExplicitHumanHandoffRequest(message.content)) {
+    const conversation = await requestHumanHandoff(owner, conversationId);
+    automation = {
+      status: conversation.status === "WAITING_FOR_AGENT" ||
+        conversation.status === "HUMAN_ACTIVE"
+        ? "HANDOFF_RECOMMENDED"
+        : "SKIPPED",
+    };
+  } else try {
     automation = await generateChatAiReply({
       owner,
       conversationId,
