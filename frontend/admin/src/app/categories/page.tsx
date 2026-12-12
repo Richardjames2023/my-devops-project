@@ -5,13 +5,14 @@ import Link from "next/link";
 import {
   AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight,
   FolderTree, GripVertical, Layers3, Package, Pencil, Plus, Search, Archive,
-  ToggleLeft, ToggleRight, X,
+  ToggleLeft, ToggleRight, X, MoreHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ArchivedCategory, CATEGORY_ARCHIVE_STORAGE_KEY, CATEGORY_STORAGE_KEY, readStored, writeStored } from "@/lib/category-archive";
 
 type Category = {
@@ -26,6 +27,7 @@ type Category = {
 };
 
 type CategoryForm = { name: string; slug: string; description: string; parentId: string | null };
+type CategoryMetricFilter = "ALL" | "TOP_LEVEL" | "SUBCATEGORIES" | "ACTIVE" | "HIDDEN" | "WITH_PRODUCTS" | "WITHOUT_PRODUCTS" | "MOST_PRODUCTS";
 
 const seedCategories: Category[] = [
   { id: "c1", name: "Home & living", slug: "home-living", description: "Thoughtful essentials for every room in your home.", parentId: null, sortOrder: 0, isActive: true, productCount: 240 },
@@ -94,6 +96,7 @@ export default function CategoriesPage() {
   const [form, setForm] = useState<CategoryForm>(emptyForm);
   const [editing, setEditing] = useState(false);
   const [search, setSearch] = useState("");
+  const [metricFilter, setMetricFilter] = useState<CategoryMetricFilter>("ALL");
   const [navFilter, setNavFilter] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set<string>());
   const [error, setError] = useState("");
@@ -109,8 +112,36 @@ export default function CategoriesPage() {
   const selected = categories.find(item => item.id === selectedId) ?? null;
   const productCategoryHref = selected ? (() => { const scope = [selected, ...categories.filter(item => descendantsOf(selected.id, categories).has(item.id))]; const params = new URLSearchParams(); scope.forEach(item => params.append("category", item.name)); return `/products?${params.toString()}`; })() : "/products";
   const activeCount = categories.filter(item => item.isActive).length;
+  const hiddenCount = categories.length - activeCount;
   const productCount = categories.reduce((sum, item) => sum + item.productCount, 0);
   const topLevel = categories.filter(item => item.parentId === null).sort((a,b) => a.sortOrder-b.sortOrder);
+  const topLevelCount = topLevel.length;
+  const subcategoryCount = categories.length - topLevelCount;
+  const categoriesWithProducts = categories.filter(item => item.productCount > 0).length;
+  const categoriesWithoutProducts = categories.length - categoriesWithProducts;
+  const mostProductCategories = new Set([...categories].sort((a,b) => b.productCount-a.productCount).slice(0,10).map(item => item.id));
+  const metricMatchingIds = useMemo(() => {
+    if (metricFilter === "ALL") return null;
+    const matches = categories.filter(item => {
+      if (metricFilter === "TOP_LEVEL") return item.parentId === null;
+      if (metricFilter === "SUBCATEGORIES") return item.parentId !== null;
+      if (metricFilter === "ACTIVE") return item.isActive;
+      if (metricFilter === "HIDDEN") return !item.isActive;
+      if (metricFilter === "WITH_PRODUCTS") return item.productCount > 0;
+      if (metricFilter === "WITHOUT_PRODUCTS") return item.productCount === 0;
+      if (metricFilter === "MOST_PRODUCTS") return mostProductCategories.has(item.id);
+      return true;
+    });
+    const visible = new Set(matches.map(item => item.id));
+    for (const item of matches) {
+      let parentId = item.parentId;
+      while (parentId) {
+        visible.add(parentId);
+        parentId = categories.find(category => category.id === parentId)?.parentId ?? null;
+      }
+    }
+    return visible;
+  }, [categories, metricFilter]);
   const matchingIds = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return null;
@@ -196,7 +227,7 @@ export default function CategoriesPage() {
   }
 
   function renderTree(parentId: string | null, depth = 1): React.ReactNode {
-    return categories.filter(item => item.parentId === parentId).sort((a,b)=>a.sortOrder-b.sortOrder || a.name.localeCompare(b.name)).filter(item => !matchingIds || matchingIds.has(item.id)).filter(item => parentId !== null || !navFilter || item.id === navFilter).map(category => {
+    return categories.filter(item => item.parentId === parentId).sort((a,b)=>a.sortOrder-b.sortOrder || a.name.localeCompare(b.name)).filter(item => !matchingIds || matchingIds.has(item.id)).filter(item => !metricMatchingIds || metricMatchingIds.has(item.id)).filter(item => parentId !== null || !navFilter || item.id === navFilter).map(category => {
       const children = categories.some(item => item.parentId === category.id);
       const isExpanded = search ? true : expanded.has(category.id);
       const siblings = categories.filter(item => item.parentId === category.parentId).sort((a,b)=>a.sortOrder-b.sortOrder);
@@ -227,11 +258,21 @@ export default function CategoriesPage() {
       <div className="flex flex-wrap gap-2"><Button asChild variant="outline" className="h-10 rounded-xl"><Link href="/archive"><Archive size={15} className="mr-2"/> Archive <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[10px]">{archivedCategories.length}</span></Link></Button><Button onClick={()=>beginCreate(null)} className="h-10 rounded-xl bg-[#0D62F1] px-4 text-white hover:bg-blue-700"><Plus size={15} className="mr-2"/> New category</Button></div>
     </div>
 
-    <section className="grid grid-cols-3 divide-x divide-border/50 rounded-2xl bg-card px-2 py-4 shadow-sm sm:px-5">
-      <div className="min-w-0 px-3 sm:px-5"><div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground sm:text-xs"><FolderTree size={14}/> <span className="truncate">Total categories</span></div><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{categories.length}</p></div>
-      <div className="min-w-0 px-3 sm:px-5"><div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground sm:text-xs"><ToggleRight size={14}/> <span className="truncate">Active categories</span></div><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{activeCount}</p></div>
-      <div className="min-w-0 px-3 sm:px-5"><div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground sm:text-xs"><Package size={14}/> <span className="truncate">Products across categories</span></div><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{productCount.toLocaleString("en-NG")}</p></div>
+    <section className="grid gap-4 md:grid-cols-3">
+      {([
+        { key: "categories", label: "Total categories", value: categories.length, detail: "Across all hierarchy levels", note: `${topLevelCount} top level · ${subcategoryCount} nested`, icon: <FolderTree size={17}/>, options: [{ value: "ALL" as const, label: "All categories" }, { value: "TOP_LEVEL" as const, label: "Top-level categories" }, { value: "SUBCATEGORIES" as const, label: "Subcategories" }] },
+        { key: "active", label: "Active categories", value: activeCount, detail: "Visible in the storefront", note: `${hiddenCount} hidden`, icon: <ToggleRight size={17}/>, options: [{ value: "ACTIVE" as const, label: "Active categories" }, { value: "HIDDEN" as const, label: "Hidden categories" }] },
+        { key: "products", label: "Products across categories", value: productCount, detail: "Product assignments across the tree", note: `${categoriesWithProducts} with products · ${categoriesWithoutProducts} empty`, icon: <Package size={17}/>, options: [{ value: "WITH_PRODUCTS" as const, label: "Categories with products" }, { value: "WITHOUT_PRODUCTS" as const, label: "Categories without products" }, { value: "MOST_PRODUCTS" as const, label: "Top 10 by product count" }] },
+      ]).map(metric => <article key={metric.key} className="group min-w-0 rounded-2xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">{metric.icon}</span><span className="truncate text-xs font-semibold tracking-wide text-muted-foreground">{metric.label}</span></div>
+          <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label={`Filter by ${metric.label}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/40"><MoreHorizontal size={18}/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-56 rounded-xl border-0 p-1.5 shadow-xl"><DropdownMenuLabel className="px-2 py-2 text-[11px] text-muted-foreground">Filter category tree</DropdownMenuLabel>{metric.options.map(option => <DropdownMenuItem key={option.value} onSelect={() => setMetricFilter(option.value)} className="cursor-pointer rounded-lg text-xs">{metricFilter === option.value ? "✓ " : ""}{option.label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+        </div>
+        <div className="mt-4 flex items-end justify-between gap-2"><p className="text-3xl font-bold tracking-tight tabular-nums">{metric.value.toLocaleString("en-NG")}</p><span className="mb-1 max-w-[58%] truncate rounded-full bg-muted/70 px-2 py-1 text-[10px] font-semibold text-muted-foreground">{metric.note}</span></div>
+        <p className="mt-2 text-[11px] text-muted-foreground">{metric.detail}</p>
+      </article>)}
     </section>
+    {metricFilter !== "ALL" && <div className="flex items-center gap-2 text-xs text-muted-foreground"><span>Showing filtered categories</span><button type="button" onClick={() => setMetricFilter("ALL")} className="font-semibold text-[#0D62F1] hover:underline">Clear filter</button></div>}
 
     <section className="rounded-2xl bg-card p-3 shadow-sm sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold">Storefront navigation preview</h2><p className="mt-1 text-[11px] text-muted-foreground">A preview of your top-level category links</p></div><span className="text-[10px] text-muted-foreground">Preview only</span></div>
