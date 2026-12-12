@@ -301,7 +301,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
                 <button type="submit" disabled={busy || !draft.trim() || conversation.status === "CLOSED"} aria-label="Send message"><Send size={17}/></button>
               </form>
               <div className="ccb-chat-footer">
-                {conversation.status === "BOT_ACTIVE" ? <button type="button" onClick={() => void requestAgent()} disabled={busy}><Headphones size={14}/> Talk to a human agent</button> : <span>{conversation.status === "WAITING_FOR_AGENT" ? "An agent will be with you shortly" : conversation.status === "HUMAN_ACTIVE" ? "You are speaking with customer care" : "Need more help? Start a new chat soon"}</span>}
+                {conversation.status === "BOT_ACTIVE" ? <button type="button" onClick={() => void requestAgent()} disabled={busy}><Headphones size={14}/> Talk to a human agent</button> : conversation.status === "CLOSED" ? <button type="button" onClick={() => void loadConversation()} disabled={starting}>{starting ? "Starting a new conversation…" : "Start a new conversation"}</button> : <span>{conversation.status === "WAITING_FOR_AGENT" ? "An agent will be with you shortly" : "You are speaking with customer care"}</span>}
                 <small>AI support may make mistakes. Please do not share passwords or payment details.</small>
               </div>
             </>
