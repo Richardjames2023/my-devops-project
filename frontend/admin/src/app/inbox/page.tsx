@@ -90,6 +90,8 @@ export default function InboxPage() {
   const [agentLimit, setAgentLimit] = useState(3);
   const [agentActiveCount, setAgentActiveCount] = useState(0);
   const [chatAgents, setChatAgents] = useState<Array<{ id: string; firstName: string; lastName: string; status: string; isOnline: boolean; activeConversationCount: number; maxConcurrentConversations: number }>>([]);
+  const [reassignMenuOpen, setReassignMenuOpen] = useState(false);
+  const reassignMenuRef = useRef<HTMLDivElement>(null);
   const [atLatestMessage, setAtLatestMessage] = useState(true);
   const [showLatestButton, setShowLatestButton] = useState(false);
   const messageEndRef = useRef<HTMLDivElement>(null);
@@ -130,6 +132,28 @@ export default function InboxPage() {
       if (!options.quiet) setLoading(false);
     }
   }, [ready, staff?.id, request, queue, search, assignment, listFilter, sort]);
+
+  useEffect(() => {
+    if (!notice || notice === "Connecting to the support inbox…" || notice === "Connected · live support inbox") return;
+    const timer = window.setTimeout(() => setNotice(""), 4_000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!reassignMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (event.target instanceof Node && !reassignMenuRef.current?.contains(event.target)) setReassignMenuOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setReassignMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [reassignMenuOpen]);
 
   useEffect(() => {
     if (!ready || !staffId) return;
@@ -426,6 +450,7 @@ export default function InboxPage() {
   };
   const reassign = (targetAgentId: string) => {
     if (!selected || selected.queue !== "active" || !targetAgentId) return;
+    setReassignMenuOpen(false);
     void runAction(async () => {
       await reassignStaffConversation(request, selected.id, targetAgentId);
       const detail = await getStaffConversation(request, selected.id);
@@ -547,7 +572,7 @@ export default function InboxPage() {
       </header>
       {presenceReady && presencePreference === "AWAY" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200" role="status"><span>You&apos;re Away and won&apos;t receive new conversations. Set yourself to Available when you&apos;re ready.</span><button onClick={()=>void changePresence("AVAILABLE")} className="shrink-0 rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700">Set Available</button></div>}
       {effectivePresence === "BUSY" && <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground" role="status">You&apos;re at your current workload limit. New conversations won&apos;t be assigned until capacity is available.</div>}
-      <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground" role="status"><span>{notice}</span><button onClick={() => setNotice("Connected · live support inbox")} aria-label="Dismiss notice"><X size={14}/></button></div>
+      {notice && notice !== "Connecting to the support inbox…" && notice !== "Connected · live support inbox" && <div className="pointer-events-none fixed right-6 top-20 z-[100] flex max-w-[min(420px,calc(100vw-3rem))] items-start gap-3 rounded-xl border border-border/70 bg-card px-4 py-3 text-xs text-foreground shadow-xl" role="status" aria-live="polite"><span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-primary"/><span className="min-w-0 flex-1">{notice}</span><button className="pointer-events-auto -mr-1 -mt-1 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={13}/></button></div>}
 
       <section className="grid min-h-0 flex-1 overflow-hidden rounded-2xl bg-card md:grid-cols-[280px_minmax(320px,1fr)] xl:grid-cols-[280px_minmax(360px,1fr)_300px]">
         <aside className="flex min-h-0 flex-col border-r border-border/70">
@@ -572,7 +597,12 @@ export default function InboxPage() {
           {selected ? <>
             <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
               <div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{selected.initials}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{selected.customer}</span><span className="block truncate text-[11px] text-muted-foreground">{selected.email}</span></span></div>
-              <div className="flex shrink-0 items-center gap-2">{selected.queue==="waiting"&&<button onClick={claim} disabled={actionBusy || effectivePresence !== "AVAILABLE"} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">Claim conversation</button>}{selected.queue==="active"&&<><select aria-label="Reassign conversation" value="" onChange={e=>{const targetAgentId=e.target.value;if(targetAgentId)reassign(targetAgentId);}} disabled={actionBusy} className="max-w-[190px] cursor-pointer rounded-lg border border-border bg-background px-2 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"><option value="">Reassign to…</option>{chatAgents.filter(agent=>agent.id!==selected.assignedAgentId).length===0?<option value="" disabled>No other agents available</option>:chatAgents.filter(agent=>agent.id!==selected.assignedAgentId).map(agent=>{const atCapacity=agent.activeConversationCount>=agent.maxConcurrentConversations;const eligible=agent.status==="AVAILABLE"&&agent.isOnline&&!atCapacity;const reason=!agent.isOnline?"Offline":agent.status!=="AVAILABLE"?(agent.status==="BUSY"?"Busy":"Away"):atCapacity?"At capacity":"";return <option key={agent.id} value={agent.id} disabled={!eligible}>{agent.firstName} {agent.lastName} · {agent.activeConversationCount}/{agent.maxConcurrentConversations}{reason?" · "+reason:""}</option>;})}</select><button onClick={close} disabled={actionBusy} className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-40">Close</button></>}<button onClick={()=>setShowOrder(v=>!v)} className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted xl:hidden" aria-label="Toggle order context"><ShoppingBag size={15}/></button></div>
+              <div className="flex shrink-0 items-center gap-2">{selected.queue==="waiting"&&<button onClick={claim} disabled={actionBusy || effectivePresence !== "AVAILABLE"} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">Claim conversation</button>}{selected.queue==="active"&&<><div className="relative" ref={reassignMenuRef}>
+                  <button type="button" aria-label="Reassign conversation" aria-haspopup="listbox" aria-expanded={reassignMenuOpen} onClick={()=>setReassignMenuOpen(open=>!open)} disabled={actionBusy} className="flex max-w-[190px] items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"><span>Reassign to…</span><span className={"text-[10px] text-muted-foreground transition-transform " + (reassignMenuOpen?"rotate-180":"")}>▾</span></button>
+                  {reassignMenuOpen && <div role="listbox" aria-label="Available support agents" className="absolute right-0 top-[calc(100%+8px)] z-50 max-h-72 w-64 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl">
+                    {chatAgents.filter(agent=>agent.id!==selected.assignedAgentId).length===0 ? <p className="px-3 py-3 text-xs text-muted-foreground">No other agents found.</p> : chatAgents.filter(agent=>agent.id!==selected.assignedAgentId).map(agent=>{const atCapacity=agent.activeConversationCount>=agent.maxConcurrentConversations;const eligible=agent.status==="AVAILABLE"&&agent.isOnline&&!atCapacity;const reason=!agent.isOnline?"Offline":agent.status!=="AVAILABLE"?(agent.status==="BUSY"?"Busy":"Away"):atCapacity?"At capacity":"Available";return <button type="button" role="option" aria-disabled={!eligible} key={agent.id} disabled={!eligible} onClick={()=>reassign(agent.id)} className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-xs transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45"><span className="min-w-0"><span className="block truncate font-medium text-foreground">{agent.firstName} {agent.lastName}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{reason}</span></span><span className="shrink-0 rounded-md bg-muted px-2 py-1 text-[10px] tabular-nums text-muted-foreground">{agent.activeConversationCount} / {agent.maxConcurrentConversations}</span></button>;})}
+                  </div>}
+                </div><button onClick={close} disabled={actionBusy} className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-40">Close</button></>}<button onClick={()=>setShowOrder(v=>!v)} className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted xl:hidden" aria-label="Toggle order context"><ShoppingBag size={15}/></button></div>
             </div>
             <div className="flex items-center gap-2 border-b border-border/50 px-5 py-2.5 text-[10px] text-muted-foreground"><span className={"rounded-full px-2 py-1 font-medium " + badgeClass(selected.queue)}>{queueLabels[selected.queue]}</span><span>·</span><span>{selected.assignedTo ? "Assigned to " + selected.assignedTo : "Unassigned"}</span><span className="ml-auto flex items-center gap-1"><Clock3 size={12}/> Updated {selected.time}</span></div>
             <div ref={messageContainerRef} onScroll={e=>{const el=e.currentTarget;const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;setAtLatestMessage(nearBottom);if(nearBottom)setShowLatestButton(false);}} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
