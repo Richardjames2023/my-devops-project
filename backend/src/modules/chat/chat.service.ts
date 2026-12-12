@@ -312,7 +312,10 @@ export async function requestHumanHandoff(
       throw new AppError("Conversation not found", 404);
     }
 
-    if (conversation.status === ChatConversationStatus.WAITING_FOR_AGENT) {
+    if (
+      conversation.status === ChatConversationStatus.WAITING_FOR_AGENT ||
+      conversation.status === ChatConversationStatus.HUMAN_ACTIVE
+    ) {
       return {
         conversation: await tx.chatConversation.findUniqueOrThrow({
           where: { id: conversationId },
