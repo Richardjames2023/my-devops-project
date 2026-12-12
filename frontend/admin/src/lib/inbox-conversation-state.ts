@@ -16,7 +16,7 @@ type InboxConversation = {
  * must not replace a transcript that was loaded from the conversation detail
  * endpoint.
  */
-export function mergeInboxConversations<T extends InboxConversation>(
+export function mergeInboxConversations<M extends ConversationMessage, T extends { id: string; messages: M[] }>(
   current: T[],
   mapped: T[],
   options: InboxConversationMergeOptions = {},
