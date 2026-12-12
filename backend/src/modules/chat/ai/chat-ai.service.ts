@@ -885,7 +885,7 @@ export async function generateChatAiReply(
         providerName: provider.name,
         handoffRecommended: generated.handoff.recommended,
         handoffReason: generated.handoff.reason,
-        resolutionLikely: generated.resolutionLikely,
+        resolutionLikely: generated.resolutionLikely === true,
       });
     } catch (error) {
       try {
