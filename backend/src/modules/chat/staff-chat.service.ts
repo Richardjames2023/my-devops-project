@@ -165,19 +165,28 @@ export async function listStaffChatConversations(input: {
     if (!input.staffAccountId) {
       throw new AppError("Staff account is required for the unread filter", 400);
     }
+    const unreadAssignmentFilter = input.assignment === "UNASSIGNED"
+      ? Prisma.sql`AND conversation."assigned_agent_id" IS NULL`
+      : input.assignment === "MINE"
+        ? Prisma.sql`AND conversation."assigned_agent_id" = ${input.staffAccountId}::uuid`
+        : input.assignment === "OTHER"
+          ? Prisma.sql`AND conversation."assigned_agent_id" IS NOT NULL AND conversation."assigned_agent_id" <> ${input.staffAccountId}::uuid`
+          : Prisma.empty;
     const unreadRows = await prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT DISTINCT conversation."id" AS "id"
+      SELECT conversation."id" AS "id"
       FROM "chat_conversations" conversation
       LEFT JOIN "chat_conversation_read_states" read_state
         ON read_state."conversation_id" = conversation."id"
        AND read_state."staff_account_id" = ${input.staffAccountId}::uuid
-      WHERE EXISTS (
-        SELECT 1
-        FROM "chat_messages" message
-        WHERE message."conversation_id" = conversation."id"
-          AND message."sender_type" = 'CUSTOMER'
-          AND (read_state."last_read_at" IS NULL OR message."created_at" > read_state."last_read_at")
-      )
+      WHERE conversation."status"::text = ${input.status}
+        ${unreadAssignmentFilter}
+        AND EXISTS (
+          SELECT 1
+          FROM "chat_messages" message
+          WHERE message."conversation_id" = conversation."id"
+            AND message."sender_type" = 'CUSTOMER'
+            AND (read_state."last_read_at" IS NULL OR message."created_at" > read_state."last_read_at")
+        )
     `;
     where.id = { in: unreadRows.map((row) => row.id) };
   }
