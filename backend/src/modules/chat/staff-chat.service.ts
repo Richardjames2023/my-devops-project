@@ -8,6 +8,8 @@ import { AppError } from "../../common/errors/AppError";
 import prisma from "../../infrastructure/prisma/client";
 import { updateConversationLastMessageAt } from "./chat.service";
 import { emitChatConversationAssigned, emitChatConversationStatus, emitChatMessage } from "./chat-realtime.events";
+import { env } from "../../config/env";
+import { createChatAiProvider } from "./ai/chat-ai.provider.factory";
 
 const inboxConversationSelect = {
   id: true,
@@ -411,6 +413,35 @@ export async function getStaffChatConversation(
   const hasMore = rows.length > input.limit;
   const messages = rows.slice(0, input.limit).reverse();
 
+  let handoverSummary = conversation.handoverSummary;
+  if (!handoverSummary && conversation.status === ChatConversationStatus.HUMAN_ACTIVE && env.CHAT_AI_ENABLED && env.CHAT_AI_KNOWLEDGE_BASE_APPROVED) {
+    try {
+      const provider = createChatAiProvider();
+      if (provider?.generateHandoverSummary) {
+        const transcript = messages
+          .filter((message) => message.senderType === ChatSenderType.CUSTOMER || message.senderType === ChatSenderType.BOT)
+          .map((message) => ({ role: message.senderType as "CUSTOMER" | "BOT", content: message.content }));
+        if (transcript.length > 0) {
+          const generatedSummary = await provider.generateHandoverSummary({
+            transcript,
+            orderContext: conversation.order
+              ? `Order ${conversation.order.orderNumber}; status ${conversation.order.status}; total ${conversation.order.totalAmount} ${conversation.order.currency}`
+              : undefined,
+          });
+          const saved = await prisma.chatConversation.updateMany({
+            where: { id: conversationId, handoverSummary: null },
+            data: { handoverSummary: generatedSummary },
+          });
+          handoverSummary = saved.count > 0
+            ? generatedSummary
+            : (await prisma.chatConversation.findUnique({ where: { id: conversationId }, select: { handoverSummary: true } }))?.handoverSummary ?? generatedSummary;
+        }
+      }
+    } catch {
+      // Summary generation is best-effort and never blocks the agent inbox.
+    }
+  }
+
   const customerIdentity = conversation.customer
     ? {
         type: "REGISTERED_CUSTOMER" as const,
@@ -429,6 +460,7 @@ export async function getStaffChatConversation(
 
   return {
     ...conversation,
+    handoverSummary,
     customerIdentity,
     messages,
     messagePagination: {
