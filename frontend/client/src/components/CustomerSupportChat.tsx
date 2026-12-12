@@ -255,7 +255,11 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
       addMessage(response.data.message);
       if (response.data.automation?.botMessage) {
         addMessage(response.data.automation.botMessage);
-        setConversation((current) => current ? { ...current, followUpPromptedAt: current.followUpPromptedAt ?? new Date().toISOString() } : current);
+        const latest = await apiRequest<ApiEnvelope<{ conversation: Conversation }>>(
+          `/chat/conversations/${conversation.id}`,
+          requestOptions,
+        );
+        setConversation(latest.data.conversation);
       }
       if (response.data.automation?.status === "HANDOFF_RECOMMENDED") {
         setConversation((current) => current ? { ...current, status: "WAITING_FOR_AGENT" } : current);
