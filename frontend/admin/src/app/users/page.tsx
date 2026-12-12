@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, Users, ShieldCheck, LoaderCircle, Pencil, UserRound, X, Check, UserPlus, RefreshCw } from "lucide-react";
+import { Search, Users, ShieldCheck, LoaderCircle, Pencil, UserRound, X, Check, UserPlus, RefreshCw, UserCheck, UserX, Clock3, ArrowUpRight } from "lucide-react";
+import Link from "next/link";
 import { useStaffSession } from "@/lib/staff-session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ type StaffAccount = {
   roles: Array<{ role: StaffRole }>;
 };
 type StaffInvitation = { id: string; email: string; status: string; };
+type StaffFilter = "ALL" | "ACTIVE" | "SUSPENDED" | "DEACTIVATED" | "PENDING_SETUP";
 type AvailableRole = {
   id: string;
   name: string;
@@ -47,6 +49,7 @@ export default function UsersPage() {
   const [inviteRoleIds, setInviteRoleIds] = useState<string[]>([]);
   const [inviteSaving, setInviteSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StaffFilter>("ALL");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -97,12 +100,13 @@ export default function UsersPage() {
 
   const filteredAccounts = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return accounts;
-    return accounts.filter((account) =>
-      [account.firstName, account.lastName, account.email, ...account.roles.map(({ role }) => role.name)]
-        .join(" ").toLowerCase().includes(term),
-    );
-  }, [accounts, search]);
+    return accounts.filter((account) => {
+      const matchesStatus = statusFilter === "ALL" || account.status === statusFilter;
+      const matchesSearch = !term || [account.firstName, account.lastName, account.email, ...account.roles.map(({ role }) => role.name)]
+        .join(" ").toLowerCase().includes(term);
+      return matchesStatus && matchesSearch;
+    });
+  }, [accounts, search, statusFilter]);
 
   const permissionNames = useMemo(() => {
     const selected = roles.filter((role) => selectedRoleIds.includes(role.id));
@@ -156,7 +160,15 @@ export default function UsersPage() {
   }
 
   const activeCount = accounts.filter((account) => account.status === "ACTIVE").length;
+  const suspendedCount = accounts.filter((account) => account.status === "SUSPENDED").length;
+  const deactivatedCount = accounts.filter((account) => account.status === "DEACTIVATED").length;
+  const pendingSetupCount = accounts.filter((account) => account.status === "PENDING_SETUP").length;
   const pendingInvitationCount = invitations.filter((invitation) => invitation.status === "PENDING").length;
+  const staffMetricCards = [
+    { key: "ALL" as const, label: "Total staff", value: accounts.length, detail: "all staff accounts", note: "View entire directory", icon: <Users size={17} />, tone: "neutral" },
+    { key: "ACTIVE" as const, label: "Active staff", value: activeCount, detail: "accounts with active access", note: "Currently active", icon: <UserCheck size={17} />, tone: "positive" },
+    { key: "SUSPENDED" as const, label: "Suspended staff", value: suspendedCount, detail: "access temporarily restricted", note: suspendedCount > 0 ? "Needs review" : "No suspended accounts", icon: <UserX size={17} />, tone: suspendedCount > 0 ? "warning" : "neutral" },
+  ];
 
   async function createInvitation() {
     if (!inviteEmail.trim() || inviteRoleIds.length === 0) { setError("Enter an email address and select at least one role."); return; }
@@ -193,21 +205,40 @@ export default function UsersPage() {
       {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><span>{error}</span><button type="button" aria-label="Dismiss error" onClick={() => setError("")}><X className="size-4" /></button></div>}
       {success && <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"><span className="flex items-center gap-2"><Check className="size-4" />{success}</span><button type="button" aria-label="Dismiss success" onClick={() => setSuccess("")}><X className="size-4" /></button></div>}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border bg-card p-4"><p className="text-sm text-muted-foreground">Total staff</p><p className="mt-1 text-2xl font-semibold tabular-nums">{accounts.length}</p></div>
-        <div className="rounded-xl border bg-card p-4"><p className="text-sm text-muted-foreground">Active</p><p className="mt-1 text-2xl font-semibold tabular-nums">{activeCount}</p></div>
-        <div className="rounded-xl border bg-card p-4"><p className="text-sm text-muted-foreground">Pending invitations</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pendingInvitationCount}</p></div>
-      </div>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {staffMetricCards.map((metric) => {
+          const selected = statusFilter === metric.key;
+          const tone = metric.tone === "positive" ? "bg-emerald-500/10 text-emerald-600" : metric.tone === "warning" ? "bg-amber-500/10 text-amber-600" : "bg-muted/70 text-muted-foreground";
+          return <button key={metric.key} type="button" aria-pressed={selected} onClick={() => setStatusFilter(metric.key)} className={`group min-w-0 rounded-2xl bg-card p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:p-5 ${selected ? "ring-2 ring-primary/40" : ""}`}>
+            <div className="flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">{metric.icon}</span><span className="truncate text-xs font-semibold tracking-wide text-muted-foreground">{metric.label}</span></div><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors group-hover:bg-muted group-hover:text-foreground"><ArrowUpRight size={17}/></span></div>
+            <div className="mt-4 flex items-end justify-between gap-2"><p className="text-3xl font-bold tracking-tight tabular-nums">{metric.value.toLocaleString()}</p><span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${tone}`}>{metric.note}</span></div>
+            <p className="mt-2 text-[11px] text-muted-foreground">{metric.detail} · {selected ? "Selected filter" : "Click to filter"}</p>
+          </button>;
+        })}
+        <Link href="/staff-management/invitations" className="group min-w-0 rounded-2xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:p-5">
+          <div className="flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground"><Clock3 size={17}/></span><span className="truncate text-xs font-semibold tracking-wide text-muted-foreground">Pending invitations</span></div><span className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors group-hover:bg-muted group-hover:text-foreground"><ArrowUpRight size={17}/></span></div>
+          <div className="mt-4 flex items-end justify-between gap-2"><p className="text-3xl font-bold tracking-tight tabular-nums">{pendingInvitationCount.toLocaleString()}</p><span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${pendingInvitationCount > 0 ? "bg-amber-500/10 text-amber-600" : "bg-emerald-500/10 text-emerald-600"}`}>{pendingInvitationCount > 0 ? "Awaiting action" : "All caught up"}</span></div>
+          <p className="mt-2 text-[11px] text-muted-foreground">Invitations awaiting acceptance · Manage invitations</p>
+        </Link>
+      </section>
 
       <section className="overflow-hidden rounded-xl border bg-card">
         <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
           <div><h2 className="font-semibold">Team members</h2><p className="mt-1 text-xs text-muted-foreground">Staff accounts created through the invitation process.</p></div>
-          <div className="relative w-full sm:max-w-xs"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" placeholder="Search staff, email or role…" aria-label="Search staff" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+            <div className="relative w-full sm:w-80"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" placeholder="Search staff, email or role…" aria-label="Search staff" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+            <div className="flex flex-wrap items-center gap-1.5" aria-label="Filter staff by account status">
+              {(["ALL", "ACTIVE", "SUSPENDED", "DEACTIVATED", "PENDING_SETUP"] as const).map((status) => {
+                const count = status === "ALL" ? accounts.length : accounts.filter((account) => account.status === status).length;
+                return <button key={status} type="button" aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)} className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ${statusFilter === status ? "bg-foreground text-background" : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{status === "ALL" ? "All staff" : roleLabel(status)} <span className="ml-1 tabular-nums opacity-70">{count}</span></button>;
+              })}
+            </div>
+          </div>
         </div>
         {loading ? (
           <div className="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading staff accounts…</div>
         ) : filteredAccounts.length === 0 ? (
-          <div className="p-12 text-center"><UserRound className="mx-auto size-8 text-muted-foreground" /><p className="mt-3 font-medium">No staff accounts found</p><p className="mt-1 text-sm text-muted-foreground">{search ? "Try a different search." : "Accepted staff invitations will appear here."}</p></div>
+          <div className="p-12 text-center"><UserRound className="mx-auto size-8 text-muted-foreground" /><p className="mt-3 font-medium">No staff accounts found</p><p className="mt-1 text-sm text-muted-foreground">{search || statusFilter !== "ALL" ? "Try a different search or account status filter." : "Accepted staff invitations will appear here."}</p></div>
         ) : (
           <div className="divide-y">
             {filteredAccounts.map((account) => (
@@ -228,7 +259,7 @@ export default function UsersPage() {
             ))}
           </div>
         )}
-        <div className="border-t px-4 py-3 text-xs text-muted-foreground">Showing {filteredAccounts.length} of {accounts.length} staff accounts</div>
+        <div className="border-t px-4 py-3 text-xs text-muted-foreground">Showing {filteredAccounts.length} of {accounts.length} staff accounts{statusFilter !== "ALL" ? ` · ${roleLabel(statusFilter)} filter` : ""}{deactivatedCount + pendingSetupCount > 0 ? ` · ${deactivatedCount} deactivated · ${pendingSetupCount} pending setup` : ""}</div>
       </section>
 
       <Sheet open={inviteOpen} onOpenChange={setInviteOpen}>
