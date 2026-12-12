@@ -467,3 +467,30 @@ export async function confirmCustomerChatResolution(
   }
   return result.conversation;
 }
+
+
+export async function dismissCustomerChatFollowUp(owner: ChatOwner, conversationId: string) {
+  assertUuid(conversationId);
+  const changed = await prisma.chatConversation.updateMany({
+    where: {
+      id: conversationId,
+      ...ownerWhere(owner),
+      status: ChatConversationStatus.BOT_ACTIVE,
+      followUpPromptedAt: { not: null },
+      followUpDismissedAt: null,
+    },
+    data: { followUpDismissedAt: new Date() },
+  });
+  if (changed.count === 0) {
+    const existing = await prisma.chatConversation.findFirst({
+      where: { id: conversationId, ...ownerWhere(owner) },
+      select: { followUpDismissedAt: true, followUpPromptedAt: true, status: true },
+    });
+    if (!existing) throw new AppError("Conversation not found", 404);
+    if (!existing.followUpDismissedAt) throw new AppError("This follow-up cannot be dismissed", 409);
+  }
+  return prisma.chatConversation.findFirstOrThrow({
+    where: { id: conversationId, ...ownerWhere(owner) },
+    select: conversationSelect,
+  });
+}
