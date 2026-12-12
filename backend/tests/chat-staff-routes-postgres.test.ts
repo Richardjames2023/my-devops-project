@@ -370,6 +370,12 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
     expect(allSorted.body.data.items.map((item: { id: string }) => item.id)).toEqual(ids);
     expect(allSorted.body.data.counts.waiting).toBe(3);
 
+    const newestSorted = await request(app)
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&search=QueueFixture&limit=3&sort=NEWEST")
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+    expect(newestSorted.body.data.items.map((item: { id: string }) => item.id)).toEqual([...ids].reverse());
+
     const unreadFirstPage = await request(app)
       .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&search=QueueFixture&unreadOnly=true&sort=OLDEST&limit=1")
       .set("Authorization", `Bearer ${readOnlyStaff.token}`)
