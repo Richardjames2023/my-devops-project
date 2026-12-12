@@ -274,7 +274,7 @@ describe("PostgreSQL notification inbox APIs", () => {
     await request(app)
       .get("/api/v1/staff/notifications")
       .set("Authorization", `Bearer ${suspendedStaff.token}`)
-      .expect(403);
+      .expect(401);
   });
 
   it("rejects invalid pagination and malformed notification IDs", async () => {
