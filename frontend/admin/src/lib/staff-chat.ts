@@ -80,10 +80,12 @@ export function listStaffConversations(
   return call<StaffChatInbox>(request, `/api/v1/staff/chat/conversations?${query.toString()}`);
 }
 
-export async function getStaffConversation(request: Request, id: string) {
+export async function getStaffConversation(request: Request, id: string, messageCursor?: string | null) {
+  const query = new URLSearchParams({ messageLimit: "100" });
+  if (messageCursor) query.set("messageCursor", messageCursor);
   const data = await call<{ conversation: StaffChatDetail }>(
     request,
-    `/api/v1/staff/chat/conversations/${encodeURIComponent(id)}?messageLimit=100`,
+    `/api/v1/staff/chat/conversations/${encodeURIComponent(id)}?${query.toString()}`,
   );
   return data.conversation;
 }
