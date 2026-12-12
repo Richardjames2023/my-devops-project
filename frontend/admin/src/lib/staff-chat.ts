@@ -19,6 +19,10 @@ export type StaffChatConversation = {
   assignedAgentId: string | null;
   assignedAgent: { id: string; firstName: string; lastName: string } | null;
   lastMessageAt: string;
+  customerLastActivityAt: string | null;
+  followUpPromptedAt: string | null;
+  handoverSummary: string | null;
+  customerPresence: Array<{ lastSeenAt: string; lastActivityAt: string }> ;
   createdAt: string;
   updatedAt: string;
   customerIdentity: {
