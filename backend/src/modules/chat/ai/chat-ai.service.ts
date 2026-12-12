@@ -574,6 +574,13 @@ async function persistGeneratedReply(input: {
       select: botMessageSelect,
     });
 
+    // Offer a single resolution check after the first successful AI reply.
+    // It is persisted so reloads and retries cannot repeatedly prompt customers.
+    await tx.chatConversation.updateMany({
+      where: { id: input.conversationId, followUpPromptedAt: null },
+      data: { followUpPromptedAt: botMessage.createdAt },
+    });
+
     let lastMessageAt = botMessage.createdAt;
 
     if (input.handoffRecommended) {
