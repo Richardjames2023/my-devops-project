@@ -119,9 +119,9 @@ export default function CategoriesPage() {
   const subcategoryCount = categories.length - topLevelCount;
   const categoriesWithProducts = categories.filter(item => item.productCount > 0).length;
   const categoriesWithoutProducts = categories.length - categoriesWithProducts;
-  const mostProductCategories = new Set([...categories].sort((a,b) => b.productCount-a.productCount).slice(0,10).map(item => item.id));
   const metricMatchingIds = useMemo(() => {
     if (metricFilter === "ALL") return null;
+    const mostProductCategories = new Set([...categories].sort((a,b) => b.productCount-a.productCount).slice(0,10).map(item => item.id));
     const matches = categories.filter(item => {
       if (metricFilter === "TOP_LEVEL") return item.parentId === null;
       if (metricFilter === "SUBCATEGORIES") return item.parentId !== null;
