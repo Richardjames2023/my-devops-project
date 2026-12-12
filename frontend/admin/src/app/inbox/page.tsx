@@ -44,6 +44,7 @@ const mapConversation = (item: StaffChatConversation): Conversation => {
     placed: new Date(item.order.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }),
   } : null;
   const latest = item.messages?.[0];
+  const customerLastSeenAt = item.customerPresence?.[0]?.lastSeenAt ?? null;
   return {
     id: item.id,
     customer: name,
@@ -53,8 +54,8 @@ const mapConversation = (item: StaffChatConversation): Conversation => {
     time: formatTime(item.lastMessageAt),
     lastMessageAt: item.lastMessageAt,
     customerLastActivityAt: item.customerLastActivityAt ?? null,
-    customerLastSeenAt: item.customerPresence?.[0]?.lastSeenAt ?? null,
-    customerConnected: Boolean(item.customerPresence?.[0]?.lastSeenAt && Date.now() - new Date(item.customerPresence[0].lastSeenAt).getTime() < 60_000),
+    customerLastSeenAt,
+    customerConnected: Boolean(customerLastSeenAt && Date.now() - new Date(customerLastSeenAt).getTime() < 60_000),
     handoverSummary: item.handoverSummary ?? null,
     queue: toQueue(item.status),
     assignedTo: item.assignedAgent ? [item.assignedAgent.firstName, item.assignedAgent.lastName].filter(Boolean).join(" ") : null,
