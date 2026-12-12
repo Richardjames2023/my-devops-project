@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Search, Send, ShoppingBag, UserRound, X } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
 import { mergeInboxConversations, resolveInboxSelectedId } from "@/lib/inbox-conversation-state";
@@ -88,6 +88,8 @@ export default function InboxPage() {
   const [atLatestMessage, setAtLatestMessage] = useState(true);
   const [showLatestButton, setShowLatestButton] = useState(false);
   const messageEndRef = useRef<HTMLDivElement>(null);
+  const messageContainerRef = useRef<HTMLDivElement>(null);
+  const pendingScrollRestoreRef = useRef<{ conversationId: string; scrollHeight: number; scrollTop: number } | null>(null);
   const eventSequenceRef = useRef(0);
   const selectedIdRef = useRef<string | null>(null);
 
@@ -258,13 +260,33 @@ export default function InboxPage() {
     listFilter !== "unread" || c.unreadCount > 0
   );
   const visible = filtered.slice(0, pageSize);
-  const previousConversationId = useRef<string | null>(null);
+  const previousLatestMessageRef = useRef<{ conversationId: string | null; messageId: string | null }>({ conversationId: null, messageId: null });
+  const latestMessageId = selected?.messages[selected.messages.length - 1]?.id ?? null;
+
+  useLayoutEffect(() => {
+    const pending = pendingScrollRestoreRef.current;
+    const container = messageContainerRef.current;
+    if (!pending || !container || pending.conversationId !== selected?.id) return;
+    container.scrollTop = pending.scrollTop + (container.scrollHeight - pending.scrollHeight);
+    pendingScrollRestoreRef.current = null;
+  }, [selected?.id, selected?.messages.length]);
+
   useEffect(() => {
-    const switchedConversation = previousConversationId.current !== (selected?.id ?? null);
-    if (switchedConversation || atLatestMessage) scrollToLatest(switchedConversation ? "auto" : "smooth");
-    else setShowLatestButton(true);
-    previousConversationId.current = selected?.id ?? null;
-  }, [selected?.id, selected?.messages.length, atLatestMessage, scrollToLatest]);
+    const conversationId = selected?.id ?? null;
+    const previous = previousLatestMessageRef.current;
+    const switchedConversation = previous.conversationId !== conversationId;
+    const receivedNewMessage = !switchedConversation && latestMessageId !== null && latestMessageId !== previous.messageId;
+
+    if (switchedConversation) {
+      if (conversationId) scrollToLatest("auto");
+      else setShowLatestButton(false);
+    } else if (receivedNewMessage) {
+      if (atLatestMessage) scrollToLatest("smooth");
+      else setShowLatestButton(true);
+    }
+
+    previousLatestMessageRef.current = { conversationId, messageId: latestMessageId };
+  }, [selected?.id, latestMessageId, atLatestMessage, scrollToLatest]);
 
   const runAction = async (action: () => Promise<unknown>, success: string) => {
     if (actionBusy) return;
@@ -357,6 +379,14 @@ export default function InboxPage() {
         text: message.content,
         time: formatClock(message.createdAt),
       }));
+      const messageContainer = messageContainerRef.current;
+      if (messageContainer) {
+        pendingScrollRestoreRef.current = {
+          conversationId,
+          scrollHeight: messageContainer.scrollHeight,
+          scrollTop: messageContainer.scrollTop,
+        };
+      }
       setConversations(current => current.map(item => {
         if (item.id !== conversationId) return item;
         const existingIds = new Set(item.messages.map(message => message.id));
@@ -425,7 +455,7 @@ export default function InboxPage() {
               <div className="flex shrink-0 items-center gap-2">{selected.queue==="waiting"&&<button onClick={claim} disabled={actionBusy || effectivePresence !== "AVAILABLE"} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">Claim conversation</button>}{selected.queue==="active"&&<><select aria-label="Reassign conversation" value="" onChange={e=>reassign(e.target.value)} disabled={actionBusy} className="max-w-[150px] rounded-lg border border-border bg-background px-2 py-2 text-xs disabled:opacity-50"><option value="">Reassign to…</option>{chatAgents.filter(agent=>agent.id!==selected.assignedAgentId&&agent.status==="AVAILABLE"&&agent.isOnline&&agent.activeConversationCount<agent.maxConcurrentConversations).map(agent=><option key={agent.id} value={agent.id}>{agent.firstName} {agent.lastName}</option>)}</select><button onClick={close} disabled={actionBusy} className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-40">Close</button></>}<button onClick={()=>setShowOrder(v=>!v)} className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted xl:hidden" aria-label="Toggle order context"><ShoppingBag size={15}/></button></div>
             </div>
             <div className="flex items-center gap-2 border-b border-border/50 px-5 py-2.5 text-[10px] text-muted-foreground"><span className={"rounded-full px-2 py-1 font-medium " + badgeClass(selected.queue)}>{queueLabels[selected.queue]}</span><span>·</span><span>{selected.assignedTo ? "Assigned to " + selected.assignedTo : "Unassigned"}</span><span className="ml-auto flex items-center gap-1"><Clock3 size={12}/> Updated {selected.time}</span></div>
-            <div onScroll={e=>{const el=e.currentTarget;const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;setAtLatestMessage(nearBottom);if(nearBottom)setShowLatestButton(false);}} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
+            <div ref={messageContainerRef} onScroll={e=>{const el=e.currentTarget;const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;setAtLatestMessage(nearBottom);if(nearBottom)setShowLatestButton(false);}} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
               {hasOlderMessages && <div className="flex justify-center"><button type="button" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages} className="rounded-full bg-card px-3 py-2 text-[11px] font-medium text-muted-foreground shadow-sm hover:bg-muted disabled:opacity-50">{loadingOlderMessages ? "Loading earlier messages…" : "Load earlier messages"}</button></div>}
               {selected.messages.map(m=><div key={m.id} className={"flex " + (m.sender==="customer" ? "justify-start" : m.sender==="agent" ? "justify-end" : "justify-center")}>{m.sender==="system"?<span className="rounded-full bg-muted px-3 py-1.5 text-[10px] text-muted-foreground">{m.text}</span>:<div className={"max-w-[82%] " + (m.sender==="agent" ? "items-end" : "items-start")}><div className={"rounded-2xl px-4 py-3 text-xs leading-relaxed " + (m.sender==="agent" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card")}>{m.text}</div><span className="mt-1 flex items-center gap-1 px-1 text-[9px] text-muted-foreground">{m.time}{m.sender==="agent"&&<CheckCheck size={11}/>}</span></div>}</div>)}
               <div ref={messageEndRef}/>
