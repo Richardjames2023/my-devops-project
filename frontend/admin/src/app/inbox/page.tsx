@@ -219,7 +219,7 @@ export default function InboxPage() {
   }, [selectedId, ready, staffId, request]);
 
   useEffect(() => {
-    if (!selectedId || !ready || !staff) return;
+    if (!selectedId || !ready || !staffId) return;
     let active = true;
     const sync = async () => {
       try {
