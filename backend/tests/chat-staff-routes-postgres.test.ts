@@ -20,6 +20,7 @@ const [
   { default: app },
   { generateAccessToken },
   { createConversation, requestHumanHandoff },
+  { updateChatAgentPresence },
   { disconnectDatabase },
 ] = await Promise.all([
   import("../src/app"),
@@ -335,10 +336,11 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
     await request(app)
       .get("/api/v1/staff/chat/conversations")
       .set("Authorization", `Bearer ${suspendedStaff.token}`)
-      .expect(403);
+      .expect(401);
   });
 
   it("allows an authorized active agent to claim through the HTTP endpoint", async () => {
+    await updateChatAgentPresence(fullyAuthorizedStaff.id, "AVAILABLE");
     const response = await request(app)
       .post(`/api/v1/staff/chat/conversations/${conversationId}/assign`)
       .set("Authorization", `Bearer ${fullyAuthorizedStaff.token}`)
