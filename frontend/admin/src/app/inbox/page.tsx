@@ -13,7 +13,7 @@ type PresencePreference = "AVAILABLE" | "BUSY" | "AWAY";
 type Message = { id: string; sender: "customer" | "agent" | "system"; text: string; time: string };
 type Conversation = {
   id: string; customer: string; initials: string; email: string; preview: string;
-  time: string; lastMessageAt: string; queue: Queue; assignedTo: string | null; order: { number: string; status: string; total: string; currency: string; placed: string } | null;
+  time: string; lastMessageAt: string; customerLastActivityAt: string | null; customerLastSeenAt: string | null; customerConnected: boolean; handoverSummary: string | null; queue: Queue; assignedTo: string | null; order: { number: string; status: string; total: string; currency: string; placed: string } | null;
   messages: Message[]; unreadCount: number; assignedAgentId: string | null; customerType: "REGISTERED_CUSTOMER" | "GUEST"; phone: string | null;
 };
 
@@ -52,6 +52,10 @@ const mapConversation = (item: StaffChatConversation): Conversation => {
     preview: latest?.content || "No messages yet",
     time: formatTime(item.lastMessageAt),
     lastMessageAt: item.lastMessageAt,
+    customerLastActivityAt: item.customerLastActivityAt ?? null,
+    customerLastSeenAt: item.customerPresence?.[0]?.lastSeenAt ?? null,
+    customerConnected: Boolean(item.customerPresence?.[0]?.lastSeenAt && Date.now() - new Date(item.customerPresence[0].lastSeenAt).getTime() < 60_000),
+    handoverSummary: item.handoverSummary ?? null,
     queue: toQueue(item.status),
     assignedTo: item.assignedAgent ? [item.assignedAgent.firstName, item.assignedAgent.lastName].filter(Boolean).join(" ") : null,
     assignedAgentId: item.assignedAgentId,
@@ -621,12 +625,12 @@ export default function InboxPage() {
 
         <main className="flex min-h-0 min-w-0 flex-col">
           {selected ? <>
-            {selected.queue === "active" && Date.now() - new Date(selected.lastMessageAt).getTime() >= 5 * 60_000 && (
+            {selected.queue === "active" && Date.now() - new Date(selected.customerLastActivityAt ?? selected.lastMessageAt).getTime() >= 5 * 60_000 && (
               <div className="border-b border-sky-200/70 bg-sky-500/[0.06] px-5 py-3 dark:border-sky-900/70">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-sky-800 dark:text-sky-300">Agent follow-up suggested</p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">No new message for {Math.floor((Date.now() - new Date(selected.lastMessageAt).getTime()) / 60_000)} minutes. Check whether the customer still needs help before closing the conversation.</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">No customer activity for {Math.floor((Date.now() - new Date(selected.customerLastActivityAt ?? selected.lastMessageAt).getTime()) / 60_000)} minutes. The customer is {selected.customerConnected ? "still connected" : "offline"}. Check whether they still need help before closing.</p>
                     <p className="mt-2 text-xs text-foreground">“Hi {selected.customer.split(" ")[0]}, I’m checking in to see whether you still need any help. I’m here if there’s anything else I can assist with.”</p>
                   </div>
                   <button type="button" onClick={() => setDraft(`Hi ${selected.customer.split(" ")[0]}, I’m checking in to see whether you still need any help. I’m here if there’s anything else I can assist with.`)} className="shrink-0 rounded-lg border border-sky-300/70 px-3 py-2 text-[11px] font-medium text-sky-800 transition hover:bg-sky-500/10 dark:border-sky-800 dark:text-sky-300">Use suggestion</button>
@@ -634,7 +638,7 @@ export default function InboxPage() {
               </div>
             )}
             <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
-              <div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{selected.initials}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{selected.customer}</span><span className="block truncate text-[11px] text-muted-foreground">{selected.email}</span></span></div>
+              <div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{selected.initials}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{selected.customer}</span><span className="block truncate text-[11px] text-muted-foreground">{selected.email}</span><span className="mt-1 block text-[10px] text-muted-foreground">{selected.customerConnected ? "Customer online" : selected.customerLastSeenAt ? "Customer disconnected" : "Presence unavailable"}{selected.customerLastActivityAt ? " · Active " + formatTime(selected.customerLastActivityAt) : ""}</span></span></div>
               <div className="flex shrink-0 items-center gap-2">{selected.queue==="waiting"&&<button onClick={claim} disabled={actionBusy || effectivePresence !== "AVAILABLE"} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">Claim conversation</button>}{selected.queue==="active"&&<><div className="relative" ref={reassignMenuRef}>
                   <button type="button" aria-label="Reassign conversation" aria-haspopup="menu" aria-expanded={reassignMenuOpen} onClick={()=>setReassignMenuOpen(open=>!open)} disabled={actionBusy} className="flex max-w-[190px] items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"><span>Reassign to…</span><span className={"text-[10px] text-muted-foreground transition-transform " + (reassignMenuOpen?"rotate-180":"")}>▾</span></button>
                   {reassignMenuOpen && <div role="menu" aria-label="Available support agents" className="absolute right-0 top-[calc(100%+8px)] z-50 max-h-72 w-64 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl">
