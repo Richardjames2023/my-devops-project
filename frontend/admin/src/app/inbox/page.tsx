@@ -124,15 +124,18 @@ export default function InboxPage() {
       const scope = JSON.stringify({ queue, search, assignment, listFilter, sort });
       const previousActivity = inboxActivityRef.current;
       if (options.quiet && previousActivity?.scope === scope) {
-        const newConversation = mapped.find(item => !previousActivity.conversations.has(item.id));
-        const newMessage = mapped.find(item => {
+        // Only alert for unread messages authored by the customer, and only
+        // when the staff member is not already viewing that conversation.
+        const customerMessage = mapped.find(item => {
           const previous = previousActivity.conversations.get(item.id);
-          return previous && item.unreadCount > previous.unreadCount;
+          const latestMessage = item.messages[0] as (typeof item.messages[number] & { senderType?: string }) | undefined;
+          const isCustomerMessage = latestMessage?.senderType === "CUSTOMER";
+          const hasNewUnreadActivity = item.unreadCount > (previous?.unreadCount ?? 0);
+          return item.id !== selectedIdRef.current && isCustomerMessage &&
+            (previous ? hasNewUnreadActivity : item.unreadCount > 0);
         });
-        if (newMessage) {
-          setNotice(`New customer message from ${newMessage.customer}`);
-        } else if (newConversation) {
-          setNotice(`New support conversation from ${newConversation.customer}`);
+        if (customerMessage) {
+          setNotice(`New customer message from ${customerMessage.customer}`);
         }
       }
       const nextActivity = new Map(previousActivity?.scope === scope ? previousActivity.conversations : []);
@@ -592,7 +595,7 @@ export default function InboxPage() {
       </header>
       {presenceReady && presencePreference === "AWAY" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200" role="status"><span>You&apos;re Away and won&apos;t receive new conversations. Set yourself to Available when you&apos;re ready.</span><button onClick={()=>void changePresence("AVAILABLE")} className="shrink-0 rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700">Set Available</button></div>}
       {effectivePresence === "BUSY" && <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground" role="status">You&apos;re at your current workload limit. New conversations won&apos;t be assigned until capacity is available.</div>}
-      {notice && notice !== "Connecting to the support inbox…" && notice !== "Connected · live support inbox" && <div className="pointer-events-none fixed right-6 top-20 z-[100] flex max-w-[min(420px,calc(100vw-3rem))] items-start gap-3 rounded-xl border border-border/70 bg-card px-4 py-3 text-xs text-foreground shadow-xl" role="status" aria-live="polite"><span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-primary"/><span className="min-w-0 flex-1">{notice}</span><button className="pointer-events-auto -mr-1 -mt-1 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={13}/></button></div>}
+      {notice && notice !== "Connecting to the support inbox…" && notice !== "Connected · live support inbox" && <div className="pointer-events-none fixed right-6 top-20 z-[100] flex max-w-[min(420px,calc(100vw-3rem))] items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-950 shadow-xl dark:border-blue-400/30 dark:bg-blue-950 dark:text-blue-50" role="status" aria-live="polite"><span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-blue-500"/><span className="min-w-0 flex-1">{notice}</span><button className="pointer-events-auto -mr-1 -mt-1 rounded-md p-1 text-blue-700 hover:bg-blue-100 hover:text-blue-950 dark:text-blue-200 dark:hover:bg-blue-900" onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={13}/></button></div>}
 
       <section className="grid min-h-0 flex-1 overflow-hidden rounded-2xl bg-card md:grid-cols-[280px_minmax(320px,1fr)] xl:grid-cols-[280px_minmax(360px,1fr)_300px]">
         <aside className="flex min-h-0 flex-col border-r border-border/70">
