@@ -3,6 +3,7 @@
 export type StaffChatStatus = "WAITING_FOR_AGENT" | "HUMAN_ACTIVE" | "CLOSED";
 export type StaffChatPresence = "AVAILABLE" | "BUSY" | "AWAY";
 export type StaffChatAssignment = "ALL" | "UNASSIGNED" | "MINE" | "OTHER";
+export type StaffChatSort = "NEWEST" | "OLDEST";
 
 export type StaffChatMessage = {
   id: string;
@@ -68,12 +69,14 @@ async function call<T>(request: Request, path: string, init?: RequestInit): Prom
 
 export function listStaffConversations(
   request: Request,
-  input: { status: StaffChatStatus; search: string; assignment: StaffChatAssignment; cursor?: string; limit?: number },
+  input: { status: StaffChatStatus; search: string; assignment: StaffChatAssignment; unreadOnly?: boolean; sort?: StaffChatSort; cursor?: string; limit?: number },
 ) {
   const query = new URLSearchParams({
     status: input.status,
     limit: String(input.limit ?? 20),
     assignment: input.assignment,
+    unreadOnly: String(input.unreadOnly ?? false),
+    sort: input.sort ?? "NEWEST",
   });
   if (input.search.trim()) query.set("search", input.search.trim());
   if (input.cursor) query.set("cursor", input.cursor);
