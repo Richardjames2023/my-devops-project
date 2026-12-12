@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:inbox": "node --experimental-strip-types --test tests/inbox-conversation-state.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",
