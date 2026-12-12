@@ -61,10 +61,10 @@ export function isExplicitHumanHandoffRequest(content: string): boolean {
   const requestVerb = "(?:speak|talk|chat|connect|transfer|refer|put|send|escalate)";
 
   return new RegExp(
-    "\\b" + requestVerb + "\\b.{0,55}\\b(?:to )?" + humanTarget + "\\b",
+    "\\b" + requestVerb + "\\b.{0,55}\\b(?:(?:to|with) )?" + humanTarget + "\\b",
   ).test(normalized) ||
     new RegExp(
-      "\\b(?:i need|i want|i would like|can i speak|can i talk|please connect|please transfer)\\b.{0,45}\\b" + humanTarget + "\\b",
+      "\\b(?:i need|i want|i would like|i'd like|id like|can i speak|can i talk|please connect|please transfer)\\b.{0,45}\\b" + humanTarget + "\\b",
     ).test(normalized) ||
     /\b(?:human agent|real person|live agent|customer care agent|customer support agent)\b.{0,24}\b(?:please|now|instead)\b/.test(normalized);
 }
