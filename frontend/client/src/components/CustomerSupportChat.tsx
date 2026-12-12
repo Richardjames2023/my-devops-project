@@ -175,6 +175,16 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     });
     socketRef.current = socket;
     setConnection("connecting");
+    let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+    let lastActivityReport = 0;
+    const reportActivity = () => {
+      if (!socket.connected || Date.now() - lastActivityReport < 10_000) return;
+      lastActivityReport = Date.now();
+      socket.emit("chat:customer:activity", { conversationId: conversation.id });
+    };
+    const reportHeartbeat = () => {
+      if (socket.connected) socket.emit("chat:customer:heartbeat", { conversationId: conversation.id });
+    };
     socket.on("connect", () => {
       if (cancelled) return;
       setConnection("connected");
@@ -183,10 +193,19 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
           setError(ack?.error ?? "Unable to join the support conversation.");
           return;
         }
+        reportHeartbeat();
+        heartbeatTimer = setInterval(reportHeartbeat, 20_000);
         void syncEvents(conversation.id).catch(() => setError("Some recent chat updates could not be loaded."));
       });
     });
-    socket.on("disconnect", () => setConnection("offline"));
+    socket.on("disconnect", () => {
+      setConnection("offline");
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    });
+    window.addEventListener("pointerdown", reportActivity, { passive: true });
+    window.addEventListener("keydown", reportActivity);
+    window.addEventListener("scroll", reportActivity, { passive: true });
     socket.on("connect_error", () => setConnection("offline"));
     socket.on("chat:message:new", (message: unknown) => {
       if (isChatMessage(message)) addMessage(message);
@@ -199,6 +218,10 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     return () => {
       cancelled = true;
       socket.removeAllListeners();
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      window.removeEventListener("pointerdown", reportActivity);
+      window.removeEventListener("keydown", reportActivity);
+      window.removeEventListener("scroll", reportActivity);
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
