@@ -190,7 +190,7 @@ export default function StaffInvitationsPage() {
 
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 pb-10">
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
