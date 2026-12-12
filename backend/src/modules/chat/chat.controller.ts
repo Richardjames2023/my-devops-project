@@ -12,6 +12,7 @@ import {
   listConversations,
   requestHumanHandoff,
   sendCustomerMessage,
+  confirmCustomerChatResolution,
 } from "./chat.service";
 import {
   chatConversationIdSchema,
@@ -240,6 +241,21 @@ export async function requestHumanHandoffController(
   );
   res.status(200).json({
     message: "Human support requested",
+    data: { conversation },
+  });
+}
+
+
+export async function confirmCustomerChatResolutionController(
+  req: ChatOwnerRequest,
+  res: Response,
+): Promise<void> {
+  const conversation = await confirmCustomerChatResolution(
+    getOwner(req),
+    getConversationId(req.params.conversationId),
+  );
+  res.status(200).json({
+    message: "Conversation resolution confirmed",
     data: { conversation },
   });
 }
