@@ -49,24 +49,24 @@ export function isExplicitHumanHandoffRequest(content: string): boolean {
   const normalized = content
     .toLowerCase()
     .replace(/[’']/g, "'")
-    .replace(/[^a-z0-9'\\s-]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/[^a-z0-9'\s-]/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 
-  if (/\\b(?:don't|do not|never|no need to)\\b.{0,24}\\b(?:connect|transfer|send|put|refer)\\b/.test(normalized)) {
+  if (/\b(?:don't|do not|never|no need to)\b.{0,24}\b(?:connect|transfer|send|put|refer)\b/.test(normalized)) {
     return false;
   }
 
   const humanTarget = "(?:a )?(?:human(?: agent)?|real person|live agent|customer care(?: agent)?|customer support agent|support representative|representative)";
-  const requestVerb = "(?:speak|talk|chat|connect|transfer|refer|put|send|escalate|let me speak|let me talk)";
+  const requestVerb = "(?:speak|talk|chat|connect|transfer|refer|put|send|escalate)";
 
   return new RegExp(
-    "\\\\b" + requestVerb + "\\\\b.{0,55}\\\\b(?:to )?" + humanTarget + "\\\\b",
+    "\\b" + requestVerb + "\\b.{0,55}\\b(?:to )?" + humanTarget + "\\b",
   ).test(normalized) ||
     new RegExp(
-      "\\\\b(?:i need|i want|i would like|can i speak|can i talk|please connect|please transfer)\\\\b.{0,45}\\\\b" + humanTarget + "\\\\b",
+      "\\b(?:i need|i want|i would like|can i speak|can i talk|please connect|please transfer)\\b.{0,45}\\b" + humanTarget + "\\b",
     ).test(normalized) ||
-    /\\b(?:human agent|real person|live agent|customer care agent|customer support agent)\\b.{0,24}\\b(?:please|now|instead)\\b/.test(normalized);
+    /\b(?:human agent|real person|live agent|customer care agent|customer support agent)\b.{0,24}\b(?:please|now|instead)\b/.test(normalized);
 }
 
 function parsePagination(query: unknown) {
@@ -199,14 +199,15 @@ export async function sendCustomerMessageController(
         ? "HANDOFF_RECOMMENDED"
         : "SKIPPED",
     };
-  } else try {
-    automation = await generateChatAiReply({
+  } else {
+    try {
+      automation = await generateChatAiReply({
       owner,
       conversationId,
       customerMessageId: message.id,
-    });
-  } catch (error) {
-    logger.error(
+      });
+    } catch (error) {
+      logger.error(
       "Chat AI generation failed after customer message was accepted",
       undefined,
       {
@@ -216,7 +217,8 @@ export async function sendCustomerMessageController(
       },
     );
 
-    automation = { status: "UNAVAILABLE" };
+      automation = { status: "UNAVAILABLE" };
+    }
   }
 
   res.status(201).json({
