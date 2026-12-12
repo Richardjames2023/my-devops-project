@@ -12,7 +12,7 @@ type ChatMessage = {
   content: string;
   createdAt: string;
 };
-type Conversation = { id: string; status: ChatStatus; orderId?: string | null };
+type Conversation = { id: string; status: ChatStatus; orderId?: string | null; followUpPromptedAt?: string | null; resolutionConfirmedAt?: string | null };
 type ApiEnvelope<T> = { data: T };
 type MessagePage = { items: ChatMessage[]; nextCursor: string | null };
 type RealtimePage = {
@@ -49,6 +49,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
   const [starting, setStarting] = useState(false);
   const [connection, setConnection] = useState<"connecting" | "connected" | "offline">("offline");
   const [error, setError] = useState("");
+  const [followUpDismissed, setFollowUpDismissed] = useState(false);
   const [contextOrderId, setContextOrderId] = useState(orderId);
   const [contextGuestOrderToken, setContextGuestOrderToken] = useState(guestOrderAccessToken);
   const socketRef = useRef<ChatSocket | null>(null);
@@ -128,6 +129,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
         active = created.data.conversation;
       }
       setConversation(active);
+      setFollowUpDismissed(false);
       const history = await apiRequest<ApiEnvelope<MessagePage>>(
         `/chat/conversations/${active.id}/messages?limit=50`,
         requestOptions,
@@ -251,7 +253,10 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
         },
       );
       addMessage(response.data.message);
-      if (response.data.automation?.botMessage) addMessage(response.data.automation.botMessage);
+      if (response.data.automation?.botMessage) {
+        addMessage(response.data.automation.botMessage);
+        setConversation((current) => current ? { ...current, followUpPromptedAt: current.followUpPromptedAt ?? new Date().toISOString() } : current);
+      }
       if (response.data.automation?.status === "HANDOFF_RECOMMENDED") {
         setConversation((current) => current ? { ...current, status: "WAITING_FOR_AGENT" } : current);
       }
@@ -259,6 +264,25 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     } catch (cause) {
       setDraft(content);
       setError(cause instanceof Error ? cause.message : "Your message could not be sent.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmResolution = async () => {
+    if (!conversation || conversation.status !== "BOT_ACTIVE" || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const authenticated = await restoreAuthSession();
+      const response = await apiRequest<ApiEnvelope<{ conversation: Conversation }>>(
+        `/chat/conversations/${conversation.id}/confirm-resolution`,
+        { method: "POST", credentials: "include", ...(authenticated ? { authenticated: true } : {}) },
+      );
+      setConversation(response.data.conversation);
+      await syncEvents(conversation.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "We couldn't confirm the resolution.");
     } finally {
       setBusy(false);
     }
@@ -314,7 +338,16 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
                     <time>{new Intl.DateTimeFormat("en-NG", { hour: "2-digit", minute: "2-digit" }).format(new Date(message.createdAt))}</time>
                   </div>
                 ))}
-                {conversation.status === "WAITING_FOR_AGENT" && <div className="ccb-chat-queue-note">Your request is in the customer-care queue. An agent will join as soon as one is available.</div>}
+                {conversation.status === "BOT_ACTIVE" && conversation.followUpPromptedAt && !followUpDismissed && (
+                <div className="ccb-chat-queue-note ccb-chat-resolution-check">
+                  <p>Did that answer resolve your issue?</p>
+                  <div className="ccb-chat-resolution-actions">
+                    <button type="button" onClick={() => void confirmResolution()} disabled={busy}>Yes, that solved it</button>
+                    <button type="button" onClick={() => setFollowUpDismissed(true)} disabled={busy}>I still need help</button>
+                  </div>
+                </div>
+              )}
+              {conversation.status === "WAITING_FOR_AGENT" && <div className="ccb-chat-queue-note">Your request is in the customer-care queue. An agent will join as soon as one is available.</div>}
                 {conversation.status === "HUMAN_ACTIVE" && <div className="ccb-chat-queue-note">A customer-care agent has joined the conversation.</div>}
                 {conversation.status === "CLOSED" && <div className="ccb-chat-queue-note">This conversation has been closed. Start a new conversation to contact us again.</div>}
               </div>
