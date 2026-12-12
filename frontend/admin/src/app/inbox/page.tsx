@@ -349,6 +349,7 @@ export default function InboxPage() {
   const loadOlderMessages = async () => {
     if (!selectedId || !messageCursor || loadingOlderMessages) return;
     const conversationId = selectedId;
+    setAtLatestMessage(false);
     setLoadingOlderMessages(true);
     try {
       const detail = await getStaffConversation(request, conversationId, messageCursor);
