@@ -45,4 +45,5 @@ export interface ChatAiProvider {
   generateReply(
     input: ChatAiGenerateInput,
   ): Promise<ChatAiGenerateResult>;
+  generateHandoverSummary?(input: { transcript: ChatAiHistoryMessage[]; orderContext?: string }): Promise<string>;
 }
