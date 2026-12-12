@@ -128,8 +128,8 @@ export default function InboxPage() {
         // when the staff member is not already viewing that conversation.
         const customerMessage = mapped.find(item => {
           const previous = previousActivity.conversations.get(item.id);
-          const latestMessage = item.messages[0] as (typeof item.messages[number] & { senderType?: string }) | undefined;
-          const isCustomerMessage = latestMessage?.senderType === "CUSTOMER";
+          const latestMessage = item.messages[0];
+          const isCustomerMessage = latestMessage?.sender === "customer";
           const hasNewUnreadActivity = item.unreadCount > (previous?.unreadCount ?? 0);
           return item.id !== selectedIdRef.current && isCustomerMessage &&
             (previous ? hasNewUnreadActivity : item.unreadCount > 0);
