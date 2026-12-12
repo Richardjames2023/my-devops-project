@@ -26,6 +26,7 @@ const [
   import("../src/app"),
   import("../src/common/utils/jwt"),
   import("../src/modules/chat/chat.service"),
+  import("../src/modules/chat/staff-chat.service"),
   import("../src/infrastructure/prisma/client"),
 ]);
 
