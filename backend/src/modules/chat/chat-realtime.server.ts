@@ -416,7 +416,16 @@ export function createChatRealtimeServer(
       }
 
       void Promise.resolve(socket.leave(room))
-        .then(() => acknowledge(callback, { ok: true, conversationId }))
+        .then(async () => {
+          if (identity.type === "CUSTOMER" || identity.type === "GUEST") {
+            await prisma.chatCustomerPresence.updateMany({
+              where: { conversationId, connectionId: socket.id, disconnectedAt: null },
+              data: { disconnectedAt: new Date() },
+            });
+            io.to(room).emit("chat:customer:presence", { conversationId, connected: false });
+          }
+          acknowledge(callback, { ok: true, conversationId });
+        })
         .catch(() => acknowledge(callback, { ok: false, error: "Unable to leave conversation" }));
     });
 
