@@ -12,7 +12,7 @@ type ChatMessage = {
   content: string;
   createdAt: string;
 };
-type Conversation = { id: string; status: ChatStatus; orderId?: string | null; followUpPromptedAt?: string | null; resolutionConfirmedAt?: string | null };
+type Conversation = { id: string; status: ChatStatus; orderId?: string | null; followUpPromptedAt?: string | null; followUpDismissedAt?: string | null; resolutionConfirmedAt?: string | null };
 type ApiEnvelope<T> = { data: T };
 type MessagePage = { items: ChatMessage[]; nextCursor: string | null };
 type RealtimePage = {
@@ -269,6 +269,24 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     }
   };
 
+  const dismissFollowUp = async () => {
+    if (!conversation || busy) return;
+    setBusy(true);
+    try {
+      const authenticated = await restoreAuthSession();
+      const response = await apiRequest<ApiEnvelope<{ conversation: Conversation }>>(
+        `/chat/conversations/${conversation.id}/dismiss-follow-up`,
+        { method: "POST", credentials: "include", ...(authenticated ? { authenticated: true } : {}) },
+      );
+      setConversation(response.data.conversation);
+      setFollowUpDismissed(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "We couldn't dismiss the follow-up.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const confirmResolution = async () => {
     if (!conversation || conversation.status !== "BOT_ACTIVE" || busy) return;
     setBusy(true);
@@ -338,12 +356,12 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
                     <time>{new Intl.DateTimeFormat("en-NG", { hour: "2-digit", minute: "2-digit" }).format(new Date(message.createdAt))}</time>
                   </div>
                 ))}
-                {conversation.status === "BOT_ACTIVE" && conversation.followUpPromptedAt && !followUpDismissed && (
+                {conversation.status === "BOT_ACTIVE" && conversation.followUpPromptedAt && !conversation.followUpDismissedAt && !followUpDismissed && (
                 <div className="ccb-chat-queue-note ccb-chat-resolution-check">
                   <p>Did that answer resolve your issue?</p>
                   <div className="ccb-chat-resolution-actions">
                     <button type="button" onClick={() => void confirmResolution()} disabled={busy}>Yes, that solved it</button>
-                    <button type="button" onClick={() => setFollowUpDismissed(true)} disabled={busy}>I still need help</button>
+                    <button type="button" onClick={() => void dismissFollowUp()} disabled={busy}>I still need help</button>
                   </div>
                 </div>
               )}
