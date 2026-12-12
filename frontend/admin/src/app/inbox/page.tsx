@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Search, Send, ShoppingBag, UserRound, X } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
+import { createStaffChatRealtimeSocket, joinStaffChatRealtimeConversation, leaveStaffChatRealtimeConversation } from "@/lib/staff-chat-realtime";
 import { mergeInboxConversations, resolveInboxSelectedId } from "@/lib/inbox-conversation-state";
 import { claimStaffConversation, closeStaffConversation, reassignStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, updateStaffChatPresence, type StaffChatConversation, type StaffChatStatus } from "@/lib/staff-chat";
 
@@ -62,9 +63,11 @@ const mapConversation = (item: StaffChatConversation): Conversation => {
 };
 
 export default function InboxPage() {
-  const { staff, request, ready } = useStaffSession();
+  const { staff, request, ready, accessToken } = useStaffSession();
   const staffId = staff?.id ?? null;
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [socketConnected, setSocketConnected] = useState(false);
+  const socketRef = useRef<ReturnType<typeof createStaffChatRealtimeSocket> | null>(null);
   const [counts, setCounts] = useState({ waiting: 0, active: 0, closed: 0 });
   const [queue, setQueue] = useState<Queue>("waiting");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -226,41 +229,124 @@ export default function InboxPage() {
   }, [selectedId, ready, staffId, request, listFilter, loadInbox]);
 
   useEffect(() => {
+    if (!ready || !staffId || !accessToken) {
+      setSocketConnected(false);
+      return;
+    }
+
+    const socket = createStaffChatRealtimeSocket(accessToken);
+    socketRef.current = socket;
+    const handleConnect = () => setSocketConnected(true);
+    const handleDisconnect = () => setSocketConnected(false);
+
+    socket.on("connect", handleConnect);
+    socket.on("disconnect", handleDisconnect);
+    socket.on("connect_error", handleDisconnect);
+    socket.connect();
+
+    return () => {
+      socket.off("connect", handleConnect);
+      socket.off("disconnect", handleDisconnect);
+      socket.off("connect_error", handleDisconnect);
+      socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
+      setSocketConnected(false);
+    };
+  }, [ready, staffId, accessToken]);
+
+  useEffect(() => {
     if (!selectedId || !ready || !staffId) return;
     let active = true;
-    const sync = async () => {
+    let joined = false;
+    let syncing = false;
+    const socket = socketRef.current;
+
+    const refreshSelectedConversation = async () => {
+      const detail = await getStaffConversation(request, selectedId);
+      if (!active || selectedIdRef.current !== selectedId) return;
+
+      const messages: Message[] = detail.messages.map(message => ({
+        id: message.id,
+        sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
+        text: message.content,
+        time: formatClock(message.createdAt),
+      }));
+
+      setConversations(current => current.map(item => {
+        if (item.id !== selectedId) return item;
+        const existingIds = new Set(item.messages.map(message => message.id));
+        const mergedMessages = [...item.messages, ...messages.filter(message => !existingIds.has(message.id))];
+        return {
+          ...item,
+          messages: mergedMessages,
+          preview: mergedMessages[mergedMessages.length - 1]?.text || item.preview,
+          queue: toQueue(detail.status),
+          assignedAgentId: detail.assignedAgentId,
+          assignedTo: detail.assignedAgent
+            ? [detail.assignedAgent.firstName, detail.assignedAgent.lastName].filter(Boolean).join(" ")
+            : null,
+          time: formatTime(detail.lastMessageAt),
+        };
+      }));
+      void loadInbox({ quiet: true });
+    };
+
+    const syncFromRest = async () => {
+      if (!active || syncing) return;
+      syncing = true;
       try {
         const events = await getStaffChatEvents(request, selectedId, eventSequenceRef.current);
         if (!active) return;
         if (events.items.length) {
           eventSequenceRef.current = events.lastSequence;
-          const detail = await getStaffConversation(request, selectedId);
-          if (!active || selectedIdRef.current !== selectedId) return;
-          const messages: Message[] = detail.messages.map(message => ({
-            id: message.id,
-            sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
-            text: message.content,
-            time: formatClock(message.createdAt),
-          }));
-          setConversations(current => current.map(item => {
-            if (item.id !== selectedId) return item;
-            const existingIds = new Set(item.messages.map(message => message.id));
-            const mergedMessages = [...item.messages, ...messages.filter(message => !existingIds.has(message.id))];
-            return {
-            ...item, messages: mergedMessages, preview: mergedMessages[mergedMessages.length - 1]?.text || item.preview,
-            queue: toQueue(detail.status), assignedAgentId: detail.assignedAgentId,
-            assignedTo: detail.assignedAgent ? [detail.assignedAgent.firstName, detail.assignedAgent.lastName].filter(Boolean).join(" ") : null,
-            time: formatTime(detail.lastMessageAt),
-            };
-          }));
-          void loadInbox({ quiet: true });
+          await refreshSelectedConversation();
         }
-      } catch { /* A later poll or normal API request will recover transient failures. */ }
+      } catch {
+        // REST polling remains the recovery path while the socket is unavailable.
+      } finally {
+        syncing = false;
+      }
     };
-    void sync();
-    const timer = window.setInterval(() => { void sync(); }, 3_000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [selectedId, ready, staffId, request, loadInbox]);
+
+    const handleRealtimeEvent = (payload: { conversationId?: string }) => {
+      if (!active || payload?.conversationId !== selectedId) return;
+      void refreshSelectedConversation().catch(() => undefined);
+      void getStaffChatEvents(request, selectedId, eventSequenceRef.current)
+        .then(events => { if (active) eventSequenceRef.current = events.lastSequence; })
+        .catch(() => undefined);
+    };
+
+    if (socket && socketConnected && socket.connected) {
+      socket.on("chat:message:new", handleRealtimeEvent);
+      socket.on("chat:conversation:status", handleRealtimeEvent);
+      socket.on("chat:conversation:assigned", handleRealtimeEvent);
+
+      void joinStaffChatRealtimeConversation(socket, selectedId).then(acknowledgement => {
+        if (!active) {
+          if (acknowledgement.ok) leaveStaffChatRealtimeConversation(socket, selectedId);
+          return;
+        }
+        joined = acknowledgement.ok;
+        if (joined) void syncFromRest();
+      });
+    }
+
+    void syncFromRest();
+    const timer = window.setInterval(() => {
+      if (!joined) void syncFromRest();
+    }, 3_000);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      if (socket) {
+        socket.off("chat:message:new", handleRealtimeEvent);
+        socket.off("chat:conversation:status", handleRealtimeEvent);
+        socket.off("chat:conversation:assigned", handleRealtimeEvent);
+        if (joined) leaveStaffChatRealtimeConversation(socket, selectedId);
+      }
+    };
+  }, [selectedId, ready, staffId, request, loadInbox, socketConnected]);
 
   const selected = conversations.find(c => c.id === selectedId) ?? null;
   const effectivePresence = presencePreference === "AVAILABLE" && agentActiveCount >= agentLimit ? "BUSY" : presencePreference;
