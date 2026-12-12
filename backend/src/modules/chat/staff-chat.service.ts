@@ -114,7 +114,7 @@ export async function listStaffChatConversations(input: {
   cursor?: string;
   search?: string;
   assignment?: StaffChatAssignmentFilter;
-  staffAccountId: string;
+  staffAccountId?: string;
 }) {
   const search = input.search?.trim();
   const where: Prisma.ChatConversationWhereInput = {
@@ -175,22 +175,26 @@ export async function listStaffChatConversations(input: {
   const items = rows.slice(0, input.limit);
 
   const enrichedItems = await Promise.all(items.map(async (conversation) => {
-    const readState = await prisma.chatConversationReadState.findUnique({
-      where: {
-        conversationId_staffAccountId: {
-          conversationId: conversation.id,
-          staffAccountId: input.staffAccountId,
-        },
-      },
-      select: { lastReadAt: true },
-    });
-    const unreadCount = await prisma.chatMessage.count({
-      where: {
-        conversationId: conversation.id,
-        senderType: ChatSenderType.CUSTOMER,
-        ...(readState ? { createdAt: { gt: readState.lastReadAt } } : {}),
-      },
-    });
+    const readState = input.staffAccountId
+      ? await prisma.chatConversationReadState.findUnique({
+          where: {
+            conversationId_staffAccountId: {
+              conversationId: conversation.id,
+              staffAccountId: input.staffAccountId,
+            },
+          },
+          select: { lastReadAt: true },
+        })
+      : null;
+    const unreadCount = input.staffAccountId
+      ? await prisma.chatMessage.count({
+          where: {
+            conversationId: conversation.id,
+            senderType: ChatSenderType.CUSTOMER,
+            ...(readState ? { createdAt: { gt: readState.lastReadAt } } : {}),
+          },
+        })
+      : 0;
     return {
       ...conversation,
       unreadCount,
