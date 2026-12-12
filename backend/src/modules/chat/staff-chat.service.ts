@@ -107,6 +107,7 @@ async function lockStaffConversation(
 }
 
 export type StaffChatAssignmentFilter = "ALL" | "UNASSIGNED" | "MINE" | "OTHER";
+export type StaffChatSort = "NEWEST" | "OLDEST";
 
 export async function listStaffChatConversations(input: {
   status: ChatConversationStatus;
@@ -114,6 +115,8 @@ export async function listStaffChatConversations(input: {
   cursor?: string;
   search?: string;
   assignment?: StaffChatAssignmentFilter;
+  unreadOnly?: boolean;
+  sort?: StaffChatSort;
   staffAccountId?: string;
 }) {
   const search = input.search?.trim();
@@ -144,6 +147,30 @@ export async function listStaffChatConversations(input: {
       : {}),
   };
 
+  if (input.unreadOnly) {
+    if (!input.staffAccountId) {
+      throw new AppError("Staff account is required for the unread filter", 400);
+    }
+    const unreadRows = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT DISTINCT conversation."id" AS "id"
+      FROM "chat_conversations" conversation
+      LEFT JOIN "chat_conversation_read_states" read_state
+        ON read_state."conversation_id" = conversation."id"
+       AND read_state."staff_account_id" = ${input.staffAccountId}::uuid
+      WHERE EXISTS (
+        SELECT 1
+        FROM "chat_messages" message
+        WHERE message."conversation_id" = conversation."id"
+          AND message."sender_type" = 'CUSTOMER'
+          AND (read_state."last_read_at" IS NULL OR message."created_at" > read_state."last_read_at")
+      )
+    `;
+    where.id = { in: unreadRows.map((row) => row.id) };
+  }
+
+  const sort = input.sort ?? "NEWEST";
+  const direction = sort === "OLDEST" ? "asc" : "desc";
+
   const statusCounts = await Promise.all([
     ChatConversationStatus.WAITING_FOR_AGENT,
     ChatConversationStatus.HUMAN_ACTIVE,
@@ -155,7 +182,7 @@ export async function listStaffChatConversations(input: {
 
   if (input.cursor) {
     const cursorConversation = await prisma.chatConversation.findFirst({
-      where: { id: input.cursor, status: input.status },
+      where: { ...where, id: input.cursor },
       select: { id: true, lastMessageAt: true },
     });
 
@@ -167,10 +194,10 @@ export async function listStaffChatConversations(input: {
       ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
       {
         OR: [
-          { lastMessageAt: { lt: cursorConversation.lastMessageAt } },
+          { lastMessageAt: { [direction === "asc" ? "gt" : "lt"]: cursorConversation.lastMessageAt } },
           {
             lastMessageAt: cursorConversation.lastMessageAt,
-            id: { lt: cursorConversation.id },
+            id: { [direction === "asc" ? "gt" : "lt"]: cursorConversation.id },
           },
         ],
       },
@@ -179,7 +206,7 @@ export async function listStaffChatConversations(input: {
 
   const rows = await prisma.chatConversation.findMany({
     where,
-    orderBy: [{ lastMessageAt: "desc" }, { id: "desc" }],
+    orderBy: [{ lastMessageAt: direction }, { id: direction }],
     take: input.limit + 1,
     select: inboxConversationSelect,
   });
