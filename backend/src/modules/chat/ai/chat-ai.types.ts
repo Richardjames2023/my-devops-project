@@ -1,4 +1,4 @@
-export type ChatAiHistoryRole = "CUSTOMER" | "BOT";
+export type ChatAiHistoryRole = "CUSTOMER" | "BOT" | "AGENT";
 
 export interface ChatAiHistoryMessage {
   role: ChatAiHistoryRole;
