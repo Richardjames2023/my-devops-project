@@ -35,6 +35,7 @@ export default function InboxPage() {
   const [presencePreference, setPresencePreference] = useState<PresencePreference>("AWAY");
   const [presenceReady, setPresenceReady] = useState(false);
   const [agentLimit, setAgentLimit] = useState(3);
+  const [agentActiveCount, setAgentActiveCount] = useState(0);
   const [atLatestMessage, setAtLatestMessage] = useState(true);
   const [showLatestButton, setShowLatestButton] = useState(false);
   const messageEndRef = useRef<HTMLDivElement>(null);
@@ -91,7 +92,7 @@ export default function InboxPage() {
   };
 
   const loadInbox = async (options: { append?: boolean; quiet?: boolean } = {}) => {
-    if (!ready || !staff || loading) return;
+    if (!ready || !staff) return;
     if (!options.quiet) setLoading(true);
     try {
       const result = await listStaffConversations(request, {
@@ -119,7 +120,6 @@ export default function InboxPage() {
 
   useEffect(() => {
     if (!ready || !staff) return;
-    void loadInbox();
     // Search is sent to the backend; the debounce avoids a request per keystroke.
     const timer = window.setTimeout(() => { void loadInbox(); }, 250);
     return () => window.clearTimeout(timer);
@@ -134,6 +134,7 @@ export default function InboxPage() {
       if (mine) {
         setPresencePreference(mine.status === "OFFLINE" ? "AWAY" : mine.status);
         setAgentLimit(mine.maxConcurrentConversations);
+        setAgentActiveCount(mine.activeConversationCount);
       }
       setPresenceReady(true);
     }).catch(error => {
@@ -238,8 +239,7 @@ export default function InboxPage() {
   }, [selectedId, ready, staff?.id]);
 
   const selected = conversations.find(c => c.id === selectedId) ?? null;
-  const activeAssignedCount = conversations.filter(c => c.queue === "active" && c.assignedAgentId === staff?.id).length;
-  const effectivePresence = presencePreference === "AVAILABLE" && activeAssignedCount >= agentLimit ? "BUSY" : presencePreference;
+  const effectivePresence = presencePreference === "AVAILABLE" && agentActiveCount >= agentLimit ? "BUSY" : presencePreference;
   const filtered = conversations.filter(c =>
     listFilter !== "unread" || c.unreadCount > 0
   );
