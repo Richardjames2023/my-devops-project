@@ -104,6 +104,14 @@ export function claimStaffConversation(request: Request, id: string) {
   );
 }
 
+export function reassignStaffConversation(request: Request, id: string, targetAgentId: string) {
+  return call<{ conversation: StaffChatConversation }>(
+    request,
+    `/api/v1/staff/chat/conversations/${encodeURIComponent(id)}/reassign`,
+    { method: "POST", body: JSON.stringify({ targetAgentId }) },
+  );
+}
+
 export function replyToStaffConversation(request: Request, id: string, content: string, clientMessageId: string) {
   return call<{ message: StaffChatMessage }>(
     request,
