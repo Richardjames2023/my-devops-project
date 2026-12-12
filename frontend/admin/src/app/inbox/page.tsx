@@ -102,7 +102,7 @@ export default function InboxPage() {
     setShowLatestButton(false);
   }, []);
 
-  const loadInbox = useCallback(async (options: { append?: boolean; quiet?: boolean } = {}) => {
+  const loadInbox = useCallback(async (options: { append?: boolean; quiet?: boolean; clearSelection?: boolean } = {}) => {
     if (!ready || !staff?.id) return;
     if (!options.quiet) setLoading(true);
     try {
@@ -119,7 +119,7 @@ export default function InboxPage() {
       setCounts(result.counts);
       nextCursorRef.current = result.nextCursor;
       setNextCursor(result.nextCursor);
-      setSelectedId(current => resolveInboxSelectedId(current, mapped.map(item => item.id), options));
+      setSelectedId(current => options.clearSelection ? null : resolveInboxSelectedId(current, mapped.map(item => item.id), options));
       if (!options.quiet) setNotice("Connected · live support inbox");
     } catch (error) {
       if (!options.quiet) setNotice(error instanceof Error ? error.message : "Unable to load support conversations.");
@@ -215,7 +215,7 @@ export default function InboxPage() {
         await markStaffConversationRead(request, selectedId);
         if (active) {
           setConversations(current => current.map(item => item.id === selectedId ? { ...item, unreadCount: 0 } : item));
-          if (listFilter === "unread") void loadInbox();
+          if (listFilter === "unread") void loadInbox({ clearSelection: true });
         }
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : "Unable to load this conversation.");
