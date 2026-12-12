@@ -296,7 +296,7 @@ export default function StaffInvitationsPage() {
         <aside className="rounded-xl bg-card shadow-sm transition-shadow duration-200 hover:shadow-md">
           <div className="px-5 py-4">
             <div className="flex items-center gap-2">
-              <div className="flex size-9 items-center justify-center rounded-lg bg-orange-100 text-orange-700"><UserPlus className="size-5" /></div>
+              <div className="flex size-9 items-center justify-center rounded-lg bg-orange-600 text-white"><UserPlus className="size-5" /></div>
               <div>
                 <h2 className="font-semibold">Invite a team member</h2>
                 <p className="text-xs text-muted-foreground">Assign access before sending the invitation.</p>
