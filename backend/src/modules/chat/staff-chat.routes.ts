@@ -10,6 +10,7 @@ import {
   getStaffChatConversationController,
   listStaffChatConversationsController,
   listStaffChatRealtimeEventsController,
+  markStaffChatConversationReadController,
   sendStaffChatMessageController,
   updateChatAgentPresenceController,
 } from "./staff-chat.controller";
@@ -47,6 +48,11 @@ router.get(
   "/conversations/:conversationId",
   authorize("chat.read"),
   getStaffChatConversationController,
+);
+router.post(
+  "/conversations/:conversationId/read",
+  authorize("chat.read"),
+  markStaffChatConversationReadController,
 );
 router.get(
   "/conversations/:conversationId/events",
