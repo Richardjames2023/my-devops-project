@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Search, Send, ShoppingBag, UserRound, X } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
-import { claimStaffConversation, closeStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, updateStaffChatPresence, type StaffChatConversation, type StaffChatPresence, type StaffChatStatus } from "@/lib/staff-chat";
+import { claimStaffConversation, closeStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, updateStaffChatPresence, type StaffChatConversation, type StaffChatStatus } from "@/lib/staff-chat";
 
 type Queue = "waiting" | "active" | "closed";
 type ListFilter = "all" | "unread" | "unassigned" | "mine";
