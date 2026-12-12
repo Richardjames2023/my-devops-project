@@ -34,7 +34,7 @@ export class ChatAiProviderResponseError extends Error {
 
 export interface ChatAiGenerateResult {
   reply: string;
-  resolutionLikely: boolean;
+  resolutionLikely?: boolean;
   handoff: ChatAiHandoffRecommendation;
   usage: ChatAiTokenUsage;
 }
