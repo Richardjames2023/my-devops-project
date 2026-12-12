@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Search, Send, ShoppingBag, UserRound, X } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
-import { claimStaffConversation, closeStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, updateStaffChatPresence, type StaffChatConversation, type StaffChatStatus } from "@/lib/staff-chat";
+import { claimStaffConversation, closeStaffConversation, reassignStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, updateStaffChatPresence, type StaffChatConversation, type StaffChatStatus } from "@/lib/staff-chat";
 
 type Queue = "waiting" | "active" | "closed";
 type ListFilter = "all" | "unread" | "unassigned" | "mine";
@@ -79,6 +79,7 @@ export default function InboxPage() {
   const [presenceReady, setPresenceReady] = useState(false);
   const [agentLimit, setAgentLimit] = useState(3);
   const [agentActiveCount, setAgentActiveCount] = useState(0);
+  const [chatAgents, setChatAgents] = useState<Array<{ id: string; firstName: string; lastName: string; status: string; isOnline: boolean; activeConversationCount: number; maxConcurrentConversations: number }>>([]);
   const [atLatestMessage, setAtLatestMessage] = useState(true);
   const [showLatestButton, setShowLatestButton] = useState(false);
   const messageEndRef = useRef<HTMLDivElement>(null);
@@ -131,6 +132,7 @@ export default function InboxPage() {
     let active = true;
     void getStaffChatAgents(request).then(({ agents }) => {
       if (!active) return;
+      setChatAgents(agents);
       const mine = agents.find(agent => agent.id === staff.id);
       if (mine) {
         setPresencePreference(mine.status === "OFFLINE" ? "AWAY" : mine.status);
@@ -277,6 +279,19 @@ export default function InboxPage() {
       await getStaffConversation(request, selected.id);
     }, "Conversation claimed successfully.");
   };
+  const reassign = (targetAgentId: string) => {
+    if (!selected || selected.queue !== "active" || !targetAgentId) return;
+    void runAction(async () => {
+      await reassignStaffConversation(request, selected.id, targetAgentId);
+      const detail = await getStaffConversation(request, selected.id);
+      setConversations(current => current.map(item => item.id === selected.id ? {
+        ...item,
+        assignedAgentId: detail.assignedAgentId,
+        assignedTo: detail.assignedAgent ? [detail.assignedAgent.firstName, detail.assignedAgent.lastName].filter(Boolean).join(" ") : null,
+      } : item));
+      await loadInbox({ quiet: true });
+    }, "Conversation reassigned successfully.");
+  };
   const close = () => {
     if (!selected) return;
     void runAction(async () => {
@@ -364,7 +379,7 @@ export default function InboxPage() {
           {selected ? <>
             <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
               <div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{selected.initials}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{selected.customer}</span><span className="block truncate text-[11px] text-muted-foreground">{selected.email}</span></span></div>
-              <div className="flex shrink-0 items-center gap-2">{selected.queue==="waiting"&&<button onClick={claim} disabled={actionBusy || effectivePresence !== "AVAILABLE"} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">Claim conversation</button>}{selected.queue==="active"&&<button onClick={close} disabled={actionBusy} className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-40">Close</button>}<button onClick={()=>setShowOrder(v=>!v)} className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted xl:hidden" aria-label="Toggle order context"><ShoppingBag size={15}/></button></div>
+              <div className="flex shrink-0 items-center gap-2">{selected.queue==="waiting"&&<button onClick={claim} disabled={actionBusy || effectivePresence !== "AVAILABLE"} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">Claim conversation</button>}{selected.queue==="active"&&<><select aria-label="Reassign conversation" value="" onChange={e=>reassign(e.target.value)} disabled={actionBusy} className="max-w-[150px] rounded-lg border border-border bg-background px-2 py-2 text-xs disabled:opacity-50"><option value="">Reassign to…</option>{chatAgents.filter(agent=>agent.id!==selected.assignedAgentId&&agent.status==="AVAILABLE"&&agent.isOnline&&agent.activeConversationCount<agent.maxConcurrentConversations).map(agent=><option key={agent.id} value={agent.id}>{agent.firstName} {agent.lastName}</option>)}</select><button onClick={close} disabled={actionBusy} className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-40">Close</button></>}<button onClick={()=>setShowOrder(v=>!v)} className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted xl:hidden" aria-label="Toggle order context"><ShoppingBag size={15}/></button></div>
             </div>
             <div className="flex items-center gap-2 border-b border-border/50 px-5 py-2.5 text-[10px] text-muted-foreground"><span className={"rounded-full px-2 py-1 font-medium " + badgeClass(selected.queue)}>{queueLabels[selected.queue]}</span><span>·</span><span>{selected.assignedTo ? "Assigned to " + selected.assignedTo : "Unassigned"}</span><span className="ml-auto flex items-center gap-1"><Clock3 size={12}/> Updated {selected.time}</span></div>
             <div onScroll={e=>{const el=e.currentTarget;const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;setAtLatestMessage(nearBottom);if(nearBottom)setShowLatestButton(false);}} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
