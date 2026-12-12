@@ -62,6 +62,7 @@ const mapConversation = (item: StaffChatConversation): Conversation => {
 
 export default function InboxPage() {
   const { staff, request, ready } = useStaffSession();
+  const staffId = staff?.id ?? null;
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [counts, setCounts] = useState({ waiting: 0, active: 0, closed: 0 });
   const [queue, setQueue] = useState<Queue>("waiting");
@@ -121,19 +122,19 @@ export default function InboxPage() {
   }, [ready, staff?.id, request, queue, search, assignment, nextCursor]);
 
   useEffect(() => {
-    if (!ready || !staff) return;
+    if (!ready || !staffId) return;
     // Search is sent to the backend; the debounce avoids a request per keystroke.
     const timer = window.setTimeout(() => { void loadInbox(); }, 250);
     return () => window.clearTimeout(timer);
-  }, [loadInbox]);
+  }, [ready, staffId, loadInbox]);
 
   useEffect(() => {
-    if (!ready || !staff) return;
+    if (!ready || !staffId) return;
     let active = true;
     void getStaffChatAgents(request).then(({ agents }) => {
       if (!active) return;
       setChatAgents(agents);
-      const mine = agents.find(agent => agent.id === staff.id);
+      const mine = agents.find(agent => agent.id === staffId);
       if (mine) {
         setPresencePreference(mine.status === "OFFLINE" ? "AWAY" : mine.status);
         setAgentLimit(mine.maxConcurrentConversations);
@@ -144,21 +145,21 @@ export default function InboxPage() {
       if (active) setNotice(error instanceof Error ? error.message : "Unable to load agent availability.");
     });
     return () => { active = false; };
-  }, [ready, staff?.id, request]);
+  }, [ready, staffId, request]);
 
   useEffect(() => {
-    if (!ready || !staff) return;
+    if (!ready || !staffId) return;
     const heartbeat = () => { void heartbeatStaffChatPresence(request).catch(() => undefined); };
     heartbeat();
     const timer = window.setInterval(heartbeat, 25_000);
     return () => window.clearInterval(timer);
-  }, [ready, staff?.id, request]);
+  }, [ready, staffId, request]);
 
   useEffect(() => {
-    if (!ready || !staff) return;
+    if (!ready || !staffId) return;
     const timer = window.setInterval(() => { void loadInbox({ quiet: true }); }, 8_000);
     return () => window.clearInterval(timer);
-  }, [loadInbox]);
+  }, [ready, staffId, loadInbox]);
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -207,7 +208,7 @@ export default function InboxPage() {
     };
     void loadDetail();
     return () => { active = false; };
-  }, [selectedId, ready, staff?.id, request]);
+  }, [selectedId, ready, staffId, request]);
 
   useEffect(() => {
     if (!selectedId || !ready || !staff) return;
@@ -239,7 +240,7 @@ export default function InboxPage() {
     void sync();
     const timer = window.setInterval(() => { void sync(); }, 3_000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [selectedId, ready, staff?.id, request, loadInbox]);
+  }, [selectedId, ready, staffId, request, loadInbox]);
 
   const selected = conversations.find(c => c.id === selectedId) ?? null;
   const effectivePresence = presencePreference === "AVAILABLE" && agentActiveCount >= agentLimit ? "BUSY" : presencePreference;
