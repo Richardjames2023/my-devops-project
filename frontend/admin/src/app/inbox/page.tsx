@@ -76,6 +76,7 @@ export default function InboxPage() {
   const [notice, setNotice] = useState("Connecting to the support inbox…");
   const [showOrder, setShowOrder] = useState(true);
   const [listFilter, setListFilter] = useState<ListFilter>("all");
+  const [sort, setSort] = useState<"NEWEST" | "OLDEST">("NEWEST");
   const [pageSize, setPageSize] = useState(20);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -108,6 +109,8 @@ export default function InboxPage() {
         status: toStatus(queue),
         search,
         assignment,
+        unreadOnly: listFilter === "unread",
+        sort,
         ...(options.append && nextCursor ? { cursor: nextCursor } : {}),
       });
       const mapped = result.items.map(mapConversation);
@@ -121,7 +124,7 @@ export default function InboxPage() {
     } finally {
       if (!options.quiet) setLoading(false);
     }
-  }, [ready, staff?.id, request, queue, search, assignment, nextCursor]);
+  }, [ready, staff?.id, request, queue, search, assignment, listFilter, sort, nextCursor]);
 
   useEffect(() => {
     if (!ready || !staffId) return;
@@ -256,10 +259,7 @@ export default function InboxPage() {
 
   const selected = conversations.find(c => c.id === selectedId) ?? null;
   const effectivePresence = presencePreference === "AVAILABLE" && agentActiveCount >= agentLimit ? "BUSY" : presencePreference;
-  const filtered = conversations.filter(c =>
-    listFilter !== "unread" || c.unreadCount > 0
-  );
-  const visible = filtered.slice(0, pageSize);
+  const visible = conversations.slice(0, pageSize);
   const previousLatestMessageRef = useRef<{ conversationId: string | null; messageId: string | null }>({ conversationId: null, messageId: null });
   const latestMessageId = selected?.messages[selected.messages.length - 1]?.id ?? null;
 
@@ -438,7 +438,8 @@ export default function InboxPage() {
           <div className="grid grid-cols-3 gap-1 px-3 pb-3">
             {(["waiting","active","closed"] as Queue[]).map(item=><button key={item} onClick={()=>selectQueue(item)} className={"rounded-lg px-2 py-2 text-center text-[11px] transition " + (queue===item ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-muted")}><span className="block">{queueLabels[item]}</span><span className="mt-0.5 block text-sm tabular-nums">{counts[item]}</span></button>)}
           </div>
-          <div className="flex items-center gap-1 overflow-x-auto px-3 pb-3">{(["all","unread","unassigned","mine"] as ListFilter[]).map(filter=><button key={filter} onClick={()=>{setListFilter(filter);setPageSize(20);}} className={"shrink-0 rounded-full px-2.5 py-1.5 text-[10px] " + (listFilter===filter?"bg-muted font-semibold text-foreground":"text-muted-foreground hover:bg-muted/60")}>{filter==="all"?"All":filter==="unread"?"Unread":filter==="unassigned"?"Unassigned":"Assigned to me"}</button>)}</div>
+          <div className="flex items-center gap-1 overflow-x-auto px-3 pb-2">{(["all","unread","unassigned","mine"] as ListFilter[]).map(filter=><button key={filter} onClick={()=>{setListFilter(filter);setPageSize(20);setNextCursor(null);}} className={"shrink-0 rounded-full px-2.5 py-1.5 text-[10px] " + (listFilter===filter?"bg-muted font-semibold text-foreground":"text-muted-foreground hover:bg-muted/60")}>{filter==="all"?"All":filter==="unread"?"Unread":filter==="unassigned"?"Unassigned":"Assigned to me"}</button>)}</div>
+          <div className="flex items-center justify-between gap-2 px-3 pb-3"><span className="text-[10px] text-muted-foreground">Sort by activity</span><select aria-label="Sort conversations" value={sort} onChange={e=>{setSort(e.target.value as "NEWEST" | "OLDEST");setPageSize(20);setNextCursor(null);}} className="max-w-[150px] rounded-lg bg-muted/60 px-2 py-1.5 text-[10px] outline-none"><option value="NEWEST">Newest first</option><option value="OLDEST">Oldest first</option></select></div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {visible.map(c=><button key={c.id} onClick={()=>selectConversation(c)} className={"w-full border-t border-border/50 px-4 py-3 text-left transition hover:bg-muted/50 " + (selected?.id===c.id ? "bg-primary/5" : "")}>
               <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{c.initials}</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{c.customer}</span><span className="shrink-0 text-[10px] text-muted-foreground">{c.time}</span></span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{c.preview}</span><span className="mt-2 flex items-center gap-2">{c.unreadCount>0&&<span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold text-primary-foreground">{c.unreadCount}</span>}{c.order&&<span className="rounded bg-muted px-1.5 py-0.5 text-[9px] text-muted-foreground">{c.order.number}</span>}{c.assignedTo&&<span className="text-[9px] text-muted-foreground">· {c.assignedTo}</span>}</span></span></div>
