@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Search, Send, ShoppingBag, UserRound, X } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
 import { claimStaffConversation, closeStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, updateStaffChatPresence, type StaffChatConversation, type StaffChatStatus } from "@/lib/staff-chat";
@@ -16,6 +16,49 @@ type Conversation = {
 };
 
 const queueLabels: Record<Queue, string> = { waiting: "Waiting", active: "Active", closed: "Closed" };
+
+const toQueue = (status: StaffChatStatus): Queue =>
+  status === "WAITING_FOR_AGENT" ? "waiting" : status === "HUMAN_ACTIVE" ? "active" : "closed";
+const toStatus = (status: Queue): StaffChatStatus =>
+  status === "waiting" ? "WAITING_FOR_AGENT" : status === "active" ? "HUMAN_ACTIVE" : "CLOSED";
+const formatTime = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const age = Date.now() - date.getTime();
+  if (age < 60_000) return "Just now";
+  if (age < 3_600_000) return Math.floor(age / 60_000) + " min ago";
+  if (age < 86_400_000) return Math.floor(age / 3_600_000) + " hr ago";
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+};
+const formatClock = (value: string) => new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const mapConversation = (item: StaffChatConversation): Conversation => {
+  const name = item.customerIdentity?.name?.trim() || "Guest customer";
+  const parts = name.split(/\s+/).filter(Boolean);
+  const order = item.order ? {
+    number: item.order.orderNumber,
+    status: item.order.status,
+    total: Number(item.order.totalAmount).toLocaleString(),
+    currency: item.order.currency,
+    placed: new Date(item.order.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }),
+  } : null;
+  const latest = item.messages?.[0];
+  return {
+    id: item.id,
+    customer: name,
+    initials: parts.slice(0, 2).map(part => part[0]).join("").toUpperCase() || "GC",
+    email: item.customerIdentity?.email || "No email provided",
+    preview: latest?.content || "No messages yet",
+    time: formatTime(item.lastMessageAt),
+    queue: toQueue(item.status),
+    assignedTo: item.assignedAgent ? [item.assignedAgent.firstName, item.assignedAgent.lastName].filter(Boolean).join(" ") : null,
+    assignedAgentId: item.assignedAgentId,
+    customerType: item.customerIdentity?.type || "GUEST",
+    phone: item.customerIdentity?.phone || null,
+    order,
+    messages: latest ? [{ id: latest.id, sender: latest.senderType === "AGENT" ? "agent" : latest.senderType === "SYSTEM" ? "system" : "customer", text: latest.content, time: formatClock(latest.createdAt) }] : [],
+    unreadCount: item.unreadCount || 0,
+  };
+};
 
 export default function InboxPage() {
   const { staff, request, ready } = useStaffSession();
@@ -42,57 +85,15 @@ export default function InboxPage() {
   const eventSequenceRef = useRef(0);
   const selectedIdRef = useRef<string | null>(null);
 
-  const toQueue = (status: StaffChatStatus): Queue =>
-    status === "WAITING_FOR_AGENT" ? "waiting" : status === "HUMAN_ACTIVE" ? "active" : "closed";
-  const toStatus = (status: Queue): StaffChatStatus =>
-    status === "waiting" ? "WAITING_FOR_AGENT" : status === "active" ? "HUMAN_ACTIVE" : "CLOSED";
-  const formatTime = (value: string) => {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "—";
-    const age = Date.now() - date.getTime();
-    if (age < 60_000) return "Just now";
-    if (age < 3_600_000) return Math.floor(age / 60_000) + " min ago";
-    if (age < 86_400_000) return Math.floor(age / 3_600_000) + " hr ago";
-    return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  };
-  const formatClock = (value: string) => new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const mapConversation = (item: StaffChatConversation): Conversation => {
-    const name = item.customerIdentity?.name?.trim() || "Guest customer";
-    const parts = name.split(/\s+/).filter(Boolean);
-    const order = item.order ? {
-      number: item.order.orderNumber,
-      status: item.order.status,
-      total: Number(item.order.totalAmount).toLocaleString(),
-      currency: item.order.currency,
-      placed: new Date(item.order.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }),
-    } : null;
-    const latest = item.messages?.[0];
-    return {
-      id: item.id,
-      customer: name,
-      initials: parts.slice(0, 2).map(part => part[0]).join("").toUpperCase() || "GC",
-      email: item.customerIdentity?.email || "No email provided",
-      preview: latest?.content || "No messages yet",
-      time: formatTime(item.lastMessageAt),
-      queue: toQueue(item.status),
-      assignedTo: item.assignedAgent ? [item.assignedAgent.firstName, item.assignedAgent.lastName].filter(Boolean).join(" ") : null,
-      assignedAgentId: item.assignedAgentId,
-      customerType: item.customerIdentity?.type || "GUEST",
-      phone: item.customerIdentity?.phone || null,
-      order,
-      messages: latest ? [{ id: latest.id, sender: latest.senderType === "AGENT" ? "agent" : latest.senderType === "SYSTEM" ? "system" : "customer", text: latest.content, time: formatClock(latest.createdAt) }] : [],
-      unreadCount: item.unreadCount || 0,
-    };
-  };
   const assignment = listFilter === "unassigned" ? "UNASSIGNED" : listFilter === "mine" ? "MINE" : "ALL";
-  const scrollToLatest = (behavior: ScrollBehavior = "smooth") => {
+  const scrollToLatest = useCallback((behavior: ScrollBehavior = "smooth") => {
     messageEndRef.current?.scrollIntoView({ behavior, block: "end" });
     setAtLatestMessage(true);
     setShowLatestButton(false);
-  };
+  }, []);
 
-  const loadInbox = async (options: { append?: boolean; quiet?: boolean } = {}) => {
-    if (!ready || !staff) return;
+  const loadInbox = useCallback(async (options: { append?: boolean; quiet?: boolean } = {}) => {
+    if (!ready || !staff?.id) return;
     if (!options.quiet) setLoading(true);
     try {
       const result = await listStaffConversations(request, {
@@ -116,14 +117,14 @@ export default function InboxPage() {
     } finally {
       if (!options.quiet) setLoading(false);
     }
-  };
+  }, [ready, staff?.id, request, queue, search, assignment, nextCursor]);
 
   useEffect(() => {
     if (!ready || !staff) return;
     // Search is sent to the backend; the debounce avoids a request per keystroke.
     const timer = window.setTimeout(() => { void loadInbox(); }, 250);
     return () => window.clearTimeout(timer);
-  }, [ready, staff?.id, queue, search, assignment]);
+  }, [loadInbox]);
 
   useEffect(() => {
     if (!ready || !staff) return;
@@ -141,7 +142,7 @@ export default function InboxPage() {
       if (active) setNotice(error instanceof Error ? error.message : "Unable to load agent availability.");
     });
     return () => { active = false; };
-  }, [ready, staff?.id]);
+  }, [ready, staff?.id, request]);
 
   useEffect(() => {
     if (!ready || !staff) return;
@@ -149,13 +150,13 @@ export default function InboxPage() {
     heartbeat();
     const timer = window.setInterval(heartbeat, 25_000);
     return () => window.clearInterval(timer);
-  }, [ready, staff?.id]);
+  }, [ready, staff?.id, request]);
 
   useEffect(() => {
     if (!ready || !staff) return;
     const timer = window.setInterval(() => { void loadInbox({ quiet: true }); }, 8_000);
     return () => window.clearInterval(timer);
-  }, [ready, staff?.id, queue, search, assignment, nextCursor]);
+  }, [loadInbox]);
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -204,7 +205,7 @@ export default function InboxPage() {
     };
     void loadDetail();
     return () => { active = false; };
-  }, [selectedId, ready, staff?.id]);
+  }, [selectedId, ready, staff?.id, request]);
 
   useEffect(() => {
     if (!selectedId || !ready || !staff) return;
@@ -236,7 +237,7 @@ export default function InboxPage() {
     void sync();
     const timer = window.setInterval(() => { void sync(); }, 3_000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [selectedId, ready, staff?.id]);
+  }, [selectedId, ready, staff?.id, request, loadInbox]);
 
   const selected = conversations.find(c => c.id === selectedId) ?? null;
   const effectivePresence = presencePreference === "AVAILABLE" && agentActiveCount >= agentLimit ? "BUSY" : presencePreference;
@@ -250,7 +251,7 @@ export default function InboxPage() {
     if (switchedConversation || atLatestMessage) scrollToLatest(switchedConversation ? "auto" : "smooth");
     else setShowLatestButton(true);
     previousConversationId.current = selected?.id ?? null;
-  }, [selected?.id, selected?.messages.length, atLatestMessage]);
+  }, [selected?.id, selected?.messages.length, atLatestMessage, scrollToLatest]);
 
   const runAction = async (action: () => Promise<unknown>, success: string) => {
     if (actionBusy) return;
