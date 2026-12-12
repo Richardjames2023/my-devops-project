@@ -11,7 +11,6 @@ type ChatMessage = {
   senderType: "CUSTOMER" | "BOT" | "AGENT" | "SYSTEM";
   content: string;
   createdAt: string;
-  senderAgent?: { firstName: string; lastName: string } | null;
 };
 type Conversation = { id: string; status: ChatStatus; orderId?: string | null };
 type ApiEnvelope<T> = { data: T };
@@ -287,7 +286,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
                 <div className="ccb-chat-intro-note">Welcome to ClickClickBuy. Tell us what you need help with.</div>
                 {messages.map((message) => (
                   <div key={message.id} className={`ccb-chat-message ccb-chat-message--${message.senderType.toLowerCase()}`}>
-                    {message.senderType === "AGENT" && <span className="ccb-chat-sender">{message.senderAgent ? `${message.senderAgent.firstName} ${message.senderAgent.lastName}` : "Customer care"}</span>}
+                    {message.senderType === "AGENT" && <span className="ccb-chat-sender">Customer care</span>}
                     <p>{message.content}</p>
                     <time>{new Intl.DateTimeFormat("en-NG", { hour: "2-digit", minute: "2-digit" }).format(new Date(message.createdAt))}</time>
                   </div>
