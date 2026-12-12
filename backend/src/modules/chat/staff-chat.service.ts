@@ -117,13 +117,17 @@ export async function listStaffChatConversations(input: {
   staffAccountId?: string;
 }) {
   const search = input.search?.trim();
+  if ((input.assignment === "MINE" || input.assignment === "OTHER") && !input.staffAccountId) {
+    throw new AppError("Staff account is required for this assignment filter", 400);
+  }
+
   const where: Prisma.ChatConversationWhereInput = {
     status: input.status,
     ...(input.assignment === "UNASSIGNED"
       ? { assignedAgentId: null }
-      : input.assignment === "MINE"
+      : input.assignment === "MINE" && input.staffAccountId
         ? { assignedAgentId: input.staffAccountId }
-        : input.assignment === "OTHER"
+        : input.assignment === "OTHER" && input.staffAccountId
           ? { assignedAgentId: { not: null, notIn: [input.staffAccountId] } }
           : {}),
     ...(search
