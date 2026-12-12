@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { z } from "zod";
 import {
   AlertCircle, Check, Clock3, LoaderCircle, MailPlus, RefreshCw,
@@ -168,6 +169,7 @@ export default function StaffInvitationsPage() {
 
   const pendingCount = invitations.filter((item) => item.status === "PENDING").length;
   const acceptedCount = invitations.filter((item) => item.status === "ACCEPTED").length;
+  const closedCount = invitations.filter((item) => item.status === "EXPIRED" || item.status === "REVOKED").length;
   const filteredInvitations = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
     return invitations.filter((item) =>
@@ -185,7 +187,7 @@ export default function StaffInvitationsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <ShieldCheck className="size-4" /> Settings <span>/</span> Staff invitations
+            <ShieldCheck className="size-4" /> <Link href="/users" className="transition-colors hover:text-foreground">Settings</Link> <span>/</span> <Link href="/users" className="transition-colors hover:text-foreground">Staff directory</Link> <span>/</span> Staff invitations
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">Staff invitations</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -200,18 +202,22 @@ export default function StaffInvitationsPage() {
       {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><span className="flex items-start gap-2"><AlertCircle className="mt-0.5 size-4 shrink-0" />{error}</span><button type="button" aria-label="Dismiss error" onClick={() => setError("")}><X className="size-4" /></button></div>}
       {success && <div role="status" className="flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"><span className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0" />{success}</span><button type="button" aria-label="Dismiss success message" onClick={() => setSuccess("")}><X className="size-4" /></button></div>}
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
           <p className="text-sm text-muted-foreground">Total invitations</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{invitations.length}</p>
         </div>
         <div className="rounded-xl border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Awaiting acceptance</p>
+          <p className="text-sm text-muted-foreground">Pending</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{pendingCount}</p>
         </div>
         <div className="rounded-xl border bg-card p-4">
           <p className="text-sm text-muted-foreground">Accepted</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{acceptedCount}</p>
+        </div>
+        <div className="rounded-xl border bg-card p-4">
+          <p className="text-sm text-muted-foreground">Expired / revoked</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">{closedCount}</p>
         </div>
       </div>
 
@@ -222,7 +228,7 @@ export default function StaffInvitationsPage() {
               <h2 className="font-semibold">Invitation history</h2>
               <p className="mt-1 text-xs text-muted-foreground">Track status and manage invitations already sent.</p>
             </div>
-            <Badge variant="secondary">{filteredInvitations.length} records</Badge>
+            <Badge variant="secondary">{filteredInvitations.length} {filteredInvitations.length === 1 ? "record" : "records"}</Badge>
           </div>
           <div className="space-y-3 bg-muted/20 p-4">
             <div className="relative">
@@ -230,9 +236,9 @@ export default function StaffInvitationsPage() {
               <Input aria-label="Search invitations by email" placeholder="Search by email…" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" />
             </div>
             <div className="flex flex-wrap gap-2">
-              {(["PENDING", "ALL", "ACCEPTED", "EXPIRED", "REVOKED"] as const).map((status) => (
-                <Button key={status} size="sm" variant={statusFilter === status ? "default" : "outline"} onClick={() => setStatusFilter(status)}>
-                  {status === "ALL" ? "All history" : status === "PENDING" ? "Awaiting acceptance" : roleLabel(status)}
+              {(["ALL", "PENDING", "ACCEPTED", "EXPIRED", "REVOKED"] as const).map((status) => (
+                <Button key={status} size="sm" variant={statusFilter === status ? "default" : "outline"} className={statusFilter === status ? "border-orange-600 bg-orange-600 text-white hover:bg-orange-700" : ""} onClick={() => setStatusFilter(status)}>
+                  {status === "ALL" ? "All history" : status === "PENDING" ? "Pending" : roleLabel(status)}
                 </Button>
               ))}
             </div>
