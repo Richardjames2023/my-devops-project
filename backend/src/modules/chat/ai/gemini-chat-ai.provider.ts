@@ -141,7 +141,7 @@ export class GeminiChatAiProvider implements ChatAiProvider {
         error instanceof Error ? error.message : "AI provider returned an invalid response",
         usage,
       );
-
+    }
   }
 
   async generateHandoverSummary(input: { transcript: Array<{ role: "CUSTOMER" | "BOT"; content: string }>; orderContext?: string }): Promise<string> {
