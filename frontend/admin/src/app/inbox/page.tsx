@@ -312,7 +312,7 @@ export default function InboxPage() {
       if (!active || payload?.conversationId !== selectedId) return;
       void refreshSelectedConversation().catch(() => undefined);
       void getStaffChatEvents(request, selectedId, eventSequenceRef.current)
-        .then(events => { if (active) eventSequenceRef.current = events.lastSequence; })
+        .then(events => { if (active) eventSequenceRef.current = Math.max(eventSequenceRef.current, events.lastSequence); })
         .catch(() => undefined);
     };
 
