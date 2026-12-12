@@ -27,6 +27,7 @@ const conversationSelect = {
   lastMessageAt: true,
   closedAt: true,
   followUpPromptedAt: true,
+  followUpDismissedAt: true,
   resolutionConfirmedAt: true,
   customerLastActivityAt: true,
   createdAt: true,
