@@ -99,6 +99,7 @@ export default function InboxPage() {
   const pendingScrollRestoreRef = useRef<{ conversationId: string; scrollHeight: number; scrollTop: number } | null>(null);
   const eventSequenceRef = useRef(0);
   const selectedIdRef = useRef<string | null>(null);
+  const inboxActivityRef = useRef<{ scope: string; conversations: Map<string, { unreadCount: number; customer: string }> } | null>(null);
 
   const assignment = listFilter === "unassigned" ? "UNASSIGNED" : listFilter === "mine" ? "MINE" : "ALL";
   const scrollToLatest = useCallback((behavior: ScrollBehavior = "smooth") => {
@@ -120,6 +121,25 @@ export default function InboxPage() {
         ...(options.append && nextCursorRef.current ? { cursor: nextCursorRef.current } : {}),
       });
       const mapped = result.items.map(mapConversation);
+      const scope = JSON.stringify({ queue, search, assignment, listFilter, sort });
+      const previousActivity = inboxActivityRef.current;
+      if (options.quiet && previousActivity?.scope === scope) {
+        const newConversation = mapped.find(item => !previousActivity.conversations.has(item.id));
+        const newMessage = mapped.find(item => {
+          const previous = previousActivity.conversations.get(item.id);
+          return previous && item.unreadCount > previous.unreadCount;
+        });
+        if (newMessage) {
+          setNotice(`New customer message from ${newMessage.customer}`);
+        } else if (newConversation) {
+          setNotice(`New support conversation from ${newConversation.customer}`);
+        }
+      }
+      const nextActivity = new Map(previousActivity?.scope === scope ? previousActivity.conversations : []);
+      for (const item of mapped) {
+        nextActivity.set(item.id, { unreadCount: item.unreadCount, customer: item.customer });
+      }
+      inboxActivityRef.current = { scope, conversations: nextActivity };
       setConversations(current => mergeInboxConversations(current, mapped, options));
       setCounts(result.counts);
       nextCursorRef.current = result.nextCursor;
