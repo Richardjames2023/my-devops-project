@@ -416,6 +416,7 @@ async function persistGeneratedReply(input: {
   providerName: string;
   handoffRecommended: boolean;
   handoffReason: string | null;
+  resolutionLikely: boolean;
 }): Promise<ChatAiAutomationResult> {
   type PersistedEvents = {
     result: ChatAiAutomationResult;
@@ -568,6 +569,7 @@ async function persistGeneratedReply(input: {
             provider: input.providerName,
             handoffRecommended: input.handoffRecommended,
             handoffReason: input.handoffReason,
+            resolutionLikely: input.resolutionLikely,
           },
         },
       },
@@ -576,10 +578,12 @@ async function persistGeneratedReply(input: {
 
     // Offer a single resolution check after the first successful AI reply.
     // It is persisted so reloads and retries cannot repeatedly prompt customers.
-    await tx.chatConversation.updateMany({
-      where: { id: input.conversationId, followUpPromptedAt: null },
-      data: { followUpPromptedAt: botMessage.createdAt },
-    });
+    if (input.resolutionLikely && !input.handoffRecommended) {
+      await tx.chatConversation.updateMany({
+        where: { id: input.conversationId, followUpPromptedAt: null },
+        data: { followUpPromptedAt: botMessage.createdAt },
+      });
+    }
 
     let lastMessageAt = botMessage.createdAt;
 
@@ -881,6 +885,7 @@ export async function generateChatAiReply(
         providerName: provider.name,
         handoffRecommended: generated.handoff.recommended,
         handoffReason: generated.handoff.reason,
+        resolutionLikely: generated.resolutionLikely,
       });
     } catch (error) {
       try {
