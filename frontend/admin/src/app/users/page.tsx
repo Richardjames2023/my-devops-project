@@ -217,8 +217,7 @@ export default function UsersPage() {
                   <div className="min-w-0 space-y-1">
                     <p className="font-medium">{[account.firstName, account.lastName].filter(Boolean).join(" ") || "Staff member"}</p>
                     <p className="break-all text-sm text-muted-foreground">{account.email}</p>
-                    <div className="flex flex-wrap gap-1.5">{account.roles.map(({ role }) => <Badge key={role.id} variant="secondary">{roleLabel(role.name)}</Badge>)}</div>
-                    <p className="text-xs text-muted-foreground">Joined {dateLabel(account.createdAt)}</p>
+                    <div className="flex flex-wrap items-center gap-2"><div className="flex flex-wrap gap-1.5">{account.roles.map(({ role }) => <Badge key={role.id} variant="secondary">{roleLabel(role.name)}</Badge>)}</div><span className="text-xs text-muted-foreground">· Joined {dateLabel(account.createdAt)}</span></div>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
