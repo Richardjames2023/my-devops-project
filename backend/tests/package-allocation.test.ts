@@ -43,6 +43,7 @@ describe("package allocation HTTP endpoint", () => {
     mocks.listReadyOrders.mockResolvedValue([]);
     mocks.findStaffAccount.mockImplementation(async ({ where }) => ({
       status: "ACTIVE",
+      sessionVersion: 0,
       roles:
         where.id === "warehouse-user"
           ? [
