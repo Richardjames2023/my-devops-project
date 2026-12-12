@@ -5,13 +5,14 @@ import Link from "next/link";
 import { z } from "zod";
 import {
   AlertCircle, Check, Clock3, LoaderCircle, MailPlus, RefreshCw,
-  ShieldCheck, UserPlus, X, Search, ChevronLeft, ChevronRight,
+  ShieldCheck, UserPlus, X, Search, ChevronLeft, ChevronRight, MoreHorizontal,
 } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const invitationSchema = z.object({
   email: z.string().trim().email("Enter a valid work email address."),
@@ -36,6 +37,7 @@ type Invitation = {
   createdBy?: { firstName?: string | null; lastName?: string | null; email?: string };
 };
 type ApiPayload<T> = T & { message?: string };
+type MetricPeriod = "7 days" | "30 days" | "12 months" | "All time";
 
 const API = "/api/v1/staff";
 const dateTime = (value: string) => new Intl.DateTimeFormat(undefined, {
@@ -60,6 +62,7 @@ export default function StaffInvitationsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"PENDING" | "ALL" | "ACCEPTED" | "EXPIRED" | "REVOKED">("PENDING");
   const [page, setPage] = useState(1);
+  const [metricPeriod, setMetricPeriod] = useState<MetricPeriod>("7 days");
   const pageSize = 30;
 
   useEffect(() => {
@@ -167,9 +170,13 @@ export default function StaffInvitationsPage() {
     }
   }
 
-  const pendingCount = invitations.filter((item) => item.status === "PENDING").length;
-  const acceptedCount = invitations.filter((item) => item.status === "ACCEPTED").length;
-  const closedCount = invitations.filter((item) => item.status === "EXPIRED" || item.status === "REVOKED").length;
+  const periodStart = metricPeriod === "All time" ? null : new Date();
+  if (periodStart) periodStart.setDate(periodStart.getDate() - (metricPeriod === "7 days" ? 7 : metricPeriod === "30 days" ? 30 : 365));
+  const periodInvitations = invitations.filter((item) => !periodStart || new Date(item.createdAt) >= periodStart);
+  const pendingCount = periodInvitations.filter((item) => item.status === "PENDING").length;
+  const acceptedCount = periodInvitations.filter((item) => item.status === "ACCEPTED").length;
+  const closedCount = periodInvitations.filter((item) => item.status === "EXPIRED" || item.status === "REVOKED").length;
+  const periodLabel = metricPeriod === "All time" ? "all time" : "created in last " + metricPeriod;
   const filteredInvitations = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
     return invitations.filter((item) =>
@@ -202,24 +209,23 @@ export default function StaffInvitationsPage() {
       {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><span className="flex items-start gap-2"><AlertCircle className="mt-0.5 size-4 shrink-0" />{error}</span><button type="button" aria-label="Dismiss error" onClick={() => setError("")}><X className="size-4" /></button></div>}
       {success && <div role="status" className="flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"><span className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0" />{success}</span><button type="button" aria-label="Dismiss success message" onClick={() => setSuccess("")}><X className="size-4" /></button></div>}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-          <p className="text-sm text-muted-foreground">Total invitations</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{invitations.length}</p>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Pending</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{pendingCount}</p>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Accepted</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{acceptedCount}</p>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Expired / revoked</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{closedCount}</p>
-        </div>
-      </div>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {([
+          { label: "Total invitations", value: periodInvitations.length, detail: "invitations " + periodLabel, icon: <MailPlus size={17}/>, tone: "neutral" },
+          { label: "Pending", value: pendingCount, detail: "awaiting acceptance " + periodLabel, icon: <Clock3 size={17}/>, tone: pendingCount > 0 ? "warning" : "positive" },
+          { label: "Accepted", value: acceptedCount, detail: "accepted invitations " + periodLabel, icon: <Check size={17}/>, tone: "positive" },
+          { label: "Expired / revoked", value: closedCount, detail: "closed invitations " + periodLabel, icon: <X size={17}/>, tone: closedCount > 0 ? "warning" : "neutral" },
+        ]).map((metric) => {
+          const tone = metric.tone === "positive" ? "bg-emerald-500/10 text-emerald-600" : metric.tone === "warning" ? "bg-amber-500/10 text-amber-600" : "bg-muted/70 text-muted-foreground";
+          return <article key={metric.label} className="group min-w-0 rounded-2xl bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5">
+            <div className="flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">{metric.icon}</span><span className="truncate text-xs font-semibold tracking-wide text-muted-foreground">{metric.label}</span></div>
+              <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label={"Change " + metric.label + " time range"} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><MoreHorizontal size={18}/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-44 rounded-xl border-0 p-1.5 shadow-xl"><DropdownMenuLabel className="px-2 py-2 text-[11px] text-muted-foreground">Compare period</DropdownMenuLabel>{(["7 days", "30 days", "12 months", "All time"] as const).map((option) => <DropdownMenuItem key={option} onSelect={() => setMetricPeriod(option)} className="cursor-pointer rounded-lg text-xs">{metricPeriod === option ? "✓ " : ""}{option === "7 days" ? "Last 7 days" : option === "30 days" ? "Last 30 days" : option === "12 months" ? "Last 12 months" : "All time"}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+            </div>
+            <div className="mt-4 flex items-end justify-between gap-2"><p className="text-3xl font-bold tracking-tight tabular-nums">{metric.value.toLocaleString()}</p><span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${tone}`}>{metric.tone === "warning" ? "Needs attention" : metric.tone === "positive" ? "On track" : "Overview"}</span></div>
+            <p className="mt-2 text-[11px] text-muted-foreground">{metric.detail} · {metricPeriod === "7 days" ? "Last 7 days" : metricPeriod === "30 days" ? "Last 30 days" : metricPeriod === "12 months" ? "Last 12 months" : "All time"}</p>
+          </article>;
+        })}
+      </section>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]">
         <section className="min-w-0 overflow-hidden rounded-xl bg-card shadow-sm transition-shadow duration-200 hover:shadow-md">
