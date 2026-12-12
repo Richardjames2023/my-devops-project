@@ -58,7 +58,7 @@ export default function InboxPage() {
   const formatClock = (value: string) => new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const mapConversation = (item: StaffChatConversation): Conversation => {
     const name = item.customerIdentity?.name?.trim() || "Guest customer";
-    const parts = name.split(/\\s+/).filter(Boolean);
+    const parts = name.split(/\s+/).filter(Boolean);
     const order = item.order ? {
       number: item.order.orderNumber,
       status: item.order.status,
@@ -173,7 +173,7 @@ export default function InboxPage() {
           time: formatClock(message.createdAt),
         }));
         const name = detail.customerIdentity?.name?.trim() || "Guest customer";
-        const parts = name.split(/\\s+/).filter(Boolean);
+        const parts = name.split(/\s+/).filter(Boolean);
         const order = detail.order ? {
           number: detail.order.orderNumber,
           status: detail.order.status,
