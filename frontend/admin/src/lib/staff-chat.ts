@@ -11,6 +11,7 @@ export type StaffChatMessage = {
   content: string;
   createdAt: string;
   senderAgent?: { id: string; firstName: string; lastName: string } | null;
+  attachments?: Array<{ id: string; originalName: string; mimeType: string; sizeBytes: number; createdAt: string }>;
 };
 
 export type StaffChatConversation = {
@@ -126,6 +127,19 @@ export function replyToStaffConversation(request: Request, id: string, content: 
     request,
     `/api/v1/staff/chat/conversations/${encodeURIComponent(id)}/messages`,
     { method: "POST", body: JSON.stringify({ content, clientMessageId }) },
+  );
+}
+
+
+export function replyToStaffConversationWithAttachments(request: Request, id: string, content: string, clientMessageId: string, files: File[]) {
+  const form = new FormData();
+  form.set("content", content);
+  form.set("clientMessageId", clientMessageId);
+  files.forEach(file => form.append("files", file));
+  return call<{ message: StaffChatMessage }>(
+    request,
+    `/api/v1/staff/chat/conversations/${encodeURIComponent(id)}/attachments`,
+    { method: "POST", body: form },
   );
 }
 
