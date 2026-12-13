@@ -48,6 +48,14 @@ export async function sendCustomerMessageWithAttachments(input: {
   });
   if (!conversation) throw new AppError("Conversation not found or closed", 404);
 
+  const existingMessage = await prisma.chatMessage.findUnique({
+    where: { conversationId_senderType_clientMessageId: { conversationId: input.conversationId, senderType: ChatSenderType.CUSTOMER, clientMessageId: input.clientMessageId } },
+    include: { attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true } } },
+  });
+  if (existingMessage) {
+    if (existingMessage.content !== (input.content.trim() || "Please see the attached file(s).")) throw new AppError("Client message ID has already been used", 409);
+    return existingMessage;
+  }
   const keys: string[] = [];
   try {
     for (const file of files) {
@@ -98,6 +106,14 @@ export async function sendStaffMessageWithAttachments(input: {
     select: { id: true },
   });
   if (!conversation) throw new AppError("Only the assigned agent can reply to an active conversation", 403);
+  const existingMessage = await prisma.chatMessage.findUnique({
+    where: { conversationId_senderType_clientMessageId: { conversationId: input.conversationId, senderType: ChatSenderType.AGENT, clientMessageId: input.clientMessageId } },
+    include: { attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true } } },
+  });
+  if (existingMessage) {
+    if (existingMessage.senderAgentId !== input.staffAccountId || existingMessage.content !== (input.content.trim() || "Please see the attached file(s).")) throw new AppError("Client message ID has already been used", 409);
+    return existingMessage;
+  }
   const keys: string[] = [];
   try {
     for (const file of files) {
