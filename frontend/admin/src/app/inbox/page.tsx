@@ -5,12 +5,12 @@ import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Sear
 import { useStaffSession } from "@/lib/staff-session";
 import { createStaffChatRealtimeSocket, joinStaffChatRealtimeConversation, leaveStaffChatRealtimeConversation } from "@/lib/staff-chat-realtime";
 import { mergeInboxConversations, resolveInboxSelectedId } from "@/lib/inbox-conversation-state";
-import { claimStaffConversation, closeStaffConversation, reassignStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, updateStaffChatPresence, type StaffChatConversation, type StaffChatStatus } from "@/lib/staff-chat";
+import { claimStaffConversation, closeStaffConversation, reassignStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, replyToStaffConversationWithAttachments, updateStaffChatPresence, type StaffChatConversation, type StaffChatStatus } from "@/lib/staff-chat";
 
 type Queue = "waiting" | "active" | "closed";
 type ListFilter = "all" | "unread" | "unassigned" | "mine";
 type PresencePreference = "AVAILABLE" | "BUSY" | "AWAY";
-type Message = { id: string; sender: "customer" | "agent" | "system"; text: string; time: string };
+type Message = { id: string; sender: "customer" | "agent" | "system"; text: string; time: string; attachments?: Array<{ id: string; originalName: string; mimeType: string; sizeBytes: number }> };
 type Conversation = {
   id: string; customer: string; initials: string; email: string; preview: string;
   time: string; lastMessageAt: string; customerLastActivityAt: string | null; customerLastSeenAt: string | null; customerConnected: boolean; handoverSummary: string | null; queue: Queue; assignedTo: string | null; order: { number: string; status: string; total: string; currency: string; placed: string } | null;
@@ -82,6 +82,7 @@ export default function InboxPage() {
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
+  const [replyFiles, setReplyFiles] = useState<File[]>([]);
   const [notice, setNotice] = useState("Connecting to the support inbox…");
   const [showOrder, setShowOrder] = useState(true);
   const [listFilter, setListFilter] = useState<ListFilter>("all");
@@ -261,6 +262,7 @@ export default function InboxPage() {
           sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
           text: message.content,
           time: formatClock(message.createdAt),
+          attachments: message.attachments ?? [],
         }));
         const name = detail.customerIdentity?.name?.trim() || "Guest customer";
         const parts = name.split(/\s+/).filter(Boolean);
@@ -342,6 +344,7 @@ export default function InboxPage() {
         sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
         text: message.content,
         time: formatClock(message.createdAt),
+        attachments: message.attachments ?? [],
       }));
 
       setConversations(current => current.map(item => {
@@ -503,11 +506,13 @@ export default function InboxPage() {
     }, "Conversation closed.");
   };
   const sendReply = () => {
-    if (!selected || !draft.trim() || selected.queue !== "active") return;
+    if (!selected || (!draft.trim() && replyFiles.length === 0) || selected.queue !== "active") return;
     const content = draft.trim();
     void runAction(async () => {
-      await replyToStaffConversation(request, selected.id, content, crypto.randomUUID());
+      if (replyFiles.length) await replyToStaffConversationWithAttachments(request, selected.id, content, crypto.randomUUID(), replyFiles);
+      else await replyToStaffConversation(request, selected.id, content, crypto.randomUUID());
       setDraft("");
+      setReplyFiles([]);
       const detail = await getStaffConversation(request, selected.id);
       const messages: Message[] = detail.messages.map(message => ({
         id: message.id,
@@ -522,6 +527,15 @@ export default function InboxPage() {
         return { ...item, messages: mergedMessages, preview: content };
       }));
     }, "Reply sent to the customer.");
+  };
+  const openAttachment = async (conversationId: string, attachmentId: string) => {
+    try {
+      const response = await request(`/api/v1/staff/chat/conversations/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(attachmentId)}`);
+      if (!response.ok) throw new Error("Unable to open attachment.");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a"); link.href = url; link.target = "_blank"; link.rel = "noreferrer"; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to open attachment."); }
   };
   const selectQueue = (next: Queue) => {
     setQueue(next);
@@ -651,13 +665,13 @@ export default function InboxPage() {
             <div className="flex items-center gap-2 border-b border-border/50 px-5 py-2.5 text-[10px] text-muted-foreground"><span className={"rounded-full px-2 py-1 font-medium " + badgeClass(selected.queue)}>{queueLabels[selected.queue]}</span><span>·</span><span>{selected.assignedTo ? "Assigned to " + selected.assignedTo : "Unassigned"}</span><span className="ml-auto flex items-center gap-1"><Clock3 size={12}/> Updated {selected.time}</span></div>
             <div ref={messageContainerRef} onScroll={e=>{const el=e.currentTarget;const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;setAtLatestMessage(nearBottom);if(nearBottom)setShowLatestButton(false);}} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
               {hasOlderMessages && <div className="flex justify-center"><button type="button" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages} className="rounded-full bg-card px-3 py-2 text-[11px] font-medium text-muted-foreground shadow-sm hover:bg-muted disabled:opacity-50">{loadingOlderMessages ? "Loading earlier messages…" : "Load earlier messages"}</button></div>}
-              {selected.messages.map(m=><div key={m.id} className={"flex " + (m.sender==="customer" ? "justify-start" : m.sender==="agent" ? "justify-end" : "justify-center")}>{m.sender==="system"?<span className="rounded-full bg-muted px-3 py-1.5 text-[10px] text-muted-foreground">{m.text}</span>:<div className={"max-w-[82%] " + (m.sender==="agent" ? "items-end" : "items-start")}><div className={"rounded-2xl px-4 py-3 text-xs leading-relaxed " + (m.sender==="agent" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card")}>{m.text}</div><span className="mt-1 flex items-center gap-1 px-1 text-[9px] text-muted-foreground">{m.time}{m.sender==="agent"&&<CheckCheck size={11}/>}</span></div>}</div>)}
+              {selected.messages.map(m=><div key={m.id} className={"flex " + (m.sender==="customer" ? "justify-start" : m.sender==="agent" ? "justify-end" : "justify-center")}>{m.sender==="system"?<span className="rounded-full bg-muted px-3 py-1.5 text-[10px] text-muted-foreground">{m.text}</span>:<div className={"max-w-[82%] " + (m.sender==="agent" ? "items-end" : "items-start")}><div className={"rounded-2xl px-4 py-3 text-xs leading-relaxed " + (m.sender==="agent" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card")}>{m.text}</div>{m.attachments?.map(file=><button key={file.id} type="button" onClick={()=>void openAttachment(selected.id,file.id)} className="mt-2 block max-w-full truncate rounded-lg border border-border bg-background/70 px-3 py-2 text-left text-[11px] underline underline-offset-2">{file.originalName} · {(file.sizeBytes/1024).toFixed(0)} KB</button>)}<span className="mt-1 flex items-center gap-1 px-1 text-[9px] text-muted-foreground">{m.time}{m.sender==="agent"&&<CheckCheck size={11}/>}</span></div>}</div>)}
               <div ref={messageEndRef}/>
               {showLatestButton&&<button onClick={()=>scrollToLatest()} className="sticky bottom-2 left-1/2 z-10 mx-auto flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-medium shadow-lg">↓ New messages</button>}
             </div>
             <div className="border-t border-border/70 p-4">
-              {selected.queue==="active"?<div className="flex items-end gap-2"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendReply();}}} rows={2} placeholder="Write a reply…" className="min-h-[44px] flex-1 resize-none rounded-xl bg-muted/60 px-3 py-3 text-xs outline-none focus:bg-muted"/><button disabled={!draft.trim() || actionBusy} onClick={sendReply} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground disabled:opacity-40"><Send size={14}/> Send</button></div>:<div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-3 text-xs text-muted-foreground"><span>{selected.queue==="closed"?"This conversation is closed.":"Claim this conversation to reply to the customer."}</span>{selected.queue==="waiting"&&<span className="font-medium text-primary">Awaiting agent</span>}</div>}
-              <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground"><span>Enter to send · Shift + Enter for a new line</span><span className="flex items-center gap-1"><Paperclip size={11}/> Attachments are not enabled</span></div>
+              {selected.queue==="active"?<div className="flex items-end gap-2"><label className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-muted" title="Attach up to 5 files"><Paperclip size={15}/><input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>5||files.some(file=>file.size>=10*1024*1024)){setNotice("Choose up to 5 files, each smaller than 10 MB.");e.target.value="";return;}setReplyFiles(files);}} /></label><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendReply();}}} rows={2} placeholder="Write a reply…" className="min-h-[44px] flex-1 resize-none rounded-xl bg-muted/60 px-3 py-3 text-xs outline-none focus:bg-muted"/><button disabled={(!draft.trim() && replyFiles.length===0) || actionBusy} onClick={sendReply} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground disabled:opacity-40"><Send size={14}/> Send</button></div>:<div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-3 text-xs text-muted-foreground"><span>{selected.queue==="closed"?"This conversation is closed.":"Claim this conversation to reply to the customer."}</span>{selected.queue==="waiting"&&<span className="font-medium text-primary">Awaiting agent</span>}</div>}
+              <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground"><span>Enter to send · Shift + Enter for a new line</span><span>{replyFiles.length ? `${replyFiles.length} file(s) selected` : "Up to 5 files · less than 10 MB each"}</span></div>
             </div>
           </> : <div className="flex flex-1 flex-col items-center justify-center text-center text-muted-foreground"><MessageCircle size={28}/><p className="mt-3 text-sm font-medium">Select a conversation</p><p className="mt-1 text-xs">Choose a customer from the inbox to view the conversation.</p></div>}
         </main>
