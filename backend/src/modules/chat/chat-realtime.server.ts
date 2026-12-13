@@ -29,7 +29,7 @@ type ChatSocket = Socket & {
 
 const CHAT_ROOM_PREFIX = "chat:conversation:";
 const MAX_ROOMS_PER_SOCKET = 50;
-const IDENTITY_RECHECK_INTERVAL_MS = 30_000;
+const IDENTITY_RECHECK_INTERVAL_MS = 5_000;
 
 export function getChatConversationRoomName(conversationId: string): string {
   return `${CHAT_ROOM_PREFIX}${conversationId}`;
