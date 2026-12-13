@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
-import { Bot, Headphones, MessageCircle, Minimize2, Send, ShieldCheck, X } from "lucide-react";
+import { Bot, Headphones, MessageCircle, Minimize2, Paperclip, Send, ShieldCheck, X } from "lucide-react";
 import { apiRequest, getAccessToken, getApiOrigin, restoreAuthSession } from "@/lib/api/client";
 
 type ChatStatus = "BOT_ACTIVE" | "WAITING_FOR_AGENT" | "HUMAN_ACTIVE" | "CLOSED";
@@ -11,6 +11,7 @@ type ChatMessage = {
   senderType: "CUSTOMER" | "BOT" | "AGENT" | "SYSTEM";
   content: string;
   createdAt: string;
+  attachments?: Array<{ id: string; originalName: string; mimeType: string; sizeBytes: number }>;
 };
 type Conversation = { id: string; status: ChatStatus; orderId?: string | null; followUpPromptedAt?: string | null; followUpDismissedAt?: string | null; resolutionConfirmedAt?: string | null };
 type ApiEnvelope<T> = { data: T };
@@ -45,6 +46,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState(false);
   const [connection, setConnection] = useState<"connecting" | "connected" | "offline">("offline");
@@ -237,7 +239,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
   const send = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const content = draft.trim();
-    if (!content || !conversation || busy || conversation.status === "CLOSED") return;
+    if ((!content && selectedFiles.length === 0) || !conversation || busy || conversation.status === "CLOSED") return;
     setBusy(true);
     setError("");
     setDraft("");
@@ -248,15 +250,21 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
         credentials: "include" as const,
         ...(authenticated ? { authenticated: true } : {}),
       };
+      const hasFiles = selectedFiles.length > 0;
+      const form = new FormData();
+      form.set("content", content);
+      form.set("clientMessageId", crypto.randomUUID());
+      selectedFiles.forEach(file => form.append("files", file));
       const response = await apiRequest<ApiEnvelope<{ message: ChatMessage; automation?: { status: string; botMessage?: ChatMessage } }>>(
-        `/chat/conversations/${conversation.id}/messages`,
+        hasFiles ? `/chat/conversations/${conversation.id}/attachments` : `/chat/conversations/${conversation.id}/messages`,
         {
           method: "POST",
           ...requestOptions,
-          body: { content, clientMessageId: crypto.randomUUID() },
+          body: hasFiles ? form : { content, clientMessageId: form.get("clientMessageId") },
         },
       );
       accepted = true;
+      setSelectedFiles([]);
       addMessage(response.data.message);
 
       if (response.data.automation?.botMessage) {
@@ -373,6 +381,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
                   <div key={message.id} className={`ccb-chat-message ccb-chat-message--${message.senderType.toLowerCase()}`}>
                     {message.senderType === "AGENT" && <span className="ccb-chat-sender">Customer care</span>}
                     <p>{message.content}</p>
+                    {message.attachments?.map(file => <a key={file.id} className="ccb-chat-attachment" href={`${getApiOrigin()}/api/v1/chat/conversations/${conversation.id}/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.originalName}</a>)}
                     <time>{new Intl.DateTimeFormat("en-NG", { hour: "2-digit", minute: "2-digit" }).format(new Date(message.createdAt))}</time>
                   </div>
                 ))}
@@ -391,9 +400,11 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
               </div>
               {error && <p className="ccb-chat-error ccb-chat-inline-error" role="alert">{error}</p>}
               <form className="ccb-chat-compose" onSubmit={send}>
+                <label aria-label="Attach files" title="Attach up to 5 files"><Paperclip size={17}/><input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy || conversation.status === "CLOSED"} onChange={event => { const next = Array.from(event.target.files ?? []); if (next.length > 5 || next.some(file => file.size >= 10 * 1024 * 1024)) { setError("Choose up to 5 files, each smaller than 10 MB."); event.target.value = ""; return; } setSelectedFiles(next); setError(""); }} /></label>
                 <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000} placeholder={conversation.status === "CLOSED" ? "Conversation closed" : "Type your message…"} disabled={busy || conversation.status === "CLOSED"} aria-label="Your message"/>
-                <button type="submit" disabled={busy || !draft.trim() || conversation.status === "CLOSED"} aria-label="Send message"><Send size={17}/></button>
+                <button type="submit" disabled={busy || (!draft.trim() && selectedFiles.length === 0) || conversation.status === "CLOSED"} aria-label="Send message"><Send size={17}/></button>
               </form>
+              {selectedFiles.length > 0 && <div className="ccb-chat-selected-files">{selectedFiles.map(file => <span key={file.name}>{file.name}</span>)}</div>}
               <div className="ccb-chat-footer">
                 {conversation.status === "BOT_ACTIVE" ? <button type="button" onClick={() => void requestAgent()} disabled={busy}><Headphones size={14}/> Talk to a human agent</button> : conversation.status === "CLOSED" ? <button type="button" onClick={() => void loadConversation()} disabled={starting}>{starting ? "Starting a new conversation…" : "Start a new conversation"}</button> : <span>{conversation.status === "WAITING_FOR_AGENT" ? "An agent will be with you shortly" : "You are speaking with customer care"}</span>}
                 <small>AI support may make mistakes. Please do not share passwords or payment details.</small>
