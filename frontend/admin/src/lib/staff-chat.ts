@@ -61,13 +61,20 @@ export type StaffChatDetail = StaffChatConversation & {
 
 type Request = (path: string, init?: RequestInit) => Promise<Response>;
 
+export class StaffChatRequestError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "StaffChatRequestError";
+  }
+}
+
 async function call<T>(request: Request, path: string, init?: RequestInit): Promise<T> {
   const response = await request(path, init);
   const payload = await response.json().catch(() => ({})) as {
     message?: string;
     data?: T;
   };
-  if (!response.ok) throw new Error(payload.message || `Support inbox request failed (${response.status})`);
+  if (!response.ok) throw new StaffChatRequestError(payload.message || `Support inbox request failed (${response.status})`, response.status);
   if (payload.data === undefined) throw new Error("The support inbox returned an invalid response.");
   return payload.data;
 }
