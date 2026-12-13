@@ -163,7 +163,7 @@ export async function listConversationRealtimeEventsController(
 
   const conversationId = getConversationId(req.params.conversationId);
   await getConversation(getOwner(req), conversationId);
-  const result = await listChatRealtimeEvents(conversationId, parsed.data);
+  const result = await listChatRealtimeEvents(conversationId, { ...parsed.data, owner: getOwner(req) });
 
   res.status(200).json({
     message: "Chat realtime events retrieved",
