@@ -60,6 +60,7 @@ const inboxConversationSelect = {
       senderType: true,
       content: true,
       createdAt: true,
+      attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true } },
     },
   },
 } satisfies Prisma.ChatConversationSelect;
@@ -76,6 +77,7 @@ const transcriptMessageSelect = {
       lastName: true,
     },
   },
+  attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true } },
 } satisfies Prisma.ChatMessageSelect;
 
 const staffMessageSelect = {
