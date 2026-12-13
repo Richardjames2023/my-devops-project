@@ -12,6 +12,7 @@ import { startCustomerAccountDeletionJob } from "./infrastructure/jobs/customer-
 import { startCourierShipmentOperationsJob } from "./infrastructure/jobs/courier-shipment-operations.job";
 import { startChatAutoAssignmentJob } from "./infrastructure/jobs/chat-auto-assignment.job";
 import { startChatWaitingTimeJob } from "./infrastructure/jobs/chat-waiting-time.job";
+import { startChatInactivityJob } from "./infrastructure/jobs/chat-inactivity.job";
 import { runGracefulShutdown } from "./infrastructure/shutdown/graceful-shutdown";
 import { createChatRealtimeServer } from "./modules/chat/chat-realtime.server";
 import { setChatRealtimeServer } from "./modules/chat/chat-realtime.events";
@@ -30,6 +31,7 @@ async function startServer(): Promise<void> {
       startCourierShipmentOperationsJob(),
       startChatAutoAssignmentJob(),
       startChatWaitingTimeJob(),
+      startChatInactivityJob(),
     ];
 
     const server = createServer(app);
