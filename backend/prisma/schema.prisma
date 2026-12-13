@@ -1995,7 +1995,7 @@ model ChatMessageAttachment {
   originalName   String      @map("original_name") @db.VarChar(255)
   mimeType       String      @map("mime_type") @db.VarChar(100)
   sizeBytes      Int         @map("size_bytes")
-  storagePublicId String     @unique @map("storage_public_id") @db.VarChar(255)
+  storageKey      String     @unique @map("storage_key") @db.VarChar(512)
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   message        ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
   conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
