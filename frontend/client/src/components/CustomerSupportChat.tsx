@@ -249,6 +249,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
         // Keep the live transcript visible; the next poll or socket reconnect retries.
       }
     };
+    void refreshMessages();
     const timer = setInterval(() => { void refreshMessages(); }, 3_000);
     return () => {
       active = false;
