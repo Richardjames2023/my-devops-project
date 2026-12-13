@@ -227,7 +227,14 @@ export default function InboxPage() {
       }).catch(() => {
         if (active) setPresenceReady(true);
       });
-      return () => { active = false; };
+      void refreshChatAgents().catch(() => undefined);
+      const timer = window.setInterval(() => {
+        void refreshChatAgents().catch(() => undefined);
+      }, 8_000);
+      return () => {
+        active = false;
+        window.clearInterval(timer);
+      };
     }
     const refresh = async () => {
       try {
