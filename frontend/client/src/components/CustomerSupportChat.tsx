@@ -241,18 +241,24 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     setBusy(true);
     setError("");
     setDraft("");
+    let accepted = false;
     try {
       const authenticated = await restoreAuthSession();
+      const requestOptions = {
+        credentials: "include" as const,
+        ...(authenticated ? { authenticated: true } : {}),
+      };
       const response = await apiRequest<ApiEnvelope<{ message: ChatMessage; automation?: { status: string; botMessage?: ChatMessage } }>>(
         `/chat/conversations/${conversation.id}/messages`,
         {
           method: "POST",
-          credentials: "include",
-          ...(authenticated ? { authenticated: true } : {}),
+          ...requestOptions,
           body: { content, clientMessageId: crypto.randomUUID() },
         },
       );
+      accepted = true;
       addMessage(response.data.message);
+
       if (response.data.automation?.botMessage) {
         addMessage(response.data.automation.botMessage);
         const latest = await apiRequest<ApiEnvelope<{ conversation: Conversation }>>(
@@ -264,10 +270,20 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
       if (response.data.automation?.status === "HANDOFF_RECOMMENDED") {
         setConversation((current) => current ? { ...current, status: "WAITING_FOR_AGENT" } : current);
       }
-      if (socketRef.current?.connected) await syncEvents(conversation.id);
+      if (socketRef.current?.connected) {
+        try {
+          await syncEvents(conversation.id);
+        } catch {
+          setError("Your message was sent, but some live updates could not be refreshed.");
+        }
+      }
     } catch (cause) {
-      setDraft(content);
-      setError(cause instanceof Error ? cause.message : "Your message could not be sent.");
+      if (!accepted) setDraft(content);
+      setError(cause instanceof Error
+        ? (accepted ? `Your message was sent, but the chat could not refresh: ${cause.message}` : cause.message)
+        : accepted
+          ? "Your message was sent, but the chat could not refresh."
+          : "Your message could not be sent.");
     } finally {
       setBusy(false);
     }
