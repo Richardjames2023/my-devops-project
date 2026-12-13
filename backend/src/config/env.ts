@@ -61,6 +61,13 @@ const envSchema = z.object({
 
   GEMINI_MODEL: z.string().min(1).default("gemini-3.8-flash"),
 
+  GROQ_API_KEY: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.string().min(1, "GROQ_API_KEY cannot be empty").optional(),
+  ),
+
+  GROQ_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
+
   CHAT_AI_TIMEOUT_MS: z.coerce
     .number()
     .int()
@@ -348,11 +355,11 @@ const envSchema = z.object({
       message: "APP_BASE_URL must use HTTPS when email delivery is enabled in production",
     });
   }
-  if(value.CHAT_AI_ENABLED && !value.GEMINI_API_KEY) {
+  if (value.CHAT_AI_ENABLED && value.CHAT_AI_PROVIDER === "gemini" && !value.GEMINI_API_KEY) {
     context.addIssue({
       code: "custom",
       path: ["GEMINI_API_KEY"],
-      message: "GEMINI_API_KEY is required when CHAT_AI_ENABLED is true",
+      message: "GEMINI_API_KEY is required when CHAT_AI_PROVIDER=gemini and CHAT_AI_ENABLED=true",
     });
   }
 });
