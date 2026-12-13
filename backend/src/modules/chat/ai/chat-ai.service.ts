@@ -759,6 +759,7 @@ export async function generateChatAiReply(
           originalName: true,
           mimeType: true,
           storageKey: true,
+          sizeBytes: true,
         },
       },
     },
@@ -854,6 +855,21 @@ export async function generateChatAiReply(
         input.customerMessageId,
         leaseToken,
         "ATTACHMENT_ANALYSIS_UNSUPPORTED_BY_PROVIDER",
+      );
+      return { status: "UNAVAILABLE" };
+    }
+
+    // Gemini inline data has a request-size ceiling. Keep aggregate attachment
+    // payloads below it; larger valid customer uploads are routed to an agent.
+    const totalAttachmentBytes = customerMessage.attachments.reduce(
+      (total, attachment) => total + attachment.sizeBytes,
+      0,
+    );
+    if (totalAttachmentBytes > 18 * 1024 * 1024) {
+      await markGenerationFailed(
+        input.customerMessageId,
+        leaseToken,
+        "ATTACHMENT_ANALYSIS_PAYLOAD_TOO_LARGE",
       );
       return { status: "UNAVAILABLE" };
     }
