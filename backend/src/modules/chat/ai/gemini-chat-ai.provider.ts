@@ -129,7 +129,7 @@ export class GeminiChatAiProvider implements ChatAiProvider {
 
     const response = await this.client.models.generateContent({
       model: this.model,
-      contents: [{ role: "user", parts }],
+      contents: input.attachments?.length ? [{ role: "user", parts }] : prompt,
       config: {
         systemInstruction: SYSTEM_INSTRUCTION,
         responseMimeType: "application/json",
