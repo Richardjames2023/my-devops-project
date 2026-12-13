@@ -1,9 +1,11 @@
 import type { Response } from "express";
+import type { IncomingChatFile } from "./chat-attachment.service";
 import { z } from "zod";
 import { AppError } from "../../common/errors/AppError";
 import { logger } from "../../config/logger";
 import type { ChatOwnerRequest } from "./chat.types";
 import { generateChatAiReply } from "./ai/chat-ai.service";
+import { sendCustomerMessageWithAttachments, getCustomerChatAttachment } from "./chat-attachment.service";
 import { listChatRealtimeEvents } from "./chat-realtime.service";
 import {
   createConversation,
@@ -264,4 +266,51 @@ export async function confirmCustomerChatResolutionController(
 export async function dismissCustomerChatFollowUpController(req: ChatOwnerRequest, res: Response): Promise<void> {
   const conversation = await dismissCustomerChatFollowUp(getOwner(req), getConversationId(req.params.conversationId));
   res.status(200).json({ message: "Follow-up dismissed", data: { conversation } });
+}
+
+
+export async function uploadCustomerChatAttachmentsController(req: ChatOwnerRequest, res: Response): Promise<void> {
+  const body = z.object({
+    content: z.string().trim().max(4_000).optional().default(""),
+    clientMessageId: z.uuid(),
+  }).strict().safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(body.error).fieldErrors });
+    return;
+  }
+  const files = (Array.isArray(req.files) ? req.files : []) as IncomingChatFile[];
+  const conversationId = getConversationId(req.params.conversationId);
+  const message = await sendCustomerMessageWithAttachments({
+    owner: getOwner(req), conversationId, content: body.data.content,
+    clientMessageId: body.data.clientMessageId, files,
+  });
+  let automation: Awaited<ReturnType<typeof generateChatAiReply>> = { status: "SKIPPED" };
+  if (message.attachments.length > 0) {
+    const conversation = await requestHumanHandoff(getOwner(req), conversationId).catch(() => null);
+    if (conversation) automation = { status: "HANDOFF_RECOMMENDED" };
+  } else {
+    try {
+      automation = await generateChatAiReply({ owner: getOwner(req), conversationId, customerMessageId: message.id });
+    } catch (error) {
+      logger.error("Chat AI generation failed after attachment message was accepted", undefined, {
+        conversationId, customerMessageId: message.id,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+      automation = { status: "UNAVAILABLE" };
+    }
+  }
+  res.status(201).json({ message: "Chat message accepted", data: { message, automation } });
+}
+
+export async function downloadCustomerChatAttachmentController(req: ChatOwnerRequest, res: Response): Promise<void> {
+  const conversationId = getConversationId(req.params.conversationId);
+  const attachmentId = z.uuid().safeParse(req.params.attachmentId);
+  if (!attachmentId.success) throw new AppError("Invalid attachment ID", 400);
+  const file = await getCustomerChatAttachment(getOwner(req), conversationId, attachmentId.data);
+  res.setHeader("Content-Type", file.mimeType);
+  res.setHeader("Content-Length", String(file.body.length));
+  res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.status(200).send(file.body);
 }
