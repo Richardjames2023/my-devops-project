@@ -48,6 +48,10 @@ const staffMessageSchema = z.object({
   content: z.string().trim().min(1).max(4_000),
   clientMessageId: z.uuid(),
 });
+const staffAttachmentMessageSchema = z.object({
+  content: z.string().trim().max(4_000).optional().default(""),
+  clientMessageId: z.uuid(),
+}).strict();
 
 function getStaffActor(req: AuthenticatedRequest): string {
   if (!req.user || req.user.identityType !== "STAFF") {
@@ -302,7 +306,7 @@ export async function heartbeatChatAgentPresenceController(
 
 
 export async function uploadStaffChatAttachmentsController(req: AuthenticatedRequest, res: Response): Promise<void> {
-  const parsed = staffMessageSchema.safeParse(req.body);
+  const parsed = staffAttachmentMessageSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
