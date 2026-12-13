@@ -267,7 +267,7 @@ describe("chat conversation room authorization", () => {
       expiresAt: Math.floor(Date.now() / 1000) + 900,
     }, CONVERSATION_ID)).resolves.toBe(false);
 
-    expect(mocks.conversationFindUnique).not.toHaveBeenCalled();
+    expect(mocks.conversationFindFirst).not.toHaveBeenCalled();
   });
 
   it("requires current staff chat.read permission before joining a room", async () => {
@@ -275,7 +275,7 @@ describe("chat conversation room authorization", () => {
       status: "ACTIVE",
       roles: [{ role: { permissions: [{ permission: { name: "chat.read" } }] } }],
     });
-    mocks.conversationFindUnique.mockResolvedValue({ id: CONVERSATION_ID });
+    mocks.conversationFindFirst.mockResolvedValue({ id: CONVERSATION_ID });
 
     await expect(canJoinConversation({
       type: "STAFF",
@@ -291,6 +291,6 @@ describe("chat conversation room authorization", () => {
       expiresAt: Math.floor(Date.now() / 1000) - 1,
     }, CONVERSATION_ID)).resolves.toBe(false);
 
-    expect(mocks.conversationFindUnique).not.toHaveBeenCalled();
+    expect(mocks.conversationFindFirst).not.toHaveBeenCalled();
   });
 });
