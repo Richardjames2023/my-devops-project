@@ -1228,3 +1228,17 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   }
 }
 
+
+
+/* Keep the support reply field exactly aligned with the 40px attachment and send controls. */
+.support-inbox-reply {
+  box-sizing: border-box !important;
+  display: block;
+  width: 100%;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 9px 12px !important;
+  line-height: 20px !important;
+  overflow-y: auto;
+}
