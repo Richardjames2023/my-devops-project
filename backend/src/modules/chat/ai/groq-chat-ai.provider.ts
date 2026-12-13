@@ -96,7 +96,7 @@ export class GroqChatAiProvider implements ChatAiProvider {
       body: JSON.stringify({
         model: this.model,
         messages,
-        max_tokens: maxTokens,
+        max_completion_tokens: maxTokens,
         ...(responseFormat ? { response_format: responseFormat } : {}),
       }),
     });
@@ -155,8 +155,7 @@ ${serializeUntrustedData({
 Respond to the latest customer message using the approved knowledge context.`;
 
     const result = await this.complete([
-      { role: "system", content: SYSTEM_INSTRUCTION },
-      { role: "user", content: prompt },
+      { role: "user", content: `${SYSTEM_INSTRUCTION}\n\n${prompt}` },
     ], this.maxOutputTokens, { type: "json_object" });
 
     try {
