@@ -1,4 +1,5 @@
 import type { Response } from "express";
+import type { IncomingChatFile } from "./chat-attachment.service";
 import { z } from "zod";
 import { AppError } from "../../common/errors/AppError";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
@@ -16,6 +17,7 @@ import {
 } from "./staff-chat.service";
 import { listChatRealtimeEvents } from "./chat-realtime.service";
 import { getChatAiUsageReport } from "./ai/chat-ai-usage.service";
+import { sendStaffMessageWithAttachments, getStaffChatAttachment } from "./chat-attachment.service";
 
 const inboxQuerySchema = z.object({
   status: z.enum(["WAITING_FOR_AGENT", "HUMAN_ACTIVE", "CLOSED"]).default(
@@ -296,4 +298,32 @@ export async function heartbeatChatAgentPresenceController(
     message: "Chat agent heartbeat recorded",
     data: { presence },
   });
+}
+
+
+export async function uploadStaffChatAttachmentsController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const parsed = staffMessageSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const files = (Array.isArray(req.files) ? req.files : []) as IncomingChatFile[];
+  const message = await sendStaffMessageWithAttachments({
+    conversationId: getConversationId(req), staffAccountId: getStaffActor(req),
+    content: parsed.data.content, clientMessageId: parsed.data.clientMessageId, files,
+  });
+  res.status(201).json({ message: "Staff chat reply accepted", data: { message } });
+}
+
+export async function downloadStaffChatAttachmentController(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const conversationId = getConversationId(req);
+  const attachmentId = z.uuid().safeParse(req.params.attachmentId);
+  if (!attachmentId.success) throw new AppError("Invalid attachment ID", 400);
+  const file = await getStaffChatAttachment(conversationId, attachmentId.data);
+  res.setHeader("Content-Type", file.mimeType);
+  res.setHeader("Content-Length", String(file.body.length));
+  res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.status(200).send(file.body);
 }
