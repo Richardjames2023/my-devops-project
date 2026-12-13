@@ -817,7 +817,7 @@ export async function generateChatAiReply(
 
   let failureStage = "provider_initialization";
   let providerName: string = env.CHAT_AI_PROVIDER;
-  let modelName = env.GEMINI_MODEL;
+  let modelName = env.CHAT_AI_PROVIDER === "groq" ? env.GROQ_MODEL : env.GEMINI_MODEL;
 
   try {
     const provider = createChatAiProvider();
