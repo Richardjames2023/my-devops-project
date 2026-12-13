@@ -1,12 +1,18 @@
 import { AppError } from "../../common/errors/AppError";
 import prisma from "../../infrastructure/prisma/client";
+import type { ChatOwner } from "./chat.types";
 
 export async function listChatRealtimeEvents(
   conversationId: string,
-  input: { after: number; limit: number; staffAccountId?: string; isBusinessOwner?: boolean },
+  input: { after: number; limit: number; staffAccountId?: string; isBusinessOwner?: boolean; owner?: ChatOwner },
 ) {
+  if (!input.staffAccountId && !input.owner) throw new AppError("Conversation not found", 404);
+  const accessWhere = input.staffAccountId
+    ? input.isBusinessOwner ? {} : { assignedAgentId: input.staffAccountId }
+    : input.owner?.type === "CUSTOMER" ? { customerUserId: input.owner.id }
+      : { guestSessionId: input.owner!.id };
   const conversation = await prisma.chatConversation.findFirst({
-    where: { id: conversationId, ...(input.staffAccountId && !input.isBusinessOwner ? { assignedAgentId: input.staffAccountId } : {}) },
+    where: { id: conversationId, ...accessWhere },
     select: { id: true, realtimeSequence: true },
   });
   if (!conversation) throw new AppError("Conversation not found", 404);
