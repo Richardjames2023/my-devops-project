@@ -231,6 +231,31 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     };
   }, [open, conversation, addMessage, syncEvents]);
 
+  // Socket.IO provides immediate delivery; this REST fallback recovers replies
+  // if the customer temporarily loses the socket or misses a broadcast.
+  useEffect(() => {
+    if (!open || !conversation) return;
+    let active = true;
+    const refreshMessages = async () => {
+      try {
+        const authenticated = await restoreAuthSession();
+        const history = await apiRequest<ApiEnvelope<MessagePage>>(
+          `/chat/conversations/${conversation.id}/messages?limit=50`,
+          { credentials: "include", ...(authenticated ? { authenticated: true } : {}) },
+        );
+        if (!active) return;
+        history.data.items.forEach(addMessage);
+      } catch {
+        // Keep the live transcript visible; the next poll or socket reconnect retries.
+      }
+    };
+    const timer = setInterval(() => { void refreshMessages(); }, 3_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [open, conversation?.id, addMessage]);
+
   useEffect(() => {
     if (!open) return;
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
