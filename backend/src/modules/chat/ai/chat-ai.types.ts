@@ -5,10 +5,18 @@ export interface ChatAiHistoryMessage {
   content: string;
 }
 
+export interface ChatAiAttachmentInput {
+  name: string;
+  mimeType: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+  /** Base64-encoded bytes retrieved from private attachment storage. */
+  data: string;
+}
+
 export interface ChatAiGenerateInput {
   message: string;
   history: ChatAiHistoryMessage[];
   knowledgeContext: string;
+  attachments?: ChatAiAttachmentInput[];
 }
 
 export interface ChatAiHandoffRecommendation {
