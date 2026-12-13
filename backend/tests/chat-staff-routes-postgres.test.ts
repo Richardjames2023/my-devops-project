@@ -419,12 +419,16 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
   it("hides unassigned and other-agent conversations from support staff while the business owner can see them", async () => {
     const otherCustomer = await createActor({ identityType: "CUSTOMER" });
     const unassignedId = await createWaitingConversation(otherCustomer);
+    const otherAgentCustomer = await createActor({ identityType: "CUSTOMER" });
+    const otherAgentConversationId = await createWaitingConversation(otherAgentCustomer);
+    await pool.query('UPDATE chat_conversations SET "assigned_agent_id" = $2 WHERE id = $1', [otherAgentConversationId, fullyAuthorizedStaff.id]);
 
     const supportInbox = await request(app)
       .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&assignment=ALL")
       .set("Authorization", `Bearer ${readOnlyStaff.token}`)
       .expect(200);
     expect(supportInbox.body.data.items.some((item: { id: string }) => item.id === unassignedId)).toBe(false);
+    expect(supportInbox.body.data.items.some((item: { id: string }) => item.id === otherAgentConversationId)).toBe(false);
 
     await request(app)
       .get(`/api/v1/staff/chat/conversations/${unassignedId}`)
@@ -440,10 +444,11 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
       .expect(404);
 
     const managerInbox = await request(app)
-      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&assignment=UNASSIGNED")
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&assignment=ALL")
       .set("Authorization", `Bearer ${businessOwner.token}`)
       .expect(200);
     expect(managerInbox.body.data.items.some((item: { id: string }) => item.id === unassignedId)).toBe(true);
+    expect(managerInbox.body.data.items.some((item: { id: string }) => item.id === otherAgentConversationId)).toBe(true);
   });
 
   it("requires chat.assign and refuses inactive staff even when the token claims permission", async () => {
