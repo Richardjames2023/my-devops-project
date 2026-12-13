@@ -1899,7 +1899,7 @@ model ChatConversation {
   realtimeEvents  ChatRealtimeEvent[]
   readStates      ChatConversationReadState[]
   customerPresence ChatCustomerPresence[]
-  attachments      ChatMessageAttachment[];
+  attachments      ChatMessageAttachment[]
 
   @@index([status, lastMessageAt])
   @@index([customerUserId, lastMessageAt])
