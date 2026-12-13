@@ -406,6 +406,36 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
     expect(unreadSecondPage.body.data.nextCursor).toBeNull();
   });
 
+  it("hides unassigned and other-agent conversations from support staff while the business owner can see them", async () => {
+    const otherCustomer = await createActor({ identityType: "CUSTOMER" });
+    const unassignedId = await createWaitingConversation(otherCustomer);
+
+    const supportInbox = await request(app)
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&assignment=ALL")
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+    expect(supportInbox.body.data.items.some((item: { id: string }) => item.id === unassignedId)).toBe(false);
+
+    await request(app)
+      .get(`/api/v1/staff/chat/conversations/${unassignedId}`)
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(404);
+    await request(app)
+      .post(`/api/v1/staff/chat/conversations/${unassignedId}/read`)
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(404);
+    await request(app)
+      .get(`/api/v1/staff/chat/conversations/${unassignedId}/events`)
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(404);
+
+    const managerInbox = await request(app)
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&assignment=UNASSIGNED")
+      .set("Authorization", `Bearer ${businessOwner.token}`)
+      .expect(200);
+    expect(managerInbox.body.data.items.some((item: { id: string }) => item.id === unassignedId)).toBe(true);
+  });
+
   it("requires chat.assign and refuses inactive staff even when the token claims permission", async () => {
     await request(app)
       .post(`/api/v1/staff/chat/conversations/${conversationId}/assign`)
