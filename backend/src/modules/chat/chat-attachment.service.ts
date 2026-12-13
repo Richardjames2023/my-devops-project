@@ -80,7 +80,7 @@ export async function sendCustomerMessageWithAttachments(input: {
           attachments: { create: files.map((file, index) => ({
             conversation: { connect: { id: input.conversationId } },
             originalName: file.safeName,
-            mimeType: file.detectedMime, sizeBytes: file.buffer.length, storageKey: keys[index],
+            mimeType: file.detectedMime, sizeBytes: file.buffer.length, storageKey: keys[index]!,
           })) },
         },
         include: { attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true } } },
@@ -143,7 +143,7 @@ export async function sendStaffMessageWithAttachments(input: {
           attachments: { create: files.map((file, index) => ({
             conversation: { connect: { id: input.conversationId } },
             originalName: file.safeName,
-            mimeType: file.detectedMime, sizeBytes: file.buffer.length, storageKey: keys[index],
+            mimeType: file.detectedMime, sizeBytes: file.buffer.length, storageKey: keys[index]!,
           })) },
         },
         include: { attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true } }, senderAgent: { select: { id: true, firstName: true, lastName: true } } },
