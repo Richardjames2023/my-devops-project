@@ -40,7 +40,7 @@ async function signedRequest(method: "PUT" | "GET" | "DELETE", key: string, body
   };
   if (contentType) headers["content-type"] = contentType;
   const signedHeaders = Object.keys(headers).sort().join(";");
-  const canonicalHeaders = Object.keys(headers).sort().map((name) => `${name}:${headers[name].trim()}\n`).join("");
+  const canonicalHeaders = Object.keys(headers).sort().map((name) => `${name}:${(headers[name] ?? "").trim()}\n`).join("");
   const canonicalRequest = [method, url.pathname, "", canonicalHeaders, signedHeaders, payloadHash].join("\n");
   const scope = `${dateStamp}/auto/s3/aws4_request`;
   const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha256(canonicalRequest)].join("\n");
