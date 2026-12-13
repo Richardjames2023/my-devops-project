@@ -21,6 +21,7 @@ import { GeminiChatAiProvider } from "../src/modules/chat/ai/gemini-chat-ai.prov
 
 const validResponse = {
   reply: "I can help you with that.",
+  resolutionLikely: false,
   handoff: {
     recommended: false,
     reason: null,
