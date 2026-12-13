@@ -21,6 +21,7 @@ import type {
   ChatAiTokenUsage,
 } from "./chat-ai.types";
 import { emitChatConversationStatus, emitChatMessage } from "../chat-realtime.events";
+import { getChatAttachmentObject } from "../chat-attachment-storage";
 
 const LEASE_MS = 30_000;
 const MAX_ATTEMPTS = 3;
@@ -753,6 +754,13 @@ export async function generateChatAiReply(
     select: {
       id: true,
       content: true,
+      attachments: {
+        select: {
+          originalName: true,
+          mimeType: true,
+          storageKey: true,
+        },
+      },
     },
   });
 
@@ -841,8 +849,32 @@ export async function generateChatAiReply(
       input.customerMessageId,
     );
 
+    if (customerMessage.attachments.length > 0 && provider.name !== "gemini") {
+      await markGenerationFailed(
+        input.customerMessageId,
+        leaseToken,
+        "ATTACHMENT_ANALYSIS_UNSUPPORTED_BY_PROVIDER",
+      );
+      return { status: "UNAVAILABLE" };
+    }
+
+    failureStage = "attachment_retrieval";
+    const attachments = await Promise.all(customerMessage.attachments.map(async (attachment) => {
+      const stored = await getChatAttachmentObject(attachment.storageKey);
+      if (stored.contentType !== attachment.mimeType) {
+        throw new Error("Stored chat attachment content type does not match its metadata");
+      }
+      return {
+        name: attachment.originalName,
+        mimeType: attachment.mimeType as "image/jpeg" | "image/png" | "image/webp" | "application/pdf",
+        data: stored.body.toString("base64"),
+      };
+    }));
+
     /*
-     * Gemini runs outside database transactions.
+     * Gemini runs outside database transactions. Attachment bytes are
+     * fetched from private storage only after conversation ownership and
+     * customer-message membership have been verified.
      */
     const providerStartedAt = Date.now();
     let generated: ChatAiGenerateResult;
@@ -853,6 +885,7 @@ export async function generateChatAiReply(
         message: customerMessage.content,
         history,
         knowledgeContext: knowledgeBase.content,
+        ...(attachments.length > 0 ? { attachments } : {}),
       });
     } catch (error) {
       failureStage = "failed_generation_usage_recording";
