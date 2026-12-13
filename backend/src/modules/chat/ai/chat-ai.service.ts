@@ -8,6 +8,7 @@ import {
   Prisma,
 } from "@prisma/client";
 import { env } from "../../../config/env";
+import { logger } from "../../../config/logger";
 import prisma from "../../../infrastructure/prisma/client";
 import type { ChatOwner } from "../chat.types";
 import { createChatAiProvider } from "./chat-ai.provider.factory";
@@ -814,6 +815,10 @@ export async function generateChatAiReply(
     );
   }
 
+  let failureStage = "provider_initialization";
+  let providerName = env.CHAT_AI_PROVIDER;
+  let modelName = env.GEMINI_MODEL;
+
   try {
     const provider = createChatAiProvider();
 
@@ -827,6 +832,10 @@ export async function generateChatAiReply(
       return { status: "NOT_CONFIGURED" };
     }
 
+    providerName = provider.name;
+    modelName = provider.model;
+    failureStage = "conversation_history";
+
     const history = await getConversationHistory(
       input.conversationId,
       input.customerMessageId,
@@ -838,6 +847,7 @@ export async function generateChatAiReply(
     const providerStartedAt = Date.now();
     let generated: ChatAiGenerateResult;
 
+    failureStage = "gemini_generation";
     try {
       generated = await provider.generateReply({
         message: customerMessage.content,
@@ -845,6 +855,7 @@ export async function generateChatAiReply(
         knowledgeContext: knowledgeBase.content,
       });
     } catch (error) {
+      failureStage = "failed_generation_usage_recording";
       await recordChatAiUsage({
         generationId: claim.id,
         attemptNumber: claim.attemptCount,
@@ -856,9 +867,11 @@ export async function generateChatAiReply(
           : { inputTokens: null, outputTokens: null, totalTokens: null },
         durationMs: Date.now() - providerStartedAt,
       });
+      failureStage = "gemini_generation";
       throw error;
     }
 
+    failureStage = "successful_generation_usage_recording";
     await recordChatAiUsage({
       generationId: claim.id,
       attemptNumber: claim.attemptCount,
@@ -876,6 +889,7 @@ export async function generateChatAiReply(
      * this worker has lost its generation lease.
      */
     let result: ChatAiAutomationResult;
+    failureStage = "reply_persistence";
     try {
       result = await persistGeneratedReply({
         conversationId: input.conversationId,
@@ -920,7 +934,21 @@ export async function generateChatAiReply(
     }
 
     return result;
-  } catch {
+  } catch (error) {
+    logger.error(
+      "Chat AI generation attempt failed",
+      error,
+      {
+        conversationId: input.conversationId,
+        customerMessageId: input.customerMessageId,
+        generationId: claim.id,
+        attemptNumber: claim.attemptCount,
+        failureStage,
+        provider: providerName,
+        model: modelName,
+      },
+    );
+
     /*
      * Only the current lease holder can mark this generation failed.
      * A stale worker cannot overwrite a newer worker's state.
