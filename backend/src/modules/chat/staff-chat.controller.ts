@@ -277,14 +277,22 @@ const agentPresenceSchema = z.object({
 }).strict();
 
 export async function listChatAgentPresenceController(
-  _req: AuthenticatedRequest,
+  req: AuthenticatedRequest,
   res: Response,
 ): Promise<void> {
-  requireBusinessOwner(_req);
   const agents = await listChatAgentPresence();
+  // Managers need the full roster for oversight. Assigned agents only need
+  // eligible destinations when transferring a conversation they own.
+  const visibleAgents = isBusinessOwner(req)
+    ? agents
+    : agents.filter(agent =>
+        agent.isOnline &&
+        agent.status === "AVAILABLE" &&
+        agent.activeConversationCount < agent.maxConcurrentConversations
+      );
   res.status(200).json({
     message: "Chat agent presence retrieved",
-    data: { agents },
+    data: { agents: visibleAgents },
   });
 }
 
