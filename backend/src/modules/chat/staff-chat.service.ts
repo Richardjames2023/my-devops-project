@@ -146,12 +146,6 @@ export async function listStaffChatConversations(input: {
       : input.assignment === "MINE" && input.staffAccountId ? { assignedAgentId: input.staffAccountId }
       : input.assignment === "OTHER" && input.staffAccountId ? { assignedAgentId: { not: null, notIn: [input.staffAccountId] } }
       : {}),
-    ...(input.isBusinessOwner
-      ? input.assignment === "UNASSIGNED" ? { assignedAgentId: null }
-        : input.assignment === "MINE" && input.staffAccountId ? { assignedAgentId: input.staffAccountId }
-        : input.assignment === "OTHER" && input.staffAccountId ? { assignedAgentId: { not: null, notIn: [input.staffAccountId] } }
-        : {}
-      : {}),
     ...(search
       ? {
           OR: [
