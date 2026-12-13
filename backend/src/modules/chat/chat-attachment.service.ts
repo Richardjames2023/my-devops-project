@@ -174,14 +174,12 @@ export async function getStaffChatAttachment(
   staffAccountId: string,
   isBusinessOwner = false,
 ) {
-  const conversation = await prisma.chatConversation.findFirst({
-    where: { id: conversationId, ...(isBusinessOwner ? {} : { assignedAgentId: staffAccountId }) },
-    select: { id: true },
-  });
-  if (!conversation) throw new AppError("Attachment not found", 404);
-
   const attachment = await prisma.chatMessageAttachment.findFirst({
-    where: { id: attachmentId, conversationId },
+    where: {
+      id: attachmentId,
+      conversationId,
+      conversation: isBusinessOwner ? {} : { assignedAgentId: staffAccountId },
+    },
     select: { storageKey: true, originalName: true, mimeType: true },
   });
   if (!attachment) throw new AppError("Attachment not found", 404);
