@@ -16,7 +16,10 @@ export function mergeInboxConversations<M extends ConversationMessage, T extends
   mapped: T[],
   options: InboxConversationMergeOptions = {},
 ): T[] {
-  if (!options.quiet && !options.append) return mapped;
+  // Every non-paginated inbox response is authoritative for the current
+  // staff member's access. Never retain a conversation omitted by the server:
+  // it may have been reassigned and is no longer visible to this agent.
+  if (!options.append) return mapped;
 
   const existingById = new Map(current.map(item => [item.id, item] as const));
   const refreshed = mapped.map(item => {
@@ -51,7 +54,7 @@ export function resolveInboxSelectedId(
   options: InboxConversationMergeOptions = {},
 ): string | null {
   // Preserve an explicit selection, but never auto-open the first result.
-  if (currentId && (options.quiet || options.append || mappedIds.includes(currentId))) {
+  if (currentId && (options.append || mappedIds.includes(currentId))) {
     return currentId;
   }
   return null;
