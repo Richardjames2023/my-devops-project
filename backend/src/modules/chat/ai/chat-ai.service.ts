@@ -816,7 +816,7 @@ export async function generateChatAiReply(
   }
 
   let failureStage = "provider_initialization";
-  let providerName = env.CHAT_AI_PROVIDER;
+  let providerName: string = env.CHAT_AI_PROVIDER;
   let modelName = env.GEMINI_MODEL;
 
   try {
