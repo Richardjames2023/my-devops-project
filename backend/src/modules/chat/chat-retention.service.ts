@@ -1,6 +1,7 @@
 import { ChatConversationStatus } from "@prisma/client";
 import { logger } from "../../config/logger";
 import prisma from "../../infrastructure/prisma/client";
+import { deleteChatAttachmentObject } from "./chat-attachment-storage";
 
 const BUSINESS_TIME_ZONE = "Africa/Lagos";
 const BUSINESS_CLOSE_HOUR = 18;
@@ -16,65 +17,62 @@ function getLagosBusinessDate(now: Date) {
     hourCycle: "h23",
   }).formatToParts(now);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return {
-    year: Number(values.year),
-    month: Number(values.month),
-    day: Number(values.day),
-    hour: Number(values.hour),
-  };
+  return { year: Number(values.year), month: Number(values.month), day: Number(values.day), hour: Number(values.hour) };
 }
 
-/**
- * Closed support conversations are retained until 18:00 Africa/Lagos on
- * the business day they were closed. Conversations closed after 18:00 are
- * picked up by the following day's run.
- */
 export function getChatRetentionCutoff(now = new Date()): Date | null {
   const local = getLagosBusinessDate(now);
   if (local.hour < BUSINESS_CLOSE_HOUR) return null;
-
-  // Africa/Lagos is UTC+1. Constructing the instant from the Lagos calendar
-  // date avoids relying on the server process timezone.
   return new Date(Date.UTC(local.year, local.month - 1, local.day, BUSINESS_CLOSE_HOUR - 1));
 }
 
+/**
+ * Remove private attachment objects before cascading conversation rows.
+ * If object deletion fails, metadata and the conversation remain so the next
+ * scheduled pass can retry without losing the storage key.
+ */
 export async function processClosedChatRetentionBatch(now = new Date()) {
   const cutoff = getChatRetentionCutoff(now);
-  if (!cutoff) return { eligible: false, deleted: 0 };
+  if (!cutoff) return { eligible: false, deleted: 0, failed: 0 };
 
   let deleted = 0;
-  while (true) {
-    const candidates = await prisma.chatConversation.findMany({
-      where: {
-        status: ChatConversationStatus.CLOSED,
-        closedAt: { lte: cutoff },
-      },
-      orderBy: { closedAt: "asc" },
-      take: BATCH_SIZE,
-      select: { id: true },
-    });
+  let failed = 0;
+  const candidates = await prisma.chatConversation.findMany({
+    where: { status: ChatConversationStatus.CLOSED, closedAt: { lte: cutoff } },
+    orderBy: { closedAt: "asc" },
+    take: BATCH_SIZE,
+    select: {
+      id: true,
+      attachments: { select: { storageKey: true } },
+    },
+  });
 
-    if (candidates.length === 0) break;
-
-    const result = await prisma.chatConversation.deleteMany({
-      where: {
-        id: { in: candidates.map((conversation) => conversation.id) },
-        status: ChatConversationStatus.CLOSED,
-        closedAt: { lte: cutoff },
-      },
-    });
-
-    deleted += result.count;
-    if (candidates.length < BATCH_SIZE) break;
+  for (const conversation of candidates) {
+    try {
+      for (const attachment of conversation.attachments) {
+        await deleteChatAttachmentObject(attachment.storageKey);
+      }
+      const result = await prisma.chatConversation.deleteMany({
+        where: {
+          id: conversation.id,
+          status: ChatConversationStatus.CLOSED,
+          closedAt: { lte: cutoff },
+        },
+      });
+      deleted += result.count;
+    } catch (error) {
+      failed += 1;
+      logger.error("Closed support conversation retention cleanup failed; conversation retained for retry", error, {
+        conversationId: conversation.id,
+        attachmentCount: conversation.attachments.length,
+      });
+    }
   }
 
-  if (deleted > 0) {
-    logger.info("Closed support conversations permanently deleted", {
-      deleted,
-      timeZone: BUSINESS_TIME_ZONE,
-      cutoff: cutoff.toISOString(),
+  if (deleted > 0 || failed > 0) {
+    logger.info("Closed support conversation retention batch processed", {
+      deleted, failed, timeZone: BUSINESS_TIME_ZONE, cutoff: cutoff.toISOString(),
     });
   }
-
-  return { eligible: true, deleted };
+  return { eligible: true, deleted, failed };
 }
