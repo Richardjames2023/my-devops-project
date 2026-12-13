@@ -327,12 +327,12 @@ describe("chat attachment service", () => {
   it("retrieves staff attachments by conversation and attachment ID", async () => {
     const result = await getStaffChatAttachment(conversationId, attachmentId, staffAccountId);
 
-    expect(mocks.conversationFindFirst).toHaveBeenCalledWith({
-      where: { id: conversationId, assignedAgentId: staffAccountId },
-      select: { id: true },
-    });
     expect(mocks.attachmentFindFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: attachmentId, conversationId },
+      where: {
+        id: attachmentId,
+        conversationId,
+        conversation: { assignedAgentId: staffAccountId },
+      },
     }));
     expect(result.body).toEqual(pdf);
   });
