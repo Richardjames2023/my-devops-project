@@ -285,19 +285,30 @@ export async function uploadCustomerChatAttachmentsController(req: ChatOwnerRequ
     clientMessageId: body.data.clientMessageId, files,
   });
   let automation: Awaited<ReturnType<typeof generateChatAiReply>> = { status: "SKIPPED" };
-  if (message.attachments.length > 0) {
+  try {
+    automation = await generateChatAiReply({
+      owner: getOwner(req),
+      conversationId,
+      customerMessageId: message.id,
+    });
+  } catch (error) {
+    logger.error("Chat AI generation failed after customer message was accepted", undefined, {
+      conversationId,
+      customerMessageId: message.id,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    automation = { status: "UNAVAILABLE" };
+  }
+
+  // If the selected AI provider cannot inspect the supplied file, or AI is
+  // unavailable, route the attachment to a human instead of pretending it
+  // was analyzed. Gemini receives the actual private file bytes above.
+  if (
+    message.attachments.length > 0 &&
+    ["NOT_CONFIGURED", "UNAVAILABLE"].includes(automation.status)
+  ) {
     const conversation = await requestHumanHandoff(getOwner(req), conversationId).catch(() => null);
     if (conversation) automation = { status: "HANDOFF_RECOMMENDED" };
-  } else {
-    try {
-      automation = await generateChatAiReply({ owner: getOwner(req), conversationId, customerMessageId: message.id });
-    } catch (error) {
-      logger.error("Chat AI generation failed after attachment message was accepted", undefined, {
-        conversationId, customerMessageId: message.id,
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-      automation = { status: "UNAVAILABLE" };
-    }
   }
   res.status(201).json({ message: "Chat message accepted", data: { message, automation } });
 }
