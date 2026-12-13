@@ -131,6 +131,7 @@ export async function listStaffChatConversations(input: {
   unreadOnly?: boolean;
   sort?: StaffChatSort;
   staffAccountId?: string;
+  isBusinessOwner?: boolean;
 }) {
   const search = input.search?.trim();
   if ((input.assignment === "MINE" || input.assignment === "OTHER") && !input.staffAccountId) {
@@ -139,13 +140,18 @@ export async function listStaffChatConversations(input: {
 
   const where: Prisma.ChatConversationWhereInput = {
     status: input.status,
-    ...(input.assignment === "UNASSIGNED"
-      ? { assignedAgentId: null }
-      : input.assignment === "MINE" && input.staffAccountId
-        ? { assignedAgentId: input.staffAccountId }
-        : input.assignment === "OTHER" && input.staffAccountId
-          ? { assignedAgentId: { not: null, notIn: [input.staffAccountId] } }
-          : {}),
+    ...(!input.isBusinessOwner
+      ? input.staffAccountId ? { assignedAgentId: input.staffAccountId } : { id: "__no_staff_access__" }
+      : input.assignment === "UNASSIGNED" ? { assignedAgentId: null }
+      : input.assignment === "MINE" && input.staffAccountId ? { assignedAgentId: input.staffAccountId }
+      : input.assignment === "OTHER" && input.staffAccountId ? { assignedAgentId: { not: null, notIn: [input.staffAccountId] } }
+      : {}),
+    ...(input.isBusinessOwner
+      ? input.assignment === "UNASSIGNED" ? { assignedAgentId: null }
+        : input.assignment === "MINE" && input.staffAccountId ? { assignedAgentId: input.staffAccountId }
+        : input.assignment === "OTHER" && input.staffAccountId ? { assignedAgentId: { not: null, notIn: [input.staffAccountId] } }
+        : {}
+      : {}),
     ...(search
       ? {
           OR: [
@@ -178,13 +184,15 @@ export async function listStaffChatConversations(input: {
     if (!input.staffAccountId) {
       throw new AppError("Staff account is required for the unread filter", 400);
     }
-    const unreadAssignmentFilter = input.assignment === "UNASSIGNED"
-      ? Prisma.sql`AND conversation."assigned_agent_id" IS NULL`
-      : input.assignment === "MINE"
-        ? Prisma.sql`AND conversation."assigned_agent_id" = ${input.staffAccountId}::uuid`
-        : input.assignment === "OTHER"
-          ? Prisma.sql`AND conversation."assigned_agent_id" IS NOT NULL AND conversation."assigned_agent_id" <> ${input.staffAccountId}::uuid`
-          : Prisma.empty;
+    const unreadAssignmentFilter = !input.isBusinessOwner
+      ? Prisma.sql`AND conversation."assigned_agent_id" = ${input.staffAccountId}::uuid`
+      : input.assignment === "UNASSIGNED"
+        ? Prisma.sql`AND conversation."assigned_agent_id" IS NULL`
+        : input.assignment === "MINE"
+          ? Prisma.sql`AND conversation."assigned_agent_id" = ${input.staffAccountId}::uuid`
+          : input.assignment === "OTHER"
+            ? Prisma.sql`AND conversation."assigned_agent_id" IS NOT NULL AND conversation."assigned_agent_id" <> ${input.staffAccountId}::uuid`
+            : Prisma.empty;
     const unreadRows = await prisma.$queryRaw<Array<{ id: string }>>`
       SELECT conversation."id" AS "id"
       FROM "chat_conversations" conversation
@@ -302,9 +310,10 @@ export async function listStaffChatConversations(input: {
 export async function markStaffChatConversationRead(
   conversationId: string,
   staffAccountId: string,
+  isBusinessOwner = false,
 ) {
-  const conversation = await prisma.chatConversation.findUnique({
-    where: { id: conversationId },
+  const conversation = await prisma.chatConversation.findFirst({
+    where: { id: conversationId, ...(isBusinessOwner ? {} : { assignedAgentId: staffAccountId }) },
     select: { id: true },
   });
   if (!conversation) throw new AppError("Conversation not found", 404);
@@ -323,10 +332,10 @@ export async function markStaffChatConversationRead(
 
 export async function getStaffChatConversation(
   conversationId: string,
-  input: { limit: number; cursor?: string },
+  input: { limit: number; cursor?: string; staffAccountId: string; isBusinessOwner?: boolean },
 ) {
-  const conversation = await prisma.chatConversation.findUnique({
-    where: { id: conversationId },
+  const conversation = await prisma.chatConversation.findFirst({
+    where: { id: conversationId, ...(input.isBusinessOwner ? {} : { assignedAgentId: input.staffAccountId }) },
     select: {
       id: true,
       status: true,
@@ -627,6 +636,7 @@ export async function reassignStaffChatConversation(
   conversationId: string,
   actorStaffAccountId: string,
   targetStaffAccountId: string,
+  isBusinessOwner = false,
 ) {
   assertUuid(conversationId, "conversation ID");
   assertUuid(targetStaffAccountId, "target agent ID");
@@ -639,6 +649,9 @@ export async function reassignStaffChatConversation(
     if (!current) throw new AppError("Conversation not found", 404);
     if (current.status !== ChatConversationStatus.HUMAN_ACTIVE || !current.assignedAgentId) {
       throw new AppError("Only an active human conversation can be reassigned", 409);
+    }
+    if (!isBusinessOwner && current.assignedAgentId !== actorStaffAccountId) {
+      throw new AppError("You can only reassign conversations assigned to you", 404);
     }
     if (current.assignedAgentId === targetStaffAccountId) {
       throw new AppError("Conversation is already assigned to this agent", 409);
