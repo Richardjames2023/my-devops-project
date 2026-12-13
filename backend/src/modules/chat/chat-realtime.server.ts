@@ -116,7 +116,7 @@ function verifyAccessToken(token: string): {
   };
 }
 
-async function staffHasChatReadPermission(staffId: string): Promise<boolean> {
+async function getStaffChatAccess(staffId: string): Promise<{ allowed: boolean; isBusinessOwner: boolean }> {
   const staff = await prisma.staffAccount.findUnique({
     where: { id: staffId },
     select: {
@@ -125,6 +125,7 @@ async function staffHasChatReadPermission(staffId: string): Promise<boolean> {
         select: {
           role: {
             select: {
+              name: true,
               permissions: {
                 select: { permission: { select: { name: true } } },
               },
@@ -135,12 +136,20 @@ async function staffHasChatReadPermission(staffId: string): Promise<boolean> {
     },
   });
 
-  return Boolean(
+  const allowed = Boolean(
     staff?.status === "ACTIVE" &&
     staff.roles.some(({ role }) =>
       role.permissions.some(({ permission }) => permission.name === "chat.read"),
     ),
   );
+  return {
+    allowed,
+    isBusinessOwner: Boolean(staff?.status === "ACTIVE" && staff.roles.some(({ role }) => role.name === "BUSINESS_OWNER")),
+  };
+}
+
+async function staffHasChatReadPermission(staffId: string): Promise<boolean> {
+  return (await getStaffChatAccess(staffId)).allowed;
 }
 
 async function isIdentityCurrent(identity: ChatSocketIdentity): Promise<boolean> {
@@ -252,8 +261,13 @@ export async function canJoinConversation(
     return Boolean(conversation);
   }
 
-  const conversation = await prisma.chatConversation.findUnique({
-    where: { id: conversationId },
+  const access = await getStaffChatAccess(identity.id);
+  if (!access.allowed) return false;
+  const conversation = await prisma.chatConversation.findFirst({
+    where: {
+      id: conversationId,
+      ...(access.isBusinessOwner ? {} : { assignedAgentId: identity.id }),
+    },
     select: { id: true },
   });
   return Boolean(conversation);
@@ -314,8 +328,20 @@ export function createChatRealtimeServer(
       if (identityCheckRunning) return;
       identityCheckRunning = true;
       void isIdentityCurrent(identity)
-        .then((valid) => {
-          if (!valid) socket.disconnect(true);
+        .then(async (valid) => {
+          if (!valid) {
+            socket.disconnect(true);
+            return;
+          }
+          if (identity.type === "STAFF") {
+            const rooms = [...socket.rooms].filter((name) => name.startsWith(CHAT_ROOM_PREFIX));
+            for (const room of rooms) {
+              const conversationId = room.slice(CHAT_ROOM_PREFIX.length);
+              if (!(await canJoinConversation(identity, conversationId))) {
+                await socket.leave(room);
+              }
+            }
+          }
         })
         .catch(() => socket.disconnect(true))
         .finally(() => { identityCheckRunning = false; });
