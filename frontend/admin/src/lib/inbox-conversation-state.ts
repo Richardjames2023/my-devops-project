@@ -8,19 +8,13 @@ type ConversationMessage = { id: string };
 /**
  * Merge the lightweight inbox list response into conversations already held
  * in state. The list endpoint returns only the latest message, so a refresh
- * must not replace a transcript that was loaded from the conversation detail
- * endpoint.
+ * must not replace a transcript loaded from the conversation detail endpoint.
  */
 export function mergeInboxConversations<M extends ConversationMessage, T extends { id: string; messages: M[] }>(
   current: T[],
   mapped: T[],
   options: InboxConversationMergeOptions = {},
 ): T[] {
-  // Every non-paginated inbox response is authoritative for the current
-  // staff member's access. Never retain a conversation omitted by the server:
-  // it may have been reassigned and is no longer visible to this agent.
-  if (!options.append) return mapped;
-
   const existingById = new Map(current.map(item => [item.id, item] as const));
   const refreshed = mapped.map(item => {
     const existing = existingById.get(item.id);
@@ -41,10 +35,16 @@ export function mergeInboxConversations<M extends ConversationMessage, T extends
     ];
   }
 
-  // Quiet polling refreshes the first server page; retain conversations
-  // from additional pages already loaded by the agent.
-  const refreshedIds = new Set(refreshed.map(item => item.id));
-  return [...refreshed, ...current.filter(item => !refreshedIds.has(item.id))];
+  // Quiet polling refreshes only the first server page. Keep already-loaded
+  // later pages, but replace each returned row with its latest server data.
+  // The selected conversation's detail endpoint independently rechecks access.
+  if (options.quiet) {
+    const refreshedIds = new Set(refreshed.map(item => item.id));
+    return [...refreshed, ...current.filter(item => !refreshedIds.has(item.id))];
+  }
+
+  // A user-initiated filter/search refresh is authoritative for list membership.
+  return refreshed;
 }
 
 /** Keep the selected conversation stable while a background refresh runs. */
@@ -54,7 +54,7 @@ export function resolveInboxSelectedId(
   options: InboxConversationMergeOptions = {},
 ): string | null {
   // Preserve an explicit selection, but never auto-open the first result.
-  if (currentId && (options.append || mappedIds.includes(currentId))) {
+  if (currentId && (options.append || options.quiet || mappedIds.includes(currentId))) {
     return currentId;
   }
   return null;
