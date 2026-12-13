@@ -51,7 +51,7 @@ const envSchema = z.object({
     .transform((value) => value === "true"),
 
   CHAT_AI_PROVIDER: z
-    .enum(["gemini"])
+    .enum(["gemini", "groq"])
     .default("gemini"),
 
   GEMINI_API_KEY: z.preprocess(
@@ -360,6 +360,13 @@ const envSchema = z.object({
       code: "custom",
       path: ["GEMINI_API_KEY"],
       message: "GEMINI_API_KEY is required when CHAT_AI_PROVIDER=gemini and CHAT_AI_ENABLED=true",
+    });
+  }
+  if (value.CHAT_AI_ENABLED && value.CHAT_AI_PROVIDER === "groq" && !value.GROQ_API_KEY) {
+    context.addIssue({
+      code: "custom",
+      path: ["GROQ_API_KEY"],
+      message: "GROQ_API_KEY is required when CHAT_AI_PROVIDER=groq and CHAT_AI_ENABLED=true",
     });
   }
 });
