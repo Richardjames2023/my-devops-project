@@ -297,6 +297,20 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     }
   };
 
+  const openCustomerAttachment = async (attachmentId: string) => {
+    try {
+      const authenticated = await restoreAuthSession();
+      const token = authenticated ? getAccessToken() : null;
+      const response = await fetch(`${getApiOrigin()}/api/v1/chat/conversations/${conversation?.id}/attachments/${attachmentId}`, {
+        credentials: "include", ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+      });
+      if (!response.ok) throw new Error("Unable to open attachment.");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a"); link.href = url; link.target = "_blank"; link.rel = "noreferrer"; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to open attachment."); }
+  };
+
   const dismissFollowUp = async () => {
     if (!conversation || busy) return;
     setBusy(true);
@@ -381,7 +395,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
                   <div key={message.id} className={`ccb-chat-message ccb-chat-message--${message.senderType.toLowerCase()}`}>
                     {message.senderType === "AGENT" && <span className="ccb-chat-sender">Customer care</span>}
                     <p>{message.content}</p>
-                    {message.attachments?.map(file => <a key={file.id} className="ccb-chat-attachment" href={`${getApiOrigin()}/api/v1/chat/conversations/${conversation.id}/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.originalName}</a>)}
+                    {message.attachments?.map(file => <button key={file.id} type="button" className="ccb-chat-attachment" onClick={() => void openCustomerAttachment(file.id)}>{file.originalName}</button>)}
                     <time>{new Intl.DateTimeFormat("en-NG", { hour: "2-digit", minute: "2-digit" }).format(new Date(message.createdAt))}</time>
                   </div>
                 ))}
