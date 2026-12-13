@@ -52,11 +52,21 @@ test("pagination append preserves existing transcripts and adds only new convers
   assert.deepEqual(result[1].messages.map(message => message.id), ["b1", "b2"]);
 });
 
-test("a normal non-append fetch replaces the current list", () => {
-  const current = [conversation("A", ["a1", "a2"]), conversation("B", ["b1"])];
-  const fresh = [conversation("C", ["c1"])];
+test("a normal refresh merges transcript history but removes conversations no longer returned", () => {
+  const current = [
+    conversation("A", ["a1", "a2", "a3"], "Previous agent reply"),
+    conversation("B", ["b1"]),
+  ];
+  const fresh = [
+    conversation("A", ["a3", "a4"], "New customer message"),
+    conversation("C", ["c1"]),
+  ];
 
-  assert.deepEqual(mergeInboxConversations(current, fresh), fresh);
+  const result = mergeInboxConversations(current, fresh);
+
+  assert.deepEqual(result.map(item => item.id), ["A", "C"]);
+  assert.deepEqual(result[0].messages.map(message => message.id), ["a1", "a2", "a3", "a4"]);
+  assert.equal(result[0].preview, "New customer message");
 });
 
 test("selected conversation remains selected during quiet refresh and pagination", () => {
