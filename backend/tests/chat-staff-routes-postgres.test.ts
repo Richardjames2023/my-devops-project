@@ -59,6 +59,7 @@ async function createActor(input: {
   identityType: Identity;
   permissions?: string[];
   status?: "ACTIVE" | "SUSPENDED";
+  roleName?: string;
 }): Promise<Actor> {
   const id = randomUUID();
 
@@ -84,7 +85,7 @@ async function createActor(input: {
     await pool.query(
       `INSERT INTO roles (id, name, "createdAt", "updatedAt")
        VALUES ($1, $2, NOW(), NOW())`,
-      [roleId, `CHAT_ROUTE_TEST_${roleId.replace(/-/g, "")}`],
+      [roleId, input.roleName ?? `CHAT_ROUTE_TEST_${roleId.replace(/-/g, "")}`],
     );
 
     const permissions = await ensureChatPermissions();
@@ -137,6 +138,7 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
   let readOnlyStaff: Actor;
   let unauthorizedStaff: Actor;
   let suspendedStaff: Actor;
+  let businessOwner: Actor;
   let conversationId: string;
 
   beforeAll(async () => {
@@ -146,7 +148,7 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
     }
 
     await ensureChatPermissions();
-    [customer, fullyAuthorizedStaff, readOnlyStaff, unauthorizedStaff, suspendedStaff] =
+    [customer, fullyAuthorizedStaff, readOnlyStaff, unauthorizedStaff, suspendedStaff, businessOwner] =
       await Promise.all([
         createActor({ identityType: "CUSTOMER" }),
         createActor({ identityType: "STAFF", permissions: ["chat.read", "chat.assign"] }),
@@ -157,9 +159,11 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
           permissions: ["chat.read", "chat.assign"],
           status: "SUSPENDED",
         }),
+        createActor({ identityType: "STAFF", permissions: ["chat.read", "chat.assign"], roleName: "BUSINESS_OWNER" }),
       ]);
 
     conversationId = await createWaitingConversation(customer);
+    await pool.query('UPDATE chat_conversations SET "assigned_agent_id" = $2 WHERE id = $1', [conversationId, readOnlyStaff.id]);
   });
 
   afterAll(async () => {
@@ -213,9 +217,14 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
       .set("Authorization", `Bearer ${unauthorizedStaff.token}`)
       .expect(403);
 
-    const usageReport = await request(app)
+    await request(app)
       .get("/api/v1/staff/chat/usage")
       .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(403);
+
+    const usageReport = await request(app)
+      .get("/api/v1/staff/chat/usage")
+      .set("Authorization", `Bearer ${businessOwner.token}`)
       .expect(200);
 
     expect(usageReport.body.data).toMatchObject({
@@ -231,7 +240,7 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
 
     await request(app)
       .get("/api/v1/staff/chat/usage?from=not-a-date")
-      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .set("Authorization", `Bearer ${businessOwner.token}`)
       .expect(400);
 
     const response = await request(app)
@@ -335,6 +344,7 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
       createActor({ identityType: "CUSTOMER" }),
     ]);
     const ids = await Promise.all(fixtures.map(createWaitingConversation));
+    await Promise.all(ids.map((id) => pool.query('UPDATE chat_conversations SET "assigned_agent_id" = $2 WHERE id = $1', [id, readOnlyStaff.id])));
     const fixtureTimes = [
       "2024-01-01T00:00:00.000Z",
       "2024-01-02T00:00:00.000Z",
@@ -408,26 +418,24 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
       .expect(401);
   });
 
-  it("allows an authorized active agent to claim through the HTTP endpoint", async () => {
+  it("allows only the business owner to claim an unassigned conversation", async () => {
+    const unassignedId = await createWaitingConversation(customer);
     await updateChatAgentPresence(fullyAuthorizedStaff.id, "AVAILABLE");
-    const response = await request(app)
-      .post(`/api/v1/staff/chat/conversations/${conversationId}/assign`)
+    await request(app)
+      .post(`/api/v1/staff/chat/conversations/${unassignedId}/assign`)
       .set("Authorization", `Bearer ${fullyAuthorizedStaff.token}`)
+      .expect(403);
+
+    await updateChatAgentPresence(businessOwner.id, "AVAILABLE");
+    const response = await request(app)
+      .post(`/api/v1/staff/chat/conversations/${unassignedId}/assign`)
+      .set("Authorization", `Bearer ${businessOwner.token}`)
       .expect(200);
 
     expect(response.body.data.conversation).toMatchObject({
-      id: conversationId,
+      id: unassignedId,
       status: "HUMAN_ACTIVE",
-      assignedAgentId: fullyAuthorizedStaff.id,
+      assignedAgentId: businessOwner.id,
     });
-
-    const repeatedClaim = await request(app)
-      .post(`/api/v1/staff/chat/conversations/${conversationId}/assign`)
-      .set("Authorization", `Bearer ${fullyAuthorizedStaff.token}`)
-      .expect(200);
-
-    expect(repeatedClaim.body.data.conversation.assignedAgentId).toBe(
-      fullyAuthorizedStaff.id,
-    );
   });
 });
