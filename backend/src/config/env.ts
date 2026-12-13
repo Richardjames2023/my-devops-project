@@ -104,6 +104,11 @@ const envSchema = z.object({
     z.string().trim().min(1).max(100).optional(),
   ),
 
+  R2_ACCOUNT_ID: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  R2_ACCESS_KEY_ID: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  R2_SECRET_ACCESS_KEY: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  R2_BUCKET_NAME: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+
   CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
@@ -158,6 +163,15 @@ const envSchema = z.object({
       code: "custom",
       path: ["CHAT_AI_PRICING_VERSION"],
       message: "Configure both chat AI token rates and a pricing version together",
+    });
+  }
+
+  const r2Values = [value.R2_ACCOUNT_ID, value.R2_ACCESS_KEY_ID, value.R2_SECRET_ACCESS_KEY, value.R2_BUCKET_NAME];
+  if (r2Values.some(Boolean) && !r2Values.every(Boolean)) {
+    context.addIssue({
+      code: "custom",
+      path: ["R2_BUCKET_NAME"],
+      message: "Configure R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME together",
     });
   }
 
