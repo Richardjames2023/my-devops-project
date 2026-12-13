@@ -2,8 +2,17 @@ import type { ErrorRequestHandler } from "express";
 import { Prisma } from "@prisma/client";
 import { AppError } from "./AppError";
 import { logger } from "../../config/logger";
+import multer from "multer";
 
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (error instanceof multer.MulterError) {
+    const tooLarge = error.code === "LIMIT_FILE_SIZE";
+    res.status(tooLarge ? 413 : 400).json({
+      message: tooLarge ? "Each attachment must be smaller than 10 MB" : "Invalid attachment upload. You can attach up to 5 files per message.",
+    });
+    return;
+  }
+
   if (error instanceof AppError) {
     if (!error.isOperational) logger.error("Non-operational application error", error, { statusCode: error.statusCode });
     res.status(error.statusCode).json({
