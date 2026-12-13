@@ -80,23 +80,33 @@ async function createActor(input: {
       [id, `chat-route-${id}@test.local`, input.status ?? "ACTIVE"],
     );
 
-    const roleId = randomUUID();
-    roleIds.push(roleId);
-    await pool.query(
-      `INSERT INTO roles (id, name, "createdAt", "updatedAt")
-       VALUES ($1, $2, NOW(), NOW())`,
-      [roleId, input.roleName ?? `CHAT_ROUTE_TEST_${roleId.replace(/-/g, "")}`],
-    );
+    const roleName = input.roleName ?? `CHAT_ROUTE_TEST_${randomUUID().replace(/-/g, "")}`;
+    const existingRole = await pool.query("SELECT id FROM roles WHERE name = $1", [roleName]);
+    let roleId: string;
+    const createdRole = existingRole.rows.length === 0;
+    if (createdRole) {
+      roleId = randomUUID();
+      roleIds.push(roleId);
+      await pool.query(
+        `INSERT INTO roles (id, name, "createdAt", "updatedAt")
+         VALUES ($1, $2, NOW(), NOW())`,
+        [roleId, roleName],
+      );
+    } else {
+      roleId = existingRole.rows[0].id as string;
+    }
 
     const permissions = await ensureChatPermissions();
-    for (const permissionName of input.permissions ?? []) {
-      const permissionId = permissions.get(permissionName);
-      if (!permissionId) throw new Error(`Permission ${permissionName} is unavailable`);
-      await pool.query(
-        `INSERT INTO role_permissions (id, "roleId", "permissionId", "createdAt")
-         VALUES ($1, $2, $3, NOW())`,
-        [randomUUID(), roleId, permissionId],
-      );
+    if (createdRole) {
+      for (const permissionName of input.permissions ?? []) {
+        const permissionId = permissions.get(permissionName);
+        if (!permissionId) throw new Error(`Permission ${permissionName} is unavailable`);
+        await pool.query(
+          `INSERT INTO role_permissions (id, "roleId", "permissionId", "createdAt")
+           VALUES ($1, $2, $3, NOW())`,
+          [randomUUID(), roleId, permissionId],
+        );
+      }
     }
 
     await pool.query(
