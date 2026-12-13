@@ -7,6 +7,7 @@ import {
   createChatAttachmentStorageKey,
   deleteChatAttachmentObject,
   putChatAttachmentObject,
+  getChatAttachmentObject,
 } from "./chat-attachment-storage";
 import { emitChatMessage } from "./chat-realtime.events";
 
@@ -162,7 +163,7 @@ export async function getCustomerChatAttachment(owner: ChatOwner, conversationId
     select: { storageKey: true, originalName: true, mimeType: true },
   });
   if (!attachment) throw new AppError("Attachment not found", 404);
-  return { ...await import("./chat-attachment-storage").then((m) => m.getChatAttachmentObject(attachment.storageKey)), originalName: attachment.originalName, mimeType: attachment.mimeType };
+  return { ...await getChatAttachmentObject(attachment.storageKey), originalName: attachment.originalName, mimeType: attachment.mimeType };
 }
 
 export async function getStaffChatAttachment(conversationId: string, attachmentId: string) {
@@ -171,6 +172,5 @@ export async function getStaffChatAttachment(conversationId: string, attachmentI
     select: { storageKey: true, originalName: true, mimeType: true },
   });
   if (!attachment) throw new AppError("Attachment not found", 404);
-  const { getChatAttachmentObject } = await import("./chat-attachment-storage");
   return { ...await getChatAttachmentObject(attachment.storageKey), originalName: attachment.originalName, mimeType: attachment.mimeType };
 }
