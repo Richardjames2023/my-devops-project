@@ -98,6 +98,8 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
     const conversation = await createConversation(owner);
     conversationIds.push(conversation.id);
     await requestHumanHandoff(owner, conversation.id);
+    const staffAccountId = await createStaffAccount("InboxList");
+    await prisma.chatConversation.update({ where: { id: conversation.id }, data: { assignedAgentId: staffAccountId } });
 
     let cursor: string | undefined;
     let matchingConversation:
@@ -109,6 +111,7 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
       const page = await listStaffChatConversations({
         status: "WAITING_FOR_AGENT",
         limit: 20,
+        staffAccountId,
         ...(cursor ? { cursor } : {}),
       });
 
@@ -144,6 +147,7 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
     conversationIds.push(conversation.id);
     await requestHumanHandoff(owner, conversation.id);
     const staffAccountId = await createStaffAccount("ReadState");
+    await prisma.chatConversation.update({ where: { id: conversation.id }, data: { assignedAgentId: staffAccountId } });
 
     await prisma.chatMessage.createMany({
       data: [
@@ -196,6 +200,8 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
     const conversation = await createConversation(owner);
     conversationIds.push(conversation.id);
     await requestHumanHandoff(owner, conversation.id);
+    const staffAccountId = await createStaffAccount("Transcript");
+    await prisma.chatConversation.update({ where: { id: conversation.id }, data: { assignedAgentId: staffAccountId } });
     await prisma.chatMessage.createMany({
       data: Array.from({ length: 205 }, (_, index) => ({
         conversationId: conversation.id,
@@ -206,6 +212,7 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
 
     const firstPage = await getStaffChatConversation(conversation.id, {
       limit: 50,
+      staffAccountId,
     });
     expect(firstPage.messages).toHaveLength(50);
     expect(firstPage.messagePagination).toMatchObject({
@@ -215,6 +222,7 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
 
     const secondPage = await getStaffChatConversation(conversation.id, {
       limit: 50,
+      staffAccountId,
       cursor: firstPage.messagePagination.nextCursor!,
     });
     expect(secondPage.messages).toHaveLength(50);
@@ -228,6 +236,7 @@ describe("Staff chat inbox and assignment (PostgreSQL)", () => {
     await expect(
       getStaffChatConversation(conversation.id, {
         limit: 50,
+        staffAccountId,
         cursor: randomUUID(),
       }),
     ).rejects.toMatchObject({ statusCode: 400 });
