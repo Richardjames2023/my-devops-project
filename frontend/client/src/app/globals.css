@@ -5838,10 +5838,11 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .ccb-chat-message--agent { border-color:#dce8df; background:#f7fcf8; }
 .ccb-chat-sender { color:#28734e; font-size:9px; font-weight:850; }
 .ccb-chat-queue-note { align-self:center; max-width:95%; border:1px solid #f0ddc8; border-radius:8px; padding:9px 11px; color:#89502b; background:#fff7ef; font-size:10px; line-height:1.5; text-align:center; }
-.ccb-chat-compose { display:flex; gap:8px; border-top:1px solid #eceff3; padding:11px 12px; background:#fff; }
-.ccb-chat-compose input { width:100%; min-width:0; min-height:41px; border:1px solid #e0e5eb; border-radius:9px; padding:0 12px; outline:none; color:var(--shop-navy); font:inherit; font-size:12px; }
-.ccb-chat-compose input:focus { border-color:var(--shop-orange); box-shadow:0 0 0 2px #fdf0e8; }
-.ccb-chat-compose button { display:grid; width:42px; height:41px; flex:0 0 42px; place-items:center; border:0; border-radius:9px; color:#fff; background:var(--shop-orange); cursor:pointer; }
+.ccb-chat-compose { display:flex; align-items:center; gap:8px; border-top:1px solid #eceff3; padding:11px 12px; background:#fff; }
+.ccb-chat-compose > label { display:grid; width:42px; height:41px; flex:0 0 42px; place-items:center; align-self:center; cursor:pointer; }
+.ccb-chat-compose input:not([type="file"]) { box-sizing:border-box; width:100%; min-width:0; height:41px; min-height:41px; border:1px solid #e0e5eb; border-radius:9px; padding:0 12px; outline:none; color:var(--shop-navy); font:inherit; font-size:12px; }
+.ccb-chat-compose input:not([type="file"]):focus { border-color:var(--shop-orange); box-shadow:0 0 0 2px #fdf0e8; }
+.ccb-chat-compose button { display:grid; box-sizing:border-box; width:42px; height:41px; flex:0 0 42px; place-items:center; border:0; border-radius:9px; color:#fff; background:var(--shop-orange); cursor:pointer; }
 .ccb-chat-compose button:disabled { opacity:.45; cursor:not-allowed; }
 .ccb-chat-footer { display:flex; align-items:flex-start; flex-direction:column; gap:7px; border-top:1px solid #f0f1f3; padding:9px 13px 11px; }
 .ccb-chat-footer>button { display:inline-flex; align-items:center; gap:6px; border:0; padding:2px 0; color:var(--shop-orange-dark); background:transparent; font-size:11px; font-weight:850; cursor:pointer; }
