@@ -348,25 +348,6 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     }
   };
 
-  const requestAgent = async () => {
-    if (!conversation || conversation.status !== "BOT_ACTIVE" || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const authenticated = await restoreAuthSession();
-      const response = await apiRequest<ApiEnvelope<{ conversation: Conversation }>>(
-        `/chat/conversations/${conversation.id}/handoff`,
-        { method: "POST", credentials: "include", ...(authenticated ? { authenticated: true } : {}) },
-      );
-      setConversation(response.data.conversation);
-      await syncEvents(conversation.id);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "We couldn't request a customer-care agent.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <div className="ccb-support-chat">
       {open && (
@@ -420,7 +401,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
               </form>
               {selectedFiles.length > 0 && <div className="ccb-chat-selected-files">{selectedFiles.map(file => <span key={file.name}>{file.name}</span>)}</div>}
               <div className="ccb-chat-footer">
-                {conversation.status === "BOT_ACTIVE" ? <button type="button" onClick={() => void requestAgent()} disabled={busy}><Headphones size={14}/> Talk to a human agent</button> : conversation.status === "CLOSED" ? <button type="button" onClick={() => void loadConversation()} disabled={starting}>{starting ? "Starting a new conversation…" : "Start a new conversation"}</button> : <span>{conversation.status === "WAITING_FOR_AGENT" ? "An agent will be with you shortly" : "You are speaking with customer care"}</span>}
+                {conversation.status === "CLOSED" ? <button type="button" onClick={() => void loadConversation()} disabled={starting}>{starting ? "Starting a new conversation…" : "Start a new conversation"}</button> : conversation.status === "WAITING_FOR_AGENT" ? <span>An agent will be with you shortly</span> : conversation.status === "HUMAN_ACTIVE" ? <span>You are speaking with customer care</span> : null}
                 <small>AI support may make mistakes. Please do not share passwords or payment details.</small>
               </div>
             </>
