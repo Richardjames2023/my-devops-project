@@ -171,7 +171,9 @@ describe("Chat conversation foundation (PostgreSQL)", () => {
     });
 
     const result = await processInactiveCustomerChatBatch();
-    expect(result.closed).toBe(1);
+    // The batch may also close unrelated stale conversations in the shared test database.
+    // Verify at least one closure here, then assert this test's conversation was closed below.
+    expect(result.closed).toBeGreaterThanOrEqual(1);
 
     const closed = await getConversation(owner, conversation.id);
     expect(closed.status).toBe("CLOSED");
