@@ -119,7 +119,10 @@ export async function listConversations(
   limit: number,
   cursor?: string,
 ) {
-  const where: Prisma.ChatConversationWhereInput = ownerWhere(owner);
+  const where: Prisma.ChatConversationWhereInput = {
+    ...ownerWhere(owner),
+    status: { not: ChatConversationStatus.CLOSED },
+  };
 
   if (cursor) {
     assertUuid(cursor);
@@ -280,6 +283,10 @@ export async function sendCustomerMessage(
         conversationId,
         message.createdAt,
       );
+      await tx.chatConversation.update({
+        where: { id: conversationId },
+        data: { customerLastActivityAt: message.createdAt },
+      });
       return { message, created: true };
     });
 
