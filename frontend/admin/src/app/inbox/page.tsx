@@ -5,7 +5,7 @@ import { Archive, CheckCheck, Clock3, Headphones, MessageCircle, Paperclip, Sear
 import { useStaffSession } from "@/lib/staff-session";
 import { createStaffChatRealtimeSocket, joinStaffChatRealtimeConversation, leaveStaffChatRealtimeConversation } from "@/lib/staff-chat-realtime";
 import { mergeInboxConversations, resolveInboxSelectedId } from "@/lib/inbox-conversation-state";
-import { claimStaffConversation, closeStaffConversation, reassignStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, replyToStaffConversationWithAttachments, updateStaffChatPresence, type StaffChatConversation, type StaffChatStatus } from "@/lib/staff-chat";
+import { claimStaffConversation, closeStaffConversation, reassignStaffConversation, getStaffChatAgents, getStaffChatEvents, getStaffConversation, heartbeatStaffChatPresence, listStaffConversations, markStaffConversationRead, replyToStaffConversation, replyToStaffConversationWithAttachments, updateStaffChatPresence, StaffChatRequestError, type StaffChatConversation, type StaffChatStatus } from "@/lib/staff-chat";
 
 type Queue = "waiting" | "active" | "closed";
 type ListFilter = "all" | "unread" | "unassigned" | "mine";
@@ -71,6 +71,7 @@ const mapConversation = (item: StaffChatConversation): Conversation => {
 export default function InboxPage() {
   const { staff, request, ready, accessToken } = useStaffSession();
   const staffId = staff?.id ?? null;
+  const isBusinessOwner = Boolean(staff?.roles?.some(role => role.name === "BUSINESS_OWNER"));
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [socketConnected, setSocketConnected] = useState(false);
   const socketRef = useRef<ReturnType<typeof createStaffChatRealtimeSocket> | null>(null);
@@ -163,6 +164,17 @@ export default function InboxPage() {
     }
   }, [ready, staff?.id, request, queue, search, assignment, listFilter, sort]);
 
+  const revokeConversationAccess = useCallback((conversationId: string) => {
+    setConversations(current => current.filter(item => item.id !== conversationId));
+    setSelectedId(current => current === conversationId ? null : current);
+    setDraft("");
+    setReplyFiles([]);
+    setMessageCursor(null);
+    setHasOlderMessages(false);
+    setReassignMenuOpen(false);
+    setNotice("This conversation is no longer assigned to you, so its customer details are no longer available.");
+  }, []);
+
   useEffect(() => {
     if (!notice || notice === "Connecting to the support inbox…" || notice === "Connected · live support inbox") return;
     const timer = window.setTimeout(() => setNotice(""), 4_000);
@@ -193,6 +205,10 @@ export default function InboxPage() {
   }, [ready, staffId, loadInbox]);
 
   const refreshChatAgents = useCallback(async () => {
+    if (!isBusinessOwner) {
+      setChatAgents([]);
+      return [];
+    }
     const { agents } = await getStaffChatAgents(request);
     setChatAgents(agents);
     const mine = agents.find(agent => agent.id === staffId);
@@ -201,11 +217,22 @@ export default function InboxPage() {
       setAgentActiveCount(mine.activeConversationCount);
     }
     return agents;
-  }, [request, staffId]);
+  }, [request, staffId, isBusinessOwner]);
 
   useEffect(() => {
     if (!ready || !staffId) return;
     let active = true;
+    if (!isBusinessOwner) {
+      void heartbeatStaffChatPresence(request).then(({ presence }) => {
+        if (!active) return;
+        setPresencePreference(presence.status);
+        setPresenceReady(true);
+        setAgentLimit(presence.maxConcurrentConversations);
+      }).catch(() => {
+        if (active) setPresenceReady(true);
+      });
+      return () => { active = false; };
+    }
     const refresh = async () => {
       try {
         const agents = await refreshChatAgents();
@@ -227,7 +254,7 @@ export default function InboxPage() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [ready, staffId, refreshChatAgents]);
+  }, [ready, staffId, isBusinessOwner, request, refreshChatAgents]);
 
   useEffect(() => {
     if (!ready || !staffId) return;
@@ -295,12 +322,17 @@ export default function InboxPage() {
           if (listFilter === "unread") void loadInbox({ clearSelection: true });
         }
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "Unable to load this conversation.");
+        if (!active) return;
+        if (error instanceof StaffChatRequestError && (error.status === 403 || error.status === 404)) {
+          revokeConversationAccess(selectedId);
+          return;
+        }
+        setNotice(error instanceof Error ? error.message : "Unable to load this conversation.");
       }
     };
     void loadDetail();
     return () => { active = false; };
-  }, [selectedId, ready, staffId, request, listFilter, loadInbox]);
+  }, [selectedId, ready, staffId, request, listFilter, loadInbox, revokeConversationAccess]);
 
   useEffect(() => {
     if (!ready || !staffId || !accessToken) {
@@ -336,7 +368,15 @@ export default function InboxPage() {
     const socket = socketRef.current;
 
     const refreshSelectedConversation = async () => {
-      const detail = await getStaffConversation(request, selectedId);
+      let detail;
+      try {
+        detail = await getStaffConversation(request, selectedId);
+      } catch (error) {
+        if (error instanceof StaffChatRequestError && (error.status === 403 || error.status === 404)) {
+          revokeConversationAccess(selectedId);
+        }
+        throw error;
+      }
       if (!active || selectedIdRef.current !== selectedId) return;
 
       const messages: Message[] = detail.messages.map(message => ({
@@ -422,7 +462,7 @@ export default function InboxPage() {
         if (joined) leaveStaffChatRealtimeConversation(socket, selectedId);
       }
     };
-  }, [selectedId, ready, staffId, request, loadInbox, socketConnected]);
+  }, [selectedId, ready, staffId, request, loadInbox, socketConnected, revokeConversationAccess]);
 
   useEffect(() => { setReplyFiles([]); }, [selectedId]);
 
@@ -590,9 +630,9 @@ export default function InboxPage() {
   };
   const changePresence = async (status: PresencePreference) => {
     try {
-      await updateStaffChatPresence(request, status);
-      setPresencePreference(status);
-      await refreshChatAgents();
+      const { presence } = await updateStaffChatPresence(request, status);
+      setPresencePreference(presence.status);
+      if (isBusinessOwner) await refreshChatAgents();
       setNotice("Availability updated.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to update availability.");
@@ -659,7 +699,7 @@ export default function InboxPage() {
             )}
             <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
               <div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{selected.initials}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{selected.customer}</span><span className="block truncate text-[11px] text-muted-foreground">{selected.email}</span><span className="mt-1 block text-[10px] text-muted-foreground">{selected.customerConnected ? "Customer online" : selected.customerLastSeenAt ? "Customer disconnected" : "Presence unavailable"}{selected.customerLastActivityAt ? " · Active " + formatTime(selected.customerLastActivityAt) : ""}</span></span></div>
-              <div className="flex shrink-0 items-center gap-2">{selected.queue==="waiting"&&<button onClick={claim} disabled={actionBusy || effectivePresence !== "AVAILABLE"} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">Claim conversation</button>}{selected.queue==="active"&&<><div className="relative" ref={reassignMenuRef}>
+              <div className="flex shrink-0 items-center gap-2">{isBusinessOwner&&selected.queue==="waiting"&&<button onClick={claim} disabled={actionBusy || effectivePresence !== "AVAILABLE"} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">Claim conversation</button>}{isBusinessOwner&&selected.queue==="active"&&<><div className="relative" ref={reassignMenuRef}>
                   <button type="button" aria-label="Reassign conversation" aria-haspopup="menu" aria-expanded={reassignMenuOpen} onClick={()=>setReassignMenuOpen(open=>!open)} disabled={actionBusy} className="flex max-w-[190px] items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"><span>Reassign to…</span><span className={"text-[10px] text-muted-foreground transition-transform " + (reassignMenuOpen?"rotate-180":"")}>▾</span></button>
                   {reassignMenuOpen && <div role="menu" aria-label="Available support agents" className="absolute right-0 top-[calc(100%+8px)] z-50 max-h-72 w-64 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl">
                     {chatAgents.filter(agent=>agent.id!==selected.assignedAgentId).length===0 ? <p className="px-3 py-3 text-xs text-muted-foreground">No other agents found.</p> : chatAgents.filter(agent=>agent.id!==selected.assignedAgentId).map(agent=>{const atCapacity=agent.activeConversationCount>=agent.maxConcurrentConversations;const eligible=agent.status==="AVAILABLE"&&agent.isOnline&&!atCapacity;const reason=!agent.isOnline?"Offline":agent.status!=="AVAILABLE"?(agent.status==="BUSY"?"Busy":"Away"):atCapacity?"At capacity":"Available";return <button type="button" role="menuitem" aria-disabled={!eligible} key={agent.id} disabled={!eligible} onClick={()=>reassign(agent.id)} className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-xs transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45"><span className="min-w-0"><span className="block truncate font-medium text-foreground">{agent.firstName} {agent.lastName}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{reason}</span></span><span className="shrink-0 rounded-md bg-muted px-2 py-1 text-[10px] tabular-nums text-muted-foreground">{agent.activeConversationCount} / {agent.maxConcurrentConversations}</span></button>;})}
