@@ -60,6 +60,14 @@ function getStaffActor(req: AuthenticatedRequest): string {
   return req.user.id;
 }
 
+function isBusinessOwner(req: AuthenticatedRequest): boolean {
+  return Boolean(req.user?.identityType === "STAFF" && req.user.roles?.includes("BUSINESS_OWNER"));
+}
+
+function requireBusinessOwner(req: AuthenticatedRequest): void {
+  if (!isBusinessOwner(req)) throw new AppError("Business owner access is required", 403);
+}
+
 function getConversationId(req: AuthenticatedRequest): string {
   const parsed = conversationIdSchema.safeParse(req.params);
   if (!parsed.success) {
@@ -89,6 +97,7 @@ export async function getStaffChatAiUsageController(
     return;
   }
 
+  requireBusinessOwner(req);
   const report = await getChatAiUsageReport({ from, to });
   res.status(200).json({
     message: "Chat AI usage report retrieved",
@@ -113,6 +122,7 @@ export async function listStaffChatConversationsController(
     status: parsed.data.status,
     limit: parsed.data.limit,
     staffAccountId: getStaffActor(req),
+    isBusinessOwner: isBusinessOwner(req),
     assignment: parsed.data.assignment,
     unreadOnly: parsed.data.unreadOnly,
     sort: parsed.data.sort,
@@ -140,6 +150,8 @@ export async function getStaffChatConversationController(
 
   const conversation = await getStaffChatConversation(getConversationId(req), {
     limit: parsed.data.messageLimit,
+    staffAccountId: getStaffActor(req),
+    isBusinessOwner: isBusinessOwner(req),
     ...(parsed.data.messageCursor
       ? { cursor: parsed.data.messageCursor }
       : {}),
@@ -165,7 +177,7 @@ export async function listStaffChatRealtimeEventsController(
 
   const result = await listChatRealtimeEvents(
     getConversationId(req),
-    parsed.data,
+    { ...parsed.data, staffAccountId: getStaffActor(req), isBusinessOwner: isBusinessOwner(req) },
   );
   res.status(200).json({
     message: "Staff chat realtime events retrieved",
@@ -181,6 +193,7 @@ export async function markStaffChatConversationReadController(
   const state = await markStaffChatConversationRead(
     getConversationId(req),
     getStaffActor(req),
+    isBusinessOwner(req),
   );
   res.status(200).json({
     message: "Conversation marked as read",
@@ -192,6 +205,7 @@ export async function claimStaffChatConversationController(
   req: AuthenticatedRequest,
   res: Response,
 ): Promise<void> {
+  requireBusinessOwner(req);
   const conversation = await claimStaffChatConversation(
     getConversationId(req),
     getStaffActor(req),
@@ -214,7 +228,7 @@ export async function reassignStaffChatConversationController(
     return;
   }
   const conversation = await reassignStaffChatConversation(
-    getConversationId(req), getStaffActor(req), parsed.data.targetAgentId,
+    getConversationId(req), getStaffActor(req), parsed.data.targetAgentId, isBusinessOwner(req),
   );
   res.status(200).json({ message: "Chat conversation reassigned", data: { conversation } });
 }
@@ -266,6 +280,7 @@ export async function listChatAgentPresenceController(
   _req: AuthenticatedRequest,
   res: Response,
 ): Promise<void> {
+  requireBusinessOwner(_req);
   const agents = await listChatAgentPresence();
   res.status(200).json({
     message: "Chat agent presence retrieved",
@@ -323,7 +338,7 @@ export async function downloadStaffChatAttachmentController(req: AuthenticatedRe
   const conversationId = getConversationId(req);
   const attachmentId = z.uuid().safeParse(req.params.attachmentId);
   if (!attachmentId.success) throw new AppError("Invalid attachment ID", 400);
-  const file = await getStaffChatAttachment(conversationId, attachmentId.data);
+  const file = await getStaffChatAttachment(conversationId, attachmentId.data, getStaffActor(req), isBusinessOwner(req));
   res.setHeader("Content-Type", file.mimeType);
   res.setHeader("Content-Length", String(file.body.length));
   res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`);
