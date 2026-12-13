@@ -45,6 +45,7 @@ const messageSelect = {
       lastName: true,
     },
   },
+  attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true } },
 } satisfies Prisma.ChatMessageSelect;
 
 function ownerWhere(owner: ChatOwner): Prisma.ChatConversationWhereInput {
