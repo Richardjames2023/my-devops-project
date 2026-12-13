@@ -171,6 +171,7 @@ describe("Chat realtime event broadcasting (PostgreSQL)", () => {
     const replay = await realtimeReplay.listChatRealtimeEvents(conversationId, {
       after: 0,
       limit: 100,
+      staffAccountId: staffId,
     });
     expect(replay.items.map((item: { event: string }) => item.event)).toEqual([
       "chat:message:new",
@@ -191,12 +192,14 @@ describe("Chat realtime event broadcasting (PostgreSQL)", () => {
     const firstPage = await realtimeReplay.listChatRealtimeEvents(conversationId, {
       after: 0,
       limit: 3,
+      staffAccountId: staffId,
     });
     expect(firstPage.items).toHaveLength(3);
     expect(firstPage.nextCursor).toBe(3);
     const secondPage = await realtimeReplay.listChatRealtimeEvents(conversationId, {
       after: firstPage.nextCursor!,
       limit: 3,
+      staffAccountId: staffId,
     });
     expect(secondPage.items.map((item: { sequence: number }) => item.sequence)).toEqual([
       4, 5, 6,
@@ -205,6 +208,7 @@ describe("Chat realtime event broadcasting (PostgreSQL)", () => {
       realtimeReplay.listChatRealtimeEvents(conversationId, {
         after: replay.currentSequence + 1,
         limit: 10,
+        staffAccountId: staffId,
       }),
     ).rejects.toThrow("Invalid realtime event cursor");
   });
