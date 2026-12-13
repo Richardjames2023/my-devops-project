@@ -284,6 +284,44 @@ describe("chat conversation room authorization", () => {
     }, CONVERSATION_ID)).resolves.toBe(true);
   });
 
+  it("allows staff to join only conversations assigned to them", async () => {
+    mocks.staffFindUnique.mockResolvedValue({
+      status: "ACTIVE",
+      roles: [{ role: { name: "SUPPORT_STAFF", permissions: [{ permission: { name: "chat.read" } }] } }],
+    });
+    mocks.conversationFindFirst.mockResolvedValue(null);
+
+    await expect(canJoinConversation({
+      type: "STAFF",
+      id: STAFF_ID,
+      expiresAt: Math.floor(Date.now() / 1000) + 900,
+    }, CONVERSATION_ID)).resolves.toBe(false);
+
+    expect(mocks.conversationFindFirst).toHaveBeenCalledWith({
+      where: { id: CONVERSATION_ID, assignedAgentId: STAFF_ID },
+      select: { id: true },
+    });
+  });
+
+  it("allows the business owner to join any conversation", async () => {
+    mocks.staffFindUnique.mockResolvedValue({
+      status: "ACTIVE",
+      roles: [{ role: { name: "BUSINESS_OWNER", permissions: [{ permission: { name: "chat.read" } }] } }],
+    });
+    mocks.conversationFindFirst.mockResolvedValue({ id: CONVERSATION_ID });
+
+    await expect(canJoinConversation({
+      type: "STAFF",
+      id: STAFF_ID,
+      expiresAt: Math.floor(Date.now() / 1000) + 900,
+    }, CONVERSATION_ID)).resolves.toBe(true);
+
+    expect(mocks.conversationFindFirst).toHaveBeenCalledWith({
+      where: { id: CONVERSATION_ID },
+      select: { id: true },
+    });
+  });
+
   it("rejects expired identities before querying conversation ownership", async () => {
     await expect(canJoinConversation({
       type: "STAFF",
