@@ -424,6 +424,8 @@ export default function InboxPage() {
     };
   }, [selectedId, ready, staffId, request, loadInbox, socketConnected]);
 
+  useEffect(() => { setReplyFiles([]); }, [selectedId]);
+
   const selected = conversations.find(c => c.id === selectedId) ?? null;
   const aiFollowUpSuggestion = selected?.handoverSummary?.match(/Suggested follow-up message:\s*([\\s\\S]*?)(?:\\n[A-Z][^\\n]*:|$)/i)?.[1]?.trim();
   const effectivePresence = presencePreference === "AVAILABLE" && agentActiveCount >= agentLimit ? "BUSY" : presencePreference;
