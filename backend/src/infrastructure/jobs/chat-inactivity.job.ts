@@ -1,4 +1,3 @@
-import { logger } from "../../config/logger";
 import { processInactiveCustomerChatBatch } from "../../modules/chat/chat-inactivity.service";
 import { startPeriodicJob } from "./periodic-job";
 
