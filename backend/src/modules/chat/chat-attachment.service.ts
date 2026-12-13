@@ -78,7 +78,8 @@ export async function sendCustomerMessageWithAttachments(input: {
           content: input.content.trim() || "Please see the attached file(s).",
           clientMessageId: input.clientMessageId,
           attachments: { create: files.map((file, index) => ({
-            conversationId: input.conversationId, originalName: file.safeName,
+            conversation: { connect: { id: input.conversationId } },
+            originalName: file.safeName,
             mimeType: file.detectedMime, sizeBytes: file.buffer.length, storageKey: keys[index],
           })) },
         },
@@ -140,7 +141,8 @@ export async function sendStaffMessageWithAttachments(input: {
           senderAgentId: input.staffAccountId, content: input.content.trim() || "Please see the attached file(s).",
           clientMessageId: input.clientMessageId,
           attachments: { create: files.map((file, index) => ({
-            conversationId: input.conversationId, originalName: file.safeName,
+            conversation: { connect: { id: input.conversationId } },
+            originalName: file.safeName,
             mimeType: file.detectedMime, sizeBytes: file.buffer.length, storageKey: keys[index],
           })) },
         },
