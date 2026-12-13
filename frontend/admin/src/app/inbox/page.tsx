@@ -63,7 +63,7 @@ const mapConversation = (item: StaffChatConversation): Conversation => {
     customerType: item.customerIdentity?.type || "GUEST",
     phone: item.customerIdentity?.phone || null,
     order,
-    messages: latest ? [{ id: latest.id, sender: latest.senderType === "AGENT" ? "agent" : latest.senderType === "SYSTEM" ? "system" : "customer", text: latest.content, time: formatClock(latest.createdAt) }] : [],
+    messages: latest ? [{ id: latest.id, sender: latest.senderType === "AGENT" ? "agent" : latest.senderType === "SYSTEM" ? "system" : "customer", text: latest.content, time: formatClock(latest.createdAt), attachments: latest.attachments ?? [] }] : [],
     unreadCount: item.unreadCount || 0,
   };
 };
@@ -519,6 +519,7 @@ export default function InboxPage() {
         sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
         text: message.content,
         time: formatClock(message.createdAt),
+          attachments: message.attachments ?? [],
       }));
       setConversations(current => current.map(item => {
         if (item.id !== selected.id) return item;
@@ -562,6 +563,7 @@ export default function InboxPage() {
         sender: message.senderType === "AGENT" ? "agent" : message.senderType === "SYSTEM" ? "system" : "customer",
         text: message.content,
         time: formatClock(message.createdAt),
+          attachments: message.attachments ?? [],
       }));
       const messageContainer = messageContainerRef.current;
       if (messageContainer) {
