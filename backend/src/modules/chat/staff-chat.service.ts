@@ -134,6 +134,9 @@ export async function listStaffChatConversations(input: {
   isBusinessOwner?: boolean;
 }) {
   const search = input.search?.trim();
+  if (!input.isBusinessOwner && !input.staffAccountId) {
+    throw new AppError("Staff account is required to access the inbox", 400);
+  }
   if ((input.assignment === "MINE" || input.assignment === "OTHER") && !input.staffAccountId) {
     throw new AppError("Staff account is required for this assignment filter", 400);
   }
@@ -141,7 +144,7 @@ export async function listStaffChatConversations(input: {
   const where: Prisma.ChatConversationWhereInput = {
     status: input.status,
     ...(!input.isBusinessOwner
-      ? input.staffAccountId ? { assignedAgentId: input.staffAccountId } : { id: "__no_staff_access__" }
+      ? { assignedAgentId: input.staffAccountId! }
       : input.assignment === "UNASSIGNED" ? { assignedAgentId: null }
       : input.assignment === "MINE" && input.staffAccountId ? { assignedAgentId: input.staffAccountId }
       : input.assignment === "OTHER" && input.staffAccountId ? { assignedAgentId: { not: null, notIn: [input.staffAccountId] } }
