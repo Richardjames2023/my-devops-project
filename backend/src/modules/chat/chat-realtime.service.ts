@@ -6,7 +6,7 @@ export async function listChatRealtimeEvents(
   input: { after: number; limit: number; staffAccountId?: string; isBusinessOwner?: boolean },
 ) {
   const conversation = await prisma.chatConversation.findFirst({
-    where: { id: conversationId, ...(input.isBusinessOwner ? {} : { assignedAgentId: input.staffAccountId ?? "__no_staff_access__" }) },
+    where: { id: conversationId, ...(input.staffAccountId && !input.isBusinessOwner ? { assignedAgentId: input.staffAccountId } : {}) },
     select: { id: true, realtimeSequence: true },
   });
   if (!conversation) throw new AppError("Conversation not found", 404);
