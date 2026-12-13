@@ -36,6 +36,7 @@ type Actor = { id: string; token: string };
 const customerIds: string[] = [];
 const staffIds: string[] = [];
 const roleIds: string[] = [];
+const rolePermissionIds: string[] = [];
 const conversationIds: string[] = [];
 const permissionNames = ["chat.read", "chat.assign"] as const;
 
@@ -97,14 +98,23 @@ async function createActor(input: {
     }
 
     const permissions = await ensureChatPermissions();
-    if (createdRole) {
-      for (const permissionName of input.permissions ?? []) {
-        const permissionId = permissions.get(permissionName);
-        if (!permissionId) throw new Error(`Permission ${permissionName} is unavailable`);
+    // Reused seeded roles must receive any grants required by this fixture too.
+    // authorize() deliberately resolves permissions from the database, never
+    // from the JWT claims generated below.
+    for (const permissionName of input.permissions ?? []) {
+      const permissionId = permissions.get(permissionName);
+      if (!permissionId) throw new Error(`Permission ${permissionName} is unavailable`);
+      const existingGrant = await pool.query(
+        'SELECT id FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2',
+        [roleId, permissionId],
+      );
+      if (existingGrant.rows.length === 0) {
+        const grantId = randomUUID();
+        rolePermissionIds.push(grantId);
         await pool.query(
           `INSERT INTO role_permissions (id, "roleId", "permissionId", "createdAt")
            VALUES ($1, $2, $3, NOW())`,
-          [randomUUID(), roleId, permissionId],
+          [grantId, roleId, permissionId],
         );
       }
     }
@@ -178,6 +188,9 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
 
   afterAll(async () => {
     try {
+      if (rolePermissionIds.length) {
+        await pool.query("DELETE FROM role_permissions WHERE id = ANY($1::uuid[])", [rolePermissionIds]);
+      }
       if (conversationIds.length) {
         await pool.query(
           "DELETE FROM chat_conversations WHERE id = ANY($1::uuid[])",
