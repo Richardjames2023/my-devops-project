@@ -6,7 +6,7 @@ import {
   createInventory,
   expireStaleInventoryReservations,
   getStockAvailabilityReport,
-  getReplenishmentReport,
+  getReplenishmentReport,\n  getInventoryExpiryReport,
 } from "./inventory.service";
 
 export async function create(
@@ -70,4 +70,18 @@ export async function replenishment(req: AuthenticatedRequest, res: Response): P
     return;
   }
   res.status(200).json({ items: await getReplenishmentReport(req.user.id, parsed.data.warehouseId) });
+}
+
+
+export async function expiryReport(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const parsed = z.object({ warehouseId: z.uuid().optional() }).safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Invalid warehouse filter" });
+    return;
+  }
+  res.status(200).json({ items: await getInventoryExpiryReport(req.user.id, parsed.data.warehouseId) });
 }
