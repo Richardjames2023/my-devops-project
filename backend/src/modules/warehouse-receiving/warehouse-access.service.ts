@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import prisma from "../../infrastructure/prisma/client";
+import { createAuditLog } from "../../common/utils/audit-log";
 
 /**
  * Backward-compatible warehouse scoping: a warehouse with no active staff
@@ -37,10 +38,20 @@ export async function setWarehouseStaffAssignment(
     ]);
     if (!warehouse) throw new AppError("Warehouse not found", 404);
     if (!staff || staff.status !== "ACTIVE") throw new AppError("Only active staff accounts can be assigned to a warehouse", 409);
-    return tx.warehouseStaffAssignment.upsert({
+    const previous = await tx.warehouseStaffAssignment.findUnique({ where: { warehouseId_staffAccountId: { warehouseId, staffAccountId } } });
+    const assignment = await tx.warehouseStaffAssignment.upsert({
       where: { warehouseId_staffAccountId: { warehouseId, staffAccountId } },
       create: { warehouseId, staffAccountId, assignedByStaffAccountId, isActive },
       update: { isActive, assignedByStaffAccountId },
     });
+    await createAuditLog(tx, {
+      staffAccountId: assignedByStaffAccountId,
+      action: isActive ? "WAREHOUSE_STAFF_ASSIGNED" : "WAREHOUSE_STAFF_UNASSIGNED",
+      entity: "WarehouseStaffAssignment",
+      entityId: assignment.id,
+      oldValues: { warehouseId, staffAccountId, isActive: previous?.isActive ?? false },
+      newValues: { warehouseId, staffAccountId, isActive: assignment.isActive },
+    });
+    return assignment;
   });
 }
