@@ -829,6 +829,7 @@ export async function updateWarehouse(warehouseId: string, input: { name?: strin
 
 export async function updateWarehouseLocation(warehouseId: string, locationId: string, input: { name?: string; isActive?: boolean; parentId?: string | null }, staffAccountId: string) {
   return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM warehouse_locations WHERE id = ${locationId}::uuid FOR UPDATE`;
     const current = await tx.warehouseLocation.findUnique({ where: { id: locationId } });
     if (!current || current.warehouseId !== warehouseId) throw new AppError("Warehouse location not found", 404);
     if (input.parentId !== undefined && input.parentId !== null) {
@@ -841,11 +842,11 @@ export async function updateWarehouseLocation(warehouseId: string, locationId: s
       const [balances, batchBalances, allocations, transfers, children] = await Promise.all([
         tx.inventoryLocationBalance.count({ where: { locationId, quantity: { gt: 0 } } }),
         tx.inventoryBatchLocationBalance.count({ where: { locationId, quantity: { gt: 0 } } }),
-        tx.inventoryReservationAllocation.count({ where: { locationId, pickedQuantity: { lt: tx.inventoryReservationAllocation.fields.quantity } } }),
+        tx.$queryRaw<Array<{ count: number }>>`SELECT COUNT(*)::int AS count FROM inventory_reservation_allocations a JOIN inventory_reservations r ON r.id = a."reservationId" WHERE a."locationId" = ${locationId}::uuid AND a."pickedQuantity" < a.quantity AND r.status IN ('PENDING','CONFIRMED')`,
         tx.inventoryTransferLine.count({ where: { OR: [{ sourceLocationId: locationId }, { destinationLocationId: locationId }], transfer: { status: "IN_TRANSIT" } } }),
         tx.warehouseLocation.count({ where: { parentId: locationId, isActive: true } }),
       ]);
-      if (balances || batchBalances || allocations || transfers || children) {
+      if (balances || batchBalances || Number(allocations[0]?.count ?? 0) > 0 || transfers || children) {
         throw new AppError("Move stock, resolve reservations and transfers, and deactivate child locations before deactivating this location", 409);
       }
     }
