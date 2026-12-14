@@ -13,6 +13,7 @@ type Availability = {
   locations: Array<{ locationCode: string; locationName: string; warehouse: Warehouse; onHand: number; reserved: number; available: number }>;
 };
 type Replenishment = Availability & { suggestedOrderQuantity: number; replenishmentStatus: string };
+type ExpiryBatch = { batchId:string; batchNumber:string; expiryDate:string; status:string; productName:string; variantName:string; sku:string; category:string; warehouse:Warehouse; locationCode:string; locationName:string; quantity:number; receivedAt:string };
 type Movement = {
   id: string; movementType: string; quantity: number; referenceType: string | null; referenceId: string | null;
   reason: string | null; createdAt: string;
@@ -28,7 +29,8 @@ export default function InventoryReportsPage() {
   const [availability, setAvailability] = useState<Availability[]>([]);
   const [replenishment, setReplenishment] = useState<Replenishment[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
-  const [tab, setTab] = useState<"availability" | "replenishment" | "movements">("availability");
+  const [expiryBatches, setExpiryBatches] = useState<ExpiryBatch[]>([]);
+  const [tab, setTab] = useState<"availability" | "replenishment" | "movements" | "expiry">("availability");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -37,19 +39,21 @@ export default function InventoryReportsPage() {
     setError("");
     try {
       const suffix = warehouseId ? `?warehouseId=${encodeURIComponent(warehouseId)}` : "";
-      const [w, a, r, m] = await Promise.all([
+      const [w, a, r, m, x] = await Promise.all([
         request("/api/v1/warehouse/warehouses"),
         request("/api/v1/inventory/availability" + suffix),
         request("/api/v1/inventory/replenishment" + suffix),
         request("/api/v1/inventory/movements?limit=50" + (warehouseId ? "&warehouseId=" + encodeURIComponent(warehouseId) : "")),
+        request("/api/v1/inventory/expiry" + suffix),
       ]);
-      const payloads = await Promise.all([w, a, r, m].map(response => response.json()));
-      const failed = [w, a, r, m].findIndex(response => !response.ok);
+      const payloads = await Promise.all([w, a, r, m, x].map(response => response.json()));
+      const failed = [w, a, r, m, x].findIndex(response => !response.ok);
       if (failed >= 0) throw new Error(payloads[failed].message || "Unable to load inventory reports");
       setWarehouses(payloads[0].warehouses ?? []);
       setAvailability(payloads[1].items ?? []);
       setReplenishment(payloads[2].items ?? []);
       setMovements(payloads[3].items ?? []);
+      setExpiryBatches(payloads[4].items ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load inventory reports");
     } finally {
@@ -60,7 +64,7 @@ export default function InventoryReportsPage() {
   useEffect(() => { if (ready) void load(); }, [ready, load]);
 
   const number = (value: number) => new Intl.NumberFormat().format(value);
-  const selectedRows = tab === "availability" ? availability : tab === "replenishment" ? replenishment : movements;
+  const selectedRows = tab === "availability" ? availability : tab === "replenishment" ? replenishment : tab === "expiry" ? expiryBatches : movements;
 
   return <main className="w-full space-y-5 pb-10">
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -82,13 +86,18 @@ export default function InventoryReportsPage() {
       <div className="flex flex-wrap gap-2">
         <button onClick={() => setTab("availability")} className={`h-10 rounded-md px-3 text-sm ${tab === "availability" ? "bg-[#0D62F1] text-white" : "border hover:bg-accent"}`}><Boxes className="mr-2 inline h-4 w-4"/>Availability</button>
         <button onClick={() => setTab("replenishment")} className={`h-10 rounded-md px-3 text-sm ${tab === "replenishment" ? "bg-[#0D62F1] text-white" : "border hover:bg-accent"}`}><Activity className="mr-2 inline h-4 w-4"/>Replenishment</button>
-        <button onClick={() => setTab("movements")} className={`h-10 rounded-md px-3 text-sm ${tab === "movements" ? "bg-[#0D62F1] text-white" : "border hover:bg-accent"}`}><ArrowDownUp className="mr-2 inline h-4 w-4"/>Movement history</button>
+        <button onClick={() => setTab("movements")} className={`h-10 rounded-md px-3 text-sm ${tab === "movements" ? "bg-[#0D62F1] text-white" : "border hover:bg-accent"}`}><ArrowDownUp className="mr-2 inline h-4 w-4"/>Movement history</button><button onClick={() => setTab("expiry")} className={`h-10 rounded-md px-3 text-sm ${tab === "expiry" ? "bg-[#0D62F1] text-white" : "border hover:bg-accent"}`}>Batch expiry</button>
       </div>
     </section>
     {loading ? <div className="rounded-xl bg-card p-10 text-center text-sm text-muted-foreground">Loading stock reports…</div> : tab === "movements" ? (
       <section className="overflow-hidden rounded-xl bg-card">
         <div className="border-b px-4 py-3"><h2 className="font-semibold">Location movement history</h2><p className="mt-1 text-xs text-muted-foreground">Latest 50 movements. Transfers appear with both source and destination locations.</p></div>
         {movements.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">No location movements found.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm"><thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Product</th><th className="px-4 py-3">Movement</th><th className="px-4 py-3 text-right">Units</th><th className="px-4 py-3">From</th><th className="px-4 py-3">To</th><th className="px-4 py-3">Reference</th></tr></thead><tbody className="divide-y">{movements.map(item => <tr key={item.id}><td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleString()}</td><td className="px-4 py-3"><p className="font-medium">{item.productVariant.product.name}</p><p className="text-xs text-muted-foreground">{item.productVariant.sku}</p></td><td className="px-4 py-3">{item.movementType}</td><td className="px-4 py-3 text-right tabular-nums">{number(item.quantity)}</td><td className="px-4 py-3">{item.sourceLocation ? item.sourceLocation.warehouse.code + " / " + item.sourceLocation.code : "—"}</td><td className="px-4 py-3">{item.destinationLocation ? item.destinationLocation.warehouse.code + " / " + item.destinationLocation.code : "—"}</td><td className="px-4 py-3 text-xs">{item.referenceType ?? "—"}{item.referenceId ? " · " + item.referenceId.slice(0, 8) : ""}</td></tr>)}</tbody></table></div>}
+      </section>
+    ) : tab === "expiry" ? (
+      <section className="overflow-hidden rounded-xl bg-card">
+        <div className="border-b px-4 py-3"><h2 className="font-semibold">Batch and expiry monitoring</h2><p className="mt-1 text-xs text-muted-foreground">Tracked batches with remaining quantity, ordered by expiry date. Expired stock and stock expiring within 30 days are flagged.</p></div>
+        {expiryBatches.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">No active batches with expiry dates found.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm"><thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3">Product / SKU</th><th className="px-4 py-3">Batch</th><th className="px-4 py-3">Warehouse / location</th><th className="px-4 py-3">Expiry</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Units</th></tr></thead><tbody className="divide-y">{expiryBatches.map(item=><tr key={item.batchId+item.locationCode}><td className="px-4 py-3"><p className="font-medium">{item.productName} · {item.variantName}</p><p className="text-xs text-muted-foreground">{item.sku} · {item.category}</p></td><td className="px-4 py-3">{item.batchNumber}</td><td className="px-4 py-3">{item.warehouse.code} / {item.locationCode}</td><td className="px-4 py-3">{new Date(item.expiryDate).toLocaleDateString()}</td><td className="px-4 py-3"><span className="rounded-full bg-muted px-2 py-1 text-[10px] font-semibold">{item.status.replaceAll("_"," ")}</span></td><td className="px-4 py-3 text-right tabular-nums">{number(item.quantity)}</td></tr>)}</tbody></table></div>}
       </section>
     ) : (
       <section className="overflow-hidden rounded-xl bg-card">
