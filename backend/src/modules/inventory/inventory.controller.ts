@@ -6,7 +6,8 @@ import {
   createInventory,
   expireStaleInventoryReservations,
   getStockAvailabilityReport,
-  getReplenishmentReport,\n  getInventoryExpiryReport,
+  getReplenishmentReport,
+  getInventoryExpiryReport,
 } from "./inventory.service";
 
 export async function create(
