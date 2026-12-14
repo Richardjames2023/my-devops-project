@@ -291,7 +291,11 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
       select: { locationId: true, quantity: true, batch: { select: { productVariantId: true } } },
     }),
   ]) : [[], []];
-  const eligibleByVariantLocation = new Map(eligibleExpiryBalances.map(balance => [`${balance.batch.productVariantId}:${balance.locationId}`, balance.quantity]));
+  const eligibleByVariantLocation = new Map<string, number>();
+  for (const balance of eligibleExpiryBalances) {
+    const key = `${balance.batch.productVariantId}:${balance.locationId}`;
+    eligibleByVariantLocation.set(key, (eligibleByVariantLocation.get(key) ?? 0) + balance.quantity);
+  }
   const expiredByVariant = new Map<string, number>();
   for (const balance of expiredExpiryBalances) {
     const key = balance.batch.productVariantId;
