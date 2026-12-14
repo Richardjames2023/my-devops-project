@@ -21,10 +21,11 @@ The current application records and exposes invoice variances for review. It doe
 
 Until an accounting ledger is implemented:
 
-1. Approved invoices are the source records for accepted supplier payables.
-2. Outstanding payable reporting must use approved, unpaid invoice balances only; rejected and unapproved invoices must be excluded.
-3. A variance approval is an explicit acceptance of the invoiced amount, not an automatic inventory-cost adjustment.
-4. Payment must be represented by a separate payment/settlement record. Approval alone must never imply payment.
+1. An approved invoice records an accepted supplier payable amount.
+2. The current schema has no supplier-payment or settlement ledger, so it cannot reliably calculate unpaid balances after partial payments. Do not present invoice approval as payment or as a settled balance.
+3. When payable reporting is introduced, it must include approved invoices only and subtract separately recorded, allocated settlements; rejected and unapproved invoices must be excluded.
+4. A variance approval is an explicit acceptance of the invoiced amount, not an automatic inventory-cost adjustment.
+5. Payment must be represented by a separate payment/settlement record. Approval alone must never imply payment.
 
 ## Future ledger integration requirements
 
