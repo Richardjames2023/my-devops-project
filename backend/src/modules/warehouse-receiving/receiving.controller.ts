@@ -129,7 +129,7 @@ export async function getPutawayTasks(req: AuthenticatedRequest, res: Response):
     res.status(400).json({ message: "Invalid putaway status" });
     return;
   }
-  const tasks = await listPutawayTasks(status as "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED" | undefined);
+  const tasks = await listPutawayTasks(req.user!.id, status as "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED" | undefined);
   res.status(200).json({ putawayTasks: tasks });
 }
 
@@ -203,8 +203,8 @@ export async function postWarehouseLocation(req: AuthenticatedRequest, res: Resp
   res.status(201).json({ location });
 }
 
-export async function getGoodsReceipts(_req: AuthenticatedRequest, res: Response): Promise<void> {
-  const receipts = await listGoodsReceipts();
+export async function getGoodsReceipts(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const receipts = await listGoodsReceipts(req.user!.id);
   res.status(200).json({ goodsReceipts: receipts });
 }
 
