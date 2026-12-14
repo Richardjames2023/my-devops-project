@@ -131,3 +131,15 @@ export const updatePurchaseOrderSchema = z.object({
   if(data.lines){const ids=data.lines.map(x=>x.productVariantId);if(new Set(ids).size!==ids.length)ctx.addIssue({code:"custom",path:["lines"],message:"A product variant may appear only once on a purchase order"});}
 });
 export const cancelPurchaseOrderSchema = z.object({reason:z.string().trim().min(5).max(500)});
+
+export const quarantineDispositionSchema = z.object({
+ reference:z.string().trim().min(2).max(80),
+ idempotencyKey:z.string().trim().min(8).max(120),
+ productVariantId:z.uuid(),
+ warehouseId:z.uuid(),
+ quarantineLocationId:z.uuid(),
+ destinationLocationId:z.uuid().optional(),
+ type:z.enum(["RELEASE","WRITE_OFF"]),
+ quantity:z.number().int().positive().max(1000000),
+ reason:z.string().trim().min(5).max(500),
+}).superRefine((data,ctx)=>{if(data.type==="RELEASE"&&!data.destinationLocationId)ctx.addIssue({code:"custom",path:["destinationLocationId"],message:"A storage destination is required when releasing stock"});if(data.type==="WRITE_OFF"&&data.destinationLocationId)ctx.addIssue({code:"custom",path:["destinationLocationId"],message:"Write-offs cannot have a destination"});});
