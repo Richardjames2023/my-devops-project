@@ -121,6 +121,7 @@ async function cleanupFixture(f: Fixture) {
       [f.purchaseOrderId],
     );
     await pool.query(`DELETE FROM supplier_invoices WHERE "purchaseOrderId" = $1`, [f.purchaseOrderId]);
+    await pool.query(`DELETE FROM inventory_batch_location_balances WHERE "batchId" IN (SELECT id FROM inventory_batches WHERE "sourceReceiptLineId" IN (SELECT id FROM goods_receipt_lines WHERE "goodsReceiptId" IN (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1)))`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM inventory_batches WHERE "sourceReceiptLineId" IN (SELECT id FROM goods_receipt_lines WHERE "goodsReceiptId" IN (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1))`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM goods_receipts WHERE "purchaseOrderId" = $1`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM purchase_orders WHERE id = $1`, [f.purchaseOrderId]);
@@ -773,10 +774,10 @@ describe("PostgreSQL warehouse goods receiving", () => {
 
       let balances = await pool.query(
         `SELECT i.quantity, i."quarantineQuantity",
-          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$2 AND "productVariantId"=$3) AS quarantined,
-          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$4 AND "productVariantId"=$3) AS storage
-         FROM inventory i WHERE i."productVariantId"=$3`,
-        [f.variantId, f.quarantineLocationId, f.variantId, f.storageLocationId],
+          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$2 AND "productVariantId"=$1) AS quarantined,
+          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$3 AND "productVariantId"=$1) AS storage
+         FROM inventory i WHERE i."productVariantId"=$1`,
+        [f.variantId, f.quarantineLocationId, f.storageLocationId],
       );
       expect(balances.rows[0]).toEqual({ quantity: 1, quarantineQuantity: 2, quarantined: 2, storage: 1 });
 
@@ -797,9 +798,9 @@ describe("PostgreSQL warehouse goods receiving", () => {
 
       balances = await pool.query(
         `SELECT i.quantity, i."quarantineQuantity",
-          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$2 AND "productVariantId"=$3) AS quarantined
-         FROM inventory i WHERE i."productVariantId"=$3`,
-        [f.variantId, f.quarantineLocationId, f.variantId],
+          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$2 AND "productVariantId"=$1) AS quarantined
+         FROM inventory i WHERE i."productVariantId"=$1`,
+        [f.variantId, f.quarantineLocationId],
       );
       expect(balances.rows[0]).toEqual({ quantity: 1, quarantineQuantity: 0, quarantined: 0 });
       const movements = await pool.query(
