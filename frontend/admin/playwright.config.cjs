@@ -1,4 +1,3 @@
-const path = require("node:path");
 module.exports = {
   testDir: "./e2e",
   testMatch: "**/*.spec.cjs",
@@ -12,7 +11,7 @@ module.exports = {
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "pnpm dev -- --hostname 127.0.0.1",
+    command: "pnpm dev --hostname 127.0.0.1",
     url: "http://127.0.0.1:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120000,
