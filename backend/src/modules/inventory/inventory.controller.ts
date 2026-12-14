@@ -1,13 +1,16 @@
-import type { Request, Response } from "express";
+import type { Response } from "express";
+import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { z } from "zod";
 import { createInventorySchema } from "./inventory.validation";
 import {
   createInventory,
-  expireStaleInventoryReservations,\n  getStockAvailabilityReport,\n  getReplenishmentReport,
+  expireStaleInventoryReservations,
+  getStockAvailabilityReport,
+  getReplenishmentReport,
 } from "./inventory.service";
 
 export async function create(
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response,
 ): Promise<void> {
   const result = createInventorySchema.safeParse(req.body);
@@ -31,7 +34,7 @@ export async function create(
 }
 
 export async function expireStaleReservations(
-  _req: Request,
+  _req: AuthenticatedRequest,
   res: Response,
 ): Promise<void> {
   const result = await expireStaleInventoryReservations();
@@ -43,7 +46,7 @@ export async function expireStaleReservations(
 }
 
 
-export async function availability(req: Request, res: Response): Promise<void> {
+export async function availability(req: AuthenticatedRequest, res: Response): Promise<void> {
   if (!req.user || req.user.identityType !== "STAFF") {
     res.status(401).json({ message: "Staff authentication required" });
     return;
@@ -56,7 +59,7 @@ export async function availability(req: Request, res: Response): Promise<void> {
   res.status(200).json({ items: await getStockAvailabilityReport(req.user.id, parsed.data.warehouseId) });
 }
 
-export async function replenishment(req: Request, res: Response): Promise<void> {
+export async function replenishment(req: AuthenticatedRequest, res: Response): Promise<void> {
   if (!req.user || req.user.identityType !== "STAFF") {
     res.status(401).json({ message: "Staff authentication required" });
     return;
