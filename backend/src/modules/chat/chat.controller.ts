@@ -7,6 +7,7 @@ import type { ChatOwnerRequest } from "./chat.types";
 import { generateChatAiReply } from "./ai/chat-ai.service";
 import { sendCustomerMessageWithAttachments, getCustomerChatAttachment } from "./chat-attachment.service";
 import { listChatRealtimeEvents } from "./chat-realtime.service";
+import { emitChatTyping } from "./chat-realtime.events";
 import {
   createConversation,
   getConversation,
@@ -205,11 +206,16 @@ export async function sendCustomerMessageController(
     };
   } else {
     try {
-      automation = await generateChatAiReply({
-      owner,
-      conversationId,
-      customerMessageId: message.id,
-      });
+      emitChatTyping({ conversationId, actorType: "BOT", isTyping: true });
+      try {
+        automation = await generateChatAiReply({
+          owner,
+          conversationId,
+          customerMessageId: message.id,
+        });
+      } finally {
+        emitChatTyping({ conversationId, actorType: "BOT", isTyping: false });
+      }
     } catch (error) {
       logger.error(
       "Chat AI generation failed after customer message was accepted",
@@ -286,11 +292,16 @@ export async function uploadCustomerChatAttachmentsController(req: ChatOwnerRequ
   });
   let automation: Awaited<ReturnType<typeof generateChatAiReply>> = { status: "SKIPPED" };
   try {
-    automation = await generateChatAiReply({
-      owner: getOwner(req),
-      conversationId,
-      customerMessageId: message.id,
-    });
+    emitChatTyping({ conversationId, actorType: "BOT", isTyping: true });
+    try {
+      automation = await generateChatAiReply({
+        owner: getOwner(req),
+        conversationId,
+        customerMessageId: message.id,
+      });
+    } finally {
+      emitChatTyping({ conversationId, actorType: "BOT", isTyping: false });
+    }
   } catch (error) {
     logger.error("Chat AI generation failed after customer message was accepted", undefined, {
       conversationId,
