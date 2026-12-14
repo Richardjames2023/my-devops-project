@@ -123,7 +123,15 @@ export async function approveStocktake(actorId: string, id: string) {
       throw new AppError("Stocktakes must be approved by a different staff member who did not perform the count", 403);
     }
     for (const line of stocktake.lines) {
-      if (line.countedQuantity === null) throw new AppError("Stocktake contains uncounted lines", 409);
+      if (line.countedQuantity === null || !line.countedAt) throw new AppError("Stocktake contains uncounted lines", 409);
+      const movementAfterCount = await tx.inventoryLocationMovement.count({
+        where: {
+          productVariantId: line.productVariantId,
+          createdAt: { gt: line.countedAt },
+          OR: [{ sourceLocationId: line.locationId }, { destinationLocationId: line.locationId }],
+        },
+      });
+      if (movementAfterCount > 0) throw new AppError("Stock moved after this line was counted. Recount the affected line before approval.", 409);
       const policy = await tx.productVariant.findUnique({
         where: { id: line.productVariantId },
         select: { product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
