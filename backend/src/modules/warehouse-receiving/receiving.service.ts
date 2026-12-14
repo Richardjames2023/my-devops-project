@@ -697,8 +697,8 @@ export async function listGoodsReceipts(staffAccountId: string) {
         include: {
           purchaseOrderLine: {
             include: { productVariant: { include: { product: { select: { name: true, category: { select: { requiresSerialTracking: true } } } } } } },
-            serialUnits: { select: { serialNumber: true, status: true } },
           },
+          serialUnits: { select: { serialNumber: true, status: true } },
           inspectionLines: { include: { goodsInspection: { select: { id: true, reference: true, inspectedAt: true } } } },
         },
       },
