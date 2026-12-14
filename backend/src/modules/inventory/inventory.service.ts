@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
+import { getAccessibleWarehouseIds } from "../warehouse-receiving/warehouse-access.service";
 import { applyFifoLocationDelta } from "./inventory-batch.service";
 import type { CreateInventoryInput } from "./inventory.validation";
 import { publishInventoryLowStockIfCrossed } from "./inventory-low-stock.notification";
@@ -243,15 +244,7 @@ export async function expireStaleInventoryReservations(options?: {
 
 
 export async function getStockAvailabilityReport(staffAccountId: string, warehouseId?: string) {
-  const assignments = await prisma.warehouseStaffAssignment.findMany({
-    where: { staffAccountId, isActive: true },
-    select: { warehouseId: true },
-  });
-  const assignedIds = assignments.map(item => item.warehouseId);
-  if (warehouseId && assignedIds.length && !assignedIds.includes(warehouseId)) {
-    throw new AppError("You are not assigned to this warehouse", 403);
-  }
-  const scopedWarehouseIds = warehouseId ? [warehouseId] : assignedIds;
+  const scopedWarehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId, warehouseId);
   const locationFilter = {
     isActive: true,
     warehouse: { isActive: true, ...(scopedWarehouseIds.length ? { id: { in: scopedWarehouseIds } } : {}) },
@@ -376,15 +369,7 @@ export async function getReplenishmentReport(staffAccountId: string, warehouseId
 
 
 export async function getInventoryExpiryReport(staffAccountId: string, warehouseId?: string) {
-  const assignments = await prisma.warehouseStaffAssignment.findMany({
-    where: { staffAccountId, isActive: true },
-    select: { warehouseId: true },
-  });
-  const assignedIds = assignments.map(item => item.warehouseId);
-  if (warehouseId && assignedIds.length && !assignedIds.includes(warehouseId)) {
-    throw new AppError("You are not assigned to this warehouse", 403);
-  }
-  const warehouseIds = warehouseId ? [warehouseId] : assignedIds;
+  const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId, warehouseId);
   const now = new Date();
   const cutoff = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
   const batches = await prisma.inventoryBatch.findMany({
@@ -431,14 +416,7 @@ export async function listInventorySerialUnits(input: {
   status?: "RECEIVING" | "RESERVED" | "IN_TRANSIT" | "AVAILABLE" | "QUARANTINED" | "PICKED" | "SOLD" | "WRITTEN_OFF";
   search?: string;
 }) {
-  const assignments = await prisma.warehouseStaffAssignment.findMany({
-    where: { staffAccountId: input.staffAccountId, isActive: true },
-    select: { warehouseId: true },
-  });
-  const assignedIds = assignments.map(item => item.warehouseId);
-  if (input.warehouseId && assignedIds.length && !assignedIds.includes(input.warehouseId)) {
-    throw new AppError("You are not assigned to this warehouse", 403);
-  }
+  const warehouseIds = await getAccessibleWarehouseIds(prisma, input.staffAccountId, input.warehouseId);
   const filters: Prisma.InventorySerialUnitWhereInput[] = [];
   if (input.status) filters.push({ status: input.status });
   if (input.search) filters.push({ OR: [
@@ -446,7 +424,6 @@ export async function listInventorySerialUnits(input: {
     { productVariant: { sku: { contains: input.search, mode: "insensitive" } } },
     { productVariant: { product: { name: { contains: input.search, mode: "insensitive" } } } },
   ] });
-  const warehouseIds = input.warehouseId ? [input.warehouseId] : assignedIds;
   if (warehouseIds.length) filters.push({ OR: [
     { location: { is: { warehouseId: { in: warehouseIds } } } },
     { packageItemPick: { is: { location: { warehouseId: { in: warehouseIds } } } } },
