@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { createInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer } from "./inventory-transfer.service";
+import { AppError } from "../../common/errors/AppError";
 
 const createSchema=z.object({
   sourceWarehouseId:z.uuid(),
@@ -21,9 +22,8 @@ const receiveSchema=z.object({
   })).min(1).max(100),
 });
 function staffId(req:AuthenticatedRequest):string {
-  const id=req.staff?.id;
-  if(!id) throw new Error("Authenticated staff account is required");
-  return id;
+  if(req.user?.identityType!=="STAFF") throw new AppError("Staff authentication is required",403);
+  return req.user.id;
 }
 export async function createTransfer(req:AuthenticatedRequest,res:Response):Promise<void>{
   const parsed=createSchema.safeParse(req.body);
