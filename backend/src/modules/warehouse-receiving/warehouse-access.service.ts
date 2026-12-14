@@ -8,11 +8,28 @@ import { createAuditLog } from "../../common/utils/audit-log";
  * assignments remains permission-scoped by the route. Once assignments are
  * configured, only assigned staff may operate there.
  */
+async function isBusinessOwner(
+  tx: Pick<Prisma.TransactionClient, "staffAccount">,
+  staffAccountId: string,
+): Promise<boolean> {
+  const ownerRole = await tx.staffAccount.findFirst({
+    where: {
+      id: staffAccountId,
+      status: "ACTIVE",
+      roles: { some: { role: { name: "BUSINESS_OWNER" } } },
+    },
+    select: { id: true },
+  });
+  return Boolean(ownerRole);
+}
+
 export async function assertWarehouseStaffAccess(
   tx: Prisma.TransactionClient,
   warehouseId: string,
   staffAccountId: string,
 ): Promise<void> {
+  if (await isBusinessOwner(tx, staffAccountId)) return;
+
   const [activeAssignmentCount, staffAssignment] = await Promise.all([
     tx.warehouseStaffAssignment.count({ where: { warehouseId, isActive: true } }),
     tx.warehouseStaffAssignment.findUnique({
@@ -26,11 +43,21 @@ export async function assertWarehouseStaffAccess(
 }
 
 export async function getAccessibleWarehouseIds(
-  tx: Pick<Prisma.TransactionClient, "warehouse">,
+  tx: Pick<Prisma.TransactionClient, "warehouse" | "staffAccount">,
   staffAccountId: string,
   warehouseId?: string,
   includeInactive = false,
 ): Promise<string[]> {
+  if (await isBusinessOwner(tx, staffAccountId)) {
+    return tx.warehouse.findMany({
+      where: {
+        ...(!includeInactive ? { isActive: true } : {}),
+        ...(warehouseId ? { id: warehouseId } : {}),
+      },
+      select: { id: true },
+    }).then(rows => rows.map(warehouse => warehouse.id));
+  }
+
   const warehouses = await tx.warehouse.findMany({
     where: {
       ...(!includeInactive ? { isActive: true } : {}),
