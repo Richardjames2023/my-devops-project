@@ -421,6 +421,7 @@ export async function pickPackageItem(
       orderBy: expiryTracked
         ? [{ batch: { expiryDate: "asc" } }, { receivedAt: "asc" }, { serialNumber: "asc" }]
         : [{ receivedAt: "asc" }, { serialNumber: "asc" }],
+      take: input.quantity,
       select: { id: true, batchId: true },
     });
     const serialIdentityTracked = serialTracked || reservedSerialUnits.length > 0;
