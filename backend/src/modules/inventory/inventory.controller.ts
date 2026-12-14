@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createInventorySchema } from "./inventory.validation";
 import {
   createInventory,
-  expireStaleInventoryReservations,
+  expireStaleInventoryReservations,\n  getStockAvailabilityReport,\n  getReplenishmentReport,
 } from "./inventory.service";
 
 export async function create(
@@ -40,4 +40,31 @@ export async function expireStaleReservations(
     message: "Stale inventory reservations processed",
     ...result,
   });
+}
+
+
+export async function availability(req: Request, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const parsed = z.object({ warehouseId: z.uuid().optional() }).safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Invalid warehouse filter" });
+    return;
+  }
+  res.status(200).json({ items: await getStockAvailabilityReport(req.user.id, parsed.data.warehouseId) });
+}
+
+export async function replenishment(req: Request, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const parsed = z.object({ warehouseId: z.uuid().optional() }).safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Invalid warehouse filter" });
+    return;
+  }
+  res.status(200).json({ items: await getReplenishmentReport(req.user.id, parsed.data.warehouseId) });
 }
