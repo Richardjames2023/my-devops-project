@@ -299,12 +299,12 @@ export async function listInventoryMovementHistory(input: {
   page: number;
   limit: number;
   staffAccountId: string;
-  productVariantId?: string;
-  warehouseId?: string;
-  movementType?: string;
-  reference?: string;
-  from?: Date;
-  to?: Date;
+  productVariantId?: string | undefined;
+  warehouseId?: string | undefined;
+  movementType?: string | undefined;
+  reference?: string | undefined;
+  from?: Date | undefined;
+  to?: Date | undefined;
 }) {
   const accessibleWarehouseIds = await getAccessibleWarehouseIds(prisma, input.staffAccountId, input.warehouseId);
   const filters: Prisma.InventoryLocationMovementWhereInput[] = [];
