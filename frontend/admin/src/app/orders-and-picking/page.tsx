@@ -9,13 +9,15 @@ import { useStaffSession } from "@/lib/staff-session";
 type Payment = { id: string; provider: string; status: string; amount: string | number; currency: string; createdAt: string; paidAt: string | null };
 type PackageRecord = { id: string; status: string; trackingNumber: string | null; delivery: { id: string; status: string; provider: string | null } | null };
 type OrderItem = { id: string; productName: string; variantName: string; sku: string; quantity: number; totalPrice: string | number };
+type Staff = { id: string; firstName: string; lastName: string; email: string; status: string };
 type Order = {
+  assignedStaffAccountId?: string | null; assignedStaffAccount?: Staff | null; heldAt?: string | null; holdReason?: string | null;
   id: string; orderNumber: string; status: string; customerName: string | null; customerEmail: string | null; customerPhone: string | null;
   subtotal: string | number; discountAmount: string | number; deliveryFee: string | number; totalAmount: string | number; currency: string;
   createdAt: string; updatedAt: string; shippingAddress?: unknown; items: OrderItem[]; payments: Payment[];
   fulfillment: { id: string; status: string; packages: PackageRecord[] } | null;
 };
-type OrderDetail = Order & { auditLogs?: Array<{ id: string; action: string; createdAt: string; user?: { firstName: string; lastName: string } | null; staffAccount?: { firstName: string; lastName: string } | null }> };
+type OrderDetail = Order & { auditLogs?: Array<{ id: string; action: string; newValues?: unknown; createdAt: string; user?: { firstName: string; lastName: string } | null; staffAccount?: { firstName: string; lastName: string } | null }> };
 type Queue = "all" | "review" | "picking" | "packing" | "dispatch" | "delivery" | "exceptions";
 const money = (amount: string | number, currency = "NGN") => new Intl.NumberFormat("en-NG", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(amount));
 const dateLabel = (value: string) => new Date(value).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -67,6 +69,10 @@ export default function OrdersAndPickingPage() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState("");
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [holdDraft, setHoldDraft] = useState("");
+  const [savingOperation, setSavingOperation] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -85,6 +91,17 @@ export default function OrdersAndPickingPage() {
   }, [request, page, limit, search, status, workspace]);
 
   useEffect(() => { if (ready) void load(); }, [ready, load]);
+
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    request("/api/v1/staff/accounts").then(async response => {
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.message || "Unable to load staff accounts");
+      if (active) setStaff((payload.staff ?? []).filter((member: Staff) => member.status === "ACTIVE"));
+    }).catch(e => { if (active) setError(e instanceof Error ? e.message : "Unable to load staff accounts"); });
+    return () => { active = false; };
+  }, [request, ready]);
 
   useEffect(() => {
     if (!ready || !selectedId) { setDetail(null); return; }
@@ -114,6 +131,23 @@ export default function OrdersAndPickingPage() {
     return workspaceMatch && (workspace !== "active" || queueMatch);
   }), [orders, workspace, queue]);
   const selected = detail ?? orders.find(order => order.id === selectedId) ?? null;
+
+  const updateOrderOperation = async (pathSuffix: string, body: unknown) => {
+    if (!selected) return;
+    setSavingOperation(true); setError("");
+    try {
+      const response = await request("/api/v1/staff/orders/" + selected.id + "/" + pathSuffix, { method: pathSuffix === "notes" ? "POST" : "PATCH", body: JSON.stringify(body) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.message || "Unable to update order");
+      const detailResponse = await request("/api/v1/staff/orders/" + selected.id);
+      const detailPayload = await detailResponse.json();
+      if (!detailResponse.ok) throw new Error(detailPayload.message || "Order updated, but refresh failed");
+      setDetail(detailPayload.order as OrderDetail);
+      await load();
+      setNoteDraft(""); setHoldDraft("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to update order"); }
+    finally { setSavingOperation(false); }
+  };
   const pages = Math.max(1, Math.ceil(total / Number(limit)));
   const paidCount = orders.filter(order => paymentFor(order)?.status === "SUCCESS").length;
   const reviewCount = orders.filter(order => paymentFor(order)?.status === "SUCCESS" && !order.fulfillment).length;
@@ -157,10 +191,10 @@ export default function OrdersAndPickingPage() {
           <div className="mt-4 rounded-xl bg-muted/40 p-3"><h3 className="text-xs font-semibold">Payment verification</h3>{paymentFor(selected)?<div className="mt-3 grid grid-cols-2 gap-3"><div><p className="text-[10px] text-muted-foreground">Provider</p><p className="mt-1 text-xs font-medium">{paymentFor(selected)?.provider}</p></div><div><p className="text-[10px] text-muted-foreground">Amount</p><p className="mt-1 text-xs font-medium">{money(paymentFor(selected)!.amount,paymentFor(selected)!.currency)}</p></div><div><p className="text-[10px] text-muted-foreground">Payment status</p><p className="mt-1 text-xs font-medium">{paymentFor(selected)?.status}</p></div><div><p className="text-[10px] text-muted-foreground">Confirmed at</p><p className="mt-1 text-xs font-medium">{paymentFor(selected)?.paidAt?dateLabel(paymentFor(selected)!.paidAt!):"Not confirmed"}</p></div></div>:<p className="mt-2 text-xs text-muted-foreground">No payment record is attached to this order.</p>}</div>
           <div className="mt-5"><h3 className="text-xs font-semibold">Customer and delivery</h3><p className="mt-2 text-sm font-medium">{selected.customerName||"Customer"}</p><p className="mt-1 text-xs text-muted-foreground">{selected.customerEmail||"No email"} · {selected.customerPhone||"No phone"}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{addressLabel(selected.shippingAddress)}</p></div>
           <div className="mt-5"><h3 className="text-xs font-semibold">Items ordered</h3><div className="mt-2 space-y-2">{selected.items.map(item=><div key={item.id} className="flex items-start justify-between gap-3 rounded-xl bg-muted/40 p-3"><div className="min-w-0"><p className="text-xs font-medium">{item.productName}</p><p className="mt-1 text-[10px] text-muted-foreground">{item.variantName} · {item.sku}</p></div><span className="shrink-0 text-xs font-semibold">×{item.quantity}</span></div>)}</div></div>
-          <div className="mt-5"><h3 className="text-xs font-semibold">Operational hand-off</h3><div className="mt-3 grid gap-2 sm:grid-cols-2"><Link href="/warehouse-fulfillment" className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-3 py-2.5 text-xs font-semibold text-white">Open warehouse fulfillment <ArrowRight size={13}/></Link><Link href="/dispatch-delivery" className="inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-semibold">Open dispatch and delivery <Truck size={13}/></Link></div><p className="mt-2 text-[10px] leading-5 text-muted-foreground">Picking, package status and courier actions are performed in their dedicated operational workspaces.</p></div>
+          <div className="mt-5 rounded-xl border p-3"><h3 className="text-xs font-semibold">Staff ownership</h3><p className="mt-1 text-[11px] text-muted-foreground">Currently assigned to {selected.assignedStaffAccount ? selected.assignedStaffAccount.firstName+" "+selected.assignedStaffAccount.lastName : "No one"}.</p><Select value={selected.assignedStaffAccountId ?? "UNASSIGNED"} onValueChange={value=>void updateOrderOperation("assignment",{staffAccountId:value==="UNASSIGNED"?null:value})}><SelectTrigger className="mt-2 h-9"><SelectValue placeholder="Assign staff"/></SelectTrigger><SelectContent><SelectItem value="UNASSIGNED">Unassigned</SelectItem>{staff.map(member=><SelectItem key={member.id} value={member.id}>{member.firstName} {member.lastName} · {member.email}</SelectItem>)}</SelectContent></Select><h3 className="mt-4 text-xs font-semibold">Order hold</h3>{selected.heldAt?<><p className="mt-1 text-xs text-amber-600">On hold: {selected.holdReason}</p><button type="button" disabled={savingOperation} onClick={()=>void updateOrderOperation("hold",{reason:null})} className="mt-2 h-9 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50">Release hold</button></>:<div className="mt-2 flex gap-2"><input value={holdDraft} onChange={e=>setHoldDraft(e.target.value)} placeholder="Reason for hold" className="h-9 min-w-0 flex-1 rounded-lg bg-muted/60 px-3 text-xs"/><button type="button" disabled={savingOperation||holdDraft.trim().length<3} onClick={()=>void updateOrderOperation("hold",{reason:holdDraft.trim()})} className="h-9 rounded-lg border border-amber-500/30 px-3 text-xs font-semibold text-amber-600 disabled:opacity-40">Hold</button></div>}<h3 className="mt-4 text-xs font-semibold">Internal note</h3><div className="mt-2 flex gap-2"><input value={noteDraft} onChange={e=>setNoteDraft(e.target.value)} placeholder="Add a note for staff…" className="h-9 min-w-0 flex-1 rounded-lg bg-muted/60 px-3 text-xs"/><button type="button" disabled={savingOperation||!noteDraft.trim()} onClick={()=>void updateOrderOperation("notes",{note:noteDraft.trim()})} className="h-9 rounded-lg bg-[#0D62F1] px-3 text-xs font-semibold text-white disabled:opacity-40">Add</button></div></div><div className="mt-5"><h3 className="text-xs font-semibold">Operational hand-off</h3><div className="mt-3 grid gap-2 sm:grid-cols-2"><Link href="/warehouse-fulfillment" className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-3 py-2.5 text-xs font-semibold text-white">Open warehouse fulfillment <ArrowRight size={13}/></Link><Link href="/dispatch-delivery" className="inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-semibold">Open dispatch and delivery <Truck size={13}/></Link></div><p className="mt-2 text-[10px] leading-5 text-muted-foreground">Picking, package status and courier actions are performed in their dedicated operational workspaces.</p></div>
           {detailLoading&&<p className="mt-4 text-[10px] text-muted-foreground">Refreshing order details…</p>}
           <div className="mt-5"><h3 className="text-xs font-semibold">Fulfillment packages</h3>{selected.fulfillment?.packages.length?<div className="mt-2 space-y-2">{selected.fulfillment.packages.map(pkg=><div key={pkg.id} className="rounded-lg border p-3"><div className="flex items-center justify-between gap-2"><span className="text-xs font-medium">Package {pkg.id.slice(0,8)}</span><span className="text-[10px] text-muted-foreground">{pkg.status.replaceAll("_"," ")}</span></div>{pkg.trackingNumber&&<p className="mt-1 text-[10px] text-muted-foreground">Tracking: {pkg.trackingNumber}</p>}</div>)}</div>:<p className="mt-2 text-xs text-muted-foreground">No fulfillment packages have been created yet.</p>}</div>
-        </div><div className="rounded-2xl bg-card p-4 shadow-sm sm:p-5"><h3 className="text-sm font-semibold">Order audit activity</h3>{detail?.auditLogs?.length?<div className="mt-4 space-y-3">{detail.auditLogs.map(log=><div key={log.id} className="flex gap-3"><CheckCircle2 size={15} className="mt-0.5 text-muted-foreground"/><div><p className="text-xs font-medium">{log.action.replaceAll("_"," ")}</p><p className="mt-1 text-[10px] text-muted-foreground">{dateLabel(log.createdAt)} · {[log.staffAccount?.firstName,log.staffAccount?.lastName].filter(Boolean).join(" ")||[log.user?.firstName,log.user?.lastName].filter(Boolean).join(" ")||"System"}</p></div></div>)}</div>:<p className="mt-3 text-xs text-muted-foreground">No audit activity has been recorded for this order.</p>}</div></>}
+        </div><div className="rounded-2xl bg-card p-4 shadow-sm sm:p-5"><h3 className="text-sm font-semibold">Order audit activity</h3>{detail?.auditLogs?.length?<div className="mt-4 space-y-3">{detail.auditLogs.map(log=><div key={log.id} className="flex gap-3"><CheckCircle2 size={15} className="mt-0.5 text-muted-foreground"/><div><p className="text-xs font-medium">{log.action.replaceAll("_"," ")}</p>{log.action==="ORDER_INTERNAL_NOTE_ADDED"&&typeof log.newValues==="object"&&log.newValues!==null&&<p className="mt-1 text-xs text-muted-foreground">{String((log.newValues as Record<string,unknown>).note??"")}</p>}<p className="mt-1 text-[10px] text-muted-foreground">{dateLabel(log.createdAt)} · {[log.staffAccount?.firstName,log.staffAccount?.lastName].filter(Boolean).join(" ")||[log.user?.firstName,log.user?.lastName].filter(Boolean).join(" ")||"System"}</p></div></div>)}</div>:<p className="mt-3 text-xs text-muted-foreground">No audit activity has been recorded for this order.</p>}</div></>}
       </section>
     </div>
   </main>;
