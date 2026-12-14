@@ -50,6 +50,7 @@ export async function listStaffOrders(query: StaffOrderListQuery) {
         deliveryFee: true,
         totalAmount: true,
         currency: true,
+        shippingAddress: true,
         createdAt: true,
         updatedAt: true,
         user: {
