@@ -9,6 +9,7 @@ import {
   finalizeOrderInventory,
   InventoryReconciliationRequiredError,
 } from "../inventory/inventory-finalization.service";
+import { allocateReservationLocations } from "../inventory/inventory-location-allocation.service";
 import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
