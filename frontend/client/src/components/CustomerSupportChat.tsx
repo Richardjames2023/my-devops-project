@@ -304,7 +304,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
       }
     };
     void refreshMessages();
-    const timer = setInterval(() => { void refreshMessages(); }, 3_000);
+    const timer = setInterval(() => { void refreshMessages(); }, 15_000);
     return () => {
       active = false;
       clearInterval(timer);
