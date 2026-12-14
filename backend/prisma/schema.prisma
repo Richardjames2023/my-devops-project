@@ -82,13 +82,13 @@ model InventorySerialUnit {
 
 enum InventorySerialStatus {
   RECEIVING
-  RESERVED
-  IN_TRANSIT
   AVAILABLE
   QUARANTINED
   PICKED
   SOLD
   WRITTEN_OFF
+  IN_TRANSIT
+  RESERVED
 }
 
 model PackageItemPickBatch {
