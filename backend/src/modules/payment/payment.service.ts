@@ -287,6 +287,7 @@ async function createPaymentWithAccess(
         );
       }
 
+      let reservationId: string;
       if (existingReservation) {
         const reopenedReservation = await tx.inventoryReservation.updateMany({
           where: {
@@ -305,8 +306,9 @@ async function createPaymentWithAccess(
         if (reopenedReservation.count !== 1) {
           throw new AppError("Unable to reopen the inventory reservation", 409);
         }
+        reservationId = existingReservation.id;
       } else {
-        await tx.inventoryReservation.create({
+        const reservation = await tx.inventoryReservation.create({
           data: {
             orderId: order.id,
             inventoryId: inventory.id,
@@ -315,7 +317,15 @@ async function createPaymentWithAccess(
             expiresAt,
           },
         });
+        reservationId = reservation.id;
       }
+
+      await allocateReservationLocations(
+        tx,
+        reservationId,
+        item.productVariantId,
+        item.quantity,
+      );
     }
 
     const payment = await tx.payment.create({
