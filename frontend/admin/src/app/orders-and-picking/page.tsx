@@ -30,7 +30,7 @@ const deliveryStatuses = (order: Order) => order.fulfillment?.packages.map(pkg =
 const fulfillmentLabel = (order: Order) => {
   if (!order.fulfillment) return "Awaiting fulfillment";
   const statuses = order.fulfillment.packages.map(pkg => pkg.status);
-  if (statuses.length && statuses.every(status => status === "PACKED" || status === "DISPATCHED" || status === "DELIVERED")) return "Packed";
+  if (statuses.length && statuses.every(status => ["PACKED", "HANDED_TO_COURIER", "IN_TRANSIT", "DELIVERED"].includes(status))) return "Packed";
   if (statuses.some(status => status === "PACKING")) return "Packing";
   if (statuses.length) return "Picking";
   return order.fulfillment.status.replaceAll("_", " ");
@@ -39,7 +39,8 @@ const deliveryLabel = (order: Order) => {
   const statuses = deliveryStatuses(order);
   if (statuses.some(status => ["DELIVERED", "COMPLETED"].includes(status))) return "Delivered";
   if (statuses.some(status => ["FAILED", "DELIVERY_FAILED"].includes(status))) return "Failed";
-  if (statuses.some(status => ["IN_TRANSIT", "OUT_FOR_DELIVERY", "PICKED_UP", "ASSIGNED"].includes(status))) return "In delivery";
+  if (statuses.some(status => ["IN_TRANSIT", "OUT_FOR_DELIVERY", "PICKED_UP", "ASSIGNED"].includes(status)) || order.fulfillment?.packages.some(pkg => ["HANDED_TO_COURIER", "IN_TRANSIT"].includes(pkg.status))) return "In delivery";
+  if (statuses.some(status => status === "FAILED") || order.fulfillment?.packages.some(pkg => ["LOST", "DAMAGED"].includes(pkg.status))) return "Failed";
   if (order.fulfillment?.packages.some(pkg => pkg.status === "PACKED")) return "Ready for dispatch";
   return "Not dispatched";
 };
@@ -70,7 +71,8 @@ export default function OrdersAndPickingPage() {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const params = new URLSearchParams({ page: String(page), limit, ...(search.trim() ? { search: search.trim() } : {}), ...(status !== "ALL" ? { status } : {}) });
+      const serverStatus = workspace === "completed" ? "COMPLETED" : workspace === "cancelled" ? "CANCELLED" : status;
+      const params = new URLSearchParams({ page: String(page), limit, ...(search.trim() ? { search: search.trim() } : {}), ...(serverStatus !== "ALL" ? { status: serverStatus } : {}) });
       const response = await request("/api/v1/staff/orders?" + params.toString());
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.message || "Unable to load staff orders");
@@ -80,13 +82,14 @@ export default function OrdersAndPickingPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load orders");
     } finally { setLoading(false); }
-  }, [request, page, limit, search, status, selectedId]);
+  }, [request, page, limit, search, status, workspace, selectedId]);
 
   useEffect(() => { if (ready) void load(); }, [ready, load]);
 
   useEffect(() => {
     if (!ready || !selectedId) { setDetail(null); return; }
     let active = true;
+    setDetail(null);
     setDetailLoading(true);
     request("/api/v1/staff/orders/" + selectedId)
       .then(async response => {
