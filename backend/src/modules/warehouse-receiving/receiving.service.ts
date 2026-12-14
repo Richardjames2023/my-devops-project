@@ -152,13 +152,24 @@ export async function amendPurchaseOrderTolerance(
   }, { timeout: 30_000 });
 }
 
-export async function listPurchaseOrders(status?: "DRAFT" | "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED") {
+export async function listPurchaseOrders(status?: "DRAFT" | "APPROVED" | "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED") {
   return prisma.purchaseOrder.findMany({
     where: status ? { status } : {},
     orderBy: { createdAt: "desc" },
     take: 100,
     include: { lines: { include: { productVariant: { include: { product: { select: { name: true } }, barcodes: true } } } } },
   });
+}
+
+export async function getPurchaseOrder(purchaseOrderId:string){
+ const order=await prisma.purchaseOrder.findUnique({where:{id:purchaseOrderId},include:{
+  supplier:{select:{id:true,code:true,name:true,email:true,phone:true,paymentTerms:true}},
+  lines:{include:{productVariant:{include:{product:{select:{name:true}},barcodes:true}}}},
+  receipts:{orderBy:{receivedAt:"desc"},include:{lines:true}},
+  invoices:{orderBy:{createdAt:"desc"},select:{id:true,invoiceNumber:true,status:true,expectedTotal:true,invoicedTotal:true,varianceTotal:true}}
+ }});
+ if(!order)throw new AppError("Purchase order not found",404);
+ return order;
 }
 
 export async function registerVariantBarcode(
