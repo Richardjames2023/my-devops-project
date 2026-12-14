@@ -99,10 +99,24 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
         data:{quantity:{decrement:line.quantity}},
       });
       if(changed.count!==1) throw new AppError("Source stock changed or is reserved; transfer cannot be dispatched",409);
+      const trackingPolicy = await tx.productVariant.findUnique({
+        where: { id: line.productVariantId },
+        select: { product: { select: { category: { select: { requiresExpiryTracking: true } } } } },
+      });
+      const expiryTracked = trackingPolicy?.product.category.requiresExpiryTracking ?? false;
       const fifo = await tx.inventoryBatchLocationBalance.findMany({
-        where:{locationId:line.sourceLocationId,quantity:{gt:0},batch:{productVariantId:line.productVariantId}},
-        include:{batch:{select:{id:true}}},
-        orderBy:[{batch:{receivedAt:"asc"}},{batchId:"asc"}],
+        where: {
+          locationId: line.sourceLocationId,
+          quantity: { gt: 0 },
+          batch: {
+            productVariantId: line.productVariantId,
+            ...(expiryTracked ? { expiryDate: { gt: new Date() } } : {}),
+          },
+        },
+        include: { batch: { select: { id: true } } },
+        orderBy: expiryTracked
+          ? [{ batch: { expiryDate: "asc" } }, { batch: { receivedAt: "asc" } }, { batchId: "asc" }]
+          : [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
       });
       let batchRemaining=line.quantity;
       const dispatchedBatchIds:string[]=[];
