@@ -52,10 +52,12 @@ export async function createSupplierInvoice(input:InvoiceInput,staffAccountId:st
   },include:{lines:true}});
   await createAuditLog(tx,{staffAccountId,action:"SUPPLIER_INVOICE_RECORDED",entity:"SupplierInvoice",entityId:invoice.id,newValues:{invoiceNumber:invoice.invoiceNumber,purchaseOrderId:po.id,status:invoice.status,expectedTotal:expectedTotal.toString(),invoicedTotal:invoicedTotal.toString(),varianceTotal:varianceTotal.toString()}});
   return invoice;
- },{timeout:30000});
+ },{timeout:30000}).catch(error=>{if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002")throw new AppError("An invoice with this number has already been recorded for this supplier",409);throw error;});
 }
 export async function reviewSupplierInvoice(id:string,decision:"APPROVED"|"REJECTED",reason:string,staffAccountId:string){
  return prisma.$transaction(async tx=>{
+  const locked=await tx.$queryRaw<Array<{id:string}>>`SELECT id FROM supplier_invoices WHERE id=${id}::uuid FOR UPDATE`;
+  if(!locked.length)throw new AppError("Supplier invoice not found",404);
   const invoice=await tx.supplierInvoice.findUnique({where:{id},include:{lines:true}});
   if(!invoice)throw new AppError("Supplier invoice not found",404);
   if(!["DRAFT","VARIANCE"].includes(invoice.status))throw new AppError("This invoice has already been reviewed",409);
