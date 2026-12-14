@@ -1078,7 +1078,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
       await pool.query(
         `INSERT INTO warehouses (id, code, name, "createdAt", "updatedAt")
          VALUES ($1, $2, 'Serial Lifecycle Destination', NOW(), NOW())`,
-        [destinationWarehouseId, `WH-SERIAL-DEST-${randomUUID()}`],
+        [destinationWarehouseId, `WD-${randomUUID().slice(0, 8).toUpperCase()}`],
       );
       await pool.query(
         `INSERT INTO warehouse_locations (id, "warehouseId", code, name, type, "createdAt", "updatedAt")
