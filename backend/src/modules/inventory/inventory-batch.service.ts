@@ -15,6 +15,7 @@ export async function applyFifoLocationDelta(
         productVariantId: input.productVariantId,
         batchNumber: input.reference.slice(0, 100),
         unitCost: variant.costPrice ?? 0,
+        isCostEstimated: variant.costPrice === null,
       },
     });
     await tx.inventoryBatchLocationBalance.create({
