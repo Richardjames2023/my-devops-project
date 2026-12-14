@@ -108,7 +108,7 @@ export async function completeDelivery(
   await tx.inventorySerialUnit.updateMany({
     where: {
       status: "PICKED",
-      packageItemPick: { packageItem: { packageId: delivery.package.id } },
+      packageItemPick: { is: { packageItem: { packageId: delivery.package.id } } },
     },
     data: { status: "SOLD" },
   });
