@@ -4,6 +4,7 @@ import type { CreateInventoryReservationInput } from "./inventory-reservation.va
 import { publishInventoryLowStockIfCrossed } from "./inventory-low-stock.notification";
 import { finalizeOrderInventory } from "./inventory-finalization.service";
 import { expireStaleInventoryReservations } from "./inventory.service";
+import { allocateReservationLocations } from "./inventory-location-allocation.service";
 
 const RESERVATION_DURATION_MINUTES = 15;
 
@@ -68,6 +69,13 @@ export async function createInventoryReservation(
         expiresAt,
       },
     });
+    await allocateReservationLocations(
+      tx,
+      reservation.id,
+      inventory.productVariantId,
+      input.quantity,
+    );
+
     const updatedInventoryRecord = await tx.inventory.findUnique({
       where: { id: input.inventoryId },
     });
