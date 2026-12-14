@@ -405,10 +405,24 @@ export async function pickPackageItem(
         idempotencyKey: input.idempotencyKey,
       },
     });
+    const trackingPolicy = await tx.productVariant.findUnique({
+      where: { id: item.orderItem.productVariantId },
+      select: { product: { select: { category: { select: { requiresExpiryTracking: true } } } } },
+    });
+    const expiryTracked = trackingPolicy?.product.category.requiresExpiryTracking ?? false;
     const batchBalances = await tx.inventoryBatchLocationBalance.findMany({
-      where: { locationId: input.locationId, quantity: { gt: 0 }, batch: { productVariantId: item.orderItem.productVariantId } },
+      where: {
+        locationId: input.locationId,
+        quantity: { gt: 0 },
+        batch: {
+          productVariantId: item.orderItem.productVariantId,
+          ...(expiryTracked ? { expiryDate: { gt: new Date() } } : {}),
+        },
+      },
       include: { batch: { select: { id: true, unitCost: true } } },
-      orderBy: [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
+      orderBy: expiryTracked
+        ? [{ batch: { expiryDate: "asc" } }, { batch: { receivedAt: "asc" } }, { batchId: "asc" }]
+        : [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
     });
     let batchQuantityRemaining = input.quantity;
     for (const batchBalance of batchBalances) {
