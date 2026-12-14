@@ -110,6 +110,7 @@ model InventoryStocktake {
   createdByStaffAccountId String                  @db.Uuid
   submittedAt           DateTime?
   approvedAt            DateTime?
+  approvedByStaffAccountId String?                @db.Uuid
   completedAt           DateTime?
   createdAt             DateTime                  @default(now())
   updatedAt             DateTime                  @updatedAt
