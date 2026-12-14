@@ -1008,6 +1008,7 @@ model PurchaseOrder {
   receipts                GoodsReceipt[]
 
   @@index([status, createdAt])
+  @@index([supplierId])
   @@map("purchase_orders")
 }
 
