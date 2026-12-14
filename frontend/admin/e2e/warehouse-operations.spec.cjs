@@ -86,7 +86,7 @@ test("scan and receive records a real goods-receipt request", async ({ page }) =
   await page.route("**/api/v1/warehouse/purchase-orders", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ purchaseOrders: [{
       id: "po-1", reference: "PO-RECEIVE-1", supplierName: "Test Supplier", status: "OPEN",
-      lines: [{ id: "po-line-1", orderedQuantity: 10, unitCost: "1200", productVariant: { id: "variant-1", sku: "SKU-1", name: "Standard", product: { name: "Test Headphones" }, barcodes: [] } }],
+      lines: [{ id: "po-line-1", orderedQuantity: 10, unitCost: "1200", productVariant: { id: "variant-1", sku: "SKU-1", name: "Standard", product: { name: "Test Headphones", category: { requiresBatchTracking: true, requiresExpiryTracking: true, requiresSerialTracking: true } }, barcodes: [] } }],
     }] }),
   }));
   await page.route("**/api/v1/warehouse/warehouses", route => route.fulfill({
@@ -106,12 +106,15 @@ test("scan and receive records a real goods-receipt request", async ({ page }) =
   await page.getByPlaceholder("Scan or enter barcode").fill("1234567890123");
   await page.getByRole("button", { name: "Find product" }).click();
   await expect(page.getByText(/Test Headphones/).first()).toBeVisible();
+  await page.getByPlaceholder("If required").fill("BATCH-E2E-1");
+  await page.locator("input[type=date]").fill("2027-12-01");
+  await page.getByLabel(/Accepted serial numbers/).fill("SERIAL-RCV-001\nSERIAL-RCV-002");
   await page.getByRole("button", { name: "Record goods receipt" }).click();
   await expect(page.getByText(/Goods receipt GRN-E2E-1 recorded/)).toBeVisible();
   expect(receivedBody.warehouseId).toBe("warehouse-1");
   expect(receivedBody.receivingLocationId).toBe("receiving-1");
   expect(receivedBody.quarantineLocationId).toBe("quarantine-1");
-  expect(receivedBody.lines).toEqual([{ purchaseOrderLineId: "po-line-1", deliveredQuantity: 2, acceptedQuantity: 2, damagedQuantity: 0 }]);
+  expect(receivedBody.lines).toEqual([{ purchaseOrderLineId: "po-line-1", deliveredQuantity: 2, acceptedQuantity: 2, damagedQuantity: 0, batchNumber: "BATCH-E2E-1", expiryDate: "2027-12-01", acceptedSerialNumbers: ["SERIAL-RCV-001", "SERIAL-RCV-002"] }]);
 });
 
 test("goods inspection records accepted and rejected quantities against the receipt", async ({ page }) => {
