@@ -18,11 +18,11 @@ export async function createOrder(req: AuthenticatedRequest, res: Response): Pro
 
 export async function listOrders(req: AuthenticatedRequest, res: Response): Promise<void> {
   const status = req.query.status;
-  if (status !== undefined && !["DRAFT", "OPEN", "PARTIALLY_RECEIVED", "RECEIVED", "CANCELLED"].includes(String(status))) {
+  if (status !== undefined && !["DRAFT", "APPROVED", "OPEN", "PARTIALLY_RECEIVED", "RECEIVED", "CANCELLED"].includes(String(status))) {
     res.status(400).json({ message: "Invalid purchase order status" });
     return;
   }
-  const orders = await listPurchaseOrders(status as "DRAFT" | "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED" | undefined);
+  const orders = await listPurchaseOrders(status as "DRAFT" | "APPROVED" | "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED" | undefined);
   res.status(200).json({ purchaseOrders: orders });
 }
 
@@ -103,7 +103,7 @@ export async function registerBarcode(req: AuthenticatedRequest, res: Response):
     });
     return;
   }
-  const barcode = await registerVariantBarcode(variantId.data, body.data);
+  const barcode = await registerVariantBarcode(variantId.data, body.data, req.user!.id);
   res.status(201).json({ barcode });
 }
 
