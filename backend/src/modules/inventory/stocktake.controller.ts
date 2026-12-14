@@ -26,9 +26,9 @@ export async function create(req: AuthenticatedRequest,res: Response) {
 export async function count(req: AuthenticatedRequest,res: Response) {
   const staffId=actor(req,res);if(!staffId)return;
   const p=z.object({stocktakeId:z.uuid(),lineId:z.uuid()}).safeParse(req.params);
-  const b=z.object({countedQuantity:z.number().int().min(0).max(1000000),notes:z.string().trim().max(500).optional()}).safeParse(req.body);
+  const b=z.object({countedQuantity:z.number().int().min(0).max(1000000),countedSerialNumbers:z.array(z.string().trim().min(1).max(120)).max(10000).optional(),notes:z.string().trim().max(500).optional()}).safeParse(req.body);
   if(!p.success||!b.success){res.status(400).json({message:"Validation failed"});return;}
-  res.status(200).json({line:await recordStocktakeCount(staffId,p.data.stocktakeId,p.data.lineId,b.data.countedQuantity,b.data.notes)});
+  res.status(200).json({line:await recordStocktakeCount(staffId,p.data.stocktakeId,p.data.lineId,b.data.countedQuantity,b.data.notes,b.data.countedSerialNumbers)});
 }
 export async function submit(req: AuthenticatedRequest,res: Response) {
   const staffId=actor(req,res);if(!staffId)return;
