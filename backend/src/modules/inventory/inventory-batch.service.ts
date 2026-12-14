@@ -1,0 +1,42 @@
+import type { Prisma } from "@prisma/client";
+import { AppError } from "../../common/errors/AppError";
+
+/** Keep FIFO cost layers aligned with a location-level quantity adjustment. */
+export async function applyFifoLocationDelta(
+  tx: Prisma.TransactionClient,
+  input: { locationId: string; productVariantId: string; delta: number; reference: string },
+): Promise<void> {
+  if (!Number.isSafeInteger(input.delta) || input.delta === 0) return;
+  if (input.delta > 0) {
+    const variant = await tx.productVariant.findUnique({ where: { id: input.productVariantId }, select: { costPrice: true } });
+    if (!variant) throw new AppError("Product variant not found while creating inventory cost layer", 404);
+    const batch = await tx.inventoryBatch.create({
+      data: {
+        productVariantId: input.productVariantId,
+        batchNumber: input.reference.slice(0, 100),
+        unitCost: variant.costPrice ?? 0,
+      },
+    });
+    await tx.inventoryBatchLocationBalance.create({
+      data: { batchId: batch.id, locationId: input.locationId, quantity: input.delta },
+    });
+    return;
+  }
+  const balances = await tx.inventoryBatchLocationBalance.findMany({
+    where: { locationId: input.locationId, quantity: { gt: 0 }, batch: { productVariantId: input.productVariantId } },
+    include: { batch: { select: { id: true, receivedAt: true } } },
+    orderBy: [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
+  });
+  let remaining = Math.abs(input.delta);
+  for (const balance of balances) {
+    if (!remaining) break;
+    const take = Math.min(balance.quantity, remaining);
+    const updated = await tx.inventoryBatchLocationBalance.updateMany({
+      where: { id: balance.id, quantity: { gte: take } },
+      data: { quantity: { decrement: take } },
+    });
+    if (updated.count !== 1) throw new AppError("FIFO batch changed during inventory adjustment", 409);
+    remaining -= take;
+  }
+  if (remaining > 0) throw new AppError("FIFO cost layers do not cover this location balance; reconcile batches before reducing stock", 409);
+}
