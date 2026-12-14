@@ -134,6 +134,16 @@ export async function approveStocktake(actorId: string, id: string) {
       if (!inventory) throw new AppError("Inventory record not found for a stocktake item", 409);
       let current = locationBalance?.quantity ?? 0;
       let delta = line.countedQuantity - current;
+      const countedAtLocation = stocktake.lines
+        .filter(candidate => candidate.locationId === line.locationId && candidate.productVariantId === line.productVariantId)
+        .reduce((sum, candidate) => sum + (candidate.countedQuantity ?? 0), 0);
+      const reserved = await tx.inventoryReservationAllocation.aggregate({
+        where: { locationId: line.locationId, productVariantId: line.productVariantId, reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
+        _sum: { quantity: true, pickedQuantity: true },
+      });
+      const allocated = Math.max(0, (reserved._sum.quantity ?? 0) - (reserved._sum.pickedQuantity ?? 0));
+      if (countedAtLocation < allocated) throw new AppError("Counted stock is below active reserved quantity; resolve reservations before approving", 409);
+      if (delta < 0 && inventory.quantity + delta < 0) throw new AppError("Stocktake variance would make aggregate sellable inventory negative", 409);
       if (tracked) {
         if (!line.batchId && line.countedQuantity > 0) throw new AppError("Tracked stock with no recorded batch cannot be increased through stocktake; reconcile it through goods receiving", 409);
         const batchBalance = line.batchId ? await tx.inventoryBatchLocationBalance.findUnique({ where: { batchId_locationId: { batchId: line.batchId, locationId: line.locationId } } }) : null;
@@ -168,13 +178,6 @@ export async function approveStocktake(actorId: string, id: string) {
           await tx.inventory.update({ where: { id: inventory.id }, data: { quantity: { increment: delta } } });
         }
       } else {
-        const reserved = await tx.inventoryReservationAllocation.aggregate({
-          where: { locationId: line.locationId, reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
-          _sum: { quantity: true, pickedQuantity: true },
-        });
-        const allocated = Math.max(0, (reserved._sum.quantity ?? 0) - (reserved._sum.pickedQuantity ?? 0));
-        if (line.countedQuantity < allocated) throw new AppError("Counted stock is below active reserved quantity; resolve reservations before approving", 409);
-        if (delta < 0 && inventory.quantity + delta < 0) throw new AppError("Stocktake variance would make aggregate sellable inventory negative", 409);
         if (delta !== 0) {
           await applyFifoLocationDelta(tx, { locationId: line.locationId, productVariantId: line.productVariantId, delta, reference: "STOCKTAKE-" + stocktake.reference + "-" + line.id });
           if (locationBalance) await tx.inventoryLocationBalance.update({ where: { id: locationBalance.id }, data: { quantity: line.countedQuantity } });
