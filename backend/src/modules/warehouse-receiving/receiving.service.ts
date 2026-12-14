@@ -1065,7 +1065,7 @@ export async function disposeQuarantine(input:{
   if (batchRemaining > 0 && destination) {
    const trackingPolicy = await tx.productVariant.findUnique({
     where: { id: variant.id },
-    select: { costPrice: true, product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true } } } } },
+    select: { costPrice: true, product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
    });
    if (trackingPolicy?.product.category.requiresBatchTracking || trackingPolicy?.product.category.requiresExpiryTracking) {
     throw new AppError("Quarantined tracked stock has no matching batch balance; reconcile its batch before release", 409);
@@ -1074,7 +1074,7 @@ export async function disposeQuarantine(input:{
   }
   const serialPolicy = await tx.productVariant.findUnique({
    where: { id: variant.id },
-   select: { product: { select: { category: { select: { requiresSerialTracking: true } } } },
+   select: { product: { select: { category: { select: { requiresSerialTracking: true } } } } },
   });
   const serialUnits = await tx.inventorySerialUnit.findMany({
    where: { productVariantId: variant.id, locationId: location.id, status: "QUARANTINED" },
