@@ -326,6 +326,7 @@ async function createPaymentWithAccess(
         reservationId,
         item.productVariantId,
         item.quantity,
+        order.deliveryZoneId,
       );
     }
 
