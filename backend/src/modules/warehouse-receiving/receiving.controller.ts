@@ -2,7 +2,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { amendPurchaseOrderToleranceSchema, cancelPurchaseOrderSchema, updatePurchaseOrderSchema, completePutawaySchema, createPurchaseOrderSchema, createWarehouseLocationSchema, createWarehouseSchema, inspectGoodsSchema, receiveGoodsSchema, quarantineDispositionSchema, registerBarcodeSchema } from "./receiving.validation";
-import { amendPurchaseOrderTolerance, approvePurchaseOrder, cancelPurchaseOrder, updatePurchaseOrder, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, listQuarantineBalances, disposeQuarantine, registerVariantBarcode } from "./receiving.service";
+import { amendPurchaseOrderTolerance, approvePurchaseOrder, cancelPurchaseOrder, updatePurchaseOrder, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, getPurchaseOrder, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, listQuarantineBalances, disposeQuarantine, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -41,6 +41,10 @@ export async function cancelOrder(req:AuthenticatedRequest,res:Response):Promise
  const purchaseOrder=await cancelPurchaseOrder(order.data,body.data.reason,req.user!.id);res.status(200).json({purchaseOrder});
 }
 
+export async function getOrder(req:AuthenticatedRequest,res:Response):Promise<void>{
+ const order=idSchema.safeParse(req.params.purchaseOrderId);if(!order.success){res.status(400).json({message:"Invalid purchase order ID"});return;}
+ const purchaseOrder=await getPurchaseOrder(order.data);res.status(200).json({purchaseOrder});
+}
 export async function issueOrder(req: AuthenticatedRequest, res: Response): Promise<void> {
   const order = idSchema.safeParse(req.params.purchaseOrderId);
   if (!order.success) {
