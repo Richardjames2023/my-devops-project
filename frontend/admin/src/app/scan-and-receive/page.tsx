@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle, Barcode, Check, CheckCircle2, Info,
-  Package, ScanLine, ShieldAlert, X, RefreshCw, Warehouse,
+  Package, ScanLine, ShieldAlert, X, RefreshCw, Warehouse, Truck,
 } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
