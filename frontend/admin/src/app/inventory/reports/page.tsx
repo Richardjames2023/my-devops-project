@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Activity, ArrowDownUp, Boxes, RefreshCw } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
+import {SelectField} from "@/components/ui/select-field";
 
 type Warehouse = { id: string; code: string; name: string };
 type Availability = {
@@ -91,10 +92,7 @@ export default function InventoryReportsPage() {
     {error && <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</div>}
     <section className="flex flex-wrap items-end gap-3 rounded-xl bg-card p-4">
       <label className="grid min-w-56 gap-1.5 text-sm"><span className="font-medium">Warehouse</span>
-        <select value={warehouseId} onChange={event => setWarehouseId(event.target.value)} className="h-10 rounded-md border bg-background px-3">
-          <option value="">All assigned warehouses</option>
-          {warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name} · {warehouse.code}</option>)}
-        </select>
+        <SelectField value={warehouseId} onValueChange={setWarehouseId} options={[{value:"",label:"All assigned warehouses"},...warehouses.map(warehouse=>({value:warehouse.id,label:`${warehouse.name} · ${warehouse.code}`}))]} className="h-10 rounded-md border bg-background px-3"/>
       </label>
       <div className="flex flex-wrap gap-2">
         <button onClick={() => setTab("availability")} className={`h-10 rounded-md px-3 text-sm ${tab === "availability" ? "bg-[#0D62F1] text-white" : "border hover:bg-accent"}`}><Boxes className="mr-2 inline h-4 w-4"/>Availability</button>
