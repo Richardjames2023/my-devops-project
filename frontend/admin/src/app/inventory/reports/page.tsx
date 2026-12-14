@@ -29,6 +29,12 @@ export default function InventoryReportsPage() {
   const [availability, setAvailability] = useState<Availability[]>([]);
   const [replenishment, setReplenishment] = useState<Replenishment[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
+  const [movementPage,setMovementPage]=useState(1);
+  const [movementPages,setMovementPages]=useState(1);
+  const [movementType,setMovementType]=useState("");
+  const [movementReference,setMovementReference]=useState("");
+  const [movementFrom,setMovementFrom]=useState("");
+  const [movementTo,setMovementTo]=useState("");
   const [expiryBatches, setExpiryBatches] = useState<ExpiryBatch[]>([]);
   const [tab, setTab] = useState<"availability" | "replenishment" | "movements" | "expiry">("availability");
   const [loading, setLoading] = useState(true);
@@ -39,11 +45,17 @@ export default function InventoryReportsPage() {
     setError("");
     try {
       const suffix = warehouseId ? `?warehouseId=${encodeURIComponent(warehouseId)}` : "";
+      const movementParams=new URLSearchParams({page:String(movementPage),limit:"50"});
+      if(warehouseId)movementParams.set("warehouseId",warehouseId);
+      if(movementType)movementParams.set("movementType",movementType);
+      if(movementReference.trim())movementParams.set("reference",movementReference.trim());
+      if(movementFrom)movementParams.set("from",new Date(movementFrom).toISOString());
+      if(movementTo)movementParams.set("to",new Date(movementTo+"T23:59:59").toISOString());
       const [w, a, r, m, x] = await Promise.all([
         request("/api/v1/warehouse/warehouses"),
         request("/api/v1/inventory/availability" + suffix),
         request("/api/v1/inventory/replenishment" + suffix),
-        request("/api/v1/inventory/movements?limit=50" + (warehouseId ? "&warehouseId=" + encodeURIComponent(warehouseId) : "")),
+        request("/api/v1/inventory/movements?" + movementParams.toString()),
         request("/api/v1/inventory/expiry" + suffix),
       ]);
       const payloads = await Promise.all([w, a, r, m, x].map(response => response.json()));
@@ -53,13 +65,14 @@ export default function InventoryReportsPage() {
       setAvailability(payloads[1].items ?? []);
       setReplenishment(payloads[2].items ?? []);
       setMovements(payloads[3].items ?? []);
+      setMovementPages(payloads[3].pagination?.pages ?? 1);
       setExpiryBatches(payloads[4].items ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load inventory reports");
     } finally {
       setLoading(false);
     }
-  }, [request, warehouseId]);
+  }, [request, warehouseId, movementPage, movementType, movementReference, movementFrom, movementTo]);
 
   useEffect(() => { if (ready) void load(); }, [ready, load]);
 
@@ -89,10 +102,12 @@ export default function InventoryReportsPage() {
         <button onClick={() => setTab("movements")} className={`h-10 rounded-md px-3 text-sm ${tab === "movements" ? "bg-[#0D62F1] text-white" : "border hover:bg-accent"}`}><ArrowDownUp className="mr-2 inline h-4 w-4"/>Movement history</button><button onClick={() => setTab("expiry")} className={`h-10 rounded-md px-3 text-sm ${tab === "expiry" ? "bg-[#0D62F1] text-white" : "border hover:bg-accent"}`}>Batch expiry</button>
       </div>
     </section>
+    {tab === "movements" && <section className="grid gap-3 rounded-xl bg-card p-4 md:grid-cols-4"><label className="grid gap-1 text-xs font-medium">Movement type<input value={movementType} onChange={e=>{setMovementType(e.target.value);setMovementPage(1);}} placeholder="e.g. PUTAWAY" className="h-9 rounded-md border bg-background px-3 text-sm"/></label><label className="grid gap-1 text-xs font-medium">Reference<input value={movementReference} onChange={e=>{setMovementReference(e.target.value);setMovementPage(1);}} placeholder="Receipt, transfer or reason" className="h-9 rounded-md border bg-background px-3 text-sm"/></label><label className="grid gap-1 text-xs font-medium">From date<input type="date" value={movementFrom} onChange={e=>{setMovementFrom(e.target.value);setMovementPage(1);}} className="h-9 rounded-md border bg-background px-3 text-sm"/></label><label className="grid gap-1 text-xs font-medium">To date<input type="date" value={movementTo} onChange={e=>{setMovementTo(e.target.value);setMovementPage(1);}} className="h-9 rounded-md border bg-background px-3 text-sm"/></label></section>}
     {loading ? <div className="rounded-xl bg-card p-10 text-center text-sm text-muted-foreground">Loading stock reports…</div> : tab === "movements" ? (
       <section className="overflow-hidden rounded-xl bg-card">
         <div className="border-b px-4 py-3"><h2 className="font-semibold">Location movement history</h2><p className="mt-1 text-xs text-muted-foreground">Latest 50 movements. Transfers appear with both source and destination locations.</p></div>
         {movements.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">No location movements found.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm"><thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Product</th><th className="px-4 py-3">Movement</th><th className="px-4 py-3 text-right">Units</th><th className="px-4 py-3">From</th><th className="px-4 py-3">To</th><th className="px-4 py-3">Reference</th></tr></thead><tbody className="divide-y">{movements.map(item => <tr key={item.id}><td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleString()}</td><td className="px-4 py-3"><p className="font-medium">{item.productVariant.product.name}</p><p className="text-xs text-muted-foreground">{item.productVariant.sku}</p></td><td className="px-4 py-3">{item.movementType}</td><td className="px-4 py-3 text-right tabular-nums">{number(item.quantity)}</td><td className="px-4 py-3">{item.sourceLocation ? item.sourceLocation.warehouse.code + " / " + item.sourceLocation.code : "—"}</td><td className="px-4 py-3">{item.destinationLocation ? item.destinationLocation.warehouse.code + " / " + item.destinationLocation.code : "—"}</td><td className="px-4 py-3 text-xs">{item.referenceType ?? "—"}{item.referenceId ? " · " + item.referenceId.slice(0, 8) : ""}</td></tr>)}</tbody></table></div>}
+        <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground"><span>Page {movementPage} of {movementPages}</span><div className="flex gap-2"><button disabled={movementPage<=1||loading} onClick={()=>setMovementPage(page=>page-1)} className="rounded-md border px-3 py-1.5 disabled:opacity-40">Previous</button><button disabled={movementPage>=movementPages||loading} onClick={()=>setMovementPage(page=>page+1)} className="rounded-md border px-3 py-1.5 disabled:opacity-40">Next</button></div></div>
       </section>
     ) : tab === "expiry" ? (
       <section className="overflow-hidden rounded-xl bg-card">
