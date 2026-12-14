@@ -23,11 +23,12 @@ export async function allocateReservationLocations(
   }>>`
     SELECT b."locationId", b.quantity,
       COALESCE((
-        SELECT SUM(a.quantity)
+        SELECT SUM(a.quantity-a."pickedQuantity")
         FROM inventory_reservation_allocations a
         JOIN inventory_reservations r ON r.id=a."reservationId"
         WHERE a."locationId"=b."locationId"
-          AND r.status='PENDING'
+          AND r.status IN ('PENDING','CONFIRMED')
+          AND a."pickedQuantity" < a.quantity
           AND r.id <> ${reservationId}::uuid
       ),0)::int AS "reservedAtLocation"
     FROM inventory_location_balances b
@@ -68,56 +69,26 @@ export async function allocateReservationLocations(
 }
 
 /** Deduct the exact reserved locations after payment succeeds. */
-export async function consumeReservationLocations(
+export async function assertReservationLocations(
   tx: Prisma.TransactionClient,
   reservationId: string,
   productVariantId: string,
-  referenceId: string,
 ): Promise<void> {
   const allocations = await tx.inventoryReservationAllocation.findMany({
     where: { reservationId },
-    include: {
-      location: { select: { id: true, type: true } },
-    },
-    orderBy: { locationId: "asc" },
+    include: { location: { select: { id: true, type: true } } },
   });
-  if (allocations.length === 0) {
-    throw new AppError("The reservation has no warehouse location allocations", 409);
-  }
-
-  for (const allocation of allocations) {
-    if (allocation.location.type !== "STORAGE") {
-      throw new AppError("A reservation points to a non-storage location", 409);
-    }
-    const deducted = await tx.inventoryLocationBalance.updateMany({
-      where: {
-        locationId: allocation.locationId,
-        productVariantId,
-        quantity: { gte: allocation.quantity },
-      },
-      data: { quantity: { decrement: allocation.quantity } },
-    });
-    if (deducted.count !== 1) {
-      throw new AppError("Reserved warehouse location stock is inconsistent", 409);
-    }
-    await tx.inventoryLocationMovement.create({
-      data: {
-        productVariantId,
-        sourceLocationId: allocation.locationId,
-        quantity: allocation.quantity,
-        movementType: "SALE",
-        referenceType: "ORDER",
-        referenceId,
-        reason: "Stock deducted from its reserved warehouse location after successful payment",
-      },
-    });
-  }
-  const total = allocations.reduce((sum, allocation) => sum + allocation.quantity, 0);
   const reservation = await tx.inventoryReservation.findUnique({
     where: { id: reservationId },
     select: { quantity: true },
   });
-  if (!reservation || total !== reservation.quantity) {
-    throw new AppError("Warehouse allocations do not equal the reservation quantity", 409);
+  const total = allocations.reduce((sum, allocation) => sum + allocation.quantity, 0);
+  if (!reservation || total !== reservation.quantity || allocations.some((item) => item.location.type !== "STORAGE")) {
+    throw new AppError("Warehouse allocations do not equal the reservation quantity or point to a non-storage location", 409);
   }
+  const variant = await tx.inventory.findUnique({
+    where: { productVariantId },
+    select: { id: true },
+  });
+  if (!variant) throw new AppError("Inventory record is missing for this reservation", 409);
 }
