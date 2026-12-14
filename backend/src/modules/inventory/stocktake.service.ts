@@ -80,7 +80,7 @@ export async function createStocktake(actorId: string, input: { warehouseId: str
       });
     }
     await createAuditLog(tx, { staffAccountId: actorId, action: "INVENTORY_STOCKTAKE_CREATED", entity: "InventoryStocktake", entityId: created.id, newValues: { reference: created.reference, warehouseId: created.warehouseId, lineCount: snapshotLines.length } });
-    return created;
+    return await tx.inventoryStocktake.findUnique({ where: { id: created.id }, include: { lines: true, warehouse: true } }) ?? created;
   });
 }
 export async function recordStocktakeCount(actorId: string, stocktakeId: string, lineId: string, countedQuantity: number, notes?: string, countedSerialNumbers: string[] = []) {
