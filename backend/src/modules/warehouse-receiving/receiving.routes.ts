@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
-import { amendOrderTolerance, createOrder, getGoodsReceipts, getPurchasableVariants, getPutawayTasks, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
+import { amendOrderTolerance, approveOrder, cancelOrder, updateOrder, createOrder, getGoodsReceipts, getPurchasableVariants, getPutawayTasks, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
 import { createTransfer, dispatchTransfer, receiveTransfer } from "./inventory-transfer.controller";
 import { updateWarehouseStaffAssignment } from "./warehouse-staff.controller";
 import * as suppliers from "./supplier.controller";
@@ -20,6 +20,9 @@ router.post("/product-variants/:variantId/barcodes", authorize("products.manage"
 router.get("/purchase-orders", authorize("inventory.receive"), listOrders);
 router.get("/purchase-order-variants", authorize("purchasing.manage"), getPurchasableVariants);
 router.post("/purchase-orders", authorize("purchasing.manage"), createOrder);
+router.patch("/purchase-orders/:purchaseOrderId", authorize("purchasing.manage"), updateOrder);
+router.post("/purchase-orders/:purchaseOrderId/approve", authorize("purchasing.manage"), approveOrder);
+router.post("/purchase-orders/:purchaseOrderId/cancel", authorize("purchasing.manage"), cancelOrder);
 router.post("/purchase-orders/:purchaseOrderId/issue", authorize("purchasing.manage"), issueOrder);
 router.patch("/purchase-orders/:purchaseOrderId/receipt-tolerance", authorize("purchasing.manage"), amendOrderTolerance);
 router.get("/purchase-orders/:purchaseOrderId/scan", authorize("inventory.receive"), scanBarcode);
