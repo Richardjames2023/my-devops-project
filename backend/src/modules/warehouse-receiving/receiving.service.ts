@@ -12,7 +12,7 @@ export async function listPurchasableVariants() {
     where: { isActive: true, product: { isActive: true } },
     orderBy: [{ product: { name: "asc" } }, { sku: "asc" }],
     take: 500,
-    select: { id: true, sku: true, name: true, product: { select: { name: true } }, costPrice: true, barcodes: { where: { isPrimary: true }, take: 1, select: { barcode: true } } },
+    select: { id: true, sku: true, name: true, product: { select: { name: true } }, costPrice: true, barcodes: { select: { id: true, barcode: true, symbology: true, packagingLevel: true, unitsPerPackage: true, isPrimary: true } } },
   });
 }
 
@@ -158,7 +158,7 @@ export async function listPurchaseOrders(status?: "DRAFT" | "APPROVED" | "OPEN" 
     where: status ? { status } : {},
     orderBy: { createdAt: "desc" },
     take: 100,
-    include: { lines: { include: { productVariant: { include: { product: { select: { name: true } }, barcodes: true } } } } },
+    include: { lines: { include: { productVariant: { include: { product: { select: { name: true, category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true, requiresSerialTracking: true } } } }, barcodes: true } } } } },
   });
 }
 
@@ -696,7 +696,8 @@ export async function listGoodsReceipts(staffAccountId: string) {
       lines: {
         include: {
           purchaseOrderLine: {
-            include: { productVariant: { include: { product: { select: { name: true } } } } },
+            include: { productVariant: { include: { product: { select: { name: true, category: { select: { requiresSerialTracking: true } } } } } } },
+            serialUnits: { select: { serialNumber: true, status: true } },
           },
           inspectionLines: { include: { goodsInspection: { select: { id: true, reference: true, inspectedAt: true } } } },
         },
