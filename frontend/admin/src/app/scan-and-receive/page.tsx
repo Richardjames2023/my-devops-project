@@ -24,7 +24,7 @@ type OrderLine = {
 };
 type Order = {
   id: string; reference: string; supplierName: string; status: string;
-  expectedDeliveryDate?: string | null; currency: string; lines: OrderLine[];
+  expectedDeliveryDate?: string | null; currency: string; overReceiptTolerancePct?: number | string; supplierReference?: string | null; lines: OrderLine[];
 };
 type ReceiptLine = {
   purchaseOrderLineId: string; deliveredQuantity: string; acceptedQuantity: string;
@@ -55,6 +55,8 @@ export default function ScanAndReceivePage() {
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [orderId, setOrderId] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
+  const [receivingLocationId, setReceivingLocationId] = useState("");
+  const [quarantineLocationId, setQuarantineLocationId] = useState("");
   const [selectedLineId, setSelectedLineId] = useState("");
   const [receiptNumber, setReceiptNumber] = useState("");
   const [notes, setNotes] = useState("");
@@ -65,6 +67,9 @@ export default function ScanAndReceivePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [lastScan, setLastScan] = useState<{ barcode: string; packagingLevel: string; unitsPerPackage: number } | null>(null);
   const [notice, setNotice] = useState("");
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState("");
@@ -74,6 +79,7 @@ export default function ScanAndReceivePage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
+    setAccessDenied(false);
     try {
       const [ordersResponse, warehousesResponse, receiptsResponse] = await Promise.all([
         request("/api/v1/warehouse/purchase-orders"),
@@ -86,9 +92,13 @@ export default function ScanAndReceivePage() {
       const denied = [ordersResponse, warehousesResponse, receiptsResponse].some(response => response.status === 403);
       if (!ordersResponse.ok || !warehousesResponse.ok || !receiptsResponse.ok) {
         const failedPayload = !ordersResponse.ok ? ordersPayload : !warehousesResponse.ok ? warehousesPayload : receiptsPayload;
-        throw new Error(denied
-          ? "Your staff role does not currently have the inventory.receive permission required for goods receiving. Ask a business administrator to review your staff role."
-          : failedPayload.message || "Unable to load receiving workspace.");
+        if (denied) {
+          setAccessDenied(true);
+          setError(failedPayload.message || "Your staff role does not have the inventory.receive permission required for goods receiving. Ask a business administrator to review your staff role.");
+          setOrders([]); setWarehouses([]); setReceipts([]); setOrderId(""); setWarehouseId("");
+          return;
+        }
+        throw new Error(failedPayload.message || "Unable to load receiving workspace.");
       }
       const availableOrders = (ordersPayload.purchaseOrders ?? []).filter((item: Order) =>
         ["OPEN", "PARTIALLY_RECEIVED"].includes(item.status));
@@ -98,6 +108,11 @@ export default function ScanAndReceivePage() {
       setOrderId(current => current && availableOrders.some((item: Order) => item.id === current) ? current : availableOrders[0]?.id ?? "");
       setWarehouseId(current => current && warehousesPayload.warehouses?.some((item: Warehouse) => item.id === current)
         ? current : warehousesPayload.warehouses?.[0]?.id ?? "");
+      const initialWarehouse = warehousesPayload.warehouses?.find((item: Warehouse) => item.id === warehouseId) ?? warehousesPayload.warehouses?.[0];
+      const receivingLocations = initialWarehouse?.locations?.filter((location: Location) => location.type === "RECEIVING") ?? [];
+      const quarantineLocations = initialWarehouse?.locations?.filter((location: Location) => location.type === "QUARANTINE") ?? [];
+      setReceivingLocationId(current => current && receivingLocations.some((location: Location) => location.id === current) ? current : receivingLocations[0]?.id ?? "");
+      setQuarantineLocationId(current => current && quarantineLocations.some((location: Location) => location.id === current) ? current : quarantineLocations[0]?.id ?? "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load receiving workspace.");
     } finally {
@@ -109,8 +124,10 @@ export default function ScanAndReceivePage() {
 
   const order = orders.find(item => item.id === orderId);
   const warehouse = warehouses.find(item => item.id === warehouseId);
-  const receivingLocation = warehouse?.locations.find(location => location.type === "RECEIVING");
-  const quarantineLocation = warehouse?.locations.find(location => location.type === "QUARANTINE");
+  const receivingLocations = warehouse?.locations.filter(location => location.type === "RECEIVING") ?? [];
+  const quarantineLocations = warehouse?.locations.filter(location => location.type === "QUARANTINE") ?? [];
+  const receivingLocation = receivingLocations.find(location => location.id === receivingLocationId);
+  const quarantineLocation = quarantineLocations.find(location => location.id === quarantineLocationId);
   const selectedLine = order?.lines.find(line => line.id === selectedLineId);
   const receivedByLine = useMemo(() => {
     const totals = new Map<string, number>();
@@ -146,7 +163,7 @@ export default function ScanAndReceivePage() {
 
   const chooseOrder = (id: string) => {
     setOrderId(id); setSelectedLineId(""); setActiveLine(null); setReceiveLines([]);
-    setBarcode(""); setScanMessage(""); setNotice(""); setError("");
+    setBarcode(""); setScanMessage(""); setNotice(""); setError(""); setLastScan(null);
   };
   const chooseLine = (line: OrderLine) => {
     setSelectedLineId(line.id);
@@ -173,8 +190,9 @@ export default function ScanAndReceivePage() {
         ? { ...existing, deliveredQuantity: String(Number(existing.deliveredQuantity) + product.unitsPerPackage), acceptedQuantity: String(Number(existing.acceptedQuantity) + product.unitsPerPackage) }
         : emptyLine(line.id, product.unitsPerPackage);
       setActiveLine(next);
+      setLastScan({ barcode: product.barcode, packagingLevel: product.packagingLevel, unitsPerPackage: product.unitsPerPackage });
       setBarcode("");
-      setScanMessage(`Product found · ${product.productName} · ${product.variantName}. ${product.unitsPerPackage} individual unit(s) added to the active count. Add it to this receipt when ready.`);
+      setScanMessage(`Product found · ${product.productName} · ${product.variantName}. ${product.unitsPerPackage} individual unit(s) added to the active count.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Barcode lookup failed.");
     }
@@ -248,9 +266,14 @@ export default function ScanAndReceivePage() {
       setError("Complete the required batch, expiry and unique serial-number details for this tracked product.");
       return;
     }
-    const remaining = selectedLine.orderedQuantity - (receivedByLine.get(selectedLine.id) ?? 0);
+    const previouslyReceived = receivedByLine.get(selectedLine.id) ?? 0;
+    const maximumAllowed = Math.floor(selectedLine.orderedQuantity * (1 + Number(order?.overReceiptTolerancePct ?? 0) / 100));
+    const remaining = Math.max(0, maximumAllowed - previouslyReceived);
     if (activeDelivered > remaining) {
-      setError(`This quantity exceeds the ${remaining} units remaining on the purchase order.`); return;
+      setError(`This quantity exceeds the ${remaining} units remaining within the approved receipt tolerance.`); return;
+    }
+    if (activeLine.expiryDate && new Date(activeLine.expiryDate).getTime() <= new Date(new Date().toDateString()).getTime() && activeAccepted > 0) {
+      setError("Expired stock cannot be received as accepted goods."); return;
     }
     setReceiveLines(current => current.some(item => item.purchaseOrderLineId === activeLine.purchaseOrderLineId)
       ? current.map(item => item.purchaseOrderLineId === activeLine.purchaseOrderLineId ? activeLine : item)
@@ -298,6 +321,7 @@ export default function ScanAndReceivePage() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.message || "Unable to record goods receipt.");
+      setReviewOpen(false);
       setNotice(`Goods receipt ${payload.receipt.receiptNumber} recorded. Accepted goods are staged for inspection and putaway.`);
       setReceiptNumber(""); setNotes(""); setReceiveLines([]); setActiveLine(null); setSelectedLineId("");
       await load();
@@ -320,7 +344,7 @@ export default function ScanAndReceivePage() {
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0"/><span>{error}</span></div>}
       {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-4 py-3 text-sm text-emerald-600"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0"/><span>{notice}</span></div>}
 
-      {loading ? <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">Loading receiving workspace…</div> : (
+      {accessDenied ? <section className="rounded-xl border border-destructive/30 bg-card p-6 sm:p-8"><div className="mx-auto max-w-xl text-center"><ShieldAlert className="mx-auto h-10 w-10 text-destructive"/><h2 className="mt-4 text-lg font-semibold">Receiving access required</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{error}</p><div className="mt-5 flex flex-wrap justify-center gap-2"><button onClick={() => void load()} className="inline-flex h-10 items-center gap-2 rounded-md border px-4 text-sm"><RefreshCw className="h-4 w-4"/>Check access again</button><Link href="/warehouse-management" className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">Warehouse settings</Link></div></div></section> : loading ? <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">Loading receiving workspace…</div> : (
         <>
           <section className="rounded-lg border bg-card">
             <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -349,8 +373,9 @@ export default function ScanAndReceivePage() {
                   <button onClick={() => void openCamera()} disabled={!orderId} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium transition hover:bg-accent disabled:opacity-40"><Barcode className="h-4 w-4"/>Use camera</button>
                 </div>
                 {scanMessage && <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0"/>{scanMessage}</p>}
+                {lastScan && <div className="mt-3 grid gap-2 rounded-md border bg-secondary/30 p-3 text-xs sm:grid-cols-3"><div><p className="text-muted-foreground">Barcode</p><p className="mt-1 font-mono font-medium">{lastScan.barcode}</p></div><div><p className="text-muted-foreground">Package scanned</p><p className="mt-1 font-medium">{lastScan.packagingLevel.replaceAll("_", " ")}</p></div><div><p className="text-muted-foreground">Conversion</p><p className="mt-1 font-medium">1 package = {lastScan.unitsPerPackage} units</p></div></div>}
                 <div className="mt-5"><div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-medium">Items on this order</h3><span className="text-xs text-muted-foreground">{order?.lines.length ?? 0} products</span></div>
-                  {!order?.lines.length ? <div className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">This purchase order has no product lines.</div> : <div className="divide-y rounded-md border">{order.lines.map(line => {
+                  {!order ? <div className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">{orders.length ? "Select a purchase order to view its product lines." : "No open or partially received purchase orders are available to this account."}</div> : order.lines.length === 0 ? <div className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">This purchase order has no product lines. It cannot be received until it has been completed and issued.</div> : <div className="divide-y rounded-md border">{order.lines.map(line => {
                     const active = line.id === selectedLineId;
                     const previouslyReceived = receivedByLine.get(line.id) ?? 0;
                     const remaining = Math.max(0, line.orderedQuantity - previouslyReceived);
@@ -405,10 +430,12 @@ export default function ScanAndReceivePage() {
               <section className="rounded-lg border bg-card p-4">
                 <div className="flex items-center gap-2"><Truck className="h-4 w-4 text-muted-foreground"/><h3 className="text-sm font-semibold">Receipt details</h3></div>
                 <label className="mt-3 block space-y-1.5 text-xs"><span>Goods receipt reference</span><input value={receiptNumber} onChange={event => setReceiptNumber(event.target.value)} placeholder="GRN-2026-0001" className="h-10 w-full rounded-md border bg-background px-3 text-sm"/></label>
-                <label className="mt-3 block space-y-1.5 text-xs"><span>Receiving warehouse</span><select value={warehouseId} onChange={event => setWarehouseId(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select warehouse</option>{warehouses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label className="mt-3 block space-y-1.5 text-xs"><span>Receiving warehouse</span><select value={warehouseId} onChange={event => { const nextId = event.target.value; const nextWarehouse = warehouses.find(item => item.id === nextId); setWarehouseId(nextId); setReceivingLocationId(nextWarehouse?.locations.find(location => location.type === "RECEIVING")?.id ?? ""); setQuarantineLocationId(nextWarehouse?.locations.find(location => location.type === "QUARANTINE")?.id ?? ""); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select warehouse</option>{warehouses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label className="mt-3 block space-y-1.5 text-xs"><span>Receiving location</span><select value={receivingLocationId} onChange={event => setReceivingLocationId(event.target.value)} disabled={!receivingLocations.length} className="h-10 w-full rounded-md border bg-background px-3 text-sm disabled:opacity-50"><option value="">Select receiving location</option>{receivingLocations.map(location => <option key={location.id} value={location.id}>{location.code} · {location.name}</option>)}</select></label>
+                <label className="mt-3 block space-y-1.5 text-xs"><span>Quarantine location</span><select value={quarantineLocationId} onChange={event => setQuarantineLocationId(event.target.value)} disabled={!quarantineLocations.length} className="h-10 w-full rounded-md border bg-background px-3 text-sm disabled:opacity-50"><option value="">Select quarantine location</option>{quarantineLocations.map(location => <option key={location.id} value={location.id}>{location.code} · {location.name}</option>)}</select></label>
                 <label className="mt-3 block space-y-1.5 text-xs"><span>Receipt notes</span><textarea value={notes} onChange={event => setNotes(event.target.value)} rows={2} className="w-full rounded-md border bg-background p-2 text-sm" placeholder="Optional notes"/></label>
-                <p className="mt-3 text-[11px] leading-5 text-muted-foreground">Staging: {receivingLocation?.name ?? "No receiving location"} · Quarantine: {quarantineLocation?.name ?? "No quarantine location"}</p>
-                <button onClick={() => void submit()} disabled={saving || !orderId || !warehouseId || !receiptNumber.trim() || receiveLines.length === 0} className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"><Package className="h-4 w-4"/>{saving ? "Recording receipt…" : "Review and record receipt"}</button>
+                <p className="mt-3 text-[11px] leading-5 text-muted-foreground">Staging: {receivingLocation?.name ?? "Select a receiving location"} · Quarantine: {quarantineLocation?.name ?? "Select a quarantine location"}</p>
+                <button onClick={() => setReviewOpen(true)} disabled={saving || !orderId || !warehouseId || !receivingLocationId || !quarantineLocationId || !receiptNumber.trim() || receiveLines.length === 0} className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"><Package className="h-4 w-4"/>Review receipt</button>
               </section>
               <section className="rounded-lg border bg-card p-4">
                 <div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-muted-foreground"/><h3 className="text-sm font-semibold">Recently received</h3></div>
@@ -425,6 +452,7 @@ export default function ScanAndReceivePage() {
         </>
       )}
 
+      {reviewOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="receipt-review-title"><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border bg-background p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Final check</p><h2 id="receipt-review-title" className="mt-1 text-lg font-semibold">Review goods receipt</h2><p className="mt-1 text-sm text-muted-foreground">Confirm the delivery details before stock is staged or quarantined.</p></div><button onClick={() => setReviewOpen(false)} className="rounded-md p-2 text-muted-foreground hover:bg-accent" aria-label="Close review"><X className="h-5 w-5"/></button></div><div className="mt-5 grid gap-3 rounded-lg bg-secondary/40 p-4 sm:grid-cols-2"><div><p className="text-xs text-muted-foreground">Purchase order</p><p className="mt-1 text-sm font-semibold">{order?.reference ?? "—"}</p></div><div><p className="text-xs text-muted-foreground">Supplier</p><p className="mt-1 text-sm font-semibold">{order?.supplierName ?? "—"}</p></div><div><p className="text-xs text-muted-foreground">Receipt reference</p><p className="mt-1 text-sm font-semibold">{receiptNumber}</p></div><div><p className="text-xs text-muted-foreground">Warehouse</p><p className="mt-1 text-sm font-semibold">{warehouse?.name ?? "—"}</p></div><div><p className="text-xs text-muted-foreground">Receiving location</p><p className="mt-1 text-sm font-semibold">{receivingLocation?.name ?? "—"}</p></div><div><p className="text-xs text-muted-foreground">Quarantine location</p><p className="mt-1 text-sm font-semibold">{quarantineLocation?.name ?? "—"}</p></div></div><div className="mt-4 overflow-hidden rounded-lg border"><div className="grid grid-cols-[minmax(0,1fr)_repeat(3,auto)] gap-3 border-b bg-muted/40 px-3 py-2 text-[11px] font-semibold text-muted-foreground"><span>Product</span><span>Delivered</span><span>Accepted</span><span>Damaged</span></div>{receiveLines.map(line => {const product=order?.lines.find(item=>item.id===line.purchaseOrderLineId);return <div key={line.purchaseOrderLineId} className="grid grid-cols-[minmax(0,1fr)_repeat(3,auto)] items-center gap-3 border-b px-3 py-3 text-xs last:border-0"><span className="min-w-0"><span className="block truncate font-medium">{product?.productVariant.product.name ?? "Product"}</span><span className="text-muted-foreground">{product?.productVariant.sku}</span></span><span className="tabular-nums">{line.deliveredQuantity}</span><span className="tabular-nums text-emerald-600">{line.acceptedQuantity}</span><span className="tabular-nums text-amber-600">{line.damagedQuantity}</span></div>;})}</div><div className="mt-4 flex flex-wrap justify-between gap-3 text-sm"><span className="text-muted-foreground">Total delivered: <strong className="text-foreground">{totals.delivered}</strong></span><span className="text-muted-foreground">Accepted: <strong className="text-emerald-600">{totals.accepted}</strong></span><span className="text-muted-foreground">Quarantined: <strong className="text-amber-600">{totals.damaged}</strong></span></div>{notes.trim() && <p className="mt-3 rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">Notes: {notes}</p>}<div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button onClick={() => setReviewOpen(false)} disabled={saving} className="h-10 rounded-md border px-4 text-sm">Back to editing</button><button onClick={() => void submit()} disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50"><Package className="h-4 w-4"/>{saving ? "Recording receipt…" : "Confirm and record receipt"}</button></div></div></div>}
       {cameraOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="camera-title"><div className="w-full max-w-xl rounded-xl border bg-background p-4 shadow-xl"><div className="mb-3 flex items-center justify-between"><div><h2 id="camera-title" className="font-semibold">Scan product barcode</h2><p className="mt-1 text-xs text-muted-foreground">Hold the barcode steady inside the camera frame.</p></div><button onClick={closeCamera} className="rounded-md p-2 text-muted-foreground hover:bg-accent" aria-label="Close camera"><X className="h-5 w-5"/></button></div>{cameraError ? <p className="rounded-md bg-secondary p-4 text-sm text-muted-foreground">{cameraError}</p> : <video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full rounded-lg bg-black object-cover"/>}<div className="mt-3 flex justify-end"><button onClick={closeCamera} className="rounded-md border px-4 py-2 text-sm hover:bg-accent">Close scanner</button></div></div></div>}
     </main>
   );
