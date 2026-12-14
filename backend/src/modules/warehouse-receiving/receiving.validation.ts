@@ -63,6 +63,7 @@ export const registerBarcodeSchema = z.object({
   barcode: z.string().trim().min(1).max(64).regex(/^[0-9A-Za-z-]+$/, "Barcode must be a string of letters, digits or hyphens"),
   symbology: z.enum(["GTIN", "EAN13", "UPC_A", "CODE128", "QR"]).default("GTIN"),
   packagingLevel: z.enum(["UNIT", "INNER_PACK", "CARTON", "PALLET"]).default("UNIT"),
+  unitsPerPackage: z.number().int().positive().max(1000000).default(1),
   isPrimary: z.boolean().default(false),
 });
 
