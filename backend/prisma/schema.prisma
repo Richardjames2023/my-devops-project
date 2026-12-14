@@ -974,7 +974,6 @@ model StockMovement {
   notes       String?
   createdAt   DateTime          @default(now())
   inventory   Inventory         @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
-  locationAllocations InventoryReservationAllocation[]
 
   @@index([inventoryId])
   @@index([type])
