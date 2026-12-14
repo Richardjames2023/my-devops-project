@@ -276,7 +276,6 @@ model InventoryTransfer {
 
 model InventoryTransferLine {
   batchAllocations InventoryTransferLineBatch[]
-  serialUnits InventorySerialUnit[]
   id                    String             @id @default(uuid()) @db.Uuid
   transferId            String             @db.Uuid
   productVariantId      String             @db.Uuid
@@ -1122,6 +1121,7 @@ model GoodsReceiptLine {
   unitCost           Decimal           @db.Decimal(12, 2)
   damageReason       String?           @db.VarChar(500)
   inspectionLines    GoodsInspectionLine[]
+  serialUnits        InventorySerialUnit[]
   putawayTasks       PutawayTask[]
   goodsReceipt       GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
   purchaseOrderLine  PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
@@ -1155,6 +1155,7 @@ model Warehouse {
 
 model WarehouseLocation {
   batchBalances InventoryBatchLocationBalance[]
+  serialUnits InventorySerialUnit[]
   quarantineDispositionsFrom QuarantineDisposition[] @relation("QuarantineDispositionSource")
   quarantineDispositionsTo QuarantineDisposition[] @relation("QuarantineDispositionDestination")
   stocktakeLines InventoryStocktakeLine[]
@@ -1745,6 +1746,7 @@ model Package {
 
 model PackageItemPick {
   batchConsumptions PackageItemPickBatch[]
+  serialUnits InventorySerialUnit[]
   id                    String             @id @default(uuid()) @db.Uuid
   packageItemId         String             @db.Uuid
   locationId            String             @db.Uuid
