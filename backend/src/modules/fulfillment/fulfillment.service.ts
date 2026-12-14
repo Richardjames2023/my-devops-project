@@ -19,7 +19,7 @@ export async function listFulfillmentWorkQueue() {
         include: {
           packages: {
             orderBy: { createdAt: "asc" },
-            include: { items: { include: { orderItem: { select: { id: true, productName: true, variantName: true, sku: true, quantity: true } }, picks: { include: { location: { include: { warehouse: { select: { id: true, name: true } } } } } } } },
+            include: { items: { include: { orderItem: { select: { id: true, productName: true, variantName: true, sku: true, quantity: true, productVariantId: true } }, picks: { include: { location: { include: { warehouse: { select: { id: true, name: true } } } } } } } },
           },
         },
       },
