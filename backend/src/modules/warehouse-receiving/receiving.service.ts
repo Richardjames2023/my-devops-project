@@ -568,6 +568,27 @@ export async function inspectGoods(
   }, { timeout: 30_000 });
 }
 
+export async function listGoodsReceipts() {
+  return prisma.goodsReceipt.findMany({
+    orderBy: { receivedAt: "desc" },
+    take: 100,
+    include: {
+      warehouse: { select: { id: true, code: true, name: true } },
+      purchaseOrder: { select: { id: true, reference: true, supplierName: true, status: true } },
+      receivedBy: { select: { id: true, firstName: true, lastName: true } },
+      lines: {
+        include: {
+          purchaseOrderLine: {
+            include: { productVariant: { include: { product: { select: { name: true } } } } },
+          },
+          inspectionLines: { include: { goodsInspection: { select: { id: true, reference: true, inspectedAt: true } } } },
+        },
+      },
+      inspections: { orderBy: { inspectedAt: "desc" }, include: { lines: true } },
+    },
+  });
+}
+
 export async function listPutawayTasks(status?: "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED") {
   return prisma.putawayTask.findMany({
     where: status ? { status } : { status: { in: ["PENDING", "IN_PROGRESS", "PARTIALLY_COMPLETED"] } },
