@@ -391,7 +391,7 @@ export async function listInventorySerialUnits(input: {
   page: number;
   limit: number;
   warehouseId?: string;
-  status?: "RECEIVING" | "IN_TRANSIT" | "AVAILABLE" | "QUARANTINED" | "PICKED" | "SOLD" | "WRITTEN_OFF";
+  status?: "RECEIVING" | "RESERVED" | "IN_TRANSIT" | "AVAILABLE" | "QUARANTINED" | "PICKED" | "SOLD" | "WRITTEN_OFF";
   search?: string;
 }) {
   const assignments = await prisma.warehouseStaffAssignment.findMany({
