@@ -31,6 +31,7 @@ model InventoryBatch {
   stocktakeLines     InventoryStocktakeLine[]
 
   @@index([productVariantId, receivedAt, id])
+  @@index([expiryDate])
   @@map("inventory_batches")
   transferAllocations InventoryTransferLineBatch[]
 }
