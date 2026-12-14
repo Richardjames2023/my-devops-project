@@ -1,3 +1,73 @@
+
+model Supplier {
+  id           String         @id @default(uuid()) @db.Uuid
+  code         String         @unique @db.VarChar(40)
+  name         String         @db.VarChar(180)
+  email        String?        @db.VarChar(254)
+  phone        String?        @db.VarChar(40)
+  contactName  String?        @db.VarChar(160)
+  address      String?        @db.VarChar(500)
+  city         String?        @db.VarChar(120)
+  state        String?        @db.VarChar(120)
+  notes        String?        @db.VarChar(1000)
+  isActive     Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  purchaseOrders PurchaseOrder[]
+
+  @@index([isActive, name])
+  @@index([email])
+  @@map("suppliers")
+}
+
+model InventoryStocktake {
+  id                    String                    @id @default(uuid()) @db.Uuid
+  reference             String                    @unique @db.VarChar(80)
+  warehouseId           String                    @db.Uuid
+  status                InventoryStocktakeStatus  @default(DRAFT)
+  notes                 String?                   @db.VarChar(1000)
+  createdByStaffAccountId String                  @db.Uuid
+  submittedAt           DateTime?
+  approvedAt            DateTime?
+  completedAt           DateTime?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  warehouse             Warehouse                 @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  lines                 InventoryStocktakeLine[]
+
+  @@index([warehouseId, status, createdAt])
+  @@map("inventory_stocktakes")
+}
+
+model InventoryStocktakeLine {
+  id                String              @id @default(uuid()) @db.Uuid
+  stocktakeId       String              @db.Uuid
+  locationId        String              @db.Uuid
+  productVariantId  String              @db.Uuid
+  expectedQuantity  Int
+  countedQuantity   Int?
+  variance          Int?
+  countedByStaffId  String?             @db.Uuid
+  countedAt         DateTime?
+  notes             String?             @db.VarChar(500)
+  stocktake         InventoryStocktake  @relation(fields: [stocktakeId], references: [id], onDelete: Cascade)
+  location          WarehouseLocation   @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  productVariant    ProductVariant      @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+
+  @@unique([stocktakeId, locationId, productVariantId])
+  @@index([locationId, productVariantId])
+  @@map("inventory_stocktake_lines")
+}
+
+enum InventoryStocktakeStatus {
+  DRAFT
+  COUNTING
+  SUBMITTED
+  APPROVED
+  COMPLETED
+  CANCELLED
+}
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -758,6 +828,7 @@ model ProductImage {
 }
 
 model ProductVariant {
+  stocktakeLines InventoryStocktakeLine[]
   id               String      @id @default(uuid()) @db.Uuid
   productId        String      @db.Uuid
   sku              String      @unique
@@ -839,6 +910,8 @@ model ProductVariantBarcode {
 }
 
 model PurchaseOrder {
+  supplierId              String?             @db.Uuid
+  supplier                Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   id                      String              @id @default(uuid()) @db.Uuid
   reference               String              @unique @db.VarChar(80)
   supplierName            String              @db.VarChar(180)
@@ -920,6 +993,7 @@ model GoodsReceiptLine {
 
 
 model Warehouse {
+  stocktakes  InventoryStocktake[]
   id          String              @id @default(uuid()) @db.Uuid
   code        String              @unique @db.VarChar(40)
   name        String              @db.VarChar(160)
@@ -938,6 +1012,7 @@ model Warehouse {
 }
 
 model WarehouseLocation {
+  stocktakeLines InventoryStocktakeLine[]
   id                    String                       @id @default(uuid()) @db.Uuid
   warehouseId           String                       @db.Uuid
   parentId              String?                      @db.Uuid
