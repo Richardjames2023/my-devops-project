@@ -943,8 +943,10 @@ export async function updateWarehouseLocation(warehouseId: string, locationId: s
       if (!parent || parent.warehouseId !== warehouseId || !parent.isActive || parent.id === locationId) {
         throw new AppError("Parent location must be active, belong to this warehouse and not be the location itself", 400);
       }
+      const visitedParents = new Set<string>();
       while (parent) {
-        if (parent.id === locationId) throw new AppError("Location hierarchy cannot contain a cycle", 400);
+        if (parent.id === locationId || visitedParents.has(parent.id)) throw new AppError("Location hierarchy cannot contain a cycle", 400);
+        visitedParents.add(parent.id);
         parent = parent.parentId ? await tx.warehouseLocation.findUnique({ where: { id: parent.parentId } }) : null;
       }
     }
