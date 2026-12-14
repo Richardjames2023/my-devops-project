@@ -944,9 +944,9 @@ describe("PostgreSQL warehouse goods receiving", () => {
 
       const balances = await pool.query(
         `SELECT i.quantity,
-          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$2 AND "productVariantId"=$3) AS location_quantity,
-          (SELECT quantity FROM inventory_batch_location_balances WHERE "batchId"=$4 AND "locationId"=$2) AS batch_quantity
-         FROM inventory i WHERE i."productVariantId"=$3`,
+          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$1 AND "productVariantId"=$2) AS location_quantity,
+          (SELECT quantity FROM inventory_batch_location_balances WHERE "batchId"=$3 AND "locationId"=$1) AS batch_quantity
+         FROM inventory i WHERE i."productVariantId"=$2`,
         [f.storageLocationId, f.variantId, batchId],
       );
       expect(balances.rows[0]).toEqual({ quantity: 3, location_quantity: 3, batch_quantity: 3 });
