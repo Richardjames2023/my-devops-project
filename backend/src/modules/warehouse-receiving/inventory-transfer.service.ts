@@ -99,6 +99,21 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
         data:{quantity:{decrement:line.quantity}},
       });
       if(changed.count!==1) throw new AppError("Source stock changed or is reserved; transfer cannot be dispatched",409);
+      const fifo = await tx.inventoryBatchLocationBalance.findMany({
+        where:{locationId:line.sourceLocationId,quantity:{gt:0},batch:{productVariantId:line.productVariantId}},
+        include:{batch:{select:{id:true}}},
+        orderBy:[{batch:{receivedAt:"asc"}},{batchId:"asc"}],
+      });
+      let batchRemaining=line.quantity;
+      for(const layer of fifo){
+        if(batchRemaining===0)break;
+        const take=Math.min(layer.quantity,batchRemaining);
+        const claimed=await tx.inventoryBatchLocationBalance.updateMany({where:{id:layer.id,quantity:{gte:take}},data:{quantity:{decrement:take}}});
+        if(claimed.count!==1)throw new AppError("FIFO batch changed while dispatching transfer",409);
+        await tx.inventoryTransferLineBatch.create({data:{transferLineId:line.id,batchId:layer.batch.id,quantity:take}});
+        batchRemaining-=take;
+      }
+      if(batchRemaining>0)throw new AppError("FIFO batch layers do not cover source location stock; reconcile batches before transfer",409);
       await tx.inventoryLocationMovement.create({data:{
         productVariantId:line.productVariantId,sourceLocationId:line.sourceLocationId,
         quantity:line.quantity,movementType:"TRANSFER_DISPATCHED",referenceType:"INVENTORY_TRANSFER",
@@ -139,6 +154,21 @@ export async function receiveInventoryTransfer(
         create:{locationId:line.destinationLocationId,productVariantId:line.productVariantId,quantity:received.receivedQuantity},
         update:{quantity:{increment:received.receivedQuantity}},
       });
+      let batchReceiptRemaining=received.receivedQuantity;
+      for(const allocation of line.batchAllocations){
+        if(batchReceiptRemaining===0)break;
+        const available=allocation.quantity-allocation.receivedQuantity;
+        if(available<=0)continue;
+        const receivedFromBatch=Math.min(available,batchReceiptRemaining);
+        await tx.inventoryBatchLocationBalance.upsert({
+          where:{batchId_locationId:{batchId:allocation.batchId,locationId:line.destinationLocationId}},
+          create:{batchId:allocation.batchId,locationId:line.destinationLocationId,quantity:receivedFromBatch},
+          update:{quantity:{increment:receivedFromBatch}},
+        });
+        await tx.inventoryTransferLineBatch.update({where:{id:allocation.id},data:{receivedQuantity:{increment:receivedFromBatch}}});
+        batchReceiptRemaining-=receivedFromBatch;
+      }
+      if(batchReceiptRemaining>0)throw new AppError("Transfer receipt exceeds its dispatched FIFO batch allocations",409);
       await tx.inventoryTransferLine.update({where:{id:line.id},data:{receivedQuantity:{increment:received.receivedQuantity}}});
       await tx.inventoryLocationMovement.create({data:{
         productVariantId:line.productVariantId,destinationLocationId:line.destinationLocationId,
