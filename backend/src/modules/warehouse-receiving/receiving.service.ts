@@ -826,7 +826,7 @@ export async function updatePurchaseOrder(purchaseOrderId:string, input: {
    data.supplierId=supplier.id;
    data.supplierName=supplier.name;
    supplierDefaultCurrency=supplier.defaultCurrency??undefined;
-   if(input.paymentTerms===undefined&&supplier.paymentTerms)data.paymentTerms=supplier.paymentTerms;
+   if(input.paymentTerms===undefined)data.paymentTerms=supplier.paymentTerms;
   }
   if(input.supplierReference!==undefined)data.supplierReference=input.supplierReference;
   if(input.currency!==undefined)data.currency=input.currency.toUpperCase();
