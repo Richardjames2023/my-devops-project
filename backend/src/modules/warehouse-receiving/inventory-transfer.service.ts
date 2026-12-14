@@ -177,10 +177,9 @@ export async function receiveInventoryTransfer(
       });
       const trackingPolicy = await tx.productVariant.findUnique({
         where: { id: line.productVariantId },
-        select: { product: { select: { category: { select: { requiresSerialTracking: true } } } },
+        select: { product: { select: { category: { select: { requiresSerialTracking: true } } } } },
       });
       const inTransitSerialCount = await tx.inventorySerialUnit.count({ where: { transferLineId: line.id, status: "IN_TRANSIT" } });
-      let serialReceived = 0;
       let batchReceiptRemaining=received.receivedQuantity;
       for(const allocation of line.batchAllocations){
         if(batchReceiptRemaining===0)break;
@@ -207,7 +206,6 @@ export async function receiveInventoryTransfer(
             where: { id: { in: serialUnits.map(unit => unit.id) } },
             data: { locationId: line.destinationLocationId, status: "AVAILABLE", transferLineId: null },
           });
-          serialReceived += serialUnits.length;
         }
         batchReceiptRemaining-=receivedFromBatch;
       }
