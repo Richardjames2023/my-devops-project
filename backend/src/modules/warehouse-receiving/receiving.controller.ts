@@ -145,14 +145,16 @@ export async function postPutaway(req: AuthenticatedRequest, res: Response): Pro
 }
 
 
-export async function getWarehouses(_req: AuthenticatedRequest, res: Response): Promise<void> {
-  const warehouses = await listWarehouses();
+export async function getWarehouses(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") { res.status(401).json({ message: "Staff authentication required" }); return; }
+  const warehouses = await listWarehouses(req.user.id);
   res.status(200).json({ warehouses });
 }
 
 
-export async function getWarehouseDirectory(_req: AuthenticatedRequest, res: Response): Promise<void> {
-  res.status(200).json({ warehouses: await listWarehouseDirectory() });
+export async function getWarehouseDirectory(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") { res.status(401).json({ message: "Staff authentication required" }); return; }
+  res.status(200).json({ warehouses: await listWarehouseDirectory(req.user.id) });
 }
 
 export async function patchWarehouse(req: AuthenticatedRequest, res: Response): Promise<void> {
