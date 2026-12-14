@@ -107,7 +107,7 @@ export async function allocateReservationLocations(
           productVariantId,
           locationId: allocation.locationId,
           status: "AVAILABLE",
-          ...(expiryTracked ? { batch: { expiryDate: { gt: new Date() } } } : {}),
+          ...(expiryTracked ? { batch: { is: { expiryDate: { gt: new Date() } } } } : {}),
         },
         orderBy: expiryTracked
           ? [{ batch: { expiryDate: "asc" } }, { receivedAt: "asc" }, { serialNumber: "asc" }]
