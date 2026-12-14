@@ -303,6 +303,7 @@ export default function InboxPage() {
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
+    setCustomerTyping(false);
     eventSequenceRef.current = 0;
     setMessageCursor(null);
     setHasOlderMessages(false);
