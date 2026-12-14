@@ -52,7 +52,6 @@ export async function finalizeOrderInventory(
     where: { id: orderId },
     include: {
       items: true,
-      deliveryZoneId: true,
     },
   });
 
