@@ -10,7 +10,27 @@ import { publishInventoryLowStockIfCrossed } from "./inventory-low-stock.notific
 export async function createStockMovement(
   input: CreateStockMovementInput,
 ) {
+  // Receipt, return, sale and adjustment quantities must only be posted by
+  // their owning business workflows. This endpoint is limited to write-offs.
+  if (input.type !== "DAMAGED" && input.type !== "LOST") {
+    throw new AppError(
+      "This movement type must be recorded through its dedicated inventory workflow",
+      400,
+    );
+  }
+
   return prisma.$transaction(async (tx) => {
+    const lockedRows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id
+      FROM inventory
+      WHERE id = ${input.inventoryId}::uuid
+      FOR UPDATE
+    `;
+
+    if (lockedRows.length === 0) {
+      throw new AppError("Inventory not found", 404);
+    }
+
     const inventory = await tx.inventory.findUnique({
       where: { id: input.inventoryId },
     });
@@ -19,47 +39,27 @@ export async function createStockMovement(
       throw new AppError("Inventory not found", 404);
     }
 
-    let updatedCount = 0;
-
-    switch (input.type) {
-      case "RECEIVED":
-      case "RETURNED": {
-        const updated = await tx.inventory.updateMany({
-          where: { id: inventory.id },
-          data: { quantity: { increment: input.quantity } },
-        });
-        updatedCount = updated.count;
-        break;
-      }
-
-      case "SOLD":
-      case "DAMAGED":
-      case "LOST": {
-        // The quantity condition and decrement happen in one SQL UPDATE.
-        // Concurrent stock movements therefore cannot oversell stale stock.
-        const updated = await tx.inventory.updateMany({
-          where: {
-            id: inventory.id,
-            quantity: { gte: input.quantity },
-          },
-          data: { quantity: { decrement: input.quantity } },
-        });
-        updatedCount = updated.count;
-        break;
-      }
-
-      case "ADJUSTMENT":
-        throw new AppError(
-          "Adjustment movements require an explicit adjustment operation",
-          400,
-        );
-    }
-
-    if (updatedCount !== 1) {
+    const availableQuantity =
+      inventory.quantity - inventory.reservedQuantity - inventory.quarantineQuantity;
+    if (input.quantity > availableQuantity) {
       throw new AppError(
-        "Insufficient inventory for this movement",
+        "Write-off exceeds available stock; reserved and quarantined units cannot be removed",
         409,
       );
+    }
+
+    const updated = await tx.inventory.updateMany({
+      where: {
+        id: inventory.id,
+        quantity: {
+          gte: inventory.reservedQuantity + inventory.quarantineQuantity + input.quantity,
+        },
+      },
+      data: { quantity: { decrement: input.quantity } },
+    });
+
+    if (updated.count !== 1) {
+      throw new AppError("Inventory changed before the write-off could be recorded", 409);
     }
 
     const updatedInventory = await tx.inventory.findUnique({
