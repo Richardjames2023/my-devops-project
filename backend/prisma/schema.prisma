@@ -2031,6 +2031,7 @@ model InventoryReservation {
   inventoryId String            @db.Uuid
   quantity    Int
   status      ReservationStatus @default(PENDING)
+  createdAt   DateTime          @default(now())
   expiresAt   DateTime
   releasedAt  DateTime?
   confirmedAt DateTime?
