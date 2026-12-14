@@ -411,6 +411,7 @@ export async function listInventorySerialUnits(input: {
     { packageItemPick: { location: { warehouseId: { in: warehouseIds } } } },
     { transferLine: { sourceLocation: { warehouseId: { in: warehouseIds } } } },
     { transferLine: { destinationLocation: { warehouseId: { in: warehouseIds } } } },
+    { goodsReceiptLine: { goodsReceipt: { warehouseId: { in: warehouseIds } } } },
   ] });
   const where: Prisma.InventorySerialUnitWhereInput = filters.length ? { AND: filters } : {};
   const [items, total] = await prisma.$transaction([
