@@ -7,6 +7,7 @@ import {
   Package, ScanLine, ShieldAlert, Truck, X, RefreshCw, Warehouse,
 } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Location = { id: string; code: string; name: string; type: string };
 type Warehouse = { id: string; code: string; name: string; locations: Location[] };
@@ -355,12 +356,12 @@ export default function ScanAndReceivePage() {
               </div>
               <div className="w-full sm:w-[290px]">
                 <label className="mb-1.5 block text-xs text-muted-foreground">Change purchase order</label>
-                <div className="relative">
-                  <select value={orderId} onChange={event => chooseOrder(event.target.value)} className="h-11 w-full appearance-none rounded-md border-0 bg-background px-3 pr-10 text-sm shadow-none outline-none transition-colors hover:bg-accent/60 focus:ring-2 focus:ring-ring" aria-label="Change purchase order">
-                    <option value="">Select an open purchase order</option>
-                    {orders.map(item => <option key={item.id} value={item.id}>{item.reference} · {item.supplierName}</option>)}
-                  </select><ChevronDown className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-muted-foreground"/>
-                </div>
+                <Select value={orderId} onValueChange={chooseOrder}>
+                  <SelectTrigger className="h-11 w-full border-0 bg-background px-3 shadow-none transition-colors hover:bg-accent/60 focus:ring-2 focus:ring-ring"><SelectValue placeholder="Select an open purchase order"/></SelectTrigger>
+                  <SelectContent align="end" className="w-[min(420px,calc(100vw-2rem))]">
+                    {orders.map(item => <SelectItem key={item.id} value={item.id} className="py-2.5"><span className="flex min-w-0 flex-col items-start gap-1"><span className="font-medium">{item.reference}</span><span className="max-w-full truncate text-xs text-muted-foreground">{item.supplierName}{item.expectedDeliveryDate ? ` · Expected ${new Date(item.expectedDeliveryDate).toLocaleDateString()}` : ""}</span></span></SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             {order && <div className="border-t border-border/60 px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="text-muted-foreground">Order received so far</span><span className="font-medium tabular-nums">{orderReceived} of {orderQuantity} units <span className="ml-1 text-muted-foreground">({Math.round(orderProgress)}%)</span></span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-all" style={{width:`${orderProgress}%`}}/></div></div>}
