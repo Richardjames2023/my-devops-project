@@ -12,6 +12,10 @@ export async function createStockMovement(
 ) {
   // Receipt, return, sale and adjustment quantities must only be posted by
   // their owning business workflows. This endpoint is limited to write-offs.
+  if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0) {
+    throw new AppError("Write-off quantity must be a positive whole number", 400);
+  }
+
   if (input.type !== "DAMAGED" && input.type !== "LOST") {
     throw new AppError(
       "This movement type must be recorded through its dedicated inventory workflow",
