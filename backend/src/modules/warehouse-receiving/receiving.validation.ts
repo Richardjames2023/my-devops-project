@@ -143,3 +143,12 @@ export const quarantineDispositionSchema = z.object({
  quantity:z.number().int().positive().max(1000000),
  reason:z.string().trim().min(5).max(500),
 }).superRefine((data,ctx)=>{if(data.type==="RELEASE"&&!data.destinationLocationId)ctx.addIssue({code:"custom",path:["destinationLocationId"],message:"A storage destination is required when releasing stock"});if(data.type==="WRITE_OFF"&&data.destinationLocationId)ctx.addIssue({code:"custom",path:["destinationLocationId"],message:"Write-offs cannot have a destination"});});
+
+export const supplierInvoiceSchema=z.object({
+ invoiceNumber:z.string().trim().min(2).max(100),
+ purchaseOrderId:z.uuid(),
+ invoiceDate:z.coerce.date(),
+ dueDate:z.coerce.date().optional(),
+ lines:z.array(z.object({purchaseOrderLineId:z.uuid(),invoicedQuantity:z.number().int().positive().max(1000000),invoicedUnitCost:money})).min(1).max(200),
+});
+export const supplierInvoiceReviewSchema=z.object({decision:z.enum(["APPROVED","REJECTED"]),reason:z.string().trim().min(5).max(500)});
