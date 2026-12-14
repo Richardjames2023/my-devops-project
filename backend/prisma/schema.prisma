@@ -26,6 +26,7 @@ model InventoryBatch {
   productVariant     ProductVariant               @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
   sourceReceiptLine  GoodsReceiptLine?            @relation(fields: [sourceReceiptLineId], references: [id], onDelete: Restrict)
   balances           InventoryBatchLocationBalance[]
+  serialUnits        InventorySerialUnit[]
   pickConsumptions   PackageItemPickBatch[]
 
   @@index([productVariantId, receivedAt, id])
@@ -46,6 +47,39 @@ model InventoryBatchLocationBalance {
   @@unique([batchId, locationId])
   @@index([locationId, batchId])
   @@map("inventory_batch_location_balances")
+}
+
+
+model InventorySerialUnit {
+  id                  String               @id @default(uuid()) @db.Uuid
+  serialNumber        String               @unique @db.VarChar(120)
+  productVariantId    String               @db.Uuid
+  goodsReceiptLineId  String               @db.Uuid
+  batchId             String?              @db.Uuid
+  locationId          String?              @db.Uuid
+  packageItemPickId   String?              @db.Uuid
+  status              InventorySerialStatus @default(RECEIVING)
+  receivedAt          DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  productVariant      ProductVariant       @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  goodsReceiptLine    GoodsReceiptLine     @relation(fields: [goodsReceiptLineId], references: [id], onDelete: Restrict)
+  batch               InventoryBatch?      @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  location            WarehouseLocation?   @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  packageItemPick     PackageItemPick?     @relation(fields: [packageItemPickId], references: [id], onDelete: SetNull)
+
+  @@index([productVariantId, status, locationId])
+  @@index([goodsReceiptLineId, status])
+  @@index([batchId])
+  @@map("inventory_serial_units")
+}
+
+enum InventorySerialStatus {
+  RECEIVING
+  AVAILABLE
+  QUARANTINED
+  PICKED
+  SOLD
+  WRITTEN_OFF
 }
 
 model PackageItemPickBatch {
@@ -242,6 +276,7 @@ model InventoryTransfer {
 
 model InventoryTransferLine {
   batchAllocations InventoryTransferLineBatch[]
+  serialUnits InventorySerialUnit[]
   id                    String             @id @default(uuid()) @db.Uuid
   transferId            String             @db.Uuid
   productVariantId      String             @db.Uuid
@@ -766,6 +801,7 @@ model Category {
   sortOrder       Int        @default(0)
   requiresBatchTracking  Boolean @default(false)
   requiresExpiryTracking Boolean @default(false)
+  requiresSerialTracking Boolean @default(false)
   isActive        Boolean    @default(true)
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
@@ -918,6 +954,7 @@ model ProductImage {
 
 model ProductVariant {
   inventoryBatches InventoryBatch[]
+  serialUnits InventorySerialUnit[]
   quarantineDispositions QuarantineDisposition[]
   stocktakeLines InventoryStocktakeLine[]
   id               String      @id @default(uuid()) @db.Uuid
