@@ -52,10 +52,10 @@ export async function createInventoryTransfer(
         where: { locationId_productVariantId: { locationId: from.id, productVariantId: line.productVariantId } },
       });
       const reserved = await tx.inventoryReservationAllocation.aggregate({
-        where: { locationId: from.id, reservation: { status: "PENDING" } },
-        _sum: { quantity: true },
+        where: { locationId: from.id, pickedQuantity: { lt: 1000000000 }, reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
+        _sum: { quantity: true, pickedQuantity: true },
       });
-      if (!balance || balance.quantity - (reserved._sum.quantity ?? 0) < line.quantity) {
+      if (!balance || balance.quantity - ((reserved._sum.quantity ?? 0) - (reserved._sum.pickedQuantity ?? 0)) < line.quantity) {
         throw new AppError("Transfer quantity exceeds unreserved source location stock", 409);
       }
     }
@@ -91,11 +91,11 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
         FOR UPDATE
       `;
       const reserved = await tx.inventoryReservationAllocation.aggregate({
-        where:{locationId:line.sourceLocationId,reservation:{status:"PENDING"}},
-        _sum:{quantity:true},
+        where:{locationId:line.sourceLocationId,reservation:{status:{in:["PENDING","CONFIRMED"]}}},
+        _sum:{quantity:true,pickedQuantity:true},
       });
       const changed = await tx.inventoryLocationBalance.updateMany({
-        where:{locationId:line.sourceLocationId,productVariantId:line.productVariantId,quantity:{gte:line.quantity+(reserved._sum.quantity??0)}},
+        where:{locationId:line.sourceLocationId,productVariantId:line.productVariantId,quantity:{gte:line.quantity+(reserved._sum.quantity??0)-(reserved._sum.pickedQuantity??0)}},
         data:{quantity:{decrement:line.quantity}},
       });
       if(changed.count!==1) throw new AppError("Source stock changed or is reserved; transfer cannot be dispatched",409);
