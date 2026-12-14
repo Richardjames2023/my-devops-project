@@ -901,6 +901,7 @@ model ProductVariantBarcode {
   barcode          String         @unique @db.VarChar(64)
   symbology        String         @default("GTIN") @db.VarChar(24)
   packagingLevel   String         @default("UNIT") @db.VarChar(24)
+  unitsPerPackage  Int            @default(1)
   isPrimary        Boolean        @default(false)
   createdAt        DateTime       @default(now())
   productVariant   ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
