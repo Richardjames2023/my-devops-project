@@ -707,45 +707,6 @@ export async function listGoodsReceipts(staffAccountId: string) {
   });
 }
 
-
-export async function listGoodsInspections(staffAccountId: string) {
-  const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId);
-  const where = { goodsReceipt: { warehouseId: { in: warehouseIds } } };
-  const [inspections, total] = await prisma.$transaction([
-    prisma.goodsInspection.findMany({
-      where,
-      orderBy: [{ inspectedAt: "desc" }, { id: "desc" }],
-      take: 500,
-      include: {
-        inspectedBy: { select: { id: true, firstName: true, lastName: true } },
-        goodsReceipt: {
-          include: {
-            warehouse: { select: { id: true, code: true, name: true } },
-            purchaseOrder: { select: { id: true, reference: true, supplierName: true } },
-          },
-        },
-        lines: {
-          include: {
-            goodsReceiptLine: {
-              include: {
-                purchaseOrderLine: {
-                  include: {
-                    productVariant: {
-                      include: { product: { select: { name: true } } },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    }),
-    prisma.goodsInspection.count({ where }),
-  ]);
-  return { inspections, total, limit: 500, hasMore: total > inspections.length };
-}
-
 export async function listPutawayTasks(staffAccountId: string, status?: "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED") {
   const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId);
   return prisma.putawayTask.findMany({
