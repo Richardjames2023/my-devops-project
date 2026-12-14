@@ -285,7 +285,7 @@ export async function receiveGoods(
 
     const trackingVariants = await tx.productVariant.findMany({
       where: { id: { in: orderLines.map(line => line.productVariantId) } },
-      include: { product: { include: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true } } } } },
+      include: { product: { include: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
     });
     const trackingByVariant = new Map(trackingVariants.map(variant => [variant.id, variant.product.category]));
     for (const receivedLine of input.lines) {
@@ -300,6 +300,16 @@ export async function receiveGoods(
       if (receivedLine.expiryDate && receivedLine.expiryDate.getTime() <= Date.now()) {
         throw new AppError("Expired stock cannot be received as sellable goods", 409);
       }
+      const acceptedSerials = receivedLine.acceptedSerialNumbers ?? [];
+      const damagedSerials = receivedLine.damagedSerialNumbers ?? [];
+      if (policy?.requiresSerialTracking && (acceptedSerials.length !== receivedLine.acceptedQuantity || damagedSerials.length !== receivedLine.damagedQuantity)) {
+        throw new AppError("Provide one unique serial number for every accepted and damaged unit in this category", 400);
+      }
+      if ((acceptedSerials.length && acceptedSerials.length !== receivedLine.acceptedQuantity) || (damagedSerials.length && damagedSerials.length !== receivedLine.damagedQuantity)) {
+        throw new AppError("Serial number counts must match their accepted and damaged quantities", 400);
+      }
+      const serials = [...acceptedSerials, ...damagedSerials];
+      if (new Set(serials).size !== serials.length) throw new AppError("Serial numbers must be unique within a receipt line", 400);
     }
 
     // Enforce the purchase order's approved over-receipt tolerance before
@@ -356,6 +366,13 @@ export async function receiveGoods(
 
     for (const receivedLine of input.lines) {
       const poLine = orderLines.find((line) => line.id === receivedLine.purchaseOrderLineId)!;
+      const receiptLine = receipt.lines.find(line => line.purchaseOrderLineId === poLine.id);
+      if (!receiptLine) throw new AppError("Goods receipt line could not be resolved", 500);
+      const serialRows = [
+        ...(receivedLine.acceptedSerialNumbers ?? []).map(serialNumber => ({ serialNumber, productVariantId: poLine.productVariantId, goodsReceiptLineId: receiptLine.id, locationId: receivingLocation.id, status: "RECEIVING" as const })),
+        ...(receivedLine.damagedSerialNumbers ?? []).map(serialNumber => ({ serialNumber, productVariantId: poLine.productVariantId, goodsReceiptLineId: receiptLine.id, locationId: quarantineLocation.id, status: "QUARANTINED" as const })),
+      ];
+      if (serialRows.length) await tx.inventorySerialUnit.createMany({ data: serialRows });
       const inventory = await tx.inventory.upsert({
         where: { productVariantId: poLine.productVariantId },
         create: {
