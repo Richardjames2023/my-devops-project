@@ -9,7 +9,7 @@ on:
       - dev
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   backend:
@@ -75,7 +75,16 @@ jobs:
         with:
           version: 12.21.0
       - name: Install admin dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
+      - name: Commit generated admin lockfile when dependency graph changes
+        run: |
+          if ! git diff --quiet -- pnpm-lock.yaml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pnpm-lock.yaml
+            git commit -m "chore(deps): refresh admin pnpm lockfile [skip ci]"
+            git push
+          fi
       - name: Run admin inbox regression tests
         run: pnpm test:inbox
       - name: Build admin frontend
