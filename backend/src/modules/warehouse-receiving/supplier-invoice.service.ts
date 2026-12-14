@@ -6,7 +6,7 @@ import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
 
-type InvoiceInput={invoiceNumber:string;purchaseOrderId:string;invoiceDate:Date;dueDate?:Date;lines:Array<{purchaseOrderLineId:string;invoicedQuantity:number;invoicedUnitCost:string}>};
+type InvoiceInput={invoiceNumber:string;purchaseOrderId:string;invoiceDate:Date;dueDate?:Date | undefined;lines:Array<{purchaseOrderLineId:string;invoicedQuantity:number;invoicedUnitCost:string}>};
 export async function listSupplierInvoices(){
  return prisma.supplierInvoice.findMany({orderBy:{createdAt:"desc"},take:200,include:{supplier:{select:{id:true,name:true,code:true}},purchaseOrder:{select:{id:true,reference:true}},lines:{include:{purchaseOrderLine:{include:{productVariant:{include:{product:{select:{name:true}}}}}}}}}});
 }
