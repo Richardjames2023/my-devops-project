@@ -24,7 +24,7 @@ export async function getStocktake(actorId: string, id: string) {
   await prisma.$transaction(tx => assertWarehouseStaffAccess(tx, result.warehouseId, actorId));
   return result;
 }
-export async function createStocktake(actorId: string, input: { warehouseId: string; reference: string; notes?: string }) {
+export async function createStocktake(actorId: string, input: { warehouseId: string; reference: string; notes?: string | undefined }) {
   return prisma.$transaction(async tx => {
     await assertWarehouseStaffAccess(tx, input.warehouseId, actorId);
     const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, isActive: true }, select: { id: true } });
