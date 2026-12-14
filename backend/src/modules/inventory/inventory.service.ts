@@ -381,7 +381,10 @@ export async function getInventoryExpiryReport(staffAccountId: string, warehouse
   const cutoff = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
   const batches = await prisma.inventoryBatch.findMany({
     where: {
-      expiryDate: { not: null },
+      OR: [
+        { expiryDate: { not: null } },
+        { expiryDate: null, productVariant: { product: { category: { requiresExpiryTracking: true } } } },
+      ],
       balances: { some: { quantity: { gt: 0 }, location: { isActive: true, warehouse: { isActive: true, ...(warehouseIds.length ? { id: { in: warehouseIds } } : {}) } } } },
     },
     include: {
@@ -397,7 +400,7 @@ export async function getInventoryExpiryReport(staffAccountId: string, warehouse
     batchId: batch.id,
     batchNumber: batch.batchNumber,
     expiryDate: batch.expiryDate,
-    status: batch.expiryDate! < now ? "EXPIRED" : batch.expiryDate! <= cutoff ? "EXPIRING_SOON" : "VALID",
+    status: !batch.expiryDate ? "MISSING_EXPIRY" : batch.expiryDate < now ? "EXPIRED" : batch.expiryDate <= cutoff ? "EXPIRING_SOON" : "VALID",
     productName: batch.productVariant.product.name,
     variantName: batch.productVariant.name,
     sku: batch.productVariant.sku,
