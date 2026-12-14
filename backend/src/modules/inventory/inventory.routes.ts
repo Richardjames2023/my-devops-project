@@ -1,9 +1,12 @@
 import { Router } from "express";
-import { create, expireStaleReservations } from "./inventory.controller";
+import { availability, create, expireStaleReservations, replenishment } from "./inventory.controller";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
 
 const router = Router();
+
+router.get("/availability", authenticate, authorize("inventory.receive"), availability);
+router.get("/replenishment", authenticate, authorize("inventory.receive"), replenishment);
 
 router.post(
   "/reservations/expire-stale",
