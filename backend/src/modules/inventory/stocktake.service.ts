@@ -36,17 +36,33 @@ export async function createStocktake(actorId: string, input: { warehouseId: str
       select: { id: true },
       orderBy: [{ code: "asc" }, { id: "asc" }],
     });
+    const locationIds = locations.map(location => location.id);
     const variants = await tx.productVariant.findMany({
-      where: { isActive: true, inventory: { isNot: null } },
+      where: {
+        isActive: true,
+        inventory: { isNot: null },
+        OR: [
+          { locationBalances: { some: { locationId: { in: locationIds } } } },
+          {
+            inventoryBatches: {
+              some: {
+                balances: {
+                  some: { locationId: { in: locationIds }, quantity: { gt: 0 } },
+                },
+              },
+            },
+          },
+        ],
+      },
       select: { id: true, product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
       orderBy: { sku: "asc" },
     });
     const balances = await tx.inventoryLocationBalance.findMany({
-      where: { locationId: { in: locations.map(location => location.id) }, productVariantId: { in: variants.map(variant => variant.id) } },
+      where: { locationId: { in: locationIds }, productVariantId: { in: variants.map(variant => variant.id) } },
       select: { locationId: true, productVariantId: true, quantity: true },
     });
     const batchBalances = await tx.inventoryBatchLocationBalance.findMany({
-      where: { locationId: { in: locations.map(location => location.id) }, quantity: { gt: 0 }, batch: { productVariantId: { in: variants.map(variant => variant.id) } } },
+      where: { locationId: { in: locationIds }, quantity: { gt: 0 }, batch: { productVariantId: { in: variants.map(variant => variant.id) } } },
       select: { locationId: true, batchId: true, quantity: true, batch: { select: { productVariantId: true } } },
     });
     const balanceByKey = new Map(balances.map(balance => [`${balance.locationId}:${balance.productVariantId}`, balance.quantity]));
