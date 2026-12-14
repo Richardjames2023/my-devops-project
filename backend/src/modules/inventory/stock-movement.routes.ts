@@ -3,7 +3,9 @@ import { adjust, create, list } from "./stock-movement.controller";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
 
-const router = Router();\n\nrouter.get("/", authenticate, authorize("inventory.receive"), list);
+const router = Router();
+
+router.get("/", authenticate, authorize("inventory.receive"), list);
 
 router.post(
   "/adjustments",
