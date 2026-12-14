@@ -13,7 +13,7 @@ type TransferLineInput = {
 };
 
 export async function createInventoryTransfer(
-  input: { sourceWarehouseId: string; destinationWarehouseId: string; notes?: string; lines: TransferLineInput[] },
+  input: { sourceWarehouseId: string; destinationWarehouseId: string; notes?: string | undefined; lines: TransferLineInput[] },
   staffAccountId: string,
 ) {
   if (input.sourceWarehouseId === input.destinationWarehouseId) {
