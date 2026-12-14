@@ -10,6 +10,8 @@ export const createPurchaseOrderSchema = z.object({
   currency: z.string().trim().length(3).default("NGN"),
   overReceiptTolerancePct: z.number().min(0).max(100).default(0),
   notes: z.string().trim().max(1000).optional(),
+  expectedDeliveryDate: z.coerce.date().optional(),
+  paymentTerms: z.string().trim().max(240).optional(),
   lines: z.array(z.object({
     productVariantId: z.uuid(),
     orderedQuantity: z.number().int().positive().max(1_000_000),
@@ -112,3 +114,20 @@ export const createWarehouseLocationSchema = z.object({
   type: z.enum(["RECEIVING", "STORAGE", "QUARANTINE"]),
   parentId: z.uuid().optional(),
 });
+
+export const updatePurchaseOrderSchema = z.object({
+  supplierId: z.uuid().optional(),
+  supplierReference: z.string().trim().max(120).nullable().optional(),
+  currency: z.string().trim().length(3).optional(),
+  notes: z.string().trim().max(1000).nullable().optional(),
+  expectedDeliveryDate: z.coerce.date().nullable().optional(),
+  paymentTerms: z.string().trim().max(240).nullable().optional(),
+  lines: z.array(z.object({
+    productVariantId: z.uuid(),
+    orderedQuantity: z.number().int().positive().max(1_000_000),
+    unitCost: money,
+  })).min(1).max(200).optional(),
+}).refine(data => Object.keys(data).length > 0, "At least one field is required").superRefine((data,ctx)=>{
+  if(data.lines){const ids=data.lines.map(x=>x.productVariantId);if(new Set(ids).size!==ids.length)ctx.addIssue({code:"custom",path:["lines"],message:"A product variant may appear only once on a purchase order"});}
+});
+export const cancelPurchaseOrderSchema = z.object({reason:z.string().trim().min(5).max(500)});
