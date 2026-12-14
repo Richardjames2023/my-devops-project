@@ -94,6 +94,7 @@ END IF;
 END $$;
 
 -- Allocate all currently pending reservations across available storage locations.
+ALTER TABLE "inventory_reservations" ADD COLUMN IF NOT EXISTS "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
 DO $$ BEGIN
 IF EXISTS (
 SELECT i.id FROM "inventory" i LEFT JOIN (SELECT b."productVariantId",SUM(b.quantity) qty FROM "inventory_location_balances" b JOIN "warehouse_locations" l ON l.id=b."locationId" AND l.type='STORAGE' AND l."isActive" JOIN "warehouses" w ON w.id=l."warehouseId" AND w."isActive" GROUP BY b."productVariantId") x ON x."productVariantId"=i."productVariantId"
