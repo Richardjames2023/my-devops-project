@@ -296,6 +296,7 @@ export async function adjustStock(
 export async function listInventoryMovementHistory(input: {
   page: number;
   limit: number;
+  staffAccountId: string;
   productVariantId?: string;
   warehouseId?: string;
   movementType?: string;
@@ -303,29 +304,35 @@ export async function listInventoryMovementHistory(input: {
   from?: Date;
   to?: Date;
 }) {
-  const where = {
-    ...(input.productVariantId ? { productVariantId: input.productVariantId } : {}),
-    ...(input.movementType ? { movementType: input.movementType } : {}),
-    ...(input.reference ? {
-      OR: [
-        { referenceId: { contains: input.reference, mode: "insensitive" as const } },
-        { referenceType: { contains: input.reference, mode: "insensitive" as const } },
-        { reason: { contains: input.reference, mode: "insensitive" as const } },
-      ],
-    } : {}),
-    ...(input.warehouseId ? {
-      OR: [
-        { sourceLocation: { warehouseId: input.warehouseId } },
-        { destinationLocation: { warehouseId: input.warehouseId } },
-      ],
-    } : {}),
-    ...(input.from || input.to ? {
-      createdAt: {
-        ...(input.from ? { gte: input.from } : {}),
-        ...(input.to ? { lte: input.to } : {}),
-      },
-    } : {}),
-  };
+  const assignments = await prisma.warehouseStaffAssignment.findMany({
+    where: { staffAccountId: input.staffAccountId, isActive: true },
+    select: { warehouseId: true },
+  });
+  const assignedWarehouseIds = assignments.map(item => item.warehouseId);
+  if (input.warehouseId && assignedWarehouseIds.length && !assignedWarehouseIds.includes(input.warehouseId)) {
+    throw new AppError("You are not assigned to this warehouse", 403);
+  }
+  const filters: Prisma.InventoryLocationMovementWhereInput[] = [];
+  if (input.productVariantId) filters.push({ productVariantId: input.productVariantId });
+  if (input.movementType) filters.push({ movementType: input.movementType });
+  if (input.reference) filters.push({ OR: [
+    { referenceId: { contains: input.reference, mode: "insensitive" } },
+    { referenceType: { contains: input.reference, mode: "insensitive" } },
+    { reason: { contains: input.reference, mode: "insensitive" } },
+  ] });
+  if (input.warehouseId) filters.push({ OR: [
+    { sourceLocation: { warehouseId: input.warehouseId } },
+    { destinationLocation: { warehouseId: input.warehouseId } },
+  ] });
+  else if (assignedWarehouseIds.length) filters.push({ OR: [
+    { sourceLocation: { warehouseId: { in: assignedWarehouseIds } } },
+    { destinationLocation: { warehouseId: { in: assignedWarehouseIds } } },
+  ] });
+  if (input.from || input.to) filters.push({ createdAt: {
+    ...(input.from ? { gte: input.from } : {}),
+    ...(input.to ? { lte: input.to } : {}),
+  } });
+  const where: Prisma.InventoryLocationMovementWhereInput = filters.length ? { AND: filters } : {};
   const [items, total] = await prisma.$transaction([
     prisma.inventoryLocationMovement.findMany({
       where,
