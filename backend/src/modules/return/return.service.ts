@@ -153,7 +153,7 @@ async function receiveReturnTransaction(
             movementType: "RETURN_RECEIVED_QUARANTINE",
             referenceType: "RETURN",
             referenceId: returnRequest.id,
-            actorStaffAccountId: receivedByStaffAccountId,
+            ...(receivedByStaffAccountId ? { actorStaffAccountId: receivedByStaffAccountId } : {}),
             reason: "Returned units received into quarantine pending inspection",
           },
         });
