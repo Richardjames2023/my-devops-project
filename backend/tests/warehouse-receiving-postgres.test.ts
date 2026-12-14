@@ -120,11 +120,14 @@ async function cleanupFixture(f: Fixture) {
       [f.purchaseOrderId],
     );
     await pool.query(`DELETE FROM supplier_invoices WHERE "purchaseOrderId" = $1`, [f.purchaseOrderId]);
+    await pool.query(`DELETE FROM inventory_batches WHERE "sourceReceiptLineId" IN (SELECT id FROM goods_receipt_lines WHERE "goodsReceiptId" IN (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1))`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM goods_receipts WHERE "purchaseOrderId" = $1`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM purchase_orders WHERE id = $1`, [f.purchaseOrderId]);
     if (f.supplierId) await pool.query(`DELETE FROM suppliers WHERE id = $1`, [f.supplierId]);
   }
   await pool.query(`DELETE FROM audit_logs WHERE "staffAccountId" = $1`, [f.staffId]);
+  await pool.query(`DELETE FROM inventory_location_movements WHERE "productVariantId" = $1`, [f.variantId]);
+  await pool.query(`DELETE FROM quarantine_dispositions WHERE "productVariantId" = $1`, [f.variantId]);
   await pool.query(`DELETE FROM inventory_location_balances WHERE "productVariantId" = $1`, [f.variantId]);
   await pool.query(`DELETE FROM warehouse_locations WHERE "warehouseId" = $1`, [f.warehouseId]);
   await pool.query(`DELETE FROM warehouses WHERE id = $1`, [f.warehouseId]);
@@ -175,6 +178,9 @@ describe("PostgreSQL warehouse goods receiving", () => {
       const before = await pool.query(`SELECT status FROM purchase_orders WHERE id = $1`, [f.purchaseOrderId]);
       expect(before.rows[0].status).toBe("DRAFT");
 
+      await expect(issuePurchaseOrder(f.purchaseOrderId, f.staffId)).rejects.toMatchObject({ statusCode: 409 });
+      const approved = await approvePurchaseOrder(f.purchaseOrderId, f.staffId);
+      expect(approved.status).toBe("APPROVED");
       const issued = await issuePurchaseOrder(f.purchaseOrderId, f.staffId);
       expect(issued.status).toBe("OPEN");
 
@@ -184,7 +190,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
         [f.purchaseOrderId],
       );
       expect(audit.rows).toHaveLength(1);
-      expect(audit.rows[0].oldValues).toMatchObject({ status: "DRAFT" });
+      expect(audit.rows[0].oldValues).toMatchObject({ status: "APPROVED" });
       expect(audit.rows[0].newValues).toMatchObject({ status: "OPEN" });
 
       await expect(issuePurchaseOrder(f.purchaseOrderId, f.staffId)).rejects.toMatchObject({ statusCode: 409 });
