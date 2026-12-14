@@ -924,20 +924,25 @@ export async function updateWarehouseLocation(warehouseId: string, locationId: s
     const current = await tx.warehouseLocation.findUnique({ where: { id: locationId } });
     if (!current || current.warehouseId !== warehouseId) throw new AppError("Warehouse location not found", 404);
     if (input.parentId !== undefined && input.parentId !== null) {
-      const parent = await tx.warehouseLocation.findUnique({ where: { id: input.parentId } });
+      let parent = await tx.warehouseLocation.findUnique({ where: { id: input.parentId } });
       if (!parent || parent.warehouseId !== warehouseId || !parent.isActive || parent.id === locationId) {
         throw new AppError("Parent location must be active, belong to this warehouse and not be the location itself", 400);
+      }
+      while (parent) {
+        if (parent.id === locationId) throw new AppError("Location hierarchy cannot contain a cycle", 400);
+        parent = parent.parentId ? await tx.warehouseLocation.findUnique({ where: { id: parent.parentId } }) : null;
       }
     }
     if (input.isActive === false && current.isActive) {
       const [balances, batchBalances, allocations, transfers, children] = await Promise.all([
         tx.inventoryLocationBalance.count({ where: { locationId, quantity: { gt: 0 } } }),
         tx.inventoryBatchLocationBalance.count({ where: { locationId, quantity: { gt: 0 } } }),
+        tx.inventorySerialUnit.count({ where: { locationId, status: { in: ["RECEIVING", "AVAILABLE", "QUARANTINED"] } } }),
         tx.$queryRaw<Array<{ count: number }>>`SELECT COUNT(*)::int AS count FROM inventory_reservation_allocations a JOIN inventory_reservations r ON r.id = a."reservationId" WHERE a."locationId" = ${locationId}::uuid AND a."pickedQuantity" < a.quantity AND r.status IN ('PENDING','CONFIRMED')`,
         tx.inventoryTransferLine.count({ where: { OR: [{ sourceLocationId: locationId }, { destinationLocationId: locationId }], transfer: { status: "IN_TRANSIT" } } }),
         tx.warehouseLocation.count({ where: { parentId: locationId, isActive: true } }),
       ]);
-      if (balances || batchBalances || Number(allocations[0]?.count ?? 0) > 0 || transfers || children) {
+      if (balances || batchBalances || serialUnits || Number(allocations[0]?.count ?? 0) > 0 || transfers || children) {
         throw new AppError("Move stock, resolve reservations and transfers, and deactivate child locations before deactivating this location", 409);
       }
     }
@@ -1086,7 +1091,7 @@ export async function disposeQuarantine(input:{
     where: { id: variant.id },
     select: { costPrice: true, product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
    });
-   if (trackingPolicy?.product.category.requiresBatchTracking || trackingPolicy?.product.category.requiresExpiryTracking) {
+   if (trackingPolicy?.product.category.requiresBatchTracking || trackingPolicy?.product.category.requiresExpiryTracking || trackingPolicy?.product.category.requiresSerialTracking) {
     throw new AppError("Quarantined tracked stock has no matching batch balance; reconcile its batch before release", 409);
    }
    await applyFifoLocationDelta(tx, { locationId: destination.id, productVariantId: variant.id, delta: batchRemaining, reference: `QUARANTINE-${input.reference}` });
