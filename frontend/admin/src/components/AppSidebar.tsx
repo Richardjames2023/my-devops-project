@@ -143,6 +143,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
       { title: "Shipping readiness", url: "/shipping/readiness", icon: PackageCheck },
       { title: "Courier categories", url: "/shipping/courier-categories", icon: Truck },
       { title: "Boxes", url: "/shipping/boxes", icon: Boxes },
+      { title: "Delivery zones", url: "/shipping/delivery-zones", icon: MapPin },
     ],
   },
   {
