@@ -70,8 +70,8 @@ export async function issuePurchaseOrder(purchaseOrderId: string, staffAccountId
       include: { lines: true },
     });
     if (!order) throw new AppError("Purchase order not found", 404);
-    if (order.status !== "DRAFT") {
-      throw new AppError("Only draft purchase orders can be issued", 409);
+    if (order.status !== "APPROVED") {
+      throw new AppError("Only approved purchase orders can be issued", 409);
     }
     if (order.lines.length === 0) {
       throw new AppError("A purchase order must contain at least one product before it can be issued", 409);
