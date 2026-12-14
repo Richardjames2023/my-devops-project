@@ -5,6 +5,7 @@ import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
 import type { CreatePurchaseOrderInput, ReceiveGoodsInput, InspectGoodsInput } from "./receiving.validation";
 import { assertWarehouseStaffAccess, getAccessibleWarehouseIds } from "./warehouse-access.service";
+import { applyFifoLocationDelta } from "../inventory/inventory-batch.service";
 
 export async function listPurchasableVariants() {
   return prisma.productVariant.findMany({
@@ -911,7 +912,7 @@ export async function listWarehouseDirectory(staffAccountId: string) {
   });
 }
 
-export async function updateWarehouse(warehouseId: string, input: { name?: string; isActive?: boolean }, staffAccountId: string) {
+export async function updateWarehouse(warehouseId: string, input: { name?: string | undefined; isActive?: boolean | undefined }, staffAccountId: string) {
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM warehouses WHERE id = ${warehouseId}::uuid FOR UPDATE`;
     const current = await tx.warehouse.findUnique({ where: { id: warehouseId } });
@@ -939,7 +940,7 @@ export async function updateWarehouse(warehouseId: string, input: { name?: strin
   });
 }
 
-export async function updateWarehouseLocation(warehouseId: string, locationId: string, input: { name?: string; isActive?: boolean; parentId?: string | null }, staffAccountId: string) {
+export async function updateWarehouseLocation(warehouseId: string, locationId: string, input: { name?: string | undefined; isActive?: boolean | undefined; parentId?: string | null | undefined }, staffAccountId: string) {
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM warehouse_locations WHERE id = ${locationId}::uuid FOR UPDATE`;
     const current = await tx.warehouseLocation.findUnique({ where: { id: locationId } });
