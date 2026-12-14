@@ -68,6 +68,32 @@ const mapConversation = (item: StaffChatConversation): Conversation => {
   };
 };
 
+function InboxAttachment({ conversationId, file, load, onOpen }: {
+  conversationId: string;
+  file: { id: string; originalName: string; mimeType: string; sizeBytes: number };
+  load: (url: string) => Promise<Response>;
+  onOpen: (conversationId: string, attachmentId: string) => void;
+}) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file.mimeType.startsWith("image/")) return;
+    let active = true;
+    let objectUrl: string | null = null;
+    void load(`/api/v1/staff/chat/conversations/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(file.id)}`)
+      .then(async response => {
+        if (!response.ok) return;
+        objectUrl = URL.createObjectURL(await response.blob());
+        if (active) setPreviewUrl(objectUrl);
+        else URL.revokeObjectURL(objectUrl);
+      })
+      .catch(() => undefined);
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [conversationId, file.id, file.mimeType, load]);
+  return previewUrl
+    ? <button type="button" onClick={() => onOpen(conversationId, file.id)} className="mt-2 block max-w-[280px] overflow-hidden rounded-xl border border-border bg-background text-left"><img src={previewUrl} alt={file.originalName} className="block max-h-52 w-full object-cover"/><span className="block truncate px-3 py-2 text-[10px] text-muted-foreground">{file.originalName}</span></button>
+    : <button type="button" onClick={() => onOpen(conversationId, file.id)} className="mt-2 flex max-w-[280px] items-center gap-3 rounded-xl border border-border bg-background/80 px-3 py-2 text-left"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted text-[9px] font-bold">{file.mimeType === "application/pdf" ? "PDF" : "FILE"}</span><span className="min-w-0"><span className="block truncate text-[11px] font-medium">{file.originalName}</span><span className="text-[9px] text-muted-foreground">{(file.sizeBytes / 1024).toFixed(0)} KB</span></span></button>;
+}
+
 export default function InboxPage() {
   const { staff, request, ready, accessToken } = useStaffSession();
   const staffId = staff?.id ?? null;
@@ -722,7 +748,7 @@ export default function InboxPage() {
             <div className="flex items-center gap-2 border-b border-border/50 px-5 py-2.5 text-[10px] text-muted-foreground"><span className={"rounded-full px-2 py-1 font-medium " + badgeClass(selected.queue)}>{queueLabels[selected.queue]}</span><span>·</span><span>{selected.assignedTo ? "Assigned to " + selected.assignedTo : "Unassigned"}</span><span className="ml-auto flex items-center gap-1"><Clock3 size={12}/> Updated {selected.time}</span></div>
             <div ref={messageContainerRef} onScroll={e=>{const el=e.currentTarget;const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;setAtLatestMessage(nearBottom);if(nearBottom)setShowLatestButton(false);}} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
               {hasOlderMessages && <div className="flex justify-center"><button type="button" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages} className="rounded-full bg-card px-3 py-2 text-[11px] font-medium text-muted-foreground shadow-sm hover:bg-muted disabled:opacity-50">{loadingOlderMessages ? "Loading earlier messages…" : "Load earlier messages"}</button></div>}
-              {selected.messages.map(m=><div key={m.id} className={"flex " + (m.sender==="customer" ? "justify-start" : m.sender==="agent" ? "justify-end" : "justify-center")}>{m.sender==="system"?<span className="rounded-full bg-muted px-3 py-1.5 text-[10px] text-muted-foreground">{m.text}</span>:<div className={"max-w-[82%] " + (m.sender==="agent" ? "items-end" : "items-start")}><div className={"rounded-2xl px-4 py-3 text-xs leading-relaxed " + (m.sender==="agent" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card")}>{m.text}</div>{m.attachments?.map(file=><button key={file.id} type="button" onClick={()=>void openAttachment(selected.id,file.id)} className="mt-2 block max-w-full truncate rounded-lg border border-border bg-background/70 px-3 py-2 text-left text-[11px] underline underline-offset-2">{file.originalName} · {(file.sizeBytes/1024).toFixed(0)} KB</button>)}<span className="mt-1 flex items-center gap-1 px-1 text-[9px] text-muted-foreground">{m.time}{m.sender==="agent"&&<CheckCheck size={11}/>}</span></div>}</div>)}
+              {selected.messages.map(m=><div key={m.id} className={"flex " + (m.sender==="customer" ? "justify-start" : m.sender==="agent" ? "justify-end" : "justify-center")}>{m.sender==="system"?<span className="rounded-full bg-muted px-3 py-1.5 text-[10px] text-muted-foreground">{m.text}</span>:<div className={"max-w-[82%] " + (m.sender==="agent" ? "items-end" : "items-start")}><div className={"rounded-2xl px-4 py-3 text-xs leading-relaxed " + (m.sender==="agent" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card")}>{m.text}</div>{m.attachments?.map(file=><InboxAttachment key={file.id} conversationId={selected.id} file={file} load={request} onOpen={openAttachment}/>)}<span className="mt-1 flex items-center gap-1 px-1 text-[9px] text-muted-foreground">{m.time}{m.sender==="agent"&&<CheckCheck size={11}/>}</span></div>}</div>)}
               {customerTyping && <div className="flex justify-start" aria-live="polite"><span className="rounded-2xl rounded-bl-sm bg-card px-4 py-3 text-[11px] text-muted-foreground shadow-sm"><span className="mr-2 inline-flex gap-1 align-middle"><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-current"/><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-current [animation-delay:120ms]"/><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-current [animation-delay:240ms]"/></span>Customer is typing…</span></div>}
               <div ref={messageEndRef}/>
               {showLatestButton&&<button onClick={()=>scrollToLatest()} className="sticky bottom-2 left-1/2 z-10 mx-auto flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-medium shadow-lg">↓ New messages</button>}
