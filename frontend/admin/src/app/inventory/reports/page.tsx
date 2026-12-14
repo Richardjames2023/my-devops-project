@@ -86,7 +86,7 @@ export default function InventoryReportsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Stock reports</h1>
         <p className="mt-1 text-sm text-muted-foreground">Current sellable availability, replenishment needs and the warehouse movement ledger.</p>
       </div>
-      <Link href="/inventory/serials" className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm hover:bg-accent">Serial registry</Link><button onClick={() => void load()} className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm hover:bg-accent"><RefreshCw className="h-4 w-4"/>Refresh</button>
+      <Link href="/inventory/stocktakes" className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm hover:bg-accent">Stocktakes</Link><Link href="/inventory/category-tracking" className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm hover:bg-accent">Category tracking</Link><Link href="/inventory/serials" className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm hover:bg-accent">Serial registry</Link><button onClick={() => void load()} className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm hover:bg-accent"><RefreshCw className="h-4 w-4"/>Refresh</button>
     </div>
     {error && <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</div>}
     <section className="flex flex-wrap items-end gap-3 rounded-xl bg-card p-4">
