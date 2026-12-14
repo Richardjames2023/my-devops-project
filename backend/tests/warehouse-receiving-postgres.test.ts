@@ -30,6 +30,7 @@ type Fixture = {
   receivingLocationId: string;
   quarantineLocationId: string;
   storageLocationId: string;
+  supplierId?: string;
 };
 
 async function createFixture(options: { orderedQuantity?: number; tolerance?: number; initialStock?: number; issue?: boolean } = {}): Promise<Fixture> {
@@ -115,8 +116,10 @@ async function cleanupFixture(f: Fixture) {
        (SELECT id::text FROM goods_receipts WHERE "purchaseOrderId" = $1)`,
       [f.purchaseOrderId],
     );
+    await pool.query(`DELETE FROM supplier_invoices WHERE "purchaseOrderId" = $1`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM goods_receipts WHERE "purchaseOrderId" = $1`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM purchase_orders WHERE id = $1`, [f.purchaseOrderId]);
+    if (f.supplierId) await pool.query(`DELETE FROM suppliers WHERE id = $1`, [f.supplierId]);
   }
   await pool.query(`DELETE FROM audit_logs WHERE "staffAccountId" = $1`, [f.staffId]);
   await pool.query(`DELETE FROM inventory_location_balances WHERE "productVariantId" = $1`, [f.variantId]);
@@ -524,6 +527,74 @@ describe("PostgreSQL warehouse goods receiving", () => {
           rejectedQuantity: 0,
         }],
       }, f.staffId)).rejects.toMatchObject({ statusCode: 409 });
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
+  it("serializes cumulative supplier invoices, prevents duplicate invoice numbers, and audits review decisions", async () => {
+    const f = await createFixture({ orderedQuantity: 10 });
+    try {
+      const { createSupplier } = await import("../src/modules/warehouse-receiving/supplier.service");
+      const { createSupplierInvoice, reviewSupplierInvoice } = await import("../src/modules/warehouse-receiving/supplier-invoice.service");
+      const supplier = await createSupplier(f.staffId, {
+        code: `SUP-${randomUUID().slice(0, 8).toUpperCase()}`,
+        name: "Invoice Reconciliation Test Supplier",
+        defaultCurrency: "NGN",
+        paymentTerms: "Net 30",
+      });
+      f.supplierId = supplier.id;
+      await pool.query(`UPDATE purchase_orders SET "supplierId" = $1 WHERE id = $2`, [supplier.id, f.purchaseOrderId]);
+
+      await receiveGoods(f.purchaseOrderId, receiptInput(f, {
+        lines: [{ purchaseOrderLineId: f.purchaseOrderLineId, deliveredQuantity: 5, acceptedQuantity: 5, damagedQuantity: 0 }],
+      }), f.staffId);
+
+      const invoiceInput = (invoiceNumber: string, quantity: number) => ({
+        invoiceNumber,
+        purchaseOrderId: f.purchaseOrderId,
+        invoiceDate: new Date(),
+        lines: [{ purchaseOrderLineId: f.purchaseOrderLineId, invoicedQuantity: quantity, invoicedUnitCost: "425.50" }],
+      });
+      const [first, second] = await Promise.all([
+        createSupplierInvoice(invoiceInput(`INV-A-${randomUUID()}`, 3), f.staffId),
+        createSupplierInvoice(invoiceInput(`INV-B-${randomUUID()}`, 3), f.staffId),
+      ]);
+      expect([first.status, second.status].sort()).toEqual(["DRAFT", "VARIANCE"]);
+      expect(Number(first.varianceTotal) + Number(second.varianceTotal)).toBe(425.5);
+
+      const allLines = await pool.query(
+        `SELECT COALESCE(SUM(l."invoicedQuantity"), 0)::int AS invoiced,
+                COALESCE(SUM(l."quantityVariance"), 0)::int AS quantity_variance
+         FROM supplier_invoice_lines l
+         JOIN supplier_invoices i ON i.id = l."supplierInvoiceId"
+         WHERE i."purchaseOrderId" = $1 AND i.status <> 'REJECTED'`,
+        [f.purchaseOrderId],
+      );
+      expect(allLines.rows[0]).toEqual({ invoiced: 6, quantity_variance: 1 });
+
+      const duplicateNumber = first.invoiceNumber;
+      await expect(createSupplierInvoice(invoiceInput(duplicateNumber, 1), f.staffId))
+        .rejects.toMatchObject({ statusCode: 409 });
+
+      const varianceInvoice = first.status === "VARIANCE" ? first : second;
+      const ordinaryInvoice = first.status === "DRAFT" ? first : second;
+      const approved = await reviewSupplierInvoice(varianceInvoice.id, "APPROVED", "Approved after supplier variance review", f.staffId);
+      expect(approved.status).toBe("APPROVED");
+      const rejected = await reviewSupplierInvoice(ordinaryInvoice.id, "REJECTED", "Duplicate supporting paperwork", f.staffId);
+      expect(rejected.status).toBe("REJECTED");
+      await expect(reviewSupplierInvoice(ordinaryInvoice.id, "APPROVED", "Attempt second review", f.staffId))
+        .rejects.toMatchObject({ statusCode: 409 });
+
+      const audit = await pool.query(
+        `SELECT action FROM audit_logs WHERE "staffAccountId" = $1 AND entity = 'SupplierInvoice'`,
+        [f.staffId],
+      );
+      expect(audit.rows.map((row: { action: string }) => row.action)).toEqual(expect.arrayContaining([
+        "SUPPLIER_INVOICE_RECORDED",
+        "SUPPLIER_INVOICE_APPROVED",
+        "SUPPLIER_INVOICE_REJECTED",
+      ]));
     } finally {
       await cleanupFixture(f);
     }
