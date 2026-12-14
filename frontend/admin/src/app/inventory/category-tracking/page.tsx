@@ -56,7 +56,7 @@ export default function CategoryInventoryTrackingPage() {
     {error&&<div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
     {notice&&<div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-700">{notice}</div>}
     <section className="overflow-hidden rounded-xl bg-card">
-      <div className="border-b px-4 py-3"><h2 className="font-semibold">Product category policies</h2><p className="mt-1 text-xs text-muted-foreground">Policies inherit through the category assigned directly to the product.</p></div>
+      <div className="border-b px-4 py-3"><h2 className="font-semibold">Product category policies</h2><p className="mt-1 text-xs text-muted-foreground">Policies apply to products assigned directly to each category. Reconcile existing stock before enabling a new tracking requirement.</p></div>
       {loading?<p className="p-8 text-center text-sm text-muted-foreground">Loading category policies…</p>:categories.length===0?<p className="p-8 text-center text-sm text-muted-foreground">No categories found.</p>:<div className="divide-y">{categories.map(category=>{
         const policy=drafts[category.id]??category;
         const dirty=policy.requiresBatchTracking!==category.requiresBatchTracking||policy.requiresExpiryTracking!==category.requiresExpiryTracking||policy.requiresSerialTracking!==category.requiresSerialTracking;
