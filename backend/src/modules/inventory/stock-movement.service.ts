@@ -291,3 +291,54 @@ export async function adjustStock(
     };
   });
 }
+
+
+export async function listInventoryMovementHistory(input: {
+  page: number;
+  limit: number;
+  productVariantId?: string;
+  warehouseId?: string;
+  movementType?: string;
+  reference?: string;
+  from?: Date;
+  to?: Date;
+}) {
+  const where = {
+    ...(input.productVariantId ? { productVariantId: input.productVariantId } : {}),
+    ...(input.movementType ? { movementType: input.movementType } : {}),
+    ...(input.reference ? {
+      OR: [
+        { referenceId: { contains: input.reference, mode: "insensitive" as const } },
+        { referenceType: { contains: input.reference, mode: "insensitive" as const } },
+        { reason: { contains: input.reference, mode: "insensitive" as const } },
+      ],
+    } : {}),
+    ...(input.warehouseId ? {
+      OR: [
+        { sourceLocation: { warehouseId: input.warehouseId } },
+        { destinationLocation: { warehouseId: input.warehouseId } },
+      ],
+    } : {}),
+    ...(input.from || input.to ? {
+      createdAt: {
+        ...(input.from ? { gte: input.from } : {}),
+        ...(input.to ? { lte: input.to } : {}),
+      },
+    } : {}),
+  };
+  const [items, total] = await prisma.$transaction([
+    prisma.inventoryLocationMovement.findMany({
+      where,
+      include: {
+        productVariant: { select: { id: true, sku: true, name: true, product: { select: { name: true } } } },
+        sourceLocation: { include: { warehouse: { select: { id: true, code: true, name: true } } } },
+        destinationLocation: { include: { warehouse: { select: { id: true, code: true, name: true } } } },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (input.page - 1) * input.limit,
+      take: input.limit,
+    }),
+    prisma.inventoryLocationMovement.count({ where }),
+  ]);
+  return { items, pagination: { page: input.page, limit: input.limit, total, pages: Math.ceil(total / input.limit) } };
+}
