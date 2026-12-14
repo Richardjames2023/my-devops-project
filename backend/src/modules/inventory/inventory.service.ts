@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
+import { applyFifoLocationDelta } from "./inventory-batch.service";
 import type { CreateInventoryInput } from "./inventory.validation";
 import { publishInventoryLowStockIfCrossed } from "./inventory-low-stock.notification";
 
@@ -55,6 +56,7 @@ export async function createInventory(
           quantity: input.quantity,
         },
       });
+      await applyFifoLocationDelta(tx, { locationId: storage.id, productVariantId: input.productVariantId, delta: input.quantity, reference: `OPENING-${inventory.id}` });
       await tx.inventoryLocationMovement.create({
         data: {
           productVariantId: input.productVariantId,
