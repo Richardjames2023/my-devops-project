@@ -50,6 +50,37 @@ test("purchase order creation persists through the purchasing API", async ({ pag
   await expect(page.getByText("Draft purchase order created.")).toBeVisible();
 });
 
+test("supplier creation persists supplier city and state", async ({ page }) => {
+  await authenticate(page);
+  await page.route("**/api/v1/warehouse/suppliers?includeInactive=true", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ suppliers: [] }),
+  }));
+  let supplierBody;
+  await page.route("**/api/v1/warehouse/suppliers", async route => {
+    if (route.request().method() === "POST") {
+      supplierBody = route.request().postDataJSON();
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ supplier: {
+        id: "supplier-created", name: supplierBody.name, code: supplierBody.code, contactName: supplierBody.contactName,
+        email: supplierBody.email, phone: supplierBody.phone, address: supplierBody.address,
+        city: supplierBody.city, state: supplierBody.state, isActive: true,
+      } }) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ suppliers: [] }) });
+  });
+  await page.goto("/purchasing/suppliers");
+  await page.getByRole("button", { name: "Add supplier" }).click();
+  await page.getByLabel("Supplier name").fill("E2E Electronics Supply");
+  await page.getByLabel("Contact person").fill("Ada Okafor");
+  await page.getByLabel("Email address").fill("ada@supplier.example");
+  await page.getByLabel("Phone number").fill("+2348012345678");
+  await page.getByLabel("Supplier city").fill("Enugu");
+  await page.getByLabel("State / region").fill("Enugu State");
+  await page.getByRole("button", { name: "Add supplier", exact: true }).last().click();
+  await expect(page.getByText("Supplier saved successfully.")).toBeVisible();
+  expect(supplierBody).toMatchObject({ name: "E2E Electronics Supply", city: "Enugu", state: "Enugu State", defaultCurrency: "NGN" });
+});
+
 test("scan and receive records a real goods-receipt request", async ({ page }) => {
   await authenticate(page);
   await page.route("**/api/v1/warehouse/purchase-orders", route => route.fulfill({
