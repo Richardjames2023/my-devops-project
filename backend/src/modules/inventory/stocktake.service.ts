@@ -4,20 +4,23 @@ import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
 import { assertWarehouseStaffAccess } from "../warehouse-receiving/warehouse-access.service";
 
-export async function listStocktakes(warehouseId?: string) {
+export async function listStocktakes(actorId: string, warehouseId?: string) {
+  const assignments = await prisma.warehouseStaffAssignment.findMany({ where: { staffAccountId: actorId, isActive: true }, select: { warehouseId: true } });
+  const allowedWarehouseIds = assignments.map(item => item.warehouseId);
   return prisma.inventoryStocktake.findMany({
-    where: warehouseId ? { warehouseId } : {},
+    where: { ...(warehouseId ? { warehouseId } : {}), ...(allowedWarehouseIds.length ? { warehouseId: { in: allowedWarehouseIds, ...(warehouseId ? { equals: warehouseId } : {}) } } : {}) },
     include: { warehouse: true, _count: { select: { lines: true } } },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
 }
-export async function getStocktake(id: string) {
+export async function getStocktake(actorId: string, id: string) {
   const result = await prisma.inventoryStocktake.findUnique({
     where: { id },
     include: { warehouse: true, lines: { include: { location: true, productVariant: { include: { product: true } } }, orderBy: [{ locationId: "asc" }, { productVariantId: "asc" }] } },
   });
   if (!result) throw new AppError("Stocktake not found", 404);
+  await prisma.$transaction(tx => assertWarehouseStaffAccess(tx, result.warehouseId, actorId));
   return result;
 }
 export async function createStocktake(actorId: string, input: { warehouseId: string; reference: string; notes?: string }) {
@@ -45,6 +48,7 @@ export async function createStocktake(actorId: string, input: { warehouseId: str
 }
 export async function recordStocktakeCount(actorId: string, stocktakeId: string, lineId: string, countedQuantity: number, notes?: string) {
   return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM inventory_stocktakes WHERE id = ${stocktakeId}::uuid FOR UPDATE`;
     const line = await tx.inventoryStocktakeLine.findUnique({ where: { id: lineId }, include: { stocktake: true, location: true } });
     if (!line || line.stocktakeId !== stocktakeId) throw new AppError("Stocktake line not found", 404);
     await assertWarehouseStaffAccess(tx, line.stocktake.warehouseId, actorId);
@@ -55,6 +59,7 @@ export async function recordStocktakeCount(actorId: string, stocktakeId: string,
 }
 export async function submitStocktake(actorId: string, id: string) {
   return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM inventory_stocktakes WHERE id = ${id}::uuid FOR UPDATE`;
     const stocktake = await tx.inventoryStocktake.findUnique({ where: { id }, include: { lines: true } });
     if (!stocktake) throw new AppError("Stocktake not found", 404);
     await assertWarehouseStaffAccess(tx, stocktake.warehouseId, actorId);
@@ -66,6 +71,7 @@ export async function submitStocktake(actorId: string, id: string) {
 }
 export async function approveStocktake(actorId: string, id: string) {
   return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM inventory_stocktakes WHERE id = ${id}::uuid FOR UPDATE`;
     const stocktake = await tx.inventoryStocktake.findUnique({ where: { id }, include: { lines: true } });
     if (!stocktake) throw new AppError("Stocktake not found", 404);
     await assertWarehouseStaffAccess(tx, stocktake.warehouseId, actorId);
