@@ -8,6 +8,29 @@ import type {
   UpdatePackageStatusInput,
 } from "./fulfillment.validation";
 
+export async function listFulfillmentWorkQueue() {
+  return prisma.order.findMany({
+    where: { status: "CONFIRMED" },
+    orderBy: { createdAt: "asc" },
+    take: 100,
+    include: {
+      items: { select: { id: true, productName: true, variantName: true, sku: true, quantity: true, productVariantId: true } },
+      fulfillment: {
+        include: {
+          packages: {
+            orderBy: { createdAt: "asc" },
+            include: { items: { include: { orderItem: { select: { id: true, productName: true, variantName: true, sku: true, quantity: true } }, picks: { include: { location: { include: { warehouse: { select: { id: true, name: true } } } } } } } },
+          },
+        },
+      },
+      inventoryReservations: {
+        where: { status: "CONFIRMED" },
+        include: { locationAllocations: { include: { location: { include: { warehouse: { select: { id: true, name: true } } } } } } },
+      },
+    },
+  });
+}
+
 export async function listReadyOrders() {
   return prisma.order.findMany({
     where: { status: "CONFIRMED", fulfillment: null },
