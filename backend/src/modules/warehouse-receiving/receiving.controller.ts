@@ -1,8 +1,8 @@
 import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import { amendPurchaseOrderToleranceSchema, completePutawaySchema, createPurchaseOrderSchema, createWarehouseLocationSchema, createWarehouseSchema, inspectGoodsSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
-import { amendPurchaseOrderTolerance, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
+import { amendPurchaseOrderToleranceSchema, cancelPurchaseOrderSchema, updatePurchaseOrderSchema, completePutawaySchema, createPurchaseOrderSchema, createWarehouseLocationSchema, createWarehouseSchema, inspectGoodsSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
+import { amendPurchaseOrderTolerance, approvePurchaseOrder, cancelPurchaseOrder, updatePurchaseOrder, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -24,6 +24,21 @@ export async function listOrders(req: AuthenticatedRequest, res: Response): Prom
   }
   const orders = await listPurchaseOrders(status as "DRAFT" | "OPEN" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED" | undefined);
   res.status(200).json({ purchaseOrders: orders });
+}
+
+export async function updateOrder(req:AuthenticatedRequest,res:Response):Promise<void>{
+ const order=idSchema.safeParse(req.params.purchaseOrderId);const body=updatePurchaseOrderSchema.safeParse(req.body);
+ if(!order.success||!body.success){res.status(400).json({message:"Validation failed",errors:body.success?{}:z.flattenError(body.error).fieldErrors});return;}
+ const purchaseOrder=await updatePurchaseOrder(order.data,body.data,req.user!.id);res.status(200).json({purchaseOrder});
+}
+export async function approveOrder(req:AuthenticatedRequest,res:Response):Promise<void>{
+ const order=idSchema.safeParse(req.params.purchaseOrderId);if(!order.success){res.status(400).json({message:"Invalid purchase order ID"});return;}
+ const purchaseOrder=await approvePurchaseOrder(order.data,req.user!.id);res.status(200).json({purchaseOrder});
+}
+export async function cancelOrder(req:AuthenticatedRequest,res:Response):Promise<void>{
+ const order=idSchema.safeParse(req.params.purchaseOrderId);const body=cancelPurchaseOrderSchema.safeParse(req.body);
+ if(!order.success||!body.success){res.status(400).json({message:"Validation failed",errors:body.success?{}:z.flattenError(body.error).fieldErrors});return;}
+ const purchaseOrder=await cancelPurchaseOrder(order.data,body.data.reason,req.user!.id);res.status(200).json({purchaseOrder});
 }
 
 export async function issueOrder(req: AuthenticatedRequest, res: Response): Promise<void> {
