@@ -1066,9 +1066,10 @@ export async function cancelPurchaseOrder(purchaseOrderId:string,reason:string,s
 }
 
 
-export async function listQuarantineBalances() {
+export async function listQuarantineBalances(staffAccountId: string) {
+ const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId);
  return prisma.inventoryLocationBalance.findMany({
-  where:{quantity:{gt:0},location:{type:"QUARANTINE",isActive:true}},
+  where:{quantity:{gt:0},location:{type:"QUARANTINE",isActive:true,warehouseId:{in:warehouseIds}}},
   orderBy:[{location:{warehouse:{name:"asc"}}},{productVariant:{product:{name:"asc"}}}],
   include:{location:{include:{warehouse:{select:{id:true,name:true,code:true}}}},productVariant:{select:{id:true,sku:true,name:true,product:{select:{name:true}}}}}
  });
@@ -1172,6 +1173,7 @@ export async function disposeQuarantine(input:{
  },{timeout:30000});
 }
 
-export async function listQuarantineDestinations(){
- return prisma.warehouseLocation.findMany({where:{type:"STORAGE",isActive:true,warehouse:{isActive:true}},orderBy:[{warehouse:{name:"asc"}},{code:"asc"}],select:{id:true,code:true,name:true,warehouseId:true}});
+export async function listQuarantineDestinations(staffAccountId: string){
+ const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId);
+ return prisma.warehouseLocation.findMany({where:{type:"STORAGE",isActive:true,warehouse:{isActive:true,id:{in:warehouseIds}}},orderBy:[{warehouse:{name:"asc"}},{code:"asc"}],select:{id:true,code:true,name:true,warehouseId:true}});
 }
