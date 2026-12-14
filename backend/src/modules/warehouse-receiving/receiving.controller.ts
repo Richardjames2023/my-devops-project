@@ -1,8 +1,8 @@
 import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import { amendPurchaseOrderToleranceSchema, cancelPurchaseOrderSchema, updatePurchaseOrderSchema, completePutawaySchema, createPurchaseOrderSchema, createWarehouseLocationSchema, createWarehouseSchema, inspectGoodsSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
-import { amendPurchaseOrderTolerance, approvePurchaseOrder, cancelPurchaseOrder, updatePurchaseOrder, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
+import { amendPurchaseOrderToleranceSchema, cancelPurchaseOrderSchema, updatePurchaseOrderSchema, completePutawaySchema, createPurchaseOrderSchema, createWarehouseLocationSchema, createWarehouseSchema, inspectGoodsSchema, receiveGoodsSchema, quarantineDispositionSchema, registerBarcodeSchema } from "./receiving.validation";
+import { amendPurchaseOrderTolerance, approvePurchaseOrder, cancelPurchaseOrder, updatePurchaseOrder, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, listQuarantineBalances, disposeQuarantine, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -179,4 +179,14 @@ export async function getGoodsReceipts(_req: AuthenticatedRequest, res: Response
 export async function getPurchasableVariants(_req: AuthenticatedRequest, res: Response): Promise<void> {
   const variants = await listPurchasableVariants();
   res.status(200).json({ variants });
+}
+
+export async function getQuarantineBalances(_req:AuthenticatedRequest,res:Response):Promise<void>{
+ res.status(200).json({quarantineBalances:await listQuarantineBalances()});
+}
+export async function postQuarantineDisposition(req:AuthenticatedRequest,res:Response):Promise<void>{
+ const body=quarantineDispositionSchema.safeParse(req.body);
+ if(!body.success){res.status(400).json({message:"Validation failed",errors:z.flattenError(body.error).fieldErrors});return;}
+ const result=await disposeQuarantine(body.data,req.user!.id);
+ res.status(result.replayed?200:201).json(result);
 }
