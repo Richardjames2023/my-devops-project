@@ -1,5 +1,5 @@
 ALTER TABLE "inventory_stocktake_lines"
-  DROP CONSTRAINT IF EXISTS "inventory_stocktake_lines_stocktakeId_locationId_productVariantId_key";
+  DROP INDEX IF EXISTS "inventory_stocktake_lines_stocktakeId_locationId_productVariantId_key";
 
 ALTER TABLE "inventory_stocktake_lines"
   ADD COLUMN "batchId" UUID,
