@@ -124,12 +124,13 @@ export async function postInspection(req: AuthenticatedRequest, res: Response): 
 }
 
 export async function getPutawayTasks(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") { res.status(401).json({ message: "Staff authentication required" }); return; }
   const status = req.query.status;
   if (status !== undefined && !["PENDING", "IN_PROGRESS", "PARTIALLY_COMPLETED", "COMPLETED", "CANCELLED"].includes(String(status))) {
     res.status(400).json({ message: "Invalid putaway status" });
     return;
   }
-  const tasks = await listPutawayTasks(req.user!.id, status as "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED" | undefined);
+  const tasks = await listPutawayTasks(req.user.id, status as "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED" | undefined);
   res.status(200).json({ putawayTasks: tasks });
 }
 
@@ -204,7 +205,8 @@ export async function postWarehouseLocation(req: AuthenticatedRequest, res: Resp
 }
 
 export async function getGoodsReceipts(req: AuthenticatedRequest, res: Response): Promise<void> {
-  const receipts = await listGoodsReceipts(req.user!.id);
+  if (!req.user || req.user.identityType !== "STAFF") { res.status(401).json({ message: "Staff authentication required" }); return; }
+  const receipts = await listGoodsReceipts(req.user.id);
   res.status(200).json({ goodsReceipts: receipts });
 }
 
