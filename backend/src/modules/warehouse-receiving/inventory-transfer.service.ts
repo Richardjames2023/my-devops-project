@@ -84,6 +84,12 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
     if (transfer.status !== "DRAFT") throw new AppError("Only draft transfers can be dispatched",409);
     await assertWarehouseStaffAccess(tx,transfer.sourceWarehouseId,staffAccountId);
     for (const line of transfer.lines) {
+      await tx.$queryRaw`
+        SELECT id FROM inventory_location_balances
+        WHERE "locationId"=${line.sourceLocationId}::uuid
+          AND "productVariantId"=${line.productVariantId}::uuid
+        FOR UPDATE
+      `;
       const reserved = await tx.inventoryReservationAllocation.aggregate({
         where:{locationId:line.sourceLocationId,reservation:{status:"PENDING"}},
         _sum:{quantity:true},
