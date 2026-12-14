@@ -12,6 +12,10 @@ export async function listSupplierInvoices(){
 }
 export async function createSupplierInvoice(input:InvoiceInput,staffAccountId:string){
  return prisma.$transaction(async tx=>{
+  // Serialize invoice reconciliation for a purchase order. Without this lock,
+  // two concurrent partial invoices could both observe the same unbilled receipt quantity.
+  const locked=await tx.$queryRaw<Array<{id:string}>>`SELECT id FROM purchase_orders WHERE id=${input.purchaseOrderId}::uuid FOR UPDATE`;
+  if(!locked.length)throw new AppError("Purchase order not found",404);
   const po=await tx.purchaseOrder.findUnique({where:{id:input.purchaseOrderId},include:{lines:true,receipts:{select:{id:true}}}});
   if(!po)throw new AppError("Purchase order not found",404);
   if(!po.supplierId)throw new AppError("Link this purchase order to a supplier before invoicing",409);
