@@ -807,9 +807,9 @@ export async function approvePurchaseOrder(purchaseOrderId: string, staffAccount
 }
 
 export async function updatePurchaseOrder(purchaseOrderId:string, input: {
- supplierId?:string; supplierReference?:string|null; currency?:string; notes?:string|null;
- expectedDeliveryDate?:Date|null; paymentTerms?:string|null;
- lines?:Array<{productVariantId:string;orderedQuantity:number;unitCost:string}>;
+ supplierId?:string | undefined; supplierReference?:string | null | undefined; currency?:string | undefined; notes?:string | null | undefined;
+ expectedDeliveryDate?:Date | null | undefined; paymentTerms?:string | null | undefined;
+ lines?:Array<{productVariantId:string;orderedQuantity:number;unitCost:string}> | undefined;
 }, staffAccountId:string) {
  return prisma.$transaction(async tx=>{
   const locked=await tx.$queryRaw<Array<{id:string}>>`SELECT id FROM purchase_orders WHERE id = ${purchaseOrderId}::uuid FOR UPDATE`;
@@ -878,7 +878,7 @@ export async function listQuarantineBalances() {
 
 export async function disposeQuarantine(input:{
  reference:string;idempotencyKey:string;productVariantId:string;warehouseId:string;quarantineLocationId:string;
- destinationLocationId?:string;type:"RELEASE"|"WRITE_OFF";quantity:number;reason:string;
+ destinationLocationId?:string | undefined;type:"RELEASE"|"WRITE_OFF";quantity:number;reason:string;
 },staffAccountId:string){
  return prisma.$transaction(async tx=>{
   const prior=await tx.quarantineDisposition.findUnique({where:{idempotencyKey:input.idempotencyKey}});
