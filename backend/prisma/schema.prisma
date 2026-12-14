@@ -28,6 +28,7 @@ model InventoryBatch {
   balances           InventoryBatchLocationBalance[]
   serialUnits        InventorySerialUnit[]
   pickConsumptions   PackageItemPickBatch[]
+  stocktakeLines     InventoryStocktakeLine[]
 
   @@index([productVariantId, receivedAt, id])
   @@map("inventory_batches")
@@ -169,8 +170,10 @@ model InventoryStocktakeLine {
   stocktakeId       String              @db.Uuid
   locationId        String              @db.Uuid
   productVariantId  String              @db.Uuid
+  batchId           String?             @db.Uuid
   expectedQuantity  Int
   countedQuantity   Int?
+  countedSerialNumbers String[]          @default([])
   variance          Int?
   countedByStaffId  String?             @db.Uuid
   countedAt         DateTime?
@@ -178,8 +181,9 @@ model InventoryStocktakeLine {
   stocktake         InventoryStocktake  @relation(fields: [stocktakeId], references: [id], onDelete: Cascade)
   location          WarehouseLocation   @relation(fields: [locationId], references: [id], onDelete: Restrict)
   productVariant    ProductVariant      @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  batch             InventoryBatch?     @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
-  @@unique([stocktakeId, locationId, productVariantId])
+  @@index([stocktakeId, locationId, productVariantId, batchId])
   @@index([locationId, productVariantId])
   @@map("inventory_stocktake_lines")
 }
