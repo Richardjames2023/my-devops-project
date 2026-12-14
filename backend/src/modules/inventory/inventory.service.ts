@@ -333,3 +333,48 @@ export async function getReplenishmentReport(staffAccountId: string, warehouseId
     }))
     .sort((a, b) => a.available - a.lowStockThreshold - (b.available - b.lowStockThreshold));
 }
+
+
+export async function getInventoryExpiryReport(staffAccountId: string, warehouseId?: string) {
+  const assignments = await prisma.warehouseStaffAssignment.findMany({
+    where: { staffAccountId, isActive: true },
+    select: { warehouseId: true },
+  });
+  const assignedIds = assignments.map(item => item.warehouseId);
+  if (warehouseId && assignedIds.length && !assignedIds.includes(warehouseId)) {
+    throw new AppError("You are not assigned to this warehouse", 403);
+  }
+  const warehouseIds = warehouseId ? [warehouseId] : assignedIds;
+  const now = new Date();
+  const cutoff = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const batches = await prisma.inventoryBatch.findMany({
+    where: {
+      expiryDate: { not: null },
+      balances: { some: { quantity: { gt: 0 }, location: { isActive: true, warehouse: { isActive: true, ...(warehouseIds.length ? { id: { in: warehouseIds } } : {}) } } } },
+    },
+    include: {
+      productVariant: { select: { id: true, sku: true, name: true, product: { select: { name: true, category: { select: { name: true, requiresExpiryTracking: true } } } } } },
+      balances: {
+        where: { quantity: { gt: 0 }, location: { isActive: true, warehouse: { isActive: true, ...(warehouseIds.length ? { id: { in: warehouseIds } } : {}) } } },
+        include: { location: { include: { warehouse: { select: { id: true, code: true, name: true } } } },
+      },
+    },
+    orderBy: [{ expiryDate: "asc" }, { receivedAt: "asc" }],
+  });
+  return batches.flatMap(batch => batch.balances.map(balance => ({
+    batchId: batch.id,
+    batchNumber: batch.batchNumber,
+    expiryDate: batch.expiryDate,
+    status: batch.expiryDate! < now ? "EXPIRED" : batch.expiryDate! <= cutoff ? "EXPIRING_SOON" : "VALID",
+    productName: batch.productVariant.product.name,
+    variantName: batch.productVariant.name,
+    sku: batch.productVariant.sku,
+    category: batch.productVariant.product.category.name,
+    requiresExpiryTracking: batch.productVariant.product.category.requiresExpiryTracking,
+    warehouse: balance.location.warehouse,
+    locationCode: balance.location.code,
+    locationName: balance.location.name,
+    quantity: balance.quantity,
+    receivedAt: batch.receivedAt,
+  })));
+}
