@@ -41,6 +41,36 @@ function isChatMessage(value: unknown): value is ChatMessage {
     typeof item.createdAt === "string";
 }
 
+function CustomerChatAttachment({ conversationId, file, onOpen }: {
+  conversationId: string;
+  file: { id: string; originalName: string; mimeType: string; sizeBytes: number };
+  onOpen: (attachmentId: string) => void;
+}) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file.mimeType.startsWith("image/")) return;
+    let active = true;
+    let objectUrl: string | null = null;
+    void (async () => {
+      try {
+        const authenticated = await restoreAuthSession();
+        const token = authenticated ? getAccessToken() : null;
+        const response = await fetch(`${getApiOrigin()}/api/v1/chat/conversations/${conversationId}/attachments/${file.id}`, {
+          credentials: "include",
+          ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+        });
+        if (!response.ok) return;
+        objectUrl = URL.createObjectURL(await response.blob());
+        if (active) setPreviewUrl(objectUrl);
+        else URL.revokeObjectURL(objectUrl);
+      } catch { /* Keep the accessible attachment card when preview loading fails. */ }
+    })();
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [conversationId, file.id, file.mimeType]);
+  if (previewUrl) return <button type="button" className="ccb-chat-image-attachment" onClick={() => onOpen(file.id)} aria-label={`Open image ${file.originalName}`}><img src={previewUrl} alt={file.originalName}/><span>{file.originalName}</span></button>;
+  return <button type="button" className="ccb-chat-attachment" onClick={() => onOpen(file.id)}><span>{file.mimeType === "application/pdf" ? "PDF" : "FILE"}</span><span>{file.originalName}</span><small>{(file.sizeBytes / 1024).toFixed(0)} KB</small></button>;
+}
+
 export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: { orderId?: string; guestOrderAccessToken?: string }) {
   const [open, setOpen] = useState(false);
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -426,7 +456,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
                   <div key={message.id} className={`ccb-chat-message ccb-chat-message--${message.senderType.toLowerCase()}`}>
                     {message.senderType === "AGENT" && <span className="ccb-chat-sender">Customer care</span>}
                     <p>{message.content}</p>
-                    {message.attachments?.map(file => <button key={file.id} type="button" className="ccb-chat-attachment" onClick={() => void openCustomerAttachment(file.id)}>{file.originalName}</button>)}
+                    {message.attachments?.map(file => <CustomerChatAttachment key={file.id} conversationId={conversation.id} file={file} onOpen={id => void openCustomerAttachment(id)}/>)}
                     <time>{new Intl.DateTimeFormat("en-NG", { hour: "2-digit", minute: "2-digit" }).format(new Date(message.createdAt))}</time>
                   </div>
                 ))}
