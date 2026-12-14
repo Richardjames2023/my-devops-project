@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
 import { amendOrderTolerance, createOrder, getPutawayTasks, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
+import { createTransfer, dispatchTransfer, receiveTransfer } from "./inventory-transfer.controller";
 
 const router = Router();
 router.use(authenticate);
@@ -18,4 +19,7 @@ router.post("/purchase-orders/:purchaseOrderId/receipts", authorize("inventory.r
 router.post("/goods-receipts/:goodsReceiptId/inspections", authorize("inventory.inspect"), postInspection);
 router.get("/putaway-tasks", authorize("inventory.putaway"), getPutawayTasks);
 router.post("/putaway-tasks/:taskId/movements", authorize("inventory.putaway"), postPutaway);
+router.post("/transfers", authorize("inventory.manage"), createTransfer);
+router.post("/transfers/:transferId/dispatch", authorize("inventory.manage"), dispatchTransfer);
+router.post("/transfers/:transferId/receive", authorize("inventory.manage"), receiveTransfer);
 export default router;
