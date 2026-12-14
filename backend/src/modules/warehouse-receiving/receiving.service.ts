@@ -793,6 +793,75 @@ export async function createWarehouseLocation(
 }
 
 
+
+export async function listWarehouseDirectory() {
+  return prisma.warehouse.findMany({
+    orderBy: [{ isActive: "desc" }, { name: "asc" }],
+    include: { locations: { orderBy: [{ type: "asc" }, { code: "asc" }] } },
+  });
+}
+
+export async function updateWarehouse(warehouseId: string, input: { name?: string; isActive?: boolean }, staffAccountId: string) {
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM warehouses WHERE id = ${warehouseId}::uuid FOR UPDATE`;
+    const current = await tx.warehouse.findUnique({ where: { id: warehouseId } });
+    if (!current) throw new AppError("Warehouse not found", 404);
+    if (input.isActive === false && current.isActive) {
+      const [stock, batches, transfers, assignments, activeLocations] = await Promise.all([
+        tx.inventoryLocationBalance.count({ where: { quantity: { gt: 0 }, location: { warehouseId } } }),
+        tx.inventoryBatchLocationBalance.count({ where: { quantity: { gt: 0 }, location: { warehouseId } } }),
+        tx.inventoryTransfer.count({ where: { status: "IN_TRANSIT", OR: [{ sourceWarehouseId: warehouseId }, { destinationWarehouseId: warehouseId }] } }),
+        tx.warehouseStaffAssignment.count({ where: { warehouseId, isActive: true } }),
+        tx.warehouseLocation.count({ where: { warehouseId, isActive: true } }),
+      ]);
+      if (stock || batches || transfers || assignments || activeLocations) {
+        throw new AppError("Deactivate or move stock, transfers, staff assignments and locations before deactivating this warehouse", 409);
+      }
+    }
+    const updated = await tx.warehouse.update({
+      where: { id: warehouseId },
+      data: { ...(input.name !== undefined ? { name: input.name.trim() } : {}), ...(input.isActive !== undefined ? { isActive: input.isActive } : {}) },
+    });
+    await createAuditLog(tx, { staffAccountId, action: "WAREHOUSE_UPDATED", entity: "Warehouse", entityId: warehouseId, oldValues: { name: current.name, isActive: current.isActive }, newValues: { name: updated.name, isActive: updated.isActive } });
+    return updated;
+  });
+}
+
+export async function updateWarehouseLocation(warehouseId: string, locationId: string, input: { name?: string; isActive?: boolean; parentId?: string | null }, staffAccountId: string) {
+  return prisma.$transaction(async tx => {
+    const current = await tx.warehouseLocation.findUnique({ where: { id: locationId } });
+    if (!current || current.warehouseId !== warehouseId) throw new AppError("Warehouse location not found", 404);
+    if (input.parentId !== undefined && input.parentId !== null) {
+      const parent = await tx.warehouseLocation.findUnique({ where: { id: input.parentId } });
+      if (!parent || parent.warehouseId !== warehouseId || !parent.isActive || parent.id === locationId) {
+        throw new AppError("Parent location must be active, belong to this warehouse and not be the location itself", 400);
+      }
+    }
+    if (input.isActive === false && current.isActive) {
+      const [balances, batchBalances, allocations, transfers, children] = await Promise.all([
+        tx.inventoryLocationBalance.count({ where: { locationId, quantity: { gt: 0 } } }),
+        tx.inventoryBatchLocationBalance.count({ where: { locationId, quantity: { gt: 0 } } }),
+        tx.inventoryReservationAllocation.count({ where: { locationId, pickedQuantity: { lt: tx.inventoryReservationAllocation.fields.quantity } } }),
+        tx.inventoryTransferLine.count({ where: { OR: [{ sourceLocationId: locationId }, { destinationLocationId: locationId }], transfer: { status: "IN_TRANSIT" } } }),
+        tx.warehouseLocation.count({ where: { parentId: locationId, isActive: true } }),
+      ]);
+      if (balances || batchBalances || allocations || transfers || children) {
+        throw new AppError("Move stock, resolve reservations and transfers, and deactivate child locations before deactivating this location", 409);
+      }
+    }
+    const updated = await tx.warehouseLocation.update({
+      where: { id: locationId },
+      data: {
+        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        ...(input.parentId !== undefined ? { parentId: input.parentId } : {}),
+      },
+    });
+    await createAuditLog(tx, { staffAccountId, action: "WAREHOUSE_LOCATION_UPDATED", entity: "WarehouseLocation", entityId: locationId, oldValues: { name: current.name, isActive: current.isActive, parentId: current.parentId }, newValues: { name: updated.name, isActive: updated.isActive, parentId: updated.parentId } });
+    return updated;
+  });
+}
+
 export async function approvePurchaseOrder(purchaseOrderId: string, staffAccountId: string) {
   return prisma.$transaction(async tx => {
     const locked = await tx.$queryRaw<Array<{id:string}>>`SELECT id FROM purchase_orders WHERE id = ${purchaseOrderId}::uuid FOR UPDATE`;
