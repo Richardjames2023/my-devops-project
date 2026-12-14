@@ -22,6 +22,9 @@ export async function getStocktake(actorId: string, id: string) {
   });
   if (!result) throw new AppError("Stocktake not found", 404);
   await prisma.$transaction(tx => assertWarehouseStaffAccess(tx, result.warehouseId, actorId));
+  if (result.status === "COUNTING") {
+    return { ...result, lines: result.lines.map(line => ({ ...line, expectedQuantity: null, variance: null })) };
+  }
   return result;
 }
 export async function createStocktake(actorId: string, input: { warehouseId: string; reference: string; notes?: string | undefined }) {
@@ -29,21 +32,41 @@ export async function createStocktake(actorId: string, input: { warehouseId: str
     await assertWarehouseStaffAccess(tx, input.warehouseId, actorId);
     const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, isActive: true }, select: { id: true } });
     if (!warehouse) throw new AppError("Active warehouse not found", 404);
-    const balances = await tx.inventoryLocationBalance.findMany({
-      where: { quantity: { gte: 0 }, location: { warehouseId: input.warehouseId, type: "STORAGE", isActive: true } },
-      select: { locationId: true, productVariantId: true, quantity: true },
-      orderBy: [{ locationId: "asc" }, { productVariantId: "asc" }],
+    const locations = await tx.warehouseLocation.findMany({
+      where: { warehouseId: input.warehouseId, type: "STORAGE", isActive: true },
+      select: { id: true },
+      orderBy: [{ code: "asc" }, { id: "asc" }],
     });
+    const variants = await tx.productVariant.findMany({
+      where: { isActive: true, inventory: { isNot: null } },
+      select: { id: true },
+      orderBy: { sku: "asc" },
+    });
+    const balances = await tx.inventoryLocationBalance.findMany({
+      where: { locationId: { in: locations.map(location => location.id) }, productVariantId: { in: variants.map(variant => variant.id) } },
+      select: { locationId: true, productVariantId: true, quantity: true },
+    });
+    const balanceByKey = new Map(balances.map(balance => [`${balance.locationId}:${balance.productVariantId}`, balance.quantity]));
+    const snapshotLines = locations.flatMap(location => variants.map(variant => ({
+      locationId: location.id,
+      productVariantId: variant.id,
+      expectedQuantity: balanceByKey.get(`${location.id}:${variant.id}`) ?? 0,
+    })));
     const created = await tx.inventoryStocktake.create({
       data: {
         reference: input.reference.trim(), warehouseId: input.warehouseId,
         createdByStaffAccountId: actorId, status: "COUNTING",
         ...(input.notes !== undefined ? { notes: input.notes.trim() } : {}),
-        lines: { create: balances.map(b => ({ locationId: b.locationId, productVariantId: b.productVariantId, expectedQuantity: b.quantity })) },
+
       },
       include: { lines: true },
     });
-    await createAuditLog(tx, { staffAccountId: actorId, action: "INVENTORY_STOCKTAKE_CREATED", entity: "InventoryStocktake", entityId: created.id, newValues: { reference: created.reference, warehouseId: created.warehouseId, lineCount: created.lines.length } });
+    if (snapshotLines.length) {
+      await tx.inventoryStocktakeLine.createMany({
+        data: snapshotLines.map(line => ({ stocktakeId: created.id, ...line })),
+      });
+    }
+    await createAuditLog(tx, { staffAccountId: actorId, action: "INVENTORY_STOCKTAKE_CREATED", entity: "InventoryStocktake", entityId: created.id, newValues: { reference: created.reference, warehouseId: created.warehouseId, lineCount: snapshotLines.length } });
     return created;
   });
 }
@@ -78,6 +101,9 @@ export async function approveStocktake(actorId: string, id: string) {
     if (!stocktake) throw new AppError("Stocktake not found", 404);
     await assertWarehouseStaffAccess(tx, stocktake.warehouseId, actorId);
     if (stocktake.status !== "SUBMITTED") throw new AppError("Only submitted stocktakes can be approved", 409);
+    if (stocktake.createdByStaffAccountId === actorId || stocktake.lines.some(line => line.countedByStaffId === actorId)) {
+      throw new AppError("Stocktakes must be approved by a different staff member who did not perform the count", 403);
+    }
     for (const line of stocktake.lines) {
       if (line.countedQuantity === null) throw new AppError("Stocktake contains uncounted lines", 409);
       const balance = await tx.inventoryLocationBalance.findUnique({ where: { locationId_productVariantId: { locationId: line.locationId, productVariantId: line.productVariantId } } });
@@ -100,8 +126,8 @@ export async function approveStocktake(actorId: string, id: string) {
       await tx.stockMovement.create({ data: { inventoryId: inventory.id, type: "ADJUSTMENT", quantity: Math.abs(delta), reference: stocktake.reference, reason: "Approved physical stocktake variance", notes: `Stocktake ${stocktake.reference}: ${delta > 0 ? "increase" : "decrease"} of ${Math.abs(delta)} units.` } });
       await tx.inventoryLocationMovement.create({ data: { productVariantId: line.productVariantId, ...(delta < 0 ? { sourceLocationId: line.locationId } : { destinationLocationId: line.locationId }), quantity: Math.abs(delta), movementType: "STOCKTAKE_ADJUSTMENT", referenceType: "STOCKTAKE", referenceId: stocktake.id, actorStaffAccountId: actorId, reason: "Approved physical count variance" } });
     }
-    const updated = await tx.inventoryStocktake.update({ where: { id }, data: { status: "COMPLETED", approvedAt: new Date(), completedAt: new Date() } });
-    await createAuditLog(tx, { staffAccountId: actorId, action: "INVENTORY_STOCKTAKE_APPROVED", entity: "InventoryStocktake", entityId: id, newValues: { status: updated.status, lineCount: stocktake.lines.length } });
+    const updated = await tx.inventoryStocktake.update({ where: { id }, data: { status: "COMPLETED", approvedAt: new Date(), approvedByStaffAccountId: actorId, completedAt: new Date() } });
+    await createAuditLog(tx, { staffAccountId: actorId, action: "INVENTORY_STOCKTAKE_APPROVED", entity: "InventoryStocktake", entityId: id, newValues: { status: updated.status, approvedByStaffAccountId: actorId, lineCount: stocktake.lines.length } });
     return updated;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
