@@ -8,7 +8,8 @@ import {
 } from "./stock-movement.validation";
 import {
   adjustStock,
-  createStockMovement,\n  listInventoryMovementHistory,
+  createStockMovement,
+  listInventoryMovementHistory,
 } from "./stock-movement.service";
 
 export async function create(
