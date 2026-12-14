@@ -3,8 +3,8 @@ import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
 
 export interface SupplierInput {
-  code: string; name: string; email?: string; phone?: string; contactName?: string;
-  address?: string; city?: string; state?: string; notes?: string; paymentTerms?: string; defaultCurrency?: string;
+  code: string; name: string; email?: string | undefined; phone?: string | undefined; contactName?: string | undefined;
+  address?: string | undefined; city?: string | undefined; state?: string | undefined; notes?: string | undefined; paymentTerms?: string | undefined; defaultCurrency?: string | undefined;
 }
 export async function listSuppliers(includeInactive = false) {
   return prisma.supplier.findMany({
@@ -40,7 +40,7 @@ export async function createSupplier(actorId: string, input: SupplierInput) {
   });
   return supplier;
 }
-export async function updateSupplier(actorId: string, id: string, input: Partial<SupplierInput> & { isActive?: boolean }) {
+export async function updateSupplier(actorId: string, id: string, input: Partial<SupplierInput> & { isActive?: boolean | undefined }) {
   return prisma.$transaction(async tx => {
     const existing = await tx.supplier.findUnique({ where: { id } });
     if (!existing) throw new AppError("Supplier not found", 404);
