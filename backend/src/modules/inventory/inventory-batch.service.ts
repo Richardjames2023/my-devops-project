@@ -30,19 +30,7 @@ export async function applyFifoLocationDelta(
     return;
   }
   if (variant.product.category.requiresSerialTracking) {
-    const serialUnits = await tx.inventorySerialUnit.findMany({
-      where: { productVariantId: input.productVariantId, locationId: input.locationId, status: "AVAILABLE" },
-      orderBy: { serialNumber: "asc" },
-      take: Math.abs(input.delta),
-      select: { id: true },
-    });
-    if (serialUnits.length !== Math.abs(input.delta)) {
-      throw new AppError("Serial-tracked stock does not have enough serial records to support this reduction", 409);
-    }
-    await tx.inventorySerialUnit.updateMany({
-      where: { id: { in: serialUnits.map(unit => unit.id) } },
-      data: { locationId: null, status: "WRITTEN_OFF" },
-    });
+    throw new AppError("Serial-tracked stock must be adjusted through a workflow that identifies the affected serial numbers", 409);
   }
   const balances = await tx.inventoryBatchLocationBalance.findMany({
     where: { locationId: input.locationId, quantity: { gt: 0 }, batch: { productVariantId: input.productVariantId } },
