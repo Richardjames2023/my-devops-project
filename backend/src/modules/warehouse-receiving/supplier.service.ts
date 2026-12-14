@@ -4,7 +4,7 @@ import { createAuditLog } from "../../common/utils/audit-log";
 
 export interface SupplierInput {
   code: string; name: string; email?: string; phone?: string; contactName?: string;
-  address?: string; city?: string; state?: string; notes?: string;
+  address?: string; city?: string; state?: string; notes?: string; paymentTerms?: string; defaultCurrency?: string;
 }
 export async function listSuppliers(includeInactive = false) {
   return prisma.supplier.findMany({
@@ -32,6 +32,8 @@ export async function createSupplier(actorId: string, input: SupplierInput) {
       ...(input.city !== undefined ? { city: input.city.trim() || null } : {}),
       ...(input.state !== undefined ? { state: input.state.trim() || null } : {}),
       ...(input.notes !== undefined ? { notes: input.notes.trim() || null } : {}),
+      ...(input.paymentTerms !== undefined ? { paymentTerms: input.paymentTerms.trim() || null } : {}),
+      ...(input.defaultCurrency !== undefined ? { defaultCurrency: input.defaultCurrency.trim().toUpperCase() || null } : {}),
     }});
     await createAuditLog(tx, { staffAccountId: actorId, action: "SUPPLIER_CREATED", entity: "Supplier", entityId: created.id, newValues: { code: created.code, name: created.name } });
     return created;
@@ -52,9 +54,11 @@ export async function updateSupplier(actorId: string, id: string, input: Partial
       ...(input.city !== undefined ? { city: input.city.trim() || null } : {}),
       ...(input.state !== undefined ? { state: input.state.trim() || null } : {}),
       ...(input.notes !== undefined ? { notes: input.notes.trim() || null } : {}),
+      ...(input.paymentTerms !== undefined ? { paymentTerms: input.paymentTerms.trim() || null } : {}),
+      ...(input.defaultCurrency !== undefined ? { defaultCurrency: input.defaultCurrency.trim().toUpperCase() || null } : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
     }});
-    await createAuditLog(tx, { staffAccountId: actorId, action: "SUPPLIER_UPDATED", entity: "Supplier", entityId: id, oldValues: { code: existing.code, name: existing.name, isActive: existing.isActive }, newValues: { code: updated.code, name: updated.name, isActive: updated.isActive } });
+    await createAuditLog(tx, { staffAccountId: actorId, action: "SUPPLIER_UPDATED", entity: "Supplier", entityId: id, oldValues: { code: existing.code, name: existing.name, isActive: existing.isActive, paymentTerms: existing.paymentTerms, defaultCurrency: existing.defaultCurrency }, newValues: { code: updated.code, name: updated.name, isActive: updated.isActive, paymentTerms: updated.paymentTerms, defaultCurrency: updated.defaultCurrency } });
     return updated;
   });
 }
