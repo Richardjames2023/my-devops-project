@@ -271,6 +271,7 @@ model StaffAccount {
   updatedPromotionDefaults                PromotionBannerDefault[]         @relation("PromotionBannerDefaultUpdater")
   createdInvitations                      StaffInvitation[]                @relation("StaffInvitationCreator")
   assignedRoleRecords                     StaffAccountRole[]               @relation("StaffRoleAssigner")
+  createdWarehouseAssignments             WarehouseStaffAssignment[]       @relation("WarehouseStaffAssignmentCreator")
   inspectedReturnItems                    ReturnItemInspection[]           @relation("StaffReturnItemInspections")
   resolvedPaymentInventoryReconciliations PaymentInventoryReconciliation[] @relation("StaffPaymentInventoryReconciliationResolver")
   notifications                           Notification[]
@@ -773,6 +774,8 @@ model ProductVariant {
   inventory        Inventory?
   barcodes         ProductVariantBarcode[]
   purchaseOrderLines PurchaseOrderLine[]
+  inventoryLocationMovements InventoryLocationMovement[]
+  inventoryTransferLines InventoryTransferLine[]
   locationBalances   InventoryLocationBalance[]
   orderItems       OrderItem[]
   product          Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -972,7 +975,6 @@ model InventoryLocationBalance {
   updatedAt        DateTime         @updatedAt
   location         WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
   productVariant   ProductVariant   @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
-  movementsFrom InventoryLocationMovement[] @relation("InventoryLocationMovementVariant")
 
   @@unique([locationId, productVariantId])
   @@index([productVariantId])
@@ -1834,6 +1836,7 @@ model InventoryReservation {
   confirmedAt DateTime?
   inventory   Inventory         @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
   order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  locationAllocations InventoryReservationAllocation[]
 
   @@unique([orderId, inventoryId])
   @@index([inventoryId])
