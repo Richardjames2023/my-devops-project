@@ -1,6 +1,5 @@
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { z } from "zod";
 import { createInventorySchema } from "./inventory.validation";
 import {
