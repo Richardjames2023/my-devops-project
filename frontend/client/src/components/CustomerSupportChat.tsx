@@ -92,7 +92,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
   const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState(false);
   const [connection, setConnection] = useState<"connecting" | "connected" | "offline">("offline");
-  const [agentTyping, setAgentTyping] = useState(false);
+  const [assistantTyping, setAssistantTyping] = useState(false);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState("");
@@ -260,10 +260,10 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
       if (isChatMessage(message)) addMessage(message);
     });
     socket.on("chat:typing", (payload: { conversationId?: string; actorType?: string; isTyping?: boolean }) => {
-      if (payload?.conversationId !== conversation.id || payload.actorType !== "AGENT") return;
-      setAgentTyping(Boolean(payload.isTyping));
+      if (payload?.conversationId !== conversation.id || payload.actorType !== "AGENT" && payload.actorType !== "BOT") return;
+      setAssistantTyping(Boolean(payload.isTyping));
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-      typingTimerRef.current = setTimeout(() => setAgentTyping(false), 4_000);
+      typingTimerRef.current = setTimeout(() => setAssistantTyping(false), 4_000);
     });
     socket.on("chat:conversation:status", (payload: { status?: string }) => {
       if (payload?.status && ["BOT_ACTIVE", "WAITING_FOR_AGENT", "HUMAN_ACTIVE", "CLOSED"].includes(payload.status)) {
@@ -481,7 +481,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
                   </div>
                 </div>
               )}
-              {agentTyping && <div className="ccb-chat-typing" aria-live="polite"><span/><span/><span/> Customer care is typing…</div>}
+              {assistantTyping && <div className="ccb-chat-typing" aria-live="polite"><span/><span/><span/> {conversation.status === "HUMAN_ACTIVE" ? "Customer care is typing…" : "ClickClickBuy is typing…"}</div>}
               {conversation.status === "WAITING_FOR_AGENT" && <div className="ccb-chat-queue-note">Your request is in the customer-care queue. An agent will join as soon as one is available.</div>}
                 {conversation.status === "HUMAN_ACTIVE" && <div className="ccb-chat-queue-note">A customer-care agent has joined the conversation.</div>}
                 {conversation.status === "CLOSED" && <div className="ccb-chat-queue-note">This conversation has been closed. Start a new conversation to contact us again.</div>}
