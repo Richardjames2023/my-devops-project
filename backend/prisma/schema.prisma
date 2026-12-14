@@ -1,3 +1,17 @@
+model InventoryTransferLineBatch {
+  id              String               @id @default(uuid()) @db.Uuid
+  transferLineId  String               @db.Uuid
+  batchId         String               @db.Uuid
+  quantity        Int
+  receivedQuantity Int                 @default(0)
+  transferLine    InventoryTransferLine @relation(fields: [transferLineId], references: [id], onDelete: Cascade)
+  batch           InventoryBatch       @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@unique([transferLineId, batchId])
+  @@index([batchId])
+  @@map("inventory_transfer_line_batches")
+}
+
 model InventoryBatch {
   id                 String                       @id @default(uuid()) @db.Uuid
   productVariantId   String                       @db.Uuid
@@ -14,6 +28,7 @@ model InventoryBatch {
 
   @@index([productVariantId, receivedAt, id])
   @@map("inventory_batches")
+  transferAllocations InventoryTransferLineBatch[]
 }
 
 model InventoryBatchLocationBalance {
@@ -220,6 +235,7 @@ model InventoryTransfer {
 }
 
 model InventoryTransferLine {
+  batchAllocations InventoryTransferLineBatch[]
   id                    String             @id @default(uuid()) @db.Uuid
   transferId            String             @db.Uuid
   productVariantId      String             @db.Uuid
