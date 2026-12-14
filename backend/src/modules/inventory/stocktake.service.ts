@@ -3,6 +3,7 @@ import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
 import { assertWarehouseStaffAccess } from "../warehouse-receiving/warehouse-access.service";
+import { applyFifoLocationDelta } from "./inventory-batch.service";
 
 export async function listStocktakes(actorId: string, warehouseId?: string) {
   const assignments = await prisma.warehouseStaffAssignment.findMany({ where: { staffAccountId: actorId, isActive: true }, select: { warehouseId: true } });
@@ -91,6 +92,7 @@ export async function approveStocktake(actorId: string, id: string) {
       const inventory = await tx.inventory.findUnique({ where: { productVariantId: line.productVariantId } });
       if (!inventory) throw new AppError("Inventory record not found for a stocktake item", 409);
       if (delta < 0 && inventory.quantity + delta < 0) throw new AppError("Stocktake variance would make aggregate sellable inventory negative", 409);
+      await applyFifoLocationDelta(tx, { locationId: line.locationId, productVariantId: line.productVariantId, delta, reference: `STOCKTAKE-${stocktake.reference}-${line.id}` });
       if (balance) await tx.inventoryLocationBalance.update({ where: { id: balance.id }, data: { quantity: line.countedQuantity } });
       else if (line.countedQuantity > 0) await tx.inventoryLocationBalance.create({ data: { locationId: line.locationId, productVariantId: line.productVariantId, quantity: line.countedQuantity } });
       await tx.inventory.update({ where: { id: inventory.id }, data: { quantity: { increment: delta } } });
