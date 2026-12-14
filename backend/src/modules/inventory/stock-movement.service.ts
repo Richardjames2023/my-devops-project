@@ -28,6 +28,11 @@ async function deductAvailableLocationStock(
     JOIN warehouses w ON w.id=l."warehouseId"
     WHERE b."productVariantId"=${productVariantId}::uuid
       AND l.type='STORAGE' AND l."isActive" AND w."isActive"
+      AND (
+        ${staffAccountId ?? null}::uuid IS NULL
+        OR NOT EXISTS (SELECT 1 FROM warehouse_staff_assignments wa WHERE wa."warehouseId"=w.id AND wa."isActive"=true)
+        OR EXISTS (SELECT 1 FROM warehouse_staff_assignments wa WHERE wa."warehouseId"=w.id AND wa."staffAccountId"=${staffAccountId ?? null}::uuid AND wa."isActive"=true)
+      )
     ORDER BY w.code,l.code,b.id
     FOR UPDATE OF b
   `;
@@ -54,6 +59,7 @@ async function deductAvailableLocationStock(
 
 export async function createStockMovement(
   input: CreateStockMovementInput,
+  staffAccountId?: string,
 ) {
   // Receipt, return, sale and adjustment quantities must only be posted by
   // their owning business workflows. This endpoint is limited to write-offs.
@@ -119,6 +125,7 @@ export async function createStockMovement(
       "STOCK_MOVEMENT",
       input.reference ?? inventory.id,
       input.reason ?? `Inventory ${input.type.toLowerCase()} write-off`,
+      staffAccountId,
     );
 
     const updatedInventory = await tx.inventory.findUnique({
@@ -206,9 +213,19 @@ export async function adjustStock(
         "INVENTORY_ADJUSTMENT",before.id,input.reason,staffAccountId,
       );
     } else {
+      const assignedWarehouse = await tx.warehouseStaffAssignment.findFirst({
+        where: { staffAccountId, isActive: true, warehouse: { isActive: true } },
+        orderBy: { createdAt: "asc" },
+        select: { warehouseId: true },
+      });
       const storage = await tx.warehouseLocation.findFirst({
-        where:{code:"LEGACY-STORAGE",type:"STORAGE",isActive:true},
-        orderBy:{createdAt:"asc"},
+        where: {
+          type: "STORAGE",
+          isActive: true,
+          warehouse: { isActive: true },
+          ...(assignedWarehouse ? { warehouseId: assignedWarehouse.warehouseId } : { code: "LEGACY-STORAGE" }),
+        },
+        orderBy: { createdAt: "asc" },
       });
       if(!storage) throw new AppError("No active storage location is configured for stock increases",409);
       await tx.inventoryLocationBalance.upsert({
