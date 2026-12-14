@@ -46,7 +46,7 @@ export default function WarehousesPage() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.message || "Unable to create warehouse");
       setWarehouseCode(""); setWarehouseName(""); setShowWarehouseForm(false); setSelectedId(payload.warehouse.id);
-      setNotice("Warehouse created."); await load();
+      setNotice("Warehouse created."); await load(); setSelectedId(payload.warehouse.id);
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to create warehouse"); }
     finally { setSaving(false); }
   };
