@@ -136,7 +136,7 @@ export async function receiveInventoryTransfer(
       SELECT id FROM inventory_transfers WHERE id=${transferId}::uuid FOR UPDATE
     `;
     if(!locked.length) throw new AppError("Inventory transfer not found",404);
-    const transfer=await tx.inventoryTransfer.findUnique({where:{id:transferId},include:{lines:true}});
+    const transfer=await tx.inventoryTransfer.findUnique({where:{id:transferId},include:{lines:{include:{batchAllocations:true}}}});
     if(!transfer) throw new AppError("Inventory transfer not found",404);
     if(transfer.status!=="IN_TRANSIT") throw new AppError("Only in-transit transfers can be received",409);
     await assertWarehouseStaffAccess(tx,transfer.destinationWarehouseId,staffAccountId);
