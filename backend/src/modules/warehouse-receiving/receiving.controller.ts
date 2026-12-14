@@ -2,7 +2,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { amendPurchaseOrderToleranceSchema, cancelPurchaseOrderSchema, updatePurchaseOrderSchema, completePutawaySchema, createPurchaseOrderSchema, createWarehouseLocationSchema, createWarehouseSchema, updateWarehouseSchema, updateWarehouseLocationSchema, inspectGoodsSchema, receiveGoodsSchema, quarantineDispositionSchema, registerBarcodeSchema } from "./receiving.validation";
-import { amendPurchaseOrderTolerance, approvePurchaseOrder, cancelPurchaseOrder, updatePurchaseOrder, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, updateWarehouse, updateWarehouseLocation, listWarehouseDirectory, getPurchaseOrder, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, listQuarantineBalances, listQuarantineDestinations, disposeQuarantine, registerVariantBarcode } from "./receiving.service";
+import { amendPurchaseOrderTolerance, approvePurchaseOrder, cancelPurchaseOrder, updatePurchaseOrder, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, updateWarehouse, updateWarehouseLocation, listWarehouseDirectory, getPurchaseOrder, inspectGoods, issuePurchaseOrder, listGoodsInspections, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, listQuarantineBalances, listQuarantineDestinations, disposeQuarantine, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -208,6 +208,16 @@ export async function getGoodsReceipts(req: AuthenticatedRequest, res: Response)
   if (!req.user || req.user.identityType !== "STAFF") { res.status(401).json({ message: "Staff authentication required" }); return; }
   const receipts = await listGoodsReceipts(req.user.id);
   res.status(200).json({ goodsReceipts: receipts });
+}
+
+
+export async function getGoodsInspections(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const result = await listGoodsInspections(req.user.id);
+  res.status(200).json(result);
 }
 
 export async function getPurchasableVariants(_req: AuthenticatedRequest, res: Response): Promise<void> {
