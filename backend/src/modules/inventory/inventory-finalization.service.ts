@@ -52,6 +52,7 @@ export async function finalizeOrderInventory(
     where: { id: orderId },
     include: {
       items: true,
+      deliveryZoneId: true,
     },
   });
 
@@ -144,6 +145,7 @@ export async function finalizeOrderInventory(
         reservation.id,
         reservation.inventory.productVariantId,
         reservation.quantity,
+        order.deliveryZoneId,
       );
     } else if (reservation.expiresAt <= now) {
       throw new InventoryReconciliationRequiredError(
