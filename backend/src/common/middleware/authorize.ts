@@ -59,7 +59,10 @@ export function authorize(permission: string) {
       req.user.roles = roles;
       req.user.permissions = permissions;
 
-      if (!permissions.includes(permission)) {
+      // BUSINESS_OWNER is the platform super-role. Treat it as authoritative
+      // even if a live database is missing one of the seeded role-permission
+      // join rows; ordinary roles remain strictly permission-scoped.
+      if (!roles.includes("BUSINESS_OWNER") && !permissions.includes(permission)) {
         next(new AppError("You do not have permission to perform this action", 403));
         return;
       }
