@@ -414,6 +414,31 @@ export function createChatRealtimeServer(
       });
     };
 
+    socket.on("chat:typing", (payload: unknown) => {
+      void (async () => {
+        const value = typeof payload === "object" && payload !== null && !Array.isArray(payload)
+          ? payload as Record<string, unknown>
+          : null;
+        const conversationId = value?.conversationId;
+        const isTyping = value?.isTyping;
+        if (typeof conversationId !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId) ||
+          typeof isTyping !== "boolean") return;
+        const room = getChatConversationRoomName(conversationId);
+        if (!socket.rooms.has(room) || !(await canJoinConversation(identity, conversationId))) return;
+        const conversation = await prisma.chatConversation.findUnique({
+          where: { id: conversationId },
+          select: { status: true },
+        });
+        if (!conversation || conversation.status === "CLOSED") return;
+        socket.to(room).emit("chat:typing", {
+          conversationId,
+          actorType: identity.type === "STAFF" ? "AGENT" : "CUSTOMER",
+          isTyping,
+        });
+      })().catch(() => undefined);
+    });
+
     socket.on("chat:customer:heartbeat", (payload: unknown) => {
       void updateCustomerActivity(payload, false).catch(() => undefined);
     });
