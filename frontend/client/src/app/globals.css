@@ -7522,10 +7522,10 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   align-items: center;
   gap: 4px;
   align-self: flex-start;
-  border: 1px solid #e4e9f1;
+  border: 1px solid #f7d8c5;
   border-radius: 14px 14px 14px 5px;
   padding: 9px 12px;
-  color: #68758a;
+  color: #F0792C;
   background: #fff;
   font-size: 10px;
 }
@@ -7533,7 +7533,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #8796aa;
+  background: #F0792C;
   animation: ccb-chat-typing-pulse 1s ease-in-out infinite;
 }
 .ccb-chat-typing span:nth-child(2) { animation-delay: .15s; }
