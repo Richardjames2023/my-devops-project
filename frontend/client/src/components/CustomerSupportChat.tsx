@@ -50,6 +50,9 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
   const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState(false);
   const [connection, setConnection] = useState<"connecting" | "connected" | "offline">("offline");
+  const [agentTyping, setAgentTyping] = useState(false);
+  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState("");
   const [followUpDismissed, setFollowUpDismissed] = useState(false);
   const [contextOrderId, setContextOrderId] = useState(orderId);
@@ -214,6 +217,12 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     socket.on("chat:message:new", (message: unknown) => {
       if (isChatMessage(message)) addMessage(message);
     });
+    socket.on("chat:typing", (payload: { conversationId?: string; actorType?: string; isTyping?: boolean }) => {
+      if (payload?.conversationId !== conversation.id || payload.actorType !== "AGENT") return;
+      setAgentTyping(Boolean(payload.isTyping));
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = setTimeout(() => setAgentTyping(false), 4_000);
+    });
     socket.on("chat:conversation:status", (payload: { status?: string }) => {
       if (payload?.status && ["BOT_ACTIVE", "WAITING_FOR_AGENT", "HUMAN_ACTIVE", "CLOSED"].includes(payload.status)) {
         setConversation((current) => current ? { ...current, status: payload.status as ChatStatus } : current);
@@ -223,6 +232,9 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
       cancelled = true;
       socket.removeAllListeners();
       if (heartbeatTimer) clearInterval(heartbeatTimer);
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+      socket.emit("chat:typing", { conversationId: conversation.id, isTyping: false });
       window.removeEventListener("pointerdown", reportActivity);
       window.removeEventListener("keydown", reportActivity);
       window.removeEventListener("scroll", reportActivity);
@@ -262,6 +274,17 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, open]);
 
+  const handleDraftChange = (value: string) => {
+    setDraft(value);
+    const socket = socketRef.current;
+    if (!conversation || !socket?.connected || conversation.status === "CLOSED") return;
+    socket.emit("chat:typing", { conversationId: conversation.id, isTyping: value.trim().length > 0 });
+    if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+    if (value.trim()) typingStopTimerRef.current = setTimeout(() => {
+      socket.emit("chat:typing", { conversationId: conversation.id, isTyping: false });
+    }, 1_500);
+  };
+
   const send = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const content = draft.trim();
@@ -269,6 +292,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     setBusy(true);
     setError("");
     setDraft("");
+    socketRef.current?.emit("chat:typing", { conversationId: conversation.id, isTyping: false });
     let accepted = false;
     try {
       const authenticated = await restoreAuthSession();
@@ -415,6 +439,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
                   </div>
                 </div>
               )}
+              {agentTyping && <div className="ccb-chat-typing" aria-live="polite"><span/><span/><span/> Customer care is typing…</div>}
               {conversation.status === "WAITING_FOR_AGENT" && <div className="ccb-chat-queue-note">Your request is in the customer-care queue. An agent will join as soon as one is available.</div>}
                 {conversation.status === "HUMAN_ACTIVE" && <div className="ccb-chat-queue-note">A customer-care agent has joined the conversation.</div>}
                 {conversation.status === "CLOSED" && <div className="ccb-chat-queue-note">This conversation has been closed. Start a new conversation to contact us again.</div>}
@@ -422,7 +447,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
               {error && <p className="ccb-chat-error ccb-chat-inline-error" role="alert">{error}</p>}
               <form className="ccb-chat-compose" onSubmit={send}>
                 <label aria-label="Attach files" title="Attach up to 5 files"><Paperclip size={17}/><input className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy || conversation.status === "CLOSED"} onChange={event => { const next = Array.from(event.target.files ?? []); if (next.length > 5 || next.some(file => file.size >= 10 * 1024 * 1024)) { setError("Choose up to 5 files, each smaller than 10 MB."); event.target.value = ""; return; } setSelectedFiles(next); setError(""); }} /></label>
-                <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000} placeholder={conversation.status === "CLOSED" ? "Conversation closed" : "Type your message…"} disabled={busy || conversation.status === "CLOSED"} aria-label="Your message"/>
+                <input value={draft} onChange={(event) => handleDraftChange(event.target.value)} maxLength={4000} placeholder={conversation.status === "CLOSED" ? "Conversation closed" : "Type your message…"} disabled={busy || conversation.status === "CLOSED"} aria-label="Your message"/>
                 <button type="submit" disabled={busy || (!draft.trim() && selectedFiles.length === 0) || conversation.status === "CLOSED"} aria-label="Send message"><Send size={17}/></button>
               </form>
               {selectedFiles.length > 0 && <div className="ccb-chat-selected-files">{selectedFiles.map(file => <span key={file.name}>{file.name}</span>)}</div>}
