@@ -4,7 +4,7 @@ import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
 import type { CreatePurchaseOrderInput, ReceiveGoodsInput, InspectGoodsInput } from "./receiving.validation";
-import { assertWarehouseStaffAccess } from "./warehouse-access.service";
+import { assertWarehouseStaffAccess, getAccessibleWarehouseIds } from "./warehouse-access.service";
 
 export async function listPurchasableVariants() {
   return prisma.productVariant.findMany({
