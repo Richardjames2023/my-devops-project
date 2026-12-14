@@ -322,6 +322,17 @@ describe("PostgreSQL warehouse goods receiving", () => {
       await expect(
         lookupReceivingBarcode(f.purchaseOrderId, "0099999999998"),
       ).rejects.toMatchObject({ statusCode: 404 });
+
+      const cartonBarcode = `CARTON-${randomUUID()}`;
+      await registerVariantBarcode(f.variantId, {
+        barcode: cartonBarcode,
+        symbology: "CODE128",
+        packagingLevel: "CARTON",
+        unitsPerPackage: 6,
+        isPrimary: false,
+      });
+      const carton = await lookupReceivingBarcode(f.purchaseOrderId, cartonBarcode);
+      expect(carton).toMatchObject({ packagingLevel: "CARTON", unitsPerPackage: 6 });
     } finally {
       await cleanupFixture(f);
     }
@@ -594,6 +605,75 @@ describe("PostgreSQL warehouse goods receiving", () => {
         "SUPPLIER_INVOICE_RECORDED",
         "SUPPLIER_INVOICE_APPROVED",
         "SUPPLIER_INVOICE_REJECTED",
+      ]));
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
+  it("supports partial quarantine release, write-off, and idempotent disposition retries", async () => {
+    const f = await createFixture({ orderedQuantity: 10 });
+    try {
+      const { disposeQuarantine } = await import("../src/modules/warehouse-receiving/receiving.service");
+      await receiveGoods(f.purchaseOrderId, receiptInput(f, {
+        lines: [{ purchaseOrderLineId: f.purchaseOrderLineId, deliveredQuantity: 5, acceptedQuantity: 2, damagedQuantity: 3, damageReason: "Damaged packaging" }],
+      }), f.staffId);
+
+      const releaseInput = {
+        reference: `QREL-${randomUUID()}`,
+        idempotencyKey: `qrel-${randomUUID()}`,
+        productVariantId: f.variantId,
+        warehouseId: f.warehouseId,
+        quarantineLocationId: f.quarantineLocationId,
+        destinationLocationId: f.storageLocationId,
+        type: "RELEASE" as const,
+        quantity: 1,
+        reason: "Inspection cleared one unit for sale",
+      };
+      const released = await disposeQuarantine(releaseInput, f.staffId);
+      expect(released.replayed).toBe(false);
+      const replayedRelease = await disposeQuarantine(releaseInput, f.staffId);
+      expect(replayedRelease.replayed).toBe(true);
+      expect(replayedRelease.disposition.id).toBe(released.disposition.id);
+
+      let balances = await pool.query(
+        `SELECT i.quantity, i."quarantineQuantity",
+          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$2 AND "productVariantId"=$3) AS quarantined,
+          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$4 AND "productVariantId"=$3) AS storage
+         FROM inventory i WHERE i."productVariantId"=$3`,
+        [f.variantId, f.quarantineLocationId, f.variantId, f.storageLocationId],
+      );
+      expect(balances.rows[0]).toEqual({ quantity: 1, quarantineQuantity: 2, quarantined: 2, storage: 1 });
+
+      const writeOffInput = {
+        reference: `QWO-${randomUUID()}`,
+        idempotencyKey: `qwo-${randomUUID()}`,
+        productVariantId: f.variantId,
+        warehouseId: f.warehouseId,
+        quarantineLocationId: f.quarantineLocationId,
+        type: "WRITE_OFF" as const,
+        quantity: 2,
+        reason: "Units failed final quality review",
+      };
+      const writtenOff = await disposeQuarantine(writeOffInput, f.staffId);
+      expect(writtenOff.replayed).toBe(false);
+      const replayedWriteOff = await disposeQuarantine(writeOffInput, f.staffId);
+      expect(replayedWriteOff.replayed).toBe(true);
+
+      balances = await pool.query(
+        `SELECT i.quantity, i."quarantineQuantity",
+          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$2 AND "productVariantId"=$3) AS quarantined
+         FROM inventory i WHERE i."productVariantId"=$3`,
+        [f.variantId, f.quarantineLocationId, f.variantId],
+      );
+      expect(balances.rows[0]).toEqual({ quantity: 1, quarantineQuantity: 0, quarantined: 0 });
+      const movements = await pool.query(
+        `SELECT type, quantity FROM stock_movements WHERE "inventoryId" IN (SELECT id FROM inventory WHERE "productVariantId"=$1) ORDER BY "createdAt"`,
+        [f.variantId],
+      );
+      expect(movements.rows).toEqual(expect.arrayContaining([
+        expect.objectContaining({ type: "RECEIVED", quantity: 1 }),
+        expect.objectContaining({ type: "LOST", quantity: 2 }),
       ]));
     } finally {
       await cleanupFixture(f);
