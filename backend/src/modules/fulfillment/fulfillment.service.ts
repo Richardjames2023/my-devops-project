@@ -25,7 +25,7 @@ export async function listFulfillmentWorkQueue() {
       },
       inventoryReservations: {
         where: { status: "CONFIRMED" },
-        include: { locationAllocations: { include: { location: { include: { warehouse: { select: { id: true, name: true } } } } } } },
+        include: { inventory: { select: { productVariantId: true } }, locationAllocations: { include: { location: { include: { warehouse: { select: { id: true, name: true } } } } } } },
       },
     },
   });
