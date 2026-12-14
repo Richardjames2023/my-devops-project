@@ -879,6 +879,7 @@ export async function createWarehouseLocation(
   return prisma.$transaction(async (tx) => {
     const warehouse = await tx.warehouse.findUnique({ where: { id: warehouseId } });
     if (!warehouse?.isActive) throw new AppError("Warehouse is not active", 404);
+    await assertWarehouseStaffAccess(tx, warehouseId, staffAccountId);
     if (input.parentId) {
       const parent = await tx.warehouseLocation.findUnique({ where: { id: input.parentId } });
       if (!parent || parent.warehouseId !== warehouseId || !parent.isActive) {
@@ -915,6 +916,7 @@ export async function updateWarehouse(warehouseId: string, input: { name?: strin
     await tx.$queryRaw`SELECT id FROM warehouses WHERE id = ${warehouseId}::uuid FOR UPDATE`;
     const current = await tx.warehouse.findUnique({ where: { id: warehouseId } });
     if (!current) throw new AppError("Warehouse not found", 404);
+    await assertWarehouseStaffAccess(tx, warehouseId, staffAccountId);
     if (input.isActive === false && current.isActive) {
       const [stock, batches, serialUnits, transfers, assignments, activeLocations] = await Promise.all([
         tx.inventoryLocationBalance.count({ where: { quantity: { gt: 0 }, location: { warehouseId } } }),
@@ -942,6 +944,7 @@ export async function updateWarehouseLocation(warehouseId: string, locationId: s
     await tx.$queryRaw`SELECT id FROM warehouse_locations WHERE id = ${locationId}::uuid FOR UPDATE`;
     const current = await tx.warehouseLocation.findUnique({ where: { id: locationId } });
     if (!current || current.warehouseId !== warehouseId) throw new AppError("Warehouse location not found", 404);
+    await assertWarehouseStaffAccess(tx, warehouseId, staffAccountId);
     if (input.parentId !== undefined && input.parentId !== null) {
       let parent = await tx.warehouseLocation.findUnique({ where: { id: input.parentId } });
       if (!parent || parent.warehouseId !== warehouseId || !parent.isActive || parent.id === locationId) {
