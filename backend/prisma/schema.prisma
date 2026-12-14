@@ -88,6 +88,8 @@ model Supplier {
   city         String?        @db.VarChar(120)
   state        String?        @db.VarChar(120)
   notes        String?        @db.VarChar(1000)
+  paymentTerms String?        @db.VarChar(240)
+  defaultCurrency String?     @db.VarChar(3)
   isActive     Boolean        @default(true)
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
@@ -1001,6 +1003,12 @@ model PurchaseOrder {
   status                  PurchaseOrderStatus @default(DRAFT)
   overReceiptTolerancePct Decimal             @default(0) @db.Decimal(5, 2)
   notes                   String?             @db.VarChar(1000)
+  expectedDeliveryDate    DateTime?
+  paymentTerms            String?             @db.VarChar(240)
+  approvedAt              DateTime?
+  approvedByStaffAccountId String?             @db.Uuid
+  cancelledAt             DateTime?
+  cancellationReason      String?             @db.VarChar(500)
   createdByStaffAccountId String              @db.Uuid
   createdAt               DateTime            @default(now())
   updatedAt               DateTime            @updatedAt
@@ -2456,6 +2464,7 @@ enum PurchaseOrderStatus {
   PARTIALLY_RECEIVED
   RECEIVED
   CANCELLED
+  APPROVED
 }
 
 enum InventoryTransferStatus {\n  DRAFT\n  IN_TRANSIT\n  RECEIVED\n  CANCELLED\n}\n\nenum WarehouseLocationType {
