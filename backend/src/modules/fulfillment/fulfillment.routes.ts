@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { allocate, create, listReady, updateStatus } from "./fulfillment.controller";
+import { allocate, create, listReady, updateStatus, pickItem } from "./fulfillment.controller";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
 
@@ -12,6 +12,12 @@ router.post(
   authenticate,
   authorize("fulfillment.manage"),
   allocate,
+);
+router.post(
+  "/package-items/:packageItemId/picks",
+  authenticate,
+  authorize("fulfillment.manage"),
+  pickItem,
 );
 router.patch(
   "/packages/:packageId/status",
