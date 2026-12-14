@@ -934,7 +934,7 @@ export async function updateWarehouseLocation(warehouseId: string, locationId: s
       }
     }
     if (input.isActive === false && current.isActive) {
-      const [balances, batchBalances, allocations, transfers, children] = await Promise.all([
+      const [balances, batchBalances, serialUnits, allocations, transfers, children] = await Promise.all([
         tx.inventoryLocationBalance.count({ where: { locationId, quantity: { gt: 0 } } }),
         tx.inventoryBatchLocationBalance.count({ where: { locationId, quantity: { gt: 0 } } }),
         tx.inventorySerialUnit.count({ where: { locationId, status: { in: ["RECEIVING", "AVAILABLE", "QUARANTINED"] } } }),
