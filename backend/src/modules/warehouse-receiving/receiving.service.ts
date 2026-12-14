@@ -297,7 +297,7 @@ export async function receiveGoods(
       if (policy?.requiresExpiryTracking && !receivedLine.expiryDate) {
         throw new AppError(`An expiry date is required for ${poLine.productVariantId}`, 400);
       }
-      if (receivedLine.expiryDate && receivedLine.expiryDate.getTime() <= Date.now()) {
+      if (receivedLine.expiryDate && receivedLine.expiryDate.getTime() <= Date.now() && receivedLine.acceptedQuantity > 0) {
         throw new AppError("Expired stock cannot be received as sellable goods", 409);
       }
       const acceptedSerials = receivedLine.acceptedSerialNumbers ?? [];
@@ -568,7 +568,19 @@ export async function inspectGoods(
           select: { product: { select: { category: { select: { requiresSerialTracking: true } } } } },
         });
         if (trackingPolicy?.product.category.requiresSerialTracking) {
-          throw new AppError("Serial-tracked units must be identified as damaged during receipt; inspection rejection needs explicit serial selection before it can be supported", 409);
+          const rejectedSerials = item.rejectedSerialNumbers ?? [];
+          if (rejectedSerials.length !== item.rejectedQuantity || new Set(rejectedSerials).size !== rejectedSerials.length) {
+            throw new AppError("Provide the exact serial numbers for rejected serial-tracked units", 400);
+          }
+          const serialUnits = await tx.inventorySerialUnit.findMany({
+            where: { goodsReceiptLineId: receiptLine.id, locationId: receipt.receivingLocationId, status: "RECEIVING", serialNumber: { in: rejectedSerials } },
+            select: { id: true },
+          });
+          if (serialUnits.length !== rejectedSerials.length) throw new AppError("One or more rejected serial numbers are not staged at this receiving location", 409);
+          await tx.inventorySerialUnit.updateMany({
+            where: { id: { in: serialUnits.map(unit => unit.id) } },
+            data: { locationId: receipt.quarantineLocationId, status: "QUARANTINED" },
+          });
         }
         const batch = await tx.inventoryBatch.findUnique({ where: { sourceReceiptLineId: receiptLine.id } });
         if (!batch) throw new AppError("Receipt batch is missing; reconcile the receipt before inspection", 409);
