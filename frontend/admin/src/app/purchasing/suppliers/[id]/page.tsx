@@ -25,14 +25,7 @@ export default function SupplierDetailsPage() {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
-  const load = async () => {
-    const response=await request(`/api/v1/warehouse/suppliers/${params.id}`);
-    const payload=await response.json();
-    if(!response.ok) throw new Error(payload.message||"Supplier not found");
-    setSupplier(payload.supplier);
-    setForm(emptyForm(payload.supplier));
-  };
-  useEffect(()=>{if(!ready)return;let active=true;(async()=>{try{await load();}catch(e){if(active)setError(e instanceof Error?e.message:"Unable to load supplier");}finally{if(active)setLoading(false);}})();return()=>{active=false;};},[ready,request,params.id]);
+  useEffect(()=>{if(!ready)return;let active=true;(async()=>{try{const response=await request(`/api/v1/warehouse/suppliers/${params.id}`);const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Supplier not found");if(active){setSupplier(payload.supplier);setForm(emptyForm(payload.supplier));}}catch(e){if(active)setError(e instanceof Error?e.message:"Unable to load supplier");}finally{if(active)setLoading(false);}})();return()=>{active=false;};},[ready,request,params.id]);
   const updateField=<K extends keyof SupplierForm,>(key:K,value:SupplierForm[K])=>setForm(current=>current?{...current,[key]:value}:current);
   const save=async()=>{if(!form||!supplier)return; if(!form.name.trim()||!form.code.trim()){setError("Supplier name and code are required.");return;} if(form.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)){setError("Enter a valid supplier email address.");return;} if(form.defaultCurrency.trim().length!==3){setError("Default currency must be a three-letter code.");return;} setSaving(true);setError("");setNotice("");try{const response=await request(`/api/v1/warehouse/suppliers/${supplier.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,defaultCurrency:form.defaultCurrency.toUpperCase()})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to update supplier");setSupplier(current=>current?{...current,...payload.supplier}:payload.supplier);setForm(emptyForm(payload.supplier));setEditing(false);setNotice("Supplier details saved.");}catch(e){setError(e instanceof Error?e.message:"Unable to update supplier");}finally{setSaving(false);}};
   if(loading)return <main className="p-8 text-sm text-muted-foreground">Loading supplier…</main>;
