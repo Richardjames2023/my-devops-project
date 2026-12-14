@@ -68,3 +68,28 @@ export async function adjust(
     ...resultData,
   });
 }
+
+export async function list(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    throw new AppError("A staff account is required", 403);
+  }
+  const parsed = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    productVariantId: z.uuid().optional(),
+    warehouseId: z.uuid().optional(),
+    movementType: z.string().trim().min(1).max(40).optional(),
+    reference: z.string().trim().min(1).max(120).optional(),
+    from: z.coerce.date().optional(),
+    to: z.coerce.date().optional(),
+  }).refine(value => !value.from || !value.to || value.from <= value.to, {
+    message: "The start date must be before the end date",
+    path: ["from"],
+  }).safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const result = await listInventoryMovementHistory(parsed.data);
+  res.status(200).json(result);
+}
