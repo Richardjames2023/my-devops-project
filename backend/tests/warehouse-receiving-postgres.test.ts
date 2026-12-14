@@ -210,7 +210,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
 
       let order = await pool.query(
         `SELECT "supplierId", "supplierReference", currency, "paymentTerms", notes,
-                "expectedDeliveryDate"::date AS "expectedDeliveryDate"
+                TO_CHAR("expectedDeliveryDate"::date, 'YYYY-MM-DD') AS "expectedDeliveryDate"
          FROM purchase_orders WHERE id=$1`,
         [f.purchaseOrderId],
       );
@@ -221,7 +221,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
         paymentTerms: "Net 45",
         notes: "Updated draft before approval",
       });
-      expect(new Date(order.rows[0].expectedDeliveryDate).toISOString().slice(0, 10)).toBe("2027-01-15");
+      expect(order.rows[0].expectedDeliveryDate).toBe("2027-01-15");
       let lines = await pool.query(
         `SELECT "productVariantId", "orderedQuantity", "unitCost", currency
          FROM purchase_order_lines WHERE "purchaseOrderId"=$1 ORDER BY "orderedQuantity"`,
