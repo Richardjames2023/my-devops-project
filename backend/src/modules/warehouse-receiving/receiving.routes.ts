@@ -24,6 +24,7 @@ router.patch("/warehouses/:warehouseId/locations/:locationId", authorize("invent
 router.post("/warehouses", authorize("inventory.manage"), postWarehouse);
 router.post("/warehouses/:warehouseId/locations", authorize("inventory.manage"), postWarehouseLocation);
 router.put("/warehouses/:warehouseId/staff/:staffAccountId", authorize("inventory.manage"), updateWarehouseStaffAssignment);
+router.get("/product-variants", authorize("products.manage"), getPurchasableVariants);
 router.post("/product-variants/:variantId/barcodes", authorize("products.manage"), registerBarcode);
 router.get("/purchase-orders", authorize("inventory.receive"), listOrders);
 router.get("/purchase-order-variants", authorize("purchasing.manage"), getPurchasableVariants);
