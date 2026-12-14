@@ -58,6 +58,7 @@ model InventorySerialUnit {
   batchId             String?              @db.Uuid
   locationId          String?              @db.Uuid
   packageItemPickId   String?              @db.Uuid
+  transferLineId      String?              @db.Uuid
   status              InventorySerialStatus @default(RECEIVING)
   receivedAt          DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
@@ -66,15 +67,18 @@ model InventorySerialUnit {
   batch               InventoryBatch?      @relation(fields: [batchId], references: [id], onDelete: SetNull)
   location            WarehouseLocation?   @relation(fields: [locationId], references: [id], onDelete: SetNull)
   packageItemPick     PackageItemPick?     @relation(fields: [packageItemPickId], references: [id], onDelete: SetNull)
+  transferLine        InventoryTransferLine? @relation(fields: [transferLineId], references: [id], onDelete: SetNull)
 
   @@index([productVariantId, status, locationId])
   @@index([goodsReceiptLineId, status])
   @@index([batchId])
+  @@index([transferLineId, status])
   @@map("inventory_serial_units")
 }
 
 enum InventorySerialStatus {
   RECEIVING
+  IN_TRANSIT
   AVAILABLE
   QUARANTINED
   PICKED
@@ -276,6 +280,7 @@ model InventoryTransfer {
 
 model InventoryTransferLine {
   batchAllocations InventoryTransferLineBatch[]
+  serialUnits InventorySerialUnit[]
   id                    String             @id @default(uuid()) @db.Uuid
   transferId            String             @db.Uuid
   productVariantId      String             @db.Uuid
