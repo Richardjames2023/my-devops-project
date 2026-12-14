@@ -221,7 +221,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
         paymentTerms: "Net 45",
         notes: "Updated draft before approval",
       });
-      expect(order.rows[0].expectedDeliveryDate).toBe("2027-01-15");
+      expect(new Date(order.rows[0].expectedDeliveryDate).toISOString().slice(0, 10)).toBe("2027-01-15");
       let lines = await pool.query(
         `SELECT "productVariantId", "orderedQuantity", "unitCost", currency
          FROM purchase_order_lines WHERE "purchaseOrderId"=$1 ORDER BY "orderedQuantity"`,
