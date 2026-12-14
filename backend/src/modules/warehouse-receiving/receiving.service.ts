@@ -756,13 +756,18 @@ export async function listWarehouses() {
   });
 }
 
-export async function createWarehouse(input: { code: string; name: string }) {
-  return prisma.warehouse.create({ data: { code: input.code.toUpperCase(), name: input.name } });
+export async function createWarehouse(input: { code: string; name: string }, staffAccountId: string) {
+  return prisma.$transaction(async (tx) => {
+    const warehouse = await tx.warehouse.create({ data: { code: input.code.toUpperCase(), name: input.name } });
+    await createAuditLog(tx, { staffAccountId, action: "WAREHOUSE_CREATED", entity: "Warehouse", entityId: warehouse.id, newValues: { code: warehouse.code, name: warehouse.name } });
+    return warehouse;
+  });
 }
 
 export async function createWarehouseLocation(
   warehouseId: string,
   input: { code: string; name: string; type: "RECEIVING" | "STORAGE" | "QUARANTINE"; parentId?: string },
+  staffAccountId: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const warehouse = await tx.warehouse.findUnique({ where: { id: warehouseId } });
@@ -773,7 +778,7 @@ export async function createWarehouseLocation(
         throw new AppError("Parent location must be active and belong to the selected warehouse", 400);
       }
     }
-    return tx.warehouseLocation.create({
+    const location = await tx.warehouseLocation.create({
       data: {
         warehouseId,
         code: input.code.toUpperCase(),
@@ -782,6 +787,8 @@ export async function createWarehouseLocation(
         ...(input.parentId ? { parentId: input.parentId } : {}),
       },
     });
+    await createAuditLog(tx, { staffAccountId, action: "WAREHOUSE_LOCATION_CREATED", entity: "WarehouseLocation", entityId: location.id, newValues: { warehouseId, code: location.code, name: location.name, type: location.type, parentId: location.parentId } });
+    return location;
   });
 }
 
