@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  AlertCircle, Barcode, Check, CheckCircle2, ChevronDown, Clock3, Info,
-  Package, ScanLine, ShieldAlert, Truck, X, RefreshCw, Warehouse,
+  AlertCircle, Barcode, Check, CheckCircle2, Info,
+  Package, ScanLine, ShieldAlert, X, RefreshCw, Warehouse,
 } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -435,6 +435,10 @@ export default function ScanAndReceivePage() {
                 <button disabled={!order || !receiveLines.length || !receiptNumber.trim() || !warehouse || !receivingLocation || !quarantineLocation || saving} onClick={()=>setReviewOpen(true)} className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-40"><Package className="h-4 w-4"/>{saving ? "Recording…" : "Review receipt"}</button>
               </section>
 
+              <section className="rounded-lg bg-card p-4">
+                <div className="flex items-center gap-2"><Truck className="h-4 w-4 text-muted-foreground"/><h3 className="text-sm font-semibold">A note on receiving</h3></div>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">Barcode scanning identifies products on the selected purchase order. Accepted units remain staged for inspection and putaway; damaged units are recorded separately in quarantine.</p>
+              </section>
               <section className="rounded-lg bg-card p-4">
                 <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Recently received</h3><p className="mt-1 text-xs text-muted-foreground">Latest goods receipts</p></div><Link href="/goods-receipt-history" className="shrink-0 text-xs font-medium text-primary hover:underline">View history</Link></div>
                 {receipts.length ? <div className="max-h-[300px] space-y-2 overflow-y-auto">{receipts.slice(0,6).map(receipt=><div key={receipt.id} className="rounded-md bg-background/70 p-3"><div className="flex items-center justify-between gap-2"><span className="truncate text-xs font-medium">{receipt.purchaseOrder?.supplierName ?? "Supplier"}</span><span className="text-[10px] text-muted-foreground">{new Date(receipt.receivedAt).toLocaleDateString()}</span></div><p className="mt-1 text-xs text-muted-foreground">{receipt.receiptNumber} · {receipt.purchaseOrder?.reference ?? "Purchase order"}</p><p className="mt-1 text-[11px] text-muted-foreground">{receipt.lines.reduce((sum,line)=>sum+line.deliveredQuantity,0)} units received</p></div>)}</div> : <p className="text-xs text-muted-foreground">No goods receipts recorded yet.</p>}
