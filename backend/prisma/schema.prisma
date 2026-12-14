@@ -17,6 +17,7 @@ model InventoryBatch {
   productVariantId   String                       @db.Uuid
   sourceReceiptLineId String?                     @unique @db.Uuid
   batchNumber        String                       @db.VarChar(100)
+  expiryDate         DateTime?
   unitCost           Decimal                      @db.Decimal(12, 2)
   isCostEstimated    Boolean                      @default(false)
   currency           String                       @default("NGN") @db.VarChar(3)
@@ -763,6 +764,8 @@ model Category {
   slug            String     @unique
   description     String?
   sortOrder       Int        @default(0)
+  requiresBatchTracking  Boolean @default(false)
+  requiresExpiryTracking Boolean @default(false)
   isActive        Boolean    @default(true)
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
@@ -1075,6 +1078,8 @@ model GoodsReceiptLine {
   purchaseOrderLineId String           @db.Uuid
   deliveredQuantity  Int
   acceptedQuantity   Int
+  batchNumber        String?           @db.VarChar(100)
+  expiryDate         DateTime?
   damagedQuantity    Int               @default(0)
   inspectionStatus   GoodsInspectionStatus @default(PENDING)
   unitCost           Decimal           @db.Decimal(12, 2)
