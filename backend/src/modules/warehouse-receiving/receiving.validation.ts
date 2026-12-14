@@ -40,7 +40,7 @@ export const receiveGoodsSchema = z.object({
     damageReason: z.string().trim().max(500).optional(),
     batchNumber: z.string().trim().min(1).max(100).optional(),
     expiryDate: z.coerce.date().optional(),
-    acceptedSerialNumbers: z.array(z.string().trim().min(1).max(120)).max(10000).optional(),
+    acceptedSerialNumbers: z.array(z.string().trim().toUpperCase().min(1).max(120)).max(10000).optional(),
     damagedSerialNumbers: z.array(z.string().trim().min(1).max(120)).max(10000).optional(),
   }).superRefine((line, ctx) => {
     if (line.acceptedQuantity + line.damagedQuantity !== line.deliveredQuantity) {
