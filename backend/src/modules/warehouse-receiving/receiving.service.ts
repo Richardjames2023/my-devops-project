@@ -23,7 +23,7 @@ export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staff
     });
     if (variants.length !== input.lines.length) throw new AppError("One or more product variants were not found", 404);
     const supplier = input.supplierId
-      ? await tx.supplier.findFirst({ where: { id: input.supplierId, isActive: true }, select: { id: true, name: true } })
+      ? await tx.supplier.findFirst({ where: { id: input.supplierId, isActive: true }, select: { id: true, name: true, paymentTerms: true, defaultCurrency: true } })
       : null;
     if (input.supplierId && !supplier) throw new AppError("Active supplier not found", 404);
     const supplierName = supplier?.name ?? input.supplierName?.trim();
@@ -35,11 +35,11 @@ export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staff
         supplierName,
         ...(supplier ? { supplierId: supplier.id } : {}),
         ...(input.supplierReference !== undefined ? { supplierReference: input.supplierReference } : {}),
-        currency: input.currency.toUpperCase(),
+        currency: (supplier?.defaultCurrency ?? input.currency).toUpperCase(),
         overReceiptTolerancePct: input.overReceiptTolerancePct,
         ...(input.notes !== undefined ? { notes: input.notes } : {}),
         ...(input.expectedDeliveryDate !== undefined ? { expectedDeliveryDate: input.expectedDeliveryDate } : {}),
-        ...(input.paymentTerms !== undefined ? { paymentTerms: input.paymentTerms } : {}),
+        ...(input.paymentTerms !== undefined ? { paymentTerms: input.paymentTerms } : supplier?.paymentTerms ? { paymentTerms: supplier.paymentTerms } : {}),
         status: "DRAFT",
         createdByStaffAccountId: staffAccountId,
         lines: {
@@ -47,7 +47,7 @@ export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staff
             productVariantId: line.productVariantId,
             orderedQuantity: line.orderedQuantity,
             unitCost: new Prisma.Decimal(line.unitCost),
-            currency: input.currency.toUpperCase(),
+            currency: (supplier?.defaultCurrency ?? input.currency).toUpperCase(),
           })),
         },
       },
