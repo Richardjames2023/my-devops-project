@@ -27,7 +27,10 @@ export async function create(
     return;
   }
 
-  const resultData = await createStockMovement(result.data);
+  if (!req.user || req.user.identityType !== "STAFF") {
+    throw new AppError("A staff account is required", 403);
+  }
+  const resultData = await createStockMovement(result.data, req.user.id);
 
   res.status(201).json({
     message: "Stock movement created successfully",
