@@ -11,7 +11,7 @@ process.env.DATABASE_URL = databaseUrl;
 
 const pool = new Pool({ connectionString: databaseUrl, max: 6 });
 const [
-  { amendPurchaseOrderTolerance, completePutaway, createPurchaseOrder, inspectGoods, issuePurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode },
+  { amendPurchaseOrderTolerance, approvePurchaseOrder, completePutaway, createPurchaseOrder, inspectGoods, issuePurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode },
   { disconnectDatabase },
 ] = await Promise.all([
   import("../src/modules/warehouse-receiving/receiving.service"),
@@ -101,7 +101,10 @@ async function createFixture(options: { orderedQuantity?: number; tolerance?: nu
 
   fixture.purchaseOrderId = order.id;
   fixture.purchaseOrderLineId = order.lines[0].id;
-  if (options.issue !== false) await issuePurchaseOrder(order.id, fixture.staffId);
+  if (options.issue !== false) {
+    await approvePurchaseOrder(order.id, fixture.staffId);
+    await issuePurchaseOrder(order.id, fixture.staffId);
+  }
   return fixture;
 }
 
