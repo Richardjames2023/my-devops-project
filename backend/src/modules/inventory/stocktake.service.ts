@@ -138,7 +138,7 @@ export async function approveStocktake(actorId: string, id: string) {
         .filter(candidate => candidate.locationId === line.locationId && candidate.productVariantId === line.productVariantId)
         .reduce((sum, candidate) => sum + (candidate.countedQuantity ?? 0), 0);
       const reserved = await tx.inventoryReservationAllocation.aggregate({
-        where: { locationId: line.locationId, productVariantId: line.productVariantId, reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
+        where: { locationId: line.locationId, reservation: { productVariantId: line.productVariantId, status: { in: ["PENDING", "CONFIRMED"] } } },
         _sum: { quantity: true, pickedQuantity: true },
       });
       const allocated = Math.max(0, (reserved._sum.quantity ?? 0) - (reserved._sum.pickedQuantity ?? 0));
