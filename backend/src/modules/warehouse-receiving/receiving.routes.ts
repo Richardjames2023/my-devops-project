@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
-import { amendOrderTolerance, approveOrder, cancelOrder, updateOrder, createOrder, getGoodsReceipts, getPurchasableVariants, getOrder, getPutawayTasks, getQuarantineBalances, getQuarantineDestinations, postQuarantineDisposition, getWarehouses, getWarehouseDirectory, patchWarehouse, patchWarehouseLocation, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
+import { amendOrderTolerance, approveOrder, cancelOrder, updateOrder, createOrder, getGoodsInspections, getGoodsReceipts, getPurchasableVariants, getOrder, getPutawayTasks, getQuarantineBalances, getQuarantineDestinations, postQuarantineDisposition, getWarehouses, getWarehouseDirectory, patchWarehouse, patchWarehouseLocation, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
 import { createTransfer, dispatchTransfer, receiveTransfer, listTransfers } from "./inventory-transfer.controller";
 import { updateWarehouseStaffAssignment } from "./warehouse-staff.controller";
 import * as suppliers from "./supplier.controller";
@@ -38,6 +38,7 @@ router.patch("/purchase-orders/:purchaseOrderId/receipt-tolerance", authorize("p
 router.get("/purchase-orders/:purchaseOrderId/scan", authorize("inventory.receive"), scanBarcode);
 router.post("/purchase-orders/:purchaseOrderId/receipts", authorize("inventory.receive"), postReceipt);
 router.get("/goods-receipts", authorize("inventory.receive"), getGoodsReceipts);
+router.get("/goods-inspections", authorize("inventory.inspect"), getGoodsInspections);
 router.post("/goods-receipts/:goodsReceiptId/inspections", authorize("inventory.inspect"), postInspection);
 router.get("/quarantine-destinations", authorize("inventory.inspect"), getQuarantineDestinations);
 router.get("/quarantine-balances", authorize("inventory.inspect"), getQuarantineBalances);
