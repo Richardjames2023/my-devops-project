@@ -4,6 +4,7 @@ import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { publishNotificationEvent } from "../notifications/notification-outbox.publisher";
 import { publishInventoryLowStockIfCrossed } from "../inventory/inventory-low-stock.notification";
+import { assertWarehouseStaffAccess } from "../warehouse-receiving/warehouse-access.service";
 import { hashGuestOrderAccessToken } from "../orders/guest-order-access";
 
 import type {
@@ -25,6 +26,7 @@ function sleep(ms: number): Promise<void> {
 async function receiveReturnTransaction(
   returnRequestId: string,
   input: ReceiveReturnRequestInput,
+  receivedByStaffAccountId?: string,
 ) {
   return prisma.$transaction(
     async (tx) => {
@@ -117,12 +119,25 @@ async function receiveReturnTransaction(
           },
         });
 
+        const assignedWarehouse = receivedByStaffAccountId
+          ? await tx.warehouseStaffAssignment.findFirst({
+              where: { staffAccountId: receivedByStaffAccountId, isActive: true, warehouse: { isActive: true } },
+              orderBy: { createdAt: "asc" },
+              select: { warehouseId: true },
+            })
+          : null;
         const quarantineLocation = await tx.warehouseLocation.findFirst({
-          where: { type: "QUARANTINE", isActive: true, code: "LEGACY-QUARANTINE" },
+          where: {
+            type: "QUARANTINE",
+            isActive: true,
+            warehouse: { isActive: true },
+            ...(assignedWarehouse ? { warehouseId: assignedWarehouse.warehouseId } : { code: "LEGACY-QUARANTINE" }),
+          },
           orderBy: { createdAt: "asc" },
         });
-        if (!quarantineLocation) {
-          throw new AppError("No active quarantine location is configured for returned stock", 409);
+        if (!quarantineLocation) throw new AppError("No active quarantine location is configured for returned stock", 409);
+        if (receivedByStaffAccountId) {
+          await assertWarehouseStaffAccess(tx, quarantineLocation.warehouseId, receivedByStaffAccountId);
         }
         await tx.inventoryLocationBalance.upsert({
           where: { locationId_productVariantId: { locationId: quarantineLocation.id, productVariantId: returnItem.orderItem.productVariantId } },
@@ -137,6 +152,7 @@ async function receiveReturnTransaction(
             movementType: "RETURN_RECEIVED_QUARANTINE",
             referenceType: "RETURN",
             referenceId: returnRequest.id,
+            actorStaffAccountId: receivedByStaffAccountId,
             reason: "Returned units received into quarantine pending inspection",
           },
         });
@@ -461,10 +477,11 @@ export async function reviewReturnRequest(
 export async function receiveReturnRequest(
   returnRequestId: string,
   input: ReceiveReturnRequestInput,
+  receivedByStaffAccountId?: string,
 ) {
   for (let attempt = 1; attempt <= MAX_TRANSACTION_RETRIES; attempt++) {
     try {
-      return await receiveReturnTransaction(returnRequestId, input);
+      return await receiveReturnTransaction(returnRequestId, input, receivedByStaffAccountId);
     } catch (error) {
       const isSerializationConflict =
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -667,29 +684,29 @@ async function inspectReturnTransaction(
         if (quarantineRemaining > 0) {
           throw new AppError("Quarantine location balances do not cover the inspected return quantity", 409);
         }
-        if (inputItem.acceptedQuantity > 0) {
-          const storageLocation = await tx.warehouseLocation.findFirst({
-            where: { type: "STORAGE", isActive: true, code: "LEGACY-STORAGE" },
-            orderBy: { createdAt: "asc" },
-          });
-          if (!storageLocation) throw new AppError("No active storage location is configured for accepted returns", 409);
-          await tx.inventoryLocationBalance.upsert({
-            where: { locationId_productVariantId: { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId } },
-            create: { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId, quantity: inputItem.acceptedQuantity },
-            update: { quantity: { increment: inputItem.acceptedQuantity } },
-          });
-        }
         let acceptedToAllocate = inputItem.acceptedQuantity;
         let rejectedToAllocate = inputItem.rejectedQuantity;
         for (const source of locationMovements) {
           const accepted = Math.min(source.quantity, acceptedToAllocate);
           const rejected = source.quantity - accepted;
           if (accepted > 0) {
+            const sourceLocation = await tx.warehouseLocation.findUnique({
+              where: { id: source.locationId },
+              select: { warehouseId: true },
+            });
+            if (!sourceLocation) throw new AppError("Return quarantine location not found", 409);
+            await assertWarehouseStaffAccess(tx, sourceLocation.warehouseId, inspectedByStaffAccountId);
             const storageLocation = await tx.warehouseLocation.findFirst({
-              where: { type: "STORAGE", isActive: true, code: "LEGACY-STORAGE" },
+              where: { warehouseId: sourceLocation.warehouseId, type: "STORAGE", isActive: true },
+              orderBy: { code: "asc" },
               select: { id: true },
             });
-            if (!storageLocation) throw new AppError("No active storage location is configured for accepted returns", 409);
+            if (!storageLocation) throw new AppError("No active storage location exists in the return warehouse", 409);
+            await tx.inventoryLocationBalance.upsert({
+              where: { locationId_productVariantId: { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId } },
+              create: { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId, quantity: accepted },
+              update: { quantity: { increment: accepted } },
+            });
             await tx.inventoryLocationMovement.create({
               data: {
                 productVariantId: returnItem.orderItem.productVariantId,
