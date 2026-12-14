@@ -40,7 +40,8 @@ export async function createSupplier(actorId: string, input: SupplierInput) {
   });
   return supplier;
 }
-export async function updateSupplier(actorId: string, id: string, input: Partial<SupplierInput> & { isActive?: boolean | undefined }) {
+export type SupplierUpdateInput = { [K in keyof SupplierInput]?: SupplierInput[K] | undefined } & { isActive?: boolean | undefined };
+export async function updateSupplier(actorId: string, id: string, input: SupplierUpdateInput) {
   return prisma.$transaction(async tx => {
     const existing = await tx.supplier.findUnique({ where: { id } });
     if (!existing) throw new AppError("Supplier not found", 404);
