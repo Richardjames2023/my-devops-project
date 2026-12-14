@@ -10,6 +10,7 @@ import {
   createFulfillment,
   listReadyOrders,
   updatePackageStatus,
+  pickPackageItem,
 } from "./fulfillment.service";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 
@@ -90,4 +91,26 @@ export async function updateStatus(
   }
   const pkg = await updatePackageStatus(paramsResult.data.packageId, bodyResult.data.status);
   res.status(200).json({ message: "Package status updated successfully", package: pkg });
+}
+
+
+const pickSchema=z.object({
+  locationId:z.uuid(),
+  quantity:z.number().int().positive().max(1_000_000),
+  idempotencyKey:z.string().trim().min(8).max(120),
+});
+const packageItemIdSchema=z.object({packageItemId:z.uuid()});
+export async function pickItem(req:AuthenticatedRequest,res:Response):Promise<void>{
+  const params=packageItemIdSchema.safeParse(req.params);
+  const body=pickSchema.safeParse(req.body);
+  if(!params.success||!body.success){
+    res.status(400).json({message:"Validation failed"});
+    return;
+  }
+  if(req.user?.identityType!=="STAFF"){
+    res.status(403).json({message:"Staff authentication is required"});
+    return;
+  }
+  const result=await pickPackageItem(params.data.packageItemId,body.data,req.user.id);
+  res.status(200).json({message:"Package item pick recorded",...result});
 }
