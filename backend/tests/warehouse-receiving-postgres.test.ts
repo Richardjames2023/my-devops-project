@@ -120,6 +120,7 @@ async function cleanupFixture(f: Fixture) {
        (SELECT id::text FROM goods_receipts WHERE "purchaseOrderId" = $1)`,
       [f.purchaseOrderId],
     );
+    await pool.query(`DELETE FROM inventory_serial_units WHERE "goodsReceiptLineId" IN (SELECT id FROM goods_receipt_lines WHERE "goodsReceiptId" IN (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1))`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM supplier_invoices WHERE "purchaseOrderId" = $1`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM inventory_batch_location_balances WHERE "batchId" IN (SELECT id FROM inventory_batches WHERE "sourceReceiptLineId" IN (SELECT id FROM goods_receipt_lines WHERE "goodsReceiptId" IN (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1)))`, [f.purchaseOrderId]);
     await pool.query(`DELETE FROM inventory_batches WHERE "sourceReceiptLineId" IN (SELECT id FROM goods_receipt_lines WHERE "goodsReceiptId" IN (SELECT id FROM goods_receipts WHERE "purchaseOrderId" = $1))`, [f.purchaseOrderId]);
@@ -962,6 +963,78 @@ describe("PostgreSQL warehouse goods receiving", () => {
       await pool.query('DELETE FROM staff_accounts WHERE id=$1', [approverId]);
       await pool.query('DELETE FROM inventory_batch_location_balances WHERE "batchId"=$1', [batchId]);
       await pool.query('DELETE FROM inventory_batches WHERE id=$1', [batchId]);
+      await cleanupFixture(f);
+    }
+  });
+
+  it("tracks serial identities through receiving, putaway and stocktake write-off", async () => {
+    const f = await createFixture({ orderedQuantity: 5 });
+    const approverId = randomUUID();
+    let stocktakeId = "";
+    try {
+      const { createStocktake, getStocktake, recordStocktakeCount, submitStocktake, approveStocktake } =
+        await import("../src/modules/inventory/stocktake.service");
+      await pool.query('UPDATE categories SET "requiresSerialTracking"=true WHERE id=$1', [f.categoryId]);
+      const receipt = await receiveGoods(f.purchaseOrderId, receiptInput(f, {
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 2,
+          acceptedQuantity: 2,
+          damagedQuantity: 0,
+          acceptedSerialNumbers: ["SERIAL-WH-001", "SERIAL-WH-002"],
+        }],
+      }), f.staffId);
+      const task = await pool.query(
+        'SELECT id FROM putaway_tasks WHERE "goodsReceiptLineId"=$1',
+        [receipt.receipt.lines[0].id],
+      );
+      expect(task.rows).toHaveLength(1);
+      await completePutaway(task.rows[0].id, {
+        destinationLocationId: f.storageLocationId,
+        quantity: 2,
+        idempotencyKey: "serial-putaway-" + randomUUID(),
+      }, f.staffId);
+
+      const created = await createStocktake(f.staffId, {
+        warehouseId: f.warehouseId,
+        reference: "ST-SERIAL-" + randomUUID(),
+      });
+      stocktakeId = created.id;
+      const counting = await getStocktake(f.staffId, stocktakeId);
+      expect(counting.lines).toHaveLength(1);
+      expect(counting.lines[0].batchId).toBeTruthy();
+      await recordStocktakeCount(f.staffId, stocktakeId, counting.lines[0].id, 1, undefined, ["SERIAL-WH-001"]);
+      await submitStocktake(f.staffId, stocktakeId);
+
+      await pool.query(
+        `INSERT INTO staff_accounts (id, email, "firstName", "lastName", status, "createdAt", "updatedAt")
+         VALUES ($1,$2,'Independent','Serial Approver','ACTIVE',NOW(),NOW())`,
+        [approverId, approverId + "@serial-stocktake.test"],
+      );
+      const approved = await approveStocktake(approverId, stocktakeId);
+      expect(approved.status).toBe("COMPLETED");
+
+      const units = await pool.query(
+        `SELECT "serialNumber", status, "locationId" FROM inventory_serial_units
+         WHERE "goodsReceiptLineId"=$1 ORDER BY "serialNumber"`,
+        [receipt.receipt.lines[0].id],
+      );
+      expect(units.rows).toEqual([
+        { serialNumber: "SERIAL-WH-001", status: "AVAILABLE", locationId: f.storageLocationId },
+        { serialNumber: "SERIAL-WH-002", status: "WRITTEN_OFF", locationId: null },
+      ]);
+      const batch = await pool.query('SELECT id FROM inventory_batches WHERE "sourceReceiptLineId"=$1', [receipt.receipt.lines[0].id]);
+      const balance = await pool.query(
+        `SELECT i.quantity,
+          (SELECT quantity FROM inventory_batch_location_balances WHERE "batchId"=$1 AND "locationId"=$2) AS batch_quantity
+         FROM inventory i WHERE i."productVariantId"=$3`,
+        [batch.rows[0].id, f.storageLocationId, f.variantId],
+      );
+      expect(balance.rows[0]).toEqual({ quantity: 1, batch_quantity: 1 });
+    } finally {
+      if (stocktakeId) await pool.query('DELETE FROM inventory_stocktakes WHERE id=$1', [stocktakeId]);
+      await pool.query('DELETE FROM audit_logs WHERE "staffAccountId"=$1', [approverId]);
+      await pool.query('DELETE FROM staff_accounts WHERE id=$1', [approverId]);
       await cleanupFixture(f);
     }
   });
