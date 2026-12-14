@@ -829,3 +829,50 @@ export async function cancelPurchaseOrder(purchaseOrderId:string,reason:string,s
   return updated;
  },{timeout:30000});
 }
+
+
+export async function listQuarantineBalances() {
+ return prisma.inventoryLocationBalance.findMany({
+  where:{quantity:{gt:0},location:{type:"QUARANTINE",isActive:true}},
+  orderBy:[{location:{warehouse:{name:"asc"}}},{productVariant:{product:{name:"asc"}}}],
+  include:{location:{include:{warehouse:{select:{id:true,name:true,code:true}}}},productVariant:{include:{product:{select:{name:true}}},select:{id:true,sku:true,name:true,product:{select:{name:true}}}}}
+ });
+}
+
+export async function disposeQuarantine(input:{
+ reference:string;idempotencyKey:string;productVariantId:string;warehouseId:string;quarantineLocationId:string;
+ destinationLocationId?:string;type:"RELEASE"|"WRITE_OFF";quantity:number;reason:string;
+},staffAccountId:string){
+ return prisma.$transaction(async tx=>{
+  const prior=await tx.quarantineDisposition.findUnique({where:{idempotencyKey:input.idempotencyKey}});
+  if(prior){if(prior.reference!==input.reference)throw new AppError("Idempotency key was used for another disposition",409);return {disposition:prior,replayed:true};}
+  const location=await tx.warehouseLocation.findUnique({where:{id:input.quarantineLocationId}});
+  if(!location?.isActive||location.type!=="QUARANTINE"||location.warehouseId!==input.warehouseId)throw new AppError("Select an active quarantine location in the selected warehouse",400);
+  await assertWarehouseStaffAccess(tx,input.warehouseId,staffAccountId);
+  const variant=await tx.productVariant.findUnique({where:{id:input.productVariantId},select:{id:true}});
+  if(!variant)throw new AppError("Product variant not found",404);
+  let destination:any=null;
+  if(input.type==="RELEASE"){
+   destination=await tx.warehouseLocation.findUnique({where:{id:input.destinationLocationId!}});
+   if(!destination?.isActive||destination.type!=="STORAGE"||destination.warehouseId!==input.warehouseId)throw new AppError("Release destination must be active storage in the same warehouse",400);
+  }
+  const locked=await tx.inventoryLocationBalance.updateMany({where:{locationId:location.id,productVariantId:variant.id,quantity:{gte:input.quantity}},data:{quantity:{decrement:input.quantity}}});
+  if(locked.count!==1)throw new AppError("Quarantine location does not contain enough units",409);
+  const inventory=await tx.inventory.updateMany({where:{productVariantId:variant.id,quarantineQuantity:{gte:input.quantity}},data:{quarantineQuantity:{decrement:input.quantity},...(input.type==="RELEASE"?{quantity:{increment:input.quantity}}:{})}});
+  if(inventory.count!==1)throw new AppError("Aggregate quarantine balance is insufficient or missing",409);
+  if(destination){
+   await tx.inventoryLocationBalance.upsert({where:{locationId_productVariantId:{locationId:destination.id,productVariantId:variant.id}},create:{locationId:destination.id,productVariantId:variant.id,quantity:input.quantity},update:{quantity:{increment:input.quantity}}});
+  }
+  const disposition=await tx.quarantineDisposition.create({data:{reference:input.reference,idempotencyKey:input.idempotencyKey,productVariantId:variant.id,warehouseId:input.warehouseId,quarantineLocationId:location.id,destinationLocationId:destination?.id??null,type:input.type,quantity:input.quantity,reason:input.reason,createdByStaffAccountId:staffAccountId}});
+  await tx.inventoryLocationMovement.create({data:{productVariantId:variant.id,sourceLocationId:location.id,destinationLocationId:destination?.id??null,quantity:input.quantity,movementType:input.type==="RELEASE"?"QUARANTINE_RELEASED":"QUARANTINE_WRITTEN_OFF",referenceType:"QUARANTINE_DISPOSITION",referenceId:disposition.id,idempotencyKey:input.idempotencyKey,actorStaffAccountId:staffAccountId,reason:input.reason}});
+  if(input.type==="WRITE_OFF"){
+   const inv=await tx.inventory.findUniqueOrThrow({where:{productVariantId:variant.id}});
+   await tx.stockMovement.create({data:{inventoryId:inv.id,type:"LOST",quantity:input.quantity,reference:input.reference,reason:input.reason,notes:"Quarantine disposition write-off"}});
+  }else{
+   const inv=await tx.inventory.findUniqueOrThrow({where:{productVariantId:variant.id}});
+   await tx.stockMovement.create({data:{inventoryId:inv.id,type:"RECEIVED",quantity:input.quantity,reference:input.reference,reason:input.reason,notes:"Quarantine disposition released to sellable storage"}});
+  }
+  await createAuditLog(tx,{staffAccountId,action:input.type==="RELEASE"?"QUARANTINE_STOCK_RELEASED":"QUARANTINE_STOCK_WRITTEN_OFF",entity:"QuarantineDisposition",entityId:disposition.id,newValues:{productVariantId:variant.id,warehouseId:input.warehouseId,sourceLocationId:location.id,destinationLocationId:destination?.id??null,quantity:input.quantity,reason:input.reason}});
+  return {disposition,replayed:false};
+ },{timeout:30000});
+}
