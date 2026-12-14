@@ -1,16 +1,27 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
-import { assertWarehouseStaffAccess } from "../warehouse-receiving/warehouse-access.service";
+import { assertWarehouseStaffAccess, getAccessibleWarehouseIds } from "../warehouse-receiving/warehouse-access.service";
 import type {
   AllocatePackageInput,
   CreateFulfillmentInput,
   UpdatePackageStatusInput,
 } from "./fulfillment.validation";
 
-export async function listFulfillmentWorkQueue() {
-  return prisma.order.findMany({
-    where: { status: "CONFIRMED", heldAt: null },
+export async function listFulfillmentWorkQueue(staffAccountId: string, warehouseId?: string) {
+  const accessibleWarehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId, warehouseId);
+  const [orders, warehouses] = await Promise.all([
+    prisma.order.findMany({
+    where: {
+      status: "CONFIRMED",
+      heldAt: null,
+      inventoryReservations: {
+        some: {
+          status: "CONFIRMED",
+          locationAllocations: { some: { location: { warehouseId: { in: accessibleWarehouseIds } } } },
+        },
+      },
+    },
     orderBy: { createdAt: "asc" },
     take: 100,
     include: {
@@ -57,10 +68,14 @@ export async function listFulfillmentWorkQueue() {
         },
       },
       inventoryReservations: {
-        where: { status: "CONFIRMED" },
+        where: {
+          status: "CONFIRMED",
+          locationAllocations: { some: { location: { warehouseId: { in: accessibleWarehouseIds } } } },
+        },
         include: {
           inventory: { select: { productVariantId: true } },
           locationAllocations: {
+            where: { location: { warehouseId: { in: accessibleWarehouseIds } } },
             include: {
               location: {
                 include: {
@@ -72,7 +87,14 @@ export async function listFulfillmentWorkQueue() {
         },
       },
     },
-  });
+  }),
+    prisma.warehouse.findMany({
+      where: { id: { in: accessibleWarehouseIds }, isActive: true },
+      select: { id: true, name: true, code: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  return { orders, warehouses };
 }
 
 export async function listReadyOrders() {
