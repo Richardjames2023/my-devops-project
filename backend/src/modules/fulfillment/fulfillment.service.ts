@@ -10,7 +10,7 @@ import type {
 
 export async function listFulfillmentWorkQueue() {
   return prisma.order.findMany({
-    where: { status: "CONFIRMED" },
+    where: { status: "CONFIRMED", heldAt: null },
     orderBy: { createdAt: "asc" },
     take: 100,
     include: {
@@ -77,7 +77,7 @@ export async function listFulfillmentWorkQueue() {
 
 export async function listReadyOrders() {
   return prisma.order.findMany({
-    where: { status: "CONFIRMED", fulfillment: null },
+    where: { status: "CONFIRMED", heldAt: null, fulfillment: null },
     orderBy: { createdAt: "asc" },
     take: 50,
     select: {
@@ -112,6 +112,7 @@ export async function createFulfillment(input: CreateFulfillmentInput) {
     });
 
     if (!order) throw new AppError("Order not found", 404);
+    if (order.heldAt) throw new AppError("Order is on hold and cannot enter fulfillment", 409);
     if (order.status !== "CONFIRMED") {
       throw new AppError(
         `Fulfillment cannot be created for an order with status ${order.status}`,
@@ -154,6 +155,9 @@ export async function allocatePackage(
     // The order lock serializes allocation with delivery completion. Refresh the
     // fulfillment after acquiring it so a concurrent completion cannot leave us
     // acting on a stale status.
+    const orderHold = await tx.order.findUnique({ where: { id: fulfillment.orderId }, select: { heldAt: true } });
+    if (orderHold?.heldAt) throw new AppError("Order is on hold; package allocation is paused", 409);
+
     const lockedFulfillment = await tx.fulfillment.findUnique({
       where: { id: fulfillmentId },
       select: { id: true, orderId: true, status: true },
@@ -325,6 +329,8 @@ export async function pickPackageItem(
     if (!item) throw new AppError("Package item not found", 404);
     const orderId = item.package.fulfillment.orderId;
     await tx.$queryRaw(Prisma.sql`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`);
+    const orderHold = await tx.order.findUnique({ where: { id: orderId }, select: { heldAt: true } });
+    if (orderHold?.heldAt) throw new AppError("Order is on hold; picking is paused", 409);
     const lockedItem = await tx.packageItem.findUnique({
       where: { id: packageItemId },
       include: { package: { include: { fulfillment: { select: { status: true } } } } },
