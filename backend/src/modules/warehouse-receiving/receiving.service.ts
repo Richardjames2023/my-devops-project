@@ -368,9 +368,29 @@ export async function receiveGoods(
       const poLine = orderLines.find((line) => line.id === receivedLine.purchaseOrderLineId)!;
       const receiptLine = receipt.lines.find(line => line.purchaseOrderLineId === poLine.id);
       if (!receiptLine) throw new AppError("Goods receipt line could not be resolved", 500);
+      const batch = await tx.inventoryBatch.create({
+        data: {
+          productVariantId: poLine.productVariantId,
+          sourceReceiptLineId: receiptLine.id,
+          batchNumber: receivedLine.batchNumber?.trim() || input.receiptNumber,
+          expiryDate: receivedLine.expiryDate ?? null,
+          unitCost: poLine.unitCost,
+          currency: poLine.currency,
+        },
+      });
+      if (receivedLine.acceptedQuantity > 0) {
+        await tx.inventoryBatchLocationBalance.create({
+          data: { batchId: batch.id, locationId: receivingLocation.id, quantity: receivedLine.acceptedQuantity },
+        });
+      }
+      if (receivedLine.damagedQuantity > 0) {
+        await tx.inventoryBatchLocationBalance.create({
+          data: { batchId: batch.id, locationId: quarantineLocation.id, quantity: receivedLine.damagedQuantity },
+        });
+      }
       const serialRows = [
-        ...(receivedLine.acceptedSerialNumbers ?? []).map(serialNumber => ({ serialNumber, productVariantId: poLine.productVariantId, goodsReceiptLineId: receiptLine.id, locationId: receivingLocation.id, status: "RECEIVING" as const })),
-        ...(receivedLine.damagedSerialNumbers ?? []).map(serialNumber => ({ serialNumber, productVariantId: poLine.productVariantId, goodsReceiptLineId: receiptLine.id, locationId: quarantineLocation.id, status: "QUARANTINED" as const })),
+        ...(receivedLine.acceptedSerialNumbers ?? []).map(serialNumber => ({ serialNumber, productVariantId: poLine.productVariantId, goodsReceiptLineId: receiptLine.id, batchId: batch.id, locationId: receivingLocation.id, status: "RECEIVING" as const })),
+        ...(receivedLine.damagedSerialNumbers ?? []).map(serialNumber => ({ serialNumber, productVariantId: poLine.productVariantId, goodsReceiptLineId: receiptLine.id, batchId: batch.id, locationId: quarantineLocation.id, status: "QUARANTINED" as const })),
       ];
       if (serialRows.length) await tx.inventorySerialUnit.createMany({ data: serialRows });
       const inventory = await tx.inventory.upsert({
@@ -712,24 +732,37 @@ export async function completePutaway(
       data: { quantity: { increment: input.quantity } },
     });
     const receiptLine = task.goodsReceiptLine;
-    const batch = await tx.inventoryBatch.upsert({
-      where: { sourceReceiptLineId: receiptLine.id },
-      create: {
-        productVariantId: variantId,
-        sourceReceiptLineId: receiptLine.id,
-        batchNumber: receiptLine.batchNumber ?? receiptLine.goodsReceipt.receiptNumber,
-        expiryDate: receiptLine.expiryDate,
-        unitCost: receiptLine.unitCost,
-        currency: receiptLine.purchaseOrderLine.currency,
-        receivedAt: new Date(),
-      },
-      update: {},
+    const batch = await tx.inventoryBatch.findUnique({ where: { sourceReceiptLineId: receiptLine.id } });
+    if (!batch) throw new AppError("Receipt batch is missing; reconcile the receipt before putaway", 409);
+    const sourceBatch = await tx.inventoryBatchLocationBalance.updateMany({
+      where: { batchId: batch.id, locationId: task.sourceLocationId, quantity: { gte: input.quantity } },
+      data: { quantity: { decrement: input.quantity } },
     });
+    if (sourceBatch.count !== 1) throw new AppError("Receipt batch does not cover the staged putaway quantity", 409);
     await tx.inventoryBatchLocationBalance.upsert({
       where: { batchId_locationId: { batchId: batch.id, locationId: destination.id } },
       create: { batchId: batch.id, locationId: destination.id, quantity: input.quantity },
       update: { quantity: { increment: input.quantity } },
     });
+    const serialPolicy = await tx.productVariant.findUnique({
+      where: { id: variantId },
+      select: { product: { select: { category: { select: { requiresSerialTracking: true } } } } },
+    });
+    const serialUnits = await tx.inventorySerialUnit.findMany({
+      where: { goodsReceiptLineId: receiptLine.id, locationId: task.sourceLocationId, status: "RECEIVING" },
+      orderBy: { serialNumber: "asc" },
+      take: input.quantity,
+      select: { id: true },
+    });
+    if (serialPolicy?.product.category.requiresSerialTracking && serialUnits.length !== input.quantity) {
+      throw new AppError("Serial-tracked receipt units are missing serial records; putaway cannot continue", 409);
+    }
+    if (serialUnits.length) {
+      await tx.inventorySerialUnit.updateMany({
+        where: { id: { in: serialUnits.map(unit => unit.id) } },
+        data: { locationId: destination.id, batchId: batch.id, status: "AVAILABLE" },
+      });
+    }
     await tx.inventoryLocationMovement.create({
       data: {
         productVariantId: variantId,
