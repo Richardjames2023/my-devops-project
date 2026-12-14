@@ -51,3 +51,23 @@ ALTER TABLE "inventory_batch_location_balances"
   ADD CONSTRAINT "inventory_batch_location_balances_quantity_check" CHECK ("quantity" >= 0);
 ALTER TABLE "package_item_pick_batches"
   ADD CONSTRAINT "package_item_pick_batches_quantity_check" CHECK ("quantity" > 0);
+
+-- Preserve existing sellable location quantities in an explicit opening cost layer.
+INSERT INTO "inventory_batches" ("id","productVariantId","batchNumber","unitCost","currency","receivedAt","createdAt")
+SELECT gen_random_uuid(), b."productVariantId", 'LEGACY-OPENING-' || pv."sku",
+       COALESCE(pv."costPrice", 0), 'NGN', MIN(b."createdAt"), CURRENT_TIMESTAMP
+FROM "inventory_location_balances" b
+JOIN "warehouse_locations" l ON l.id=b."locationId" AND l.type='STORAGE'
+JOIN "product_variants" pv ON pv.id=b."productVariantId"
+WHERE b.quantity > 0
+GROUP BY b."productVariantId", pv."sku", pv."costPrice";
+
+INSERT INTO "inventory_batch_location_balances" ("id","batchId","locationId","quantity","createdAt","updatedAt")
+SELECT gen_random_uuid(), batch.id, b."locationId", b.quantity, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+FROM "inventory_location_balances" b
+JOIN "warehouse_locations" l ON l.id=b."locationId" AND l.type='STORAGE'
+JOIN "inventory_batches" batch ON batch."productVariantId"=b."productVariantId"
+  AND batch."batchNumber"='LEGACY-OPENING-' || (
+    SELECT pv."sku" FROM "product_variants" pv WHERE pv.id=b."productVariantId"
+  )
+WHERE b.quantity > 0;
