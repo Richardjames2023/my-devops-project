@@ -903,7 +903,7 @@ export async function createWarehouseLocation(
 
 
 export async function listWarehouseDirectory(staffAccountId: string) {
-  const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId);
+  const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId, undefined, true);
   return prisma.warehouse.findMany({
     where: { id: { in: warehouseIds } },
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
