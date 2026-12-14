@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import { createInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer } from "./inventory-transfer.service";
+import { createInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, listInventoryTransfers } from "./inventory-transfer.service";
 import { AppError } from "../../common/errors/AppError";
 
 const createSchema=z.object({
@@ -24,6 +24,10 @@ const receiveSchema=z.object({
 function staffId(req:AuthenticatedRequest):string {
   if(req.user?.identityType!=="STAFF") throw new AppError("Staff authentication is required",403);
   return req.user.id;
+}
+export async function listTransfers(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const transfers = await listInventoryTransfers(staffId(req));
+  res.status(200).json({ transfers });
 }
 export async function createTransfer(req:AuthenticatedRequest,res:Response):Promise<void>{
   const parsed=createSchema.safeParse(req.body);
