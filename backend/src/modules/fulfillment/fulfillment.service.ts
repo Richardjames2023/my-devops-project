@@ -411,61 +411,81 @@ export async function pickPackageItem(
     });
     const expiryTracked = trackingPolicy?.product.category.requiresExpiryTracking ?? false;
     const serialTracked = trackingPolicy?.product.category.requiresSerialTracking ?? false;
-    const batchBalances = await tx.inventoryBatchLocationBalance.findMany({
-      where: {
-        locationId: input.locationId,
-        quantity: { gt: 0 },
-        batch: {
-          productVariantId: item.orderItem.productVariantId,
-          ...(expiryTracked ? { expiryDate: { gt: new Date() } } : {}),
-        },
-      },
-      include: { batch: { select: { id: true, unitCost: true } } },
-      orderBy: expiryTracked
-        ? [{ batch: { expiryDate: "asc" } }, { batch: { receivedAt: "asc" } }, { batchId: "asc" }]
-        : [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
-    });
-    let batchQuantityRemaining = input.quantity;
-    const consumedBatchIds: string[] = [];
-    for (const batchBalance of batchBalances) {
-      if (batchQuantityRemaining === 0) break;
-      const consumed = Math.min(batchBalance.quantity, batchQuantityRemaining);
-      const claimed = await tx.inventoryBatchLocationBalance.updateMany({
-        where: { id: batchBalance.id, quantity: { gte: consumed } },
-        data: { quantity: { decrement: consumed } },
-      });
-      if (claimed.count !== 1) throw new AppError("FIFO batch balance changed during picking", 409);
-      await tx.packageItemPickBatch.create({
-        data: { pickId: pick.id, batchId: batchBalance.batch.id, quantity: consumed, unitCost: batchBalance.batch.unitCost },
-      });
-      consumedBatchIds.push(batchBalance.batch.id);
-      batchQuantityRemaining -= consumed;
-    }
-    if (batchQuantityRemaining > 0) {
-      throw new AppError("FIFO cost layers do not cover this location's physical stock. Reconcile batch balances before picking.", 409);
-    }
-    const serialUnits = await tx.inventorySerialUnit.findMany({
+    const reservedSerialUnits = await tx.inventorySerialUnit.findMany({
       where: {
         productVariantId: item.orderItem.productVariantId,
         locationId: input.locationId,
         status: "RESERVED",
         reservationId: reservation.id,
-        batchId: { in: consumedBatchIds },
       },
       orderBy: expiryTracked
         ? [{ batch: { expiryDate: "asc" } }, { receivedAt: "asc" }, { serialNumber: "asc" }]
         : [{ receivedAt: "asc" }, { serialNumber: "asc" }],
-      take: input.quantity,
-      select: { id: true },
+      select: { id: true, batchId: true },
     });
-    if ((serialTracked || serialUnits.length > 0) && serialUnits.length !== input.quantity) {
-      throw new AppError("Serial-tracked stock does not have enough available serial records at this location", 409);
-    }
-    if (serialUnits.length) {
+    const serialIdentityTracked = serialTracked || reservedSerialUnits.length > 0;
+    if (serialIdentityTracked) {
+      if (reservedSerialUnits.length !== input.quantity || reservedSerialUnits.some(unit => !unit.batchId)) {
+        throw new AppError("Serial-tracked stock does not have enough reserved unit identities for this pick", 409);
+      }
+      const quantitiesByBatch = new Map<string, number>();
+      for (const unit of reservedSerialUnits) {
+        const batchId = unit.batchId!;
+        quantitiesByBatch.set(batchId, (quantitiesByBatch.get(batchId) ?? 0) + 1);
+      }
+      for (const [batchId, quantity] of quantitiesByBatch) {
+        const batchBalance = await tx.inventoryBatchLocationBalance.findUnique({
+          where: { batchId_locationId: { batchId, locationId: input.locationId } },
+          include: { batch: true },
+        });
+        if (!batchBalance || batchBalance.quantity < quantity) {
+          throw new AppError("Reserved serial batch quantity is inconsistent with the warehouse batch balance", 409);
+        }
+        const claimed = await tx.inventoryBatchLocationBalance.updateMany({
+          where: { id: batchBalance.id, quantity: { gte: quantity } },
+          data: { quantity: { decrement: quantity } },
+        });
+        if (claimed.count !== 1) throw new AppError("Serial batch changed while picking", 409);
+        await tx.packageItemPickBatch.create({
+          data: { pickId: pick.id, batchId, quantity, unitCost: batchBalance.batch.unitCost },
+        });
+      }
       await tx.inventorySerialUnit.updateMany({
-        where: { id: { in: serialUnits.map(unit => unit.id) } },
+        where: { id: { in: reservedSerialUnits.map(unit => unit.id) } },
         data: { locationId: null, status: "PICKED", reservationId: null, packageItemPickId: pick.id },
       });
+    } else {
+      const batchBalances = await tx.inventoryBatchLocationBalance.findMany({
+        where: {
+          locationId: input.locationId,
+          quantity: { gt: 0 },
+          batch: {
+            productVariantId: item.orderItem.productVariantId,
+            ...(expiryTracked ? { expiryDate: { gt: new Date() } } : {}),
+          },
+        },
+        include: { batch: { select: { id: true, unitCost: true } } },
+        orderBy: expiryTracked
+          ? [{ batch: { expiryDate: "asc" } }, { batch: { receivedAt: "asc" } }, { batchId: "asc" }]
+          : [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
+      });
+      let batchQuantityRemaining = input.quantity;
+      for (const batchBalance of batchBalances) {
+        if (batchQuantityRemaining === 0) break;
+        const consumed = Math.min(batchBalance.quantity, batchQuantityRemaining);
+        const claimed = await tx.inventoryBatchLocationBalance.updateMany({
+          where: { id: batchBalance.id, quantity: { gte: consumed } },
+          data: { quantity: { decrement: consumed } },
+        });
+        if (claimed.count !== 1) throw new AppError("FIFO batch balance changed during picking", 409);
+        await tx.packageItemPickBatch.create({
+          data: { pickId: pick.id, batchId: batchBalance.batch.id, quantity: consumed, unitCost: batchBalance.batch.unitCost },
+        });
+        batchQuantityRemaining -= consumed;
+      }
+      if (batchQuantityRemaining > 0) {
+        throw new AppError("FIFO cost layers do not cover this location's physical stock. Reconcile batch balances before picking.", 409);
+      }
     }
     await tx.inventoryLocationMovement.create({
       data: {
