@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { AppError } from "../../common/errors/AppError";
-import { allocateReservationLocations, consumeReservationLocations } from "./inventory-location-allocation.service";
+import { allocateReservationLocations, assertReservationLocations } from "./inventory-location-allocation.service";
 const RESERVATION_RECOVERY_MINUTES = 15;
 
 export class InventoryReconciliationRequiredError extends Error {
@@ -179,11 +179,10 @@ export async function finalizeOrderInventory(
     }
 
     // Deduct the exact storage locations claimed by this reservation.
-    await consumeReservationLocations(
+    await assertReservationLocations(
       tx,
       reservation.id,
       reservation.inventory.productVariantId,
-      orderId,
     );
 
     // Record the aggregate inventory deduction.
