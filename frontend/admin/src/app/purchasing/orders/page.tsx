@@ -8,6 +8,8 @@ import {
   SlidersHorizontal, Truck, X,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableCombobox } from "@/components/ui/searchable-combobox";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useStaffSession } from "@/lib/staff-session";
 
 type Variant = { id: string; sku: string; name: string; product: { name: string }; costPrice: string | null };
@@ -169,20 +171,20 @@ export default function PurchaseOrdersPage() {
         <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Create purchase order</h2><p className="mt-1 text-xs text-muted-foreground">New orders start as drafts. Approve and issue them when ready for receiving.</p></div><button onClick={() => setOpen(false)} className="rounded-md p-2 text-muted-foreground hover:bg-accent" aria-label="Close"><X className="h-4 w-4" /></button></div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <label className="grid gap-1 text-xs text-muted-foreground">PO reference<input value={reference} onChange={e => setReference(e.target.value)} placeholder="PO-2026-1101" className="h-10 rounded-md border bg-background px-3 text-sm text-foreground" /></label>
-          <label className="grid gap-1 text-xs text-muted-foreground">Supplier<select value={supplierId} onChange={e => { setSupplierId(e.target.value); const selected = suppliers.find(s => s.id === e.target.value); if (selected?.defaultCurrency) setCurrency(selected.defaultCurrency); setPaymentTerms(selected?.paymentTerms ?? ""); }} className="h-10 rounded-md border bg-background px-3 text-sm text-foreground"><option value="">Select supplier</option>{suppliers.filter(s => s.isActive).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="grid gap-1 text-xs text-muted-foreground">Supplier<SearchableCombobox value={supplierId} onValueChange={value => { setSupplierId(value); const selected = suppliers.find(s => s.id === value); if (selected?.defaultCurrency) setCurrency(selected.defaultCurrency); setPaymentTerms(selected?.paymentTerms ?? ""); }} options={suppliers.filter(s => s.isActive).map(s => ({ value: s.id, label: s.name, keywords: s.code }))} placeholder="Select supplier" searchPlaceholder="Search suppliers..." emptyMessage="No active suppliers found." /></label>
           <label className="grid gap-1 text-xs text-muted-foreground">Supplier reference<input value={supplierReference} onChange={e => setSupplierReference(e.target.value)} placeholder="Optional" className="h-10 rounded-md border bg-background px-3 text-sm text-foreground" /></label>
           <label className="grid gap-1 text-xs text-muted-foreground">Currency<select value={currency} onChange={e => setCurrency(e.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm text-foreground">{["NGN","USD","GBP","EUR"].map(c => <option key={c}>{c}</option>)}</select></label>
         </div>
         <div className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Order lines</h3><button onClick={addLine} className="inline-flex items-center gap-1 text-sm font-medium text-[#0D62F1]"><Plus className="h-3.5 w-3.5" />Add product</button></div>
           {lines.map((line, i) => <div key={i} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[minmax(0,1fr)_120px_150px_auto]">
-            <select value={line.productVariantId} onChange={e => setLines(v => v.map((l,j) => j === i ? { ...l, productVariantId: e.target.value } : l))} className="h-10 min-w-0 rounded-md border bg-background px-3 text-sm"><option value="">Select product / variant</option>{variants.map(v => <option key={v.id} value={v.id}>{v.product.name} · {v.name} · {v.sku}</option>)}</select>
+            <SearchableCombobox value={line.productVariantId} onValueChange={value => setLines(v => v.map((l,j) => j === i ? { ...l, productVariantId: value } : l))} options={variants.map(v => ({ value: v.id, label: `${v.product.name} · ${v.name} · ${v.sku}`, keywords: `${v.product.name} ${v.name} ${v.sku}` }))} placeholder="Select product / variant" searchPlaceholder="Search products, variants or SKU..." emptyMessage="No matching product variants." className="min-w-0" />
             <input type="number" min="1" value={line.orderedQuantity} onChange={e => setLines(v => v.map((l,j) => j === i ? { ...l, orderedQuantity: e.target.value } : l))} className="h-10 rounded-md border bg-background px-3 text-sm" aria-label="Ordered quantity" />
             <input type="number" min="0" step="0.01" value={line.unitCost} onChange={e => setLines(v => v.map((l,j) => j === i ? { ...l, unitCost: e.target.value } : l))} className="h-10 rounded-md border bg-background px-3 text-sm" aria-label="Unit cost" />
             <button disabled={lines.length === 1} onClick={() => setLines(v => v.filter((_,j) => j !== i))} className="h-10 rounded-md border px-3 text-xs disabled:opacity-40">Remove</button>
           </div>)}
         </div>
         <div className="grid gap-3 md:grid-cols-2">
-          <label className="grid gap-1 text-xs text-muted-foreground">Expected delivery<input type="date" value={expectedDeliveryDate} onChange={e => setExpectedDeliveryDate(e.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm text-foreground" /></label>
+          <label className="grid gap-1 text-xs text-muted-foreground">Expected delivery<DatePicker value={expectedDeliveryDate} onValueChange={setExpectedDeliveryDate} placeholder="Choose expected delivery date" disabledBeforeToday /></label>
           <label className="grid gap-1 text-xs text-muted-foreground">Supplier terms<input value={paymentTerms} onChange={e => setPaymentTerms(e.target.value)} placeholder="e.g. Net 30, 50% deposit" className="h-10 rounded-md border bg-background px-3 text-sm text-foreground" /></label>
         </div>
         <label className="grid gap-1 text-xs text-muted-foreground">Notes<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="rounded-md border bg-background p-3 text-sm text-foreground" /></label>
