@@ -14,18 +14,62 @@ export async function listFulfillmentWorkQueue() {
     orderBy: { createdAt: "asc" },
     take: 100,
     include: {
-      items: { select: { id: true, productName: true, variantName: true, sku: true, quantity: true, productVariantId: true } },
+      items: {
+        select: {
+          id: true,
+          productName: true,
+          variantName: true,
+          sku: true,
+          quantity: true,
+          productVariantId: true,
+        },
+      },
       fulfillment: {
         include: {
           packages: {
             orderBy: { createdAt: "asc" },
-            include: { items: { include: { orderItem: { select: { id: true, productName: true, variantName: true, sku: true, quantity: true, productVariantId: true } }, picks: { include: { location: { include: { warehouse: { select: { id: true, name: true } } } } } } } },
+            include: {
+              items: {
+                include: {
+                  orderItem: {
+                    select: {
+                      id: true,
+                      productName: true,
+                      variantName: true,
+                      sku: true,
+                      quantity: true,
+                      productVariantId: true,
+                    },
+                  },
+                  picks: {
+                    include: {
+                      location: {
+                        include: {
+                          warehouse: { select: { id: true, name: true } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       },
       inventoryReservations: {
         where: { status: "CONFIRMED" },
-        include: { inventory: { select: { productVariantId: true } }, locationAllocations: { include: { location: { include: { warehouse: { select: { id: true, name: true } } } } } } },
+        include: {
+          inventory: { select: { productVariantId: true } },
+          locationAllocations: {
+            include: {
+              location: {
+                include: {
+                  warehouse: { select: { id: true, name: true } },
+                },
+              },
+            },
+          },
+        },
       },
     },
   });
