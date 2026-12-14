@@ -301,12 +301,20 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
     const key = balance.batch.productVariantId;
     expiredByVariant.set(key, (expiredByVariant.get(key) ?? 0) + balance.quantity);
   }
-  const allocations = locationIds.length ? await prisma.inventoryReservationAllocation.groupBy({
-    by: ["locationId"],
+  const allocations = locationIds.length ? await prisma.inventoryReservationAllocation.findMany({
     where: { locationId: { in: locationIds }, reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
-    _sum: { quantity: true, pickedQuantity: true },
+    select: {
+      locationId: true,
+      quantity: true,
+      pickedQuantity: true,
+      reservation: { select: { inventory: { select: { productVariantId: true } } } },
+    },
   }) : [];
-  const reservedByLocation = new Map(allocations.map(item => [item.locationId, Math.max(0, (item._sum.quantity ?? 0) - (item._sum.pickedQuantity ?? 0))]));
+  const reservedByVariantLocation = new Map<string, number>();
+  for (const allocation of allocations) {
+    const key = `${allocation.reservation.inventory.productVariantId}:${allocation.locationId}`;
+    reservedByVariantLocation.set(key, (reservedByVariantLocation.get(key) ?? 0) + Math.max(0, allocation.quantity - allocation.pickedQuantity));
+  }
   return inventories.map(inventory => {
     const variantBalances = inventory.productVariant.locationBalances;
     const quarantine = variantBalances.filter(balance => balance.location.type === "QUARANTINE").reduce((sum, balance) => sum + balance.quantity, 0);
@@ -318,10 +326,10 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
       onHand: inventory.productVariant.product.category.requiresExpiryTracking
         ? (eligibleByVariantLocation.get(`${inventory.productVariantId}:${balance.locationId}`) ?? 0)
         : balance.quantity,
-      reserved: reservedByLocation.get(balance.locationId) ?? 0,
+      reserved: reservedByVariantLocation.get(`${inventory.productVariantId}:${balance.locationId}`) ?? 0,
       available: Math.max(0, (inventory.productVariant.product.category.requiresExpiryTracking
         ? (eligibleByVariantLocation.get(`${inventory.productVariantId}:${balance.locationId}`) ?? 0)
-        : balance.quantity) - (reservedByLocation.get(balance.locationId) ?? 0)),
+        : balance.quantity) - (reservedByVariantLocation.get(`${inventory.productVariantId}:${balance.locationId}`) ?? 0)),
     }));
     const onHand = locations.reduce((sum, location) => sum + location.onHand, 0);
     const reserved = locations.reduce((sum, location) => sum + location.reserved, 0);
