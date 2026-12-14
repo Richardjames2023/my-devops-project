@@ -78,11 +78,11 @@ export default function GoodsInspectionPage() {
       setReceipts(receiptList); setRecords(inspectionList);
       setTotalRecords(Number(inspectionPayload.total ?? inspectionList.length));
       setHistoryLimit(Number(inspectionPayload.limit ?? 500));
-      if (!selectedReceiptId && receiptList[0]) setSelectedReceiptId(receiptList[0].id);
-      if (!selectedRecordId && inspectionList[0]) setSelectedRecordId(inspectionList[0].id);
+      setSelectedReceiptId(current => current || receiptList[0]?.id || "");
+      setSelectedRecordId(current => current || inspectionList[0]?.id || "");
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load inspection data"); }
     finally { setLoading(false); }
-  }, [request, selectedReceiptId, selectedRecordId]);
+  }, [request]);
 
   useEffect(() => { if (ready) void load(); }, [ready, load]);
 
