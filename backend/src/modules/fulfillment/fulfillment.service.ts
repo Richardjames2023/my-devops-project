@@ -438,6 +438,7 @@ export async function pickPackageItem(
       await tx.packageItemPickBatch.create({
         data: { pickId: pick.id, batchId: batchBalance.batch.id, quantity: consumed, unitCost: batchBalance.batch.unitCost },
       });
+      consumedBatchIds.push(batchBalance.batch.id);
       batchQuantityRemaining -= consumed;
     }
     if (batchQuantityRemaining > 0) {
