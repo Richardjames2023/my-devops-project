@@ -29,10 +29,11 @@ export async function getAccessibleWarehouseIds(
   tx: Pick<Prisma.TransactionClient, "warehouse">,
   staffAccountId: string,
   warehouseId?: string,
+  includeInactive = false,
 ): Promise<string[]> {
   const warehouses = await tx.warehouse.findMany({
     where: {
-      isActive: true,
+      ...(!includeInactive ? { isActive: true } : {}),
       ...(warehouseId ? { id: warehouseId } : {}),
       OR: [
         { staffAssignments: { none: { isActive: true } } },
