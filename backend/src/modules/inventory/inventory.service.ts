@@ -440,10 +440,10 @@ export async function listInventorySerialUnits(input: {
   ] });
   const warehouseIds = input.warehouseId ? [input.warehouseId] : assignedIds;
   if (warehouseIds.length) filters.push({ OR: [
-    { location: { warehouseId: { in: warehouseIds } } },
-    { packageItemPick: { location: { warehouseId: { in: warehouseIds } } } },
-    { transferLine: { sourceLocation: { warehouseId: { in: warehouseIds } } } },
-    { transferLine: { destinationLocation: { warehouseId: { in: warehouseIds } } } },
+    { location: { is: { warehouseId: { in: warehouseIds } } } },
+    { packageItemPick: { is: { location: { warehouseId: { in: warehouseIds } } } } },
+    { transferLine: { is: { sourceLocation: { warehouseId: { in: warehouseIds } } } } },
+    { transferLine: { is: { destinationLocation: { warehouseId: { in: warehouseIds } } } } },
     { goodsReceiptLine: { goodsReceipt: { warehouseId: { in: warehouseIds } } } },
   ] });
   const where: Prisma.InventorySerialUnitWhereInput = filters.length ? { AND: filters } : {};
