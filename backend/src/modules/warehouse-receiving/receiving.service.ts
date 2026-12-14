@@ -854,9 +854,10 @@ export async function completePutaway(
 }
 
 
-export async function listWarehouses() {
+export async function listWarehouses(staffAccountId: string) {
+  const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId);
   return prisma.warehouse.findMany({
-    where: { isActive: true },
+    where: { id: { in: warehouseIds }, isActive: true },
     orderBy: { name: "asc" },
     include: { locations: { where: { isActive: true }, orderBy: [{ type: "asc" }, { code: "asc" }] } },
   });
@@ -900,8 +901,10 @@ export async function createWarehouseLocation(
 
 
 
-export async function listWarehouseDirectory() {
+export async function listWarehouseDirectory(staffAccountId: string) {
+  const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId);
   return prisma.warehouse.findMany({
+    where: { id: { in: warehouseIds } },
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
     include: { locations: { orderBy: [{ type: "asc" }, { code: "asc" }] } },
   });
