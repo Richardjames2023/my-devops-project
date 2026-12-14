@@ -888,3 +888,7 @@ export async function disposeQuarantine(input:{
   return {disposition,replayed:false};
  },{timeout:30000});
 }
+
+export async function listQuarantineDestinations(){
+ return prisma.warehouseLocation.findMany({where:{type:"STORAGE",isActive:true,warehouse:{isActive:true}},orderBy:[{warehouse:{name:"asc"}},{code:"asc"}],select:{id:true,code:true,name:true,warehouseId:true}});
+}
