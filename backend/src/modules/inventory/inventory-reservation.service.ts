@@ -74,6 +74,7 @@ export async function createInventoryReservation(
       reservation.id,
       inventory.productVariantId,
       input.quantity,
+      order.deliveryZoneId,
     );
 
     const updatedInventoryRecord = await tx.inventory.findUnique({
