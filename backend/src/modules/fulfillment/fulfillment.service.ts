@@ -407,9 +407,10 @@ export async function pickPackageItem(
     });
     const trackingPolicy = await tx.productVariant.findUnique({
       where: { id: item.orderItem.productVariantId },
-      select: { product: { select: { category: { select: { requiresExpiryTracking: true } } } } },
+      select: { product: { select: { category: { select: { requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
     });
     const expiryTracked = trackingPolicy?.product.category.requiresExpiryTracking ?? false;
+    const serialTracked = trackingPolicy?.product.category.requiresSerialTracking ?? false;
     const batchBalances = await tx.inventoryBatchLocationBalance.findMany({
       where: {
         locationId: input.locationId,
@@ -425,6 +426,7 @@ export async function pickPackageItem(
         : [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
     });
     let batchQuantityRemaining = input.quantity;
+    const consumedBatchIds: string[] = [];
     for (const batchBalance of batchBalances) {
       if (batchQuantityRemaining === 0) break;
       const consumed = Math.min(batchBalance.quantity, batchQuantityRemaining);
@@ -440,6 +442,28 @@ export async function pickPackageItem(
     }
     if (batchQuantityRemaining > 0) {
       throw new AppError("FIFO cost layers do not cover this location's physical stock. Reconcile batch balances before picking.", 409);
+    }
+    const serialUnits = await tx.inventorySerialUnit.findMany({
+      where: {
+        productVariantId: item.orderItem.productVariantId,
+        locationId: input.locationId,
+        status: "AVAILABLE",
+        batchId: { in: consumedBatchIds },
+      },
+      orderBy: expiryTracked
+        ? [{ batch: { expiryDate: "asc" } }, { receivedAt: "asc" }, { serialNumber: "asc" }]
+        : [{ receivedAt: "asc" }, { serialNumber: "asc" }],
+      take: input.quantity,
+      select: { id: true },
+    });
+    if ((serialTracked || serialUnits.length > 0) && serialUnits.length !== input.quantity) {
+      throw new AppError("Serial-tracked stock does not have enough available serial records at this location", 409);
+    }
+    if (serialUnits.length) {
+      await tx.inventorySerialUnit.updateMany({
+        where: { id: { in: serialUnits.map(unit => unit.id) } },
+        data: { locationId: null, status: "PICKED", packageItemPickId: pick.id },
+      });
     }
     await tx.inventoryLocationMovement.create({
       data: {
