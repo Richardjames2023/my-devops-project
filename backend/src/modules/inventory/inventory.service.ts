@@ -391,7 +391,7 @@ export async function getInventoryExpiryReport(staffAccountId: string, warehouse
       productVariant: { select: { id: true, sku: true, name: true, product: { select: { name: true, category: { select: { name: true, requiresExpiryTracking: true } } } } } },
       balances: {
         where: { quantity: { gt: 0 }, location: { isActive: true, warehouse: { isActive: true, ...(warehouseIds.length ? { id: { in: warehouseIds } } : {}) } } },
-        include: { location: { include: { warehouse: { select: { id: true, code: true, name: true } } } },
+        include: { location: { include: { warehouse: { select: { id: true, code: true, name: true } } } } },
       },
     },
     orderBy: [{ expiryDate: "asc" }, { receivedAt: "asc" }],
