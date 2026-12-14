@@ -41,7 +41,7 @@ function isChatMessage(value: unknown): value is ChatMessage {
     typeof item.createdAt === "string";
 }
 
-function SelectedCustomerChatFile({ file }: { file: File }) {
+function SelectedCustomerChatFile({ file, onRemove }: { file: File; onRemove: () => void }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!file.type.startsWith("image/")) return;
@@ -49,7 +49,7 @@ function SelectedCustomerChatFile({ file }: { file: File }) {
     setPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return <span className="ccb-chat-selected-file">{previewUrl ? <img src={previewUrl} alt=""/> : <b>{file.type === "application/pdf" ? "PDF" : "FILE"}</b>}<span>{file.name}</span></span>;
+  return <span className="ccb-chat-selected-file">{previewUrl ? <img src={previewUrl} alt=""/> : <b>{file.type === "application/pdf" ? "PDF" : "FILE"}</b>}<span>{file.name}</span><button type="button" onClick={onRemove} aria-label={`Remove ${file.name}`} title="Remove attachment"><X size={13}/></button></span>;
 }
 
 function CustomerChatAttachment({ conversationId, file, onOpen }: {
@@ -88,6 +88,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState(false);
   const [connection, setConnection] = useState<"connecting" | "connected" | "offline">("offline");
@@ -487,11 +488,11 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
               </div>
               {error && <p className="ccb-chat-error ccb-chat-inline-error" role="alert">{error}</p>}
               <form className="ccb-chat-compose" onSubmit={send}>
-                <label aria-label="Attach files" title="Attach up to 5 files"><Paperclip size={17}/><input className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy || conversation.status === "CLOSED"} onChange={event => { const next = Array.from(event.target.files ?? []); if (next.length > 5 || next.some(file => file.size >= 10 * 1024 * 1024)) { setError("Choose up to 5 files, each smaller than 10 MB."); event.target.value = ""; return; } setSelectedFiles(next); setError(""); }} /></label>
+                <label aria-label="Attach files" title="Attach up to 5 files"><Paperclip size={17}/><input ref={attachmentInputRef} className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy || conversation.status === "CLOSED"} onChange={event => { const next = Array.from(event.target.files ?? []); if (next.length > 5 || next.some(file => file.size >= 10 * 1024 * 1024)) { setError("Choose up to 5 files, each smaller than 10 MB."); event.target.value = ""; return; } setSelectedFiles(next); setError(""); event.target.value = ""; }} /></label>
                 <input value={draft} onChange={(event) => handleDraftChange(event.target.value)} maxLength={4000} placeholder={conversation.status === "CLOSED" ? "Conversation closed" : "Type your message…"} disabled={busy || conversation.status === "CLOSED"} aria-label="Your message"/>
                 <button type="submit" disabled={busy || (!draft.trim() && selectedFiles.length === 0) || conversation.status === "CLOSED"} aria-label="Send message"><Send size={17}/></button>
               </form>
-              {selectedFiles.length > 0 && <div className="ccb-chat-selected-files">{selectedFiles.map(file => <SelectedCustomerChatFile key={`${file.name}-${file.lastModified}`} file={file}/>)}</div>}
+              {selectedFiles.length > 0 && <div className="ccb-chat-selected-files">{selectedFiles.map(file => <SelectedCustomerChatFile key={`${file.name}-${file.lastModified}`} file={file} onRemove={() => { setSelectedFiles(current => current.filter(item => item !== file)); if (attachmentInputRef.current) attachmentInputRef.current.value = ""; }}/>) }</div>}
               <div className="ccb-chat-footer">
                 {conversation.status === "CLOSED" ? <button type="button" onClick={() => void loadConversation()} disabled={starting}>{starting ? "Starting a new conversation…" : "Start a new conversation"}</button> : conversation.status === "WAITING_FOR_AGENT" ? <span>An agent will be with you shortly</span> : conversation.status === "HUMAN_ACTIVE" ? <span>You are speaking with customer care</span> : null}
                 <small>AI support may make mistakes. Please do not share passwords or payment details.</small>
