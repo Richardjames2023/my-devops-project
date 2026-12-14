@@ -18,6 +18,7 @@ model InventoryBatch {
   sourceReceiptLineId String?                     @unique @db.Uuid
   batchNumber        String                       @db.VarChar(100)
   unitCost           Decimal                      @db.Decimal(12, 2)
+  isCostEstimated    Boolean                      @default(false)
   currency           String                       @default("NGN") @db.VarChar(3)
   receivedAt         DateTime                     @default(now())
   createdAt          DateTime                     @default(now())
