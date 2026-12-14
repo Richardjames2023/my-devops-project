@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useStaffSession } from "@/lib/staff-session";
 import {
   Activity, AlertTriangle, ArrowUpRight, Bike, Building2,
   Clock3, ExternalLink, MapPin, Package, Plus, Search,
@@ -17,6 +18,7 @@ type Shipment = {
   agent: string; status: Status; eta: string; updated: string; attempts: number; timeline: Event[];
 };
 type Tab = "overview" | "internal" | "external" | "shipments";
+type LiveDelivery = { id:string; status:string; channel:string; package:{id:string;fulfillment:{order:{orderNumber:string;customerName:string|null;customerEmail:string|null}}} };
 
 const seed: Shipment[] = [
   { id:"s1", order:"CCB-10479", packageRef:"PKG-10479-01", customer:"Zainab Bello", phone:"+234 706 111 9004", address:"18 Adetokunbo Ademola Crescent, Wuse 2, Abuja", area:"Wuse 2", tracking:"CCB-TRK-10479-01", channel:"Internal", provider:"ClickClickBuy delivery", agent:"Unassigned", status:"Ready for dispatch", eta:"Today · 12:00–15:00", updated:"Just packed", attempts:0, timeline:[{title:"Package packed",detail:"Packing checks completed",time:"07 Dec · 11:06"}] },
@@ -54,6 +56,10 @@ function SectionHeading({ title, description, action }: { title:string; descript
 }
 
 export default function DispatchDeliveryPage() {
+  const { request, ready } = useStaffSession();
+  const [liveDeliveries,setLiveDeliveries] = useState<LiveDelivery[]>([]);
+  const [liveLoading,setLiveLoading] = useState(true);
+  const [liveError,setLiveError] = useState("");
   const [rows,setRows] = useState(seed);
   const [activeTab,setActiveTab] = useState<Tab>("overview");
   const [query,setQuery] = useState("");
@@ -66,6 +72,16 @@ export default function DispatchDeliveryPage() {
   const [bookingPartner,setBookingPartner] = useState("Partner courier · manual");
   const [trackingNote,setTrackingNote] = useState("");
   const [agentAvailability,setAgentAvailability] = useState<Record<string,string>>({});
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    setLiveLoading(true);
+    request("/api/v1/deliveries/dispatch?page=1&pageSize=50")
+      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.message || "Unable to load live dispatch queue"); if (active) setLiveDeliveries(payload.items ?? []); })
+      .catch(error => { if (active) setLiveError(error instanceof Error ? error.message : "Unable to load live dispatch queue"); })
+      .finally(() => { if (active) setLiveLoading(false); });
+    return () => { active = false; };
+  }, [ready, request]);
   const detail = rows.find(r=>r.id===detailId) ?? null;
   const internalRows = rows.filter(r=>r.channel==="Internal");
   const externalRows = rows.filter(r=>r.channel==="External");
@@ -119,6 +135,11 @@ export default function DispatchDeliveryPage() {
       <span className="rounded-full bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-600">Preview mode · sample data</span>
     </div>
 
+    <section className="rounded-2xl border border-[#0D62F1]/20 bg-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold">Live dispatch queue</h2><p className="mt-1 text-xs text-muted-foreground">Packages handed over from warehouse fulfilment appear here as persistent delivery records.</p></div><span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-600">Connected to backend</span></div>
+      {liveError&&<p className="mt-3 rounded-lg bg-rose-500/10 p-3 text-xs text-rose-600">{liveError}</p>}
+      {liveLoading?<p className="py-6 text-center text-xs text-muted-foreground">Loading live deliveries…</p>:liveDeliveries.length===0?<p className="py-6 text-center text-xs text-muted-foreground">No packages have been handed over to dispatch yet.</p>:<div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">{liveDeliveries.map(delivery=><div key={delivery.id} className="rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{delivery.package.fulfillment.order.orderNumber}</p><span className="rounded-md bg-muted px-2 py-1 text-[10px] font-medium">{delivery.status.replaceAll("_"," ")}</span></div><p className="mt-1 text-xs text-muted-foreground">{delivery.package.fulfillment.order.customerName||delivery.package.fulfillment.order.customerEmail||"Customer"}</p><p className="mt-1 text-[11px] text-muted-foreground">Package {delivery.package.id.slice(0,8)} · {delivery.channel}</p></div>)}</div>}
+    </section>
     {actionFeedback&&<div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-[#0D62F1]/20 bg-[#0D62F1]/5 px-3 py-2 text-xs"><span>{actionFeedback}</span><button onClick={()=>setActionFeedback("")} aria-label="Dismiss message" className="text-muted-foreground hover:text-foreground"><X size={14}/></button></div>}
     <div className="flex gap-1 overflow-x-auto border-b border-border/70">
       {tabs.map(tab=><button key={tab.id} onClick={()=>openTab(tab.id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-xs font-medium transition ${activeTab===tab.id?"border-[#0D62F1] text-[#0D62F1]":"border-transparent text-muted-foreground hover:text-foreground"}`}>{tab.icon}{tab.label}{tab.count!==undefined&&<span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{tab.count}</span>}</button>)}
