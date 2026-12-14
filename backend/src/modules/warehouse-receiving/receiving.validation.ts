@@ -152,3 +152,15 @@ export const supplierInvoiceSchema=z.object({
  lines:z.array(z.object({purchaseOrderLineId:z.uuid(),invoicedQuantity:z.number().int().positive().max(1000000),invoicedUnitCost:money})).min(1).max(200),
 });
 export const supplierInvoiceReviewSchema=z.object({decision:z.enum(["APPROVED","REJECTED"]),reason:z.string().trim().min(5).max(500)});
+
+
+export const updateWarehouseSchema = z.object({
+  name: z.string().trim().min(2).max(160).optional(),
+  isActive: z.boolean().optional(),
+}).refine(value => Object.keys(value).length > 0, "At least one field is required");
+
+export const updateWarehouseLocationSchema = z.object({
+  name: z.string().trim().min(2).max(160).optional(),
+  isActive: z.boolean().optional(),
+  parentId: z.uuid().nullable().optional(),
+}).refine(value => Object.keys(value).length > 0, "At least one field is required");
