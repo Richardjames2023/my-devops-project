@@ -97,7 +97,7 @@ export async function serialRegistry(req: AuthenticatedRequest, res: Response): 
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     warehouseId: z.uuid().optional(),
-    status: z.enum(["RECEIVING", "AVAILABLE", "QUARANTINED", "PICKED", "SOLD", "WRITTEN_OFF"]).optional(),
+    status: z.enum(["RECEIVING", "IN_TRANSIT", "AVAILABLE", "QUARANTINED", "PICKED", "SOLD", "WRITTEN_OFF"]).optional(),
     search: z.string().trim().min(1).max(120).optional(),
   }).safeParse(req.query);
   if (!parsed.success) {
