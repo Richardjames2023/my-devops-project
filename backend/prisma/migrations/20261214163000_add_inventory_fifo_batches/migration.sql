@@ -4,6 +4,7 @@ CREATE TABLE "inventory_batches" (
   "sourceReceiptLineId" UUID,
   "batchNumber" VARCHAR(100) NOT NULL,
   "unitCost" DECIMAL(12,2) NOT NULL,
+  "isCostEstimated" BOOLEAN NOT NULL DEFAULT false,
   "currency" VARCHAR(3) NOT NULL DEFAULT 'NGN',
   "receivedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -53,9 +54,9 @@ ALTER TABLE "package_item_pick_batches"
   ADD CONSTRAINT "package_item_pick_batches_quantity_check" CHECK ("quantity" > 0);
 
 -- Preserve existing sellable location quantities in an explicit opening cost layer.
-INSERT INTO "inventory_batches" ("id","productVariantId","batchNumber","unitCost","currency","receivedAt","createdAt")
+INSERT INTO "inventory_batches" ("id","productVariantId","batchNumber","unitCost","isCostEstimated","currency","receivedAt","createdAt")
 SELECT gen_random_uuid(), b."productVariantId", 'LEGACY-OPENING-' || pv."sku",
-       COALESCE(pv."costPrice", 0), 'NGN', MIN(b."createdAt"), CURRENT_TIMESTAMP
+       COALESCE(pv."costPrice", 0), (pv."costPrice" IS NULL), 'NGN', MIN(b."createdAt"), CURRENT_TIMESTAMP
 FROM "inventory_location_balances" b
 JOIN "warehouse_locations" l ON l.id=b."locationId" AND l.type='STORAGE'
 JOIN "product_variants" pv ON pv.id=b."productVariantId"
