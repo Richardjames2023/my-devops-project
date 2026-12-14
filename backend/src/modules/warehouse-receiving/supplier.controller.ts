@@ -7,7 +7,7 @@ const idSchema = z.object({ supplierId: z.uuid() });
 const bodySchema = z.object({
   code: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9-]+$/).optional(),
   name: z.string().trim().min(2).max(180),
-  email: z.email().optional(),
+  email: z.email().or(z.literal("")).optional(),
   phone: z.string().trim().max(40).optional(),
   contactName: z.string().trim().max(160).optional(),
   address: z.string().trim().max(500).optional(),
