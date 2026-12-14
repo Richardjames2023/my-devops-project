@@ -984,6 +984,16 @@ describe("PostgreSQL warehouse goods receiving", () => {
           acceptedSerialNumbers: ["SERIAL-WH-001", "SERIAL-WH-002"],
         }],
       }), f.staffId);
+      await inspectGoods(receipt.receipt.id, {
+        reference: "SERIAL-INSP-" + randomUUID(),
+        idempotencyKey: "serial-inspect-" + randomUUID(),
+        lines: [{
+          goodsReceiptLineId: receipt.receipt.lines[0].id,
+          inspectedQuantity: 2,
+          acceptedQuantity: 2,
+          rejectedQuantity: 0,
+        }],
+      }, f.staffId);
       const task = await pool.query(
         'SELECT id FROM putaway_tasks WHERE "goodsReceiptLineId"=$1',
         [receipt.receipt.lines[0].id],
