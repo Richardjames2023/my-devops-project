@@ -2092,6 +2092,7 @@ model InventoryReservation {
   inventory   Inventory         @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
   order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
   locationAllocations InventoryReservationAllocation[]
+  serialUnits          InventorySerialUnit[]
 
   @@unique([orderId, inventoryId])
   @@index([inventoryId])
