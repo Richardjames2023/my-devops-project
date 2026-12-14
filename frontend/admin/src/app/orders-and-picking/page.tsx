@@ -78,11 +78,11 @@ export default function OrdersAndPickingPage() {
       if (!response.ok) throw new Error(payload.message || "Unable to load staff orders");
       const rows = (payload.orders ?? []) as Order[];
       setOrders(rows); setTotal(payload.pagination?.total ?? rows.length);
-      if (!rows.some(order => order.id === selectedId)) setSelectedId(rows[0]?.id ?? "");
+      setSelectedId(current => rows.some(order => order.id === current) ? current : rows[0]?.id ?? "");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load orders");
     } finally { setLoading(false); }
-  }, [request, page, limit, search, status, workspace, selectedId]);
+  }, [request, page, limit, search, status, workspace]);
 
   useEffect(() => { if (ready) void load(); }, [ready, load]);
 
@@ -129,7 +129,7 @@ export default function OrdersAndPickingPage() {
     </div>
     {error && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {[{label:"Paid orders",value:paidCount,icon:WalletCards},{label:"Awaiting fulfillment",value:reviewCount,icon:Clock3},{label:"Ready for dispatch",value:dispatchCount,icon:PackageCheck},{label:"Order exceptions",value:exceptionCount,icon:AlertCircle}].map(stat=><div key={stat.label} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground"><stat.icon size={18}/></div><div><p className="text-xs text-muted-foreground">{stat.label}</p><p className="mt-0.5 text-xl font-semibold tabular-nums">{stat.value}</p></div></div>)}
+      {[{label:"Paid orders · loaded page",value:paidCount,icon:WalletCards},{label:"Awaiting fulfillment · loaded page",value:reviewCount,icon:Clock3},{label:"Ready for dispatch · loaded page",value:dispatchCount,icon:PackageCheck},{label:"Exceptions · loaded page",value:exceptionCount,icon:AlertCircle}].map(stat=><div key={stat.label} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground"><stat.icon size={18}/></div><div><p className="text-xs text-muted-foreground">{stat.label}</p><p className="mt-0.5 text-xl font-semibold tabular-nums">{stat.value}</p></div></div>)}
     </div>
     <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-3">
       {(["active","completed","cancelled"] as const).map(value=><button key={value} type="button" onClick={()=>{setWorkspace(value);setPage(1);setQueue("all");}} className={"rounded-lg px-3 py-2 text-xs font-medium capitalize "+(workspace===value?"bg-[#0D62F1] text-white":"bg-muted text-muted-foreground")}>{value==="active"?"Active orders":value==="completed"?"Completed history":"Cancelled orders"}</button>)}
