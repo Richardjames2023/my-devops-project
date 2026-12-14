@@ -2,14 +2,13 @@ import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
-import { assertWarehouseStaffAccess } from "../warehouse-receiving/warehouse-access.service";
+import { assertWarehouseStaffAccess, getAccessibleWarehouseIds } from "../warehouse-receiving/warehouse-access.service";
 import { applyFifoLocationDelta } from "./inventory-batch.service";
 
 export async function listStocktakes(actorId: string, warehouseId?: string) {
-  const assignments = await prisma.warehouseStaffAssignment.findMany({ where: { staffAccountId: actorId, isActive: true }, select: { warehouseId: true } });
-  const allowedWarehouseIds = assignments.map(item => item.warehouseId);
+  const allowedWarehouseIds = await getAccessibleWarehouseIds(prisma, actorId, warehouseId);
   return prisma.inventoryStocktake.findMany({
-    where: { ...(warehouseId ? { warehouseId } : {}), ...(allowedWarehouseIds.length ? { warehouseId: { in: allowedWarehouseIds, ...(warehouseId ? { equals: warehouseId } : {}) } } : {}) },
+    where: { warehouseId: { in: allowedWarehouseIds } },
     include: { warehouse: true, _count: { select: { lines: true } } },
     orderBy: { createdAt: "desc" },
     take: 100,
