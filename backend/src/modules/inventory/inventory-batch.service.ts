@@ -46,8 +46,10 @@ export async function applyFifoLocationDelta(
   }
   const balances = await tx.inventoryBatchLocationBalance.findMany({
     where: { locationId: input.locationId, quantity: { gt: 0 }, batch: { productVariantId: input.productVariantId } },
-    include: { batch: { select: { id: true, receivedAt: true } } },
-    orderBy: [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
+    include: { batch: { select: { id: true, receivedAt: true, expiryDate: true } } },
+    orderBy: variant.product.category.requiresExpiryTracking
+      ? [{ batch: { expiryDate: "asc" } }, { batch: { receivedAt: "asc" } }, { batchId: "asc" }]
+      : [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
   });
   let remaining = Math.abs(input.delta);
   for (const balance of balances) {
