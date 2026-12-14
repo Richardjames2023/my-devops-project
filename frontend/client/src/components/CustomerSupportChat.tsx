@@ -41,6 +41,17 @@ function isChatMessage(value: unknown): value is ChatMessage {
     typeof item.createdAt === "string";
 }
 
+function SelectedCustomerChatFile({ file }: { file: File }) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return <span className="ccb-chat-selected-file">{previewUrl ? <img src={previewUrl} alt=""/> : <b>{file.type === "application/pdf" ? "PDF" : "FILE"}</b>}<span>{file.name}</span></span>;
+}
+
 function CustomerChatAttachment({ conversationId, file, onOpen }: {
   conversationId: string;
   file: { id: string; originalName: string; mimeType: string; sizeBytes: number };
@@ -480,7 +491,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
                 <input value={draft} onChange={(event) => handleDraftChange(event.target.value)} maxLength={4000} placeholder={conversation.status === "CLOSED" ? "Conversation closed" : "Type your message…"} disabled={busy || conversation.status === "CLOSED"} aria-label="Your message"/>
                 <button type="submit" disabled={busy || (!draft.trim() && selectedFiles.length === 0) || conversation.status === "CLOSED"} aria-label="Send message"><Send size={17}/></button>
               </form>
-              {selectedFiles.length > 0 && <div className="ccb-chat-selected-files">{selectedFiles.map(file => <span key={file.name}>{file.name}</span>)}</div>}
+              {selectedFiles.length > 0 && <div className="ccb-chat-selected-files">{selectedFiles.map(file => <SelectedCustomerChatFile key={`${file.name}-${file.lastModified}`} file={file}/>)}</div>}
               <div className="ccb-chat-footer">
                 {conversation.status === "CLOSED" ? <button type="button" onClick={() => void loadConversation()} disabled={starting}>{starting ? "Starting a new conversation…" : "Start a new conversation"}</button> : conversation.status === "WAITING_FOR_AGENT" ? <span>An agent will be with you shortly</span> : conversation.status === "HUMAN_ACTIVE" ? <span>You are speaking with customer care</span> : null}
                 <small>AI support may make mistakes. Please do not share passwords or payment details.</small>
