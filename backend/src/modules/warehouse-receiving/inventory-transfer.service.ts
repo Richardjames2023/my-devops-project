@@ -101,7 +101,7 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
       if(changed.count!==1) throw new AppError("Source stock changed or is reserved; transfer cannot be dispatched",409);
       const trackingPolicy = await tx.productVariant.findUnique({
         where: { id: line.productVariantId },
-        select: { product: { select: { category: { select: { requiresExpiryTracking: true } } } } },
+        select: { product: { select: { category: { select: { requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
       });
       const expiryTracked = trackingPolicy?.product.category.requiresExpiryTracking ?? false;
       const fifo = await tx.inventoryBatchLocationBalance.findMany({
@@ -130,10 +130,6 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
         batchRemaining-=take;
       }
       if(batchRemaining>0)throw new AppError("FIFO batch layers do not cover source location stock; reconcile batches before transfer",409);
-      const trackingPolicy = await tx.productVariant.findUnique({
-        where: { id: line.productVariantId },
-        select: { product: { select: { category: { select: { requiresSerialTracking: true } } } } },
-      });
       const serialUnits = await tx.inventorySerialUnit.findMany({
         where: { productVariantId: line.productVariantId, locationId: line.sourceLocationId, status: "AVAILABLE", batchId: { in: dispatchedBatchIds } },
         orderBy: { serialNumber: "asc" },
