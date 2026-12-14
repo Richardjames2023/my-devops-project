@@ -8,8 +8,14 @@ export async function applyFifoLocationDelta(
 ): Promise<void> {
   if (!Number.isSafeInteger(input.delta) || input.delta === 0) return;
   if (input.delta > 0) {
-    const variant = await tx.productVariant.findUnique({ where: { id: input.productVariantId }, select: { costPrice: true } });
+    const variant = await tx.productVariant.findUnique({
+      where: { id: input.productVariantId },
+      select: { costPrice: true, product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true } } } } },
+    });
     if (!variant) throw new AppError("Product variant not found while creating inventory cost layer", 404);
+    if (variant.product.category.requiresBatchTracking || variant.product.category.requiresExpiryTracking) {
+      throw new AppError("This category requires batch and/or expiry details. Increase stock through a recorded goods receipt instead of a generic adjustment.", 409);
+    }
     const batch = await tx.inventoryBatch.create({
       data: {
         productVariantId: input.productVariantId,
