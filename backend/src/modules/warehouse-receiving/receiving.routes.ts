@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
-import { amendOrderTolerance, approveOrder, cancelOrder, updateOrder, createOrder, getGoodsReceipts, getPurchasableVariants, getOrder, getPutawayTasks, getQuarantineBalances, getQuarantineDestinations, postQuarantineDisposition, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
+import { amendOrderTolerance, approveOrder, cancelOrder, updateOrder, createOrder, getGoodsReceipts, getPurchasableVariants, getOrder, getPutawayTasks, getQuarantineBalances, getQuarantineDestinations, postQuarantineDisposition, getWarehouses, getWarehouseDirectory, patchWarehouse, patchWarehouseLocation, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
 import { createTransfer, dispatchTransfer, receiveTransfer } from "./inventory-transfer.controller";
 import { updateWarehouseStaffAssignment } from "./warehouse-staff.controller";
 import * as suppliers from "./supplier.controller";
@@ -17,7 +17,10 @@ router.get("/supplier-invoices/eligible-purchase-orders", authorize("purchasing.
 router.get("/supplier-invoices", authorize("purchasing.manage"), invoices.list);
 router.post("/supplier-invoices", authorize("purchasing.manage"), invoices.create);
 router.post("/supplier-invoices/:invoiceId/review", authorize("purchasing.manage"), invoices.review);
+router.get("/warehouses/manage", authorize("inventory.manage"), getWarehouseDirectory);
 router.get("/warehouses", authorize("inventory.receive"), getWarehouses);
+router.patch("/warehouses/:warehouseId", authorize("inventory.manage"), patchWarehouse);
+router.patch("/warehouses/:warehouseId/locations/:locationId", authorize("inventory.manage"), patchWarehouseLocation);
 router.post("/warehouses", authorize("inventory.manage"), postWarehouse);
 router.post("/warehouses/:warehouseId/locations", authorize("inventory.manage"), postWarehouseLocation);
 router.put("/warehouses/:warehouseId/staff/:staffAccountId", authorize("inventory.manage"), updateWarehouseStaffAssignment);
