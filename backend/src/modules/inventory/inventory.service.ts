@@ -217,6 +217,10 @@ export async function expireStaleInventoryReservations(options?: {
             409,
           );
         }
+        await tx.inventorySerialUnit.updateMany({
+          where: { reservationId: reservation.id, status: "RESERVED" },
+          data: { reservationId: null, status: "AVAILABLE" },
+        });
 
         return "EXPIRED" as const;
       },
