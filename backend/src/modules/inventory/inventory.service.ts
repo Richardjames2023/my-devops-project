@@ -280,6 +280,23 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
   });
   const storageBalances = inventories.map(item => item.productVariant.locationBalances.filter(balance => balance.location.type === "STORAGE"));
   const locationIds = storageBalances.flatMap(balances => balances.map(balance => balance.locationId));
+  const expiryTrackedVariantIds = inventories.filter(item => item.productVariant.product.category.requiresExpiryTracking).map(item => item.productVariantId);
+  const [eligibleExpiryBalances, expiredExpiryBalances] = expiryTrackedVariantIds.length && locationIds.length ? await Promise.all([
+    prisma.inventoryBatchLocationBalance.findMany({
+      where: { locationId: { in: locationIds }, quantity: { gt: 0 }, batch: { productVariantId: { in: expiryTrackedVariantIds }, expiryDate: { gt: new Date() } } },
+      select: { locationId: true, quantity: true, batch: { select: { productVariantId: true } } },
+    }),
+    prisma.inventoryBatchLocationBalance.findMany({
+      where: { locationId: { in: locationIds }, quantity: { gt: 0 }, batch: { productVariantId: { in: expiryTrackedVariantIds }, expiryDate: { lte: new Date() } } },
+      select: { locationId: true, quantity: true, batch: { select: { productVariantId: true } } },
+    }),
+  ]) : [[], []];
+  const eligibleByVariantLocation = new Map(eligibleExpiryBalances.map(balance => [`${balance.batch.productVariantId}:${balance.locationId}`, balance.quantity]));
+  const expiredByVariant = new Map<string, number>();
+  for (const balance of expiredExpiryBalances) {
+    const key = balance.batch.productVariantId;
+    expiredByVariant.set(key, (expiredByVariant.get(key) ?? 0) + balance.quantity);
+  }
   const allocations = locationIds.length ? await prisma.inventoryReservationAllocation.groupBy({
     by: ["locationId"],
     where: { locationId: { in: locationIds }, reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
@@ -294,9 +311,13 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
       locationCode: balance.location.code,
       locationName: balance.location.name,
       warehouse: balance.location.warehouse,
-      onHand: balance.quantity,
+      onHand: inventory.productVariant.product.category.requiresExpiryTracking
+        ? (eligibleByVariantLocation.get(`${inventory.productVariantId}:${balance.locationId}`) ?? 0)
+        : balance.quantity,
       reserved: reservedByLocation.get(balance.locationId) ?? 0,
-      available: Math.max(0, balance.quantity - (reservedByLocation.get(balance.locationId) ?? 0)),
+      available: Math.max(0, (inventory.productVariant.product.category.requiresExpiryTracking
+        ? (eligibleByVariantLocation.get(`${inventory.productVariantId}:${balance.locationId}`) ?? 0)
+        : balance.quantity) - (reservedByLocation.get(balance.locationId) ?? 0)),
     }));
     const onHand = locations.reduce((sum, location) => sum + location.onHand, 0);
     const reserved = locations.reduce((sum, location) => sum + location.reserved, 0);
@@ -318,6 +339,7 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
       onHand,
       reserved,
       quarantine,
+      expiredQuantity: expiredByVariant.get(inventory.productVariantId) ?? 0,
       available,
       lowStockThreshold: inventory.lowStockThreshold,
       inboundQuantity: inbound.reduce((sum, line) => sum + line.remainingQuantity, 0),
