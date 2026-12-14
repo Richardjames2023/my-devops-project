@@ -8,6 +8,7 @@ import {
   getStockAvailabilityReport,
   getReplenishmentReport,
   getInventoryExpiryReport,
+  listInventorySerialUnits,
 } from "./inventory.service";
 
 export async function create(
@@ -85,4 +86,23 @@ export async function expiryReport(req: AuthenticatedRequest, res: Response): Pr
     return;
   }
   res.status(200).json({ items: await getInventoryExpiryReport(req.user.id, parsed.data.warehouseId) });
+}
+
+export async function serialRegistry(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const parsed = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    warehouseId: z.uuid().optional(),
+    status: z.enum(["RECEIVING", "AVAILABLE", "QUARANTINED", "PICKED", "SOLD", "WRITTEN_OFF"]).optional(),
+    search: z.string().trim().min(1).max(120).optional(),
+  }).safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Invalid serial registry filters", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  res.status(200).json(await listInventorySerialUnits({ ...parsed.data, staffAccountId: req.user.id }));
 }
