@@ -40,6 +40,34 @@ export async function createInventory(
       },
     });
 
+    if (input.quantity > 0) {
+      const storage = await tx.warehouseLocation.findFirst({
+        where: { code: "LEGACY-STORAGE", type: "STORAGE", isActive: true },
+        orderBy: { createdAt: "asc" },
+      });
+      if (!storage) {
+        throw new AppError("No active storage location is configured for opening inventory", 409);
+      }
+      await tx.inventoryLocationBalance.create({
+        data: {
+          locationId: storage.id,
+          productVariantId: input.productVariantId,
+          quantity: input.quantity,
+        },
+      });
+      await tx.inventoryLocationMovement.create({
+        data: {
+          productVariantId: input.productVariantId,
+          destinationLocationId: storage.id,
+          quantity: input.quantity,
+          movementType: "OPENING_BALANCE",
+          referenceType: "INVENTORY",
+          referenceId: inventory.id,
+          reason: "Initial inventory quantity assigned to legacy storage",
+        },
+      });
+    }
+
     await publishInventoryLowStockIfCrossed(
       tx,
       {
