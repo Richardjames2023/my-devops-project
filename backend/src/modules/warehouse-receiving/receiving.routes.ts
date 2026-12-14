@@ -4,9 +4,14 @@ import { authorize } from "../../common/middleware/authorize";
 import { amendOrderTolerance, createOrder, getPutawayTasks, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
 import { createTransfer, dispatchTransfer, receiveTransfer } from "./inventory-transfer.controller";
 import { updateWarehouseStaffAssignment } from "./warehouse-staff.controller";
+import * as suppliers from "./supplier.controller";
 
 const router = Router();
 router.use(authenticate);
+router.get("/suppliers", authorize("purchasing.manage"), suppliers.list);
+router.get("/suppliers/:supplierId", authorize("purchasing.manage"), suppliers.get);
+router.post("/suppliers", authorize("purchasing.manage"), suppliers.create);
+router.patch("/suppliers/:supplierId", authorize("purchasing.manage"), suppliers.update);
 router.get("/warehouses", authorize("inventory.receive"), getWarehouses);
 router.post("/warehouses", authorize("inventory.manage"), postWarehouse);
 router.post("/warehouses/:warehouseId/locations", authorize("inventory.manage"), postWarehouseLocation);
