@@ -102,7 +102,11 @@ export default function PurchaseOrdersPage() {
       && (supplierFilter === "all" || o.supplierName === supplierFilter)
       && (!query || haystack.includes(query));
   }), [orders, status, supplierFilter, search]);
-  const resetFilters = () => { setStatus("ALL"); setSupplierFilter("all"); setSearch(""); };
+  const resetFilters = () => {
+    setStatus("ALL");
+    setSupplierFilter("all");
+    setSearch("");
+  };
   const addLine = () => setLines(v => [...v, { productVariantId: "", orderedQuantity: "1", unitCost: "0" }]);
 
   const create = async () => {
@@ -200,7 +204,7 @@ export default function PurchaseOrdersPage() {
           <section className="space-y-2.5"><p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Filter by supplier</p>
             <Select value={supplierFilter} onValueChange={setSupplierFilter}><SelectTrigger className="h-10 border-0 bg-background shadow-none"><SelectValue placeholder="Supplier" /></SelectTrigger><SelectContent><SelectItem value="all">All suppliers</SelectItem>{supplierNames.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select>
           </section>
-          <div className="border-t border-background pt-3"><button onClick={resetFilters} className="flex w-full items-center justify-center gap-2 rounded-md py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"><ArrowDownUp className="h-3.5 w-3.5" />Reset filters</button></div>
+          <div className="border-t border-background pt-3"><button type="button" onClick={() => resetFilters()} className="flex w-full items-center justify-center gap-2 rounded-md py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"><ArrowDownUp className="h-3.5 w-3.5" />Reset filters</button></div>
         </aside>
 
         <section className="min-w-0 space-y-3">
@@ -213,7 +217,7 @@ export default function PurchaseOrdersPage() {
           </div>
 
           {loading ? <div className="flex min-h-64 items-center justify-center rounded-lg bg-primary-foreground text-sm text-muted-foreground">Loading purchase orders…</div>
-          : filtered.length === 0 ? <div className="flex min-h-64 flex-col items-center justify-center rounded-lg bg-primary-foreground px-6 text-center"><Filter className="h-8 w-8 text-muted-foreground/60" /><h3 className="mt-3 font-medium">No purchase orders found</h3><p className="mt-1 max-w-sm text-sm text-muted-foreground">Try changing your search or filters to find the purchase order you need.</p><button onClick={resetFilters} className="mt-4 text-sm font-medium text-[#0D62F1] hover:underline">Clear filters</button></div>
+          : filtered.length === 0 ? <div className="flex min-h-64 flex-col items-center justify-center rounded-lg bg-primary-foreground px-6 text-center"><Filter className="h-8 w-8 text-muted-foreground/60" /><h3 className="mt-3 font-medium">No purchase orders found</h3><p className="mt-1 max-w-sm text-sm text-muted-foreground">Try changing your search or filters to find the purchase order you need.</p><button type="button" onClick={() => resetFilters()} className="mt-4 text-sm font-medium text-[#0D62F1] hover:underline">Clear filters</button></div>
           : <div className={view === "list" ? "space-y-3" : "grid gap-3 lg:grid-cols-2"}>
             {filtered.map((o, index) => {
               const meta = STATUS_META[o.status] ?? STATUS_META.DRAFT;
