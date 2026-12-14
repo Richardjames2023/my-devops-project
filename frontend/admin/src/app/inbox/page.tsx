@@ -74,6 +74,8 @@ export default function InboxPage() {
   const isBusinessOwner = Boolean(staff?.roles?.some(role => role.name === "BUSINESS_OWNER"));
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [customerTyping, setCustomerTyping] = useState(false);
+  const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const socketRef = useRef<ReturnType<typeof createStaffChatRealtimeSocket> | null>(null);
   const [counts, setCounts] = useState({ waiting: 0, active: 0, closed: 0 });
   const [queue, setQueue] = useState<Queue>("waiting");
@@ -439,6 +441,11 @@ export default function InboxPage() {
       socket.on("chat:message:new", handleRealtimeEvent);
       socket.on("chat:conversation:status", handleRealtimeEvent);
       socket.on("chat:conversation:assigned", handleRealtimeEvent);
+      const handleTyping = (payload: { conversationId?: string; actorType?: string; isTyping?: boolean }) => {
+        if (payload?.conversationId !== selectedId || payload.actorType !== "CUSTOMER") return;
+        setCustomerTyping(Boolean(payload.isTyping));
+      };
+      socket.on("chat:typing", handleTyping);
 
       void joinStaffChatRealtimeConversation(socket, selectedId).then(acknowledgement => {
         if (!active) {
@@ -462,6 +469,8 @@ export default function InboxPage() {
         socket.off("chat:message:new", handleRealtimeEvent);
         socket.off("chat:conversation:status", handleRealtimeEvent);
         socket.off("chat:conversation:assigned", handleRealtimeEvent);
+        socket.off("chat:typing");
+        if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
         if (joined) leaveStaffChatRealtimeConversation(socket, selectedId);
       }
     };
@@ -557,6 +566,7 @@ export default function InboxPage() {
       if (replyFiles.length) await replyToStaffConversationWithAttachments(request, selected.id, content, crypto.randomUUID(), replyFiles);
       else await replyToStaffConversation(request, selected.id, content, crypto.randomUUID());
       setDraft("");
+      socketRef.current?.emit("chat:typing", { conversationId: selected.id, isTyping: false });
       setReplyFiles([]);
       const detail = await getStaffConversation(request, selected.id);
       const messages: Message[] = detail.messages.map(message => ({
@@ -713,11 +723,12 @@ export default function InboxPage() {
             <div ref={messageContainerRef} onScroll={e=>{const el=e.currentTarget;const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;setAtLatestMessage(nearBottom);if(nearBottom)setShowLatestButton(false);}} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-5">
               {hasOlderMessages && <div className="flex justify-center"><button type="button" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages} className="rounded-full bg-card px-3 py-2 text-[11px] font-medium text-muted-foreground shadow-sm hover:bg-muted disabled:opacity-50">{loadingOlderMessages ? "Loading earlier messages…" : "Load earlier messages"}</button></div>}
               {selected.messages.map(m=><div key={m.id} className={"flex " + (m.sender==="customer" ? "justify-start" : m.sender==="agent" ? "justify-end" : "justify-center")}>{m.sender==="system"?<span className="rounded-full bg-muted px-3 py-1.5 text-[10px] text-muted-foreground">{m.text}</span>:<div className={"max-w-[82%] " + (m.sender==="agent" ? "items-end" : "items-start")}><div className={"rounded-2xl px-4 py-3 text-xs leading-relaxed " + (m.sender==="agent" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card")}>{m.text}</div>{m.attachments?.map(file=><button key={file.id} type="button" onClick={()=>void openAttachment(selected.id,file.id)} className="mt-2 block max-w-full truncate rounded-lg border border-border bg-background/70 px-3 py-2 text-left text-[11px] underline underline-offset-2">{file.originalName} · {(file.sizeBytes/1024).toFixed(0)} KB</button>)}<span className="mt-1 flex items-center gap-1 px-1 text-[9px] text-muted-foreground">{m.time}{m.sender==="agent"&&<CheckCheck size={11}/>}</span></div>}</div>)}
+              {customerTyping && <div className="flex justify-start" aria-live="polite"><span className="rounded-2xl rounded-bl-sm bg-card px-4 py-3 text-[11px] text-muted-foreground shadow-sm"><span className="mr-2 inline-flex gap-1 align-middle"><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-current"/><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-current [animation-delay:120ms]"/><i className="h-1.5 w-1.5 animate-bounce rounded-full bg-current [animation-delay:240ms]"/></span>Customer is typing…</span></div>}
               <div ref={messageEndRef}/>
               {showLatestButton&&<button onClick={()=>scrollToLatest()} className="sticky bottom-2 left-1/2 z-10 mx-auto flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[11px] font-medium shadow-lg">↓ New messages</button>}
             </div>
             <div className="border-t border-border/70 p-4">
-              {selected.queue==="active"?<div className="flex items-center gap-2"><label className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-muted" title="Attach up to 5 files"><Paperclip size={15}/><input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>5||files.some(file=>file.size>=10*1024*1024)){setNotice("Choose up to 5 files, each smaller than 10 MB.");e.target.value="";return;}setReplyFiles(files);}} /></label><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendReply();}}} rows={1} placeholder="Write a reply…" className="support-inbox-reply flex-1 resize-none rounded-xl bg-muted/60 text-xs outline-none focus:bg-muted"/><button disabled={(!draft.trim() && replyFiles.length===0) || actionBusy} onClick={sendReply} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground disabled:opacity-40"><Send size={14}/> Send</button></div>:<div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-3 text-xs text-muted-foreground"><span>{selected.queue==="closed"?"This conversation is closed.":"Claim this conversation to reply to the customer."}</span>{selected.queue==="waiting"&&<span className="font-medium text-primary">Awaiting agent</span>}</div>}
+              {selected.queue==="active"?<div className="flex items-center gap-2"><label className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-muted" title="Attach up to 5 files"><Paperclip size={15}/><input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>5||files.some(file=>file.size>=10*1024*1024)){setNotice("Choose up to 5 files, each smaller than 10 MB.");e.target.value="";return;}setReplyFiles(files);}} /></label><textarea value={draft} onChange={e=>{setDraft(e.target.value);const socket=socketRef.current;if(socket?.connected&&selected){socket.emit("chat:typing",{conversationId:selected.id,isTyping:e.target.value.trim().length>0});if(typingStopTimerRef.current)clearTimeout(typingStopTimerRef.current);if(e.target.value.trim())typingStopTimerRef.current=setTimeout(()=>socket.emit("chat:typing",{conversationId:selected.id,isTyping:false}),1500);}}} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendReply();}}} rows={1} placeholder="Write a reply…" className="support-inbox-reply flex-1 resize-none rounded-xl bg-muted/60 text-xs outline-none focus:bg-muted"/><button disabled={(!draft.trim() && replyFiles.length===0) || actionBusy} onClick={sendReply} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground disabled:opacity-40"><Send size={14}/> Send</button></div>:<div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-3 text-xs text-muted-foreground"><span>{selected.queue==="closed"?"This conversation is closed.":"Claim this conversation to reply to the customer."}</span>{selected.queue==="waiting"&&<span className="font-medium text-primary">Awaiting agent</span>}</div>}
               <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground"><span>Enter to send · Shift + Enter for a new line</span><span>{replyFiles.length ? `${replyFiles.length} file(s) selected` : "Up to 5 files · less than 10 MB each"}</span></div>
             </div>
           </> : <div className="flex flex-1 flex-col items-center justify-center text-center text-muted-foreground"><MessageCircle size={28}/><p className="mt-3 text-sm font-medium">Select a conversation</p><p className="mt-1 text-xs">Choose a customer from the inbox to view the conversation.</p></div>}
