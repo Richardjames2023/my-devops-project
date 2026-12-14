@@ -1084,6 +1084,7 @@ export async function disposeQuarantine(input:{
    orderBy: [{ batch: { expiryDate: "asc" } }, { batch: { receivedAt: "asc" } }, { batchId: "asc" }],
   });
   let batchRemaining = input.quantity;
+  const movedByBatch = new Map<string, number>();
   for (const batchBalance of batchBalances) {
    if (!batchRemaining) break;
    const moved = Math.min(batchBalance.quantity, batchRemaining);
@@ -1092,6 +1093,7 @@ export async function disposeQuarantine(input:{
     data: { quantity: { decrement: moved } },
    });
    if (claimed.count !== 1) throw new AppError("Quarantine batch balance changed during disposition", 409);
+   movedByBatch.set(batchBalance.batchId, moved);
    if (destination) {
     await tx.inventoryBatchLocationBalance.upsert({
      where: { batchId_locationId: { batchId: batchBalance.batchId, locationId: destination.id } },
@@ -1101,37 +1103,40 @@ export async function disposeQuarantine(input:{
    }
    batchRemaining -= moved;
   }
-  if (batchRemaining > 0 && destination) {
-   const trackingPolicy = await tx.productVariant.findUnique({
-    where: { id: variant.id },
-    select: { costPrice: true, product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
-   });
-   if (trackingPolicy?.product.category.requiresBatchTracking || trackingPolicy?.product.category.requiresExpiryTracking || trackingPolicy?.product.category.requiresSerialTracking) {
-    throw new AppError("Quarantined tracked stock has no matching batch balance; reconcile its batch before release", 409);
-   }
-   await applyFifoLocationDelta(tx, { locationId: destination.id, productVariantId: variant.id, delta: batchRemaining, reference: `QUARANTINE-${input.reference}` });
-  }
   const serialPolicy = await tx.productVariant.findUnique({
    where: { id: variant.id },
-   select: { product: { select: { category: { select: { requiresSerialTracking: true } } } } },
+   select: { product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
   });
-  const serialUnits = await tx.inventorySerialUnit.findMany({
-   where: { productVariantId: variant.id, locationId: location.id, status: "QUARANTINED" },
-   orderBy: { serialNumber: "asc" },
-   take: input.quantity,
-   select: { id: true },
-  });
-  const quarantineSerialCount = await tx.inventorySerialUnit.count({
-   where: { productVariantId: variant.id, locationId: location.id, status: "QUARANTINED" },
-  });
-  if ((serialPolicy?.product.category.requiresSerialTracking || quarantineSerialCount > 0) && serialUnits.length !== input.quantity) {
-   throw new AppError("Serial-tracked quarantine units are missing serial records; disposition cannot continue", 409);
+  if (batchRemaining > 0 && (serialPolicy?.product.category.requiresBatchTracking || serialPolicy?.product.category.requiresExpiryTracking || serialPolicy?.product.category.requiresSerialTracking)) {
+   throw new AppError("Quarantined tracked stock has no matching batch balance; reconcile its batch before disposition", 409);
   }
-  if (serialUnits.length) {
-   await tx.inventorySerialUnit.updateMany({
-    where: { id: { in: serialUnits.map(unit => unit.id) } },
-    data: { locationId: destination?.id ?? null, status: destination ? "AVAILABLE" : "WRITTEN_OFF" },
+  if (batchRemaining > 0) {
+   await applyFifoLocationDelta(tx, {
+    locationId: destination?.id ?? location.id,
+    productVariantId: variant.id,
+    delta: destination ? batchRemaining : -batchRemaining,
+    reference: "QUARANTINE-" + input.reference,
    });
+  }
+  for (const [batchId, moved] of movedByBatch) {
+   const serialUnits = await tx.inventorySerialUnit.findMany({
+    where: { productVariantId: variant.id, batchId, locationId: location.id, status: "QUARANTINED" },
+    orderBy: { serialNumber: "asc" },
+    take: moved,
+    select: { id: true },
+   });
+   if (serialPolicy?.product.category.requiresSerialTracking && serialUnits.length !== moved) {
+    throw new AppError("Serial-tracked quarantine batch is missing unit identities; disposition cannot continue", 409);
+   }
+   if (serialUnits.length && serialUnits.length !== moved) {
+    throw new AppError("Quarantine batch serial records do not match the batch quantity", 409);
+   }
+   if (serialUnits.length) {
+    await tx.inventorySerialUnit.updateMany({
+     where: { id: { in: serialUnits.map(unit => unit.id) } },
+     data: { locationId: destination?.id ?? null, status: destination ? "AVAILABLE" : "WRITTEN_OFF" },
+    });
+   }
   }
   if(destination){
    await tx.inventoryLocationBalance.upsert({where:{locationId_productVariantId:{locationId:destination.id,productVariantId:variant.id}},create:{locationId:destination.id,productVariantId:variant.id,quantity:input.quantity},update:{quantity:{increment:input.quantity}}});
