@@ -9,7 +9,6 @@ type Variant={id:string;sku:string;name:string;product:{name:string};costPrice:s
 type Supplier={id:string;name:string;code:string;isActive:boolean;defaultCurrency:string|null;paymentTerms:string|null};
 type Line={id:string;orderedQuantity:number;unitCost:string;productVariant:{sku:string;name:string;product:{name:string}}};
 type Order={id:string;reference:string;supplierName:string;status:string;currency:string;createdAt:string;lines:Line[]};
-const money=(value:number|string,currency="NGN")=>new Intl.NumberFormat("en-NG",{style:"currency",currency,maximumFractionDigits:2}).format(Number(value||0));
 const statusTone:Record<string,string>={APPROVED:"bg-violet-500/10 text-violet-600",DRAFT:"bg-muted text-muted-foreground",OPEN:"bg-sky-500/10 text-sky-600",PARTIALLY_RECEIVED:"bg-amber-500/10 text-amber-600",RECEIVED:"bg-emerald-500/10 text-emerald-600",CANCELLED:"bg-rose-500/10 text-rose-600"};
 export default function PurchaseOrdersPage(){
  const {request,ready}=useStaffSession();
