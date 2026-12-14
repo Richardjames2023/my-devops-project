@@ -380,3 +380,51 @@ export async function getInventoryExpiryReport(staffAccountId: string, warehouse
     receivedAt: batch.receivedAt,
   })));
 }
+
+
+export async function listInventorySerialUnits(input: {
+  staffAccountId: string;
+  page: number;
+  limit: number;
+  warehouseId?: string;
+  status?: "RECEIVING" | "AVAILABLE" | "QUARANTINED" | "PICKED" | "SOLD" | "WRITTEN_OFF";
+  search?: string;
+}) {
+  const assignments = await prisma.warehouseStaffAssignment.findMany({
+    where: { staffAccountId: input.staffAccountId, isActive: true },
+    select: { warehouseId: true },
+  });
+  const assignedIds = assignments.map(item => item.warehouseId);
+  if (input.warehouseId && assignedIds.length && !assignedIds.includes(input.warehouseId)) {
+    throw new AppError("You are not assigned to this warehouse", 403);
+  }
+  const filters: Prisma.InventorySerialUnitWhereInput[] = [];
+  if (input.status) filters.push({ status: input.status });
+  if (input.search) filters.push({ OR: [
+    { serialNumber: { contains: input.search, mode: "insensitive" } },
+    { productVariant: { sku: { contains: input.search, mode: "insensitive" } } },
+    { productVariant: { product: { name: { contains: input.search, mode: "insensitive" } } } },
+  ] });
+  const warehouseIds = input.warehouseId ? [input.warehouseId] : assignedIds;
+  if (warehouseIds.length) filters.push({ OR: [
+    { location: { warehouseId: { in: warehouseIds } } },
+    { packageItemPick: { location: { warehouseId: { in: warehouseIds } } } },
+  ] });
+  const where: Prisma.InventorySerialUnitWhereInput = filters.length ? { AND: filters } : {};
+  const [items, total] = await prisma.$transaction([
+    prisma.inventorySerialUnit.findMany({
+      where,
+      include: {
+        productVariant: { select: { sku: true, name: true, product: { select: { name: true, category: { select: { name: true } } } } } },
+        batch: { select: { batchNumber: true, expiryDate: true } },
+        location: { include: { warehouse: { select: { id: true, code: true, name: true } } } },
+        packageItemPick: { include: { location: { include: { warehouse: { select: { id: true, code: true, name: true } } } }, packageItem: { select: { packageId: true } } } },
+      },
+      orderBy: [{ receivedAt: "desc" }, { serialNumber: "asc" }],
+      skip: (input.page - 1) * input.limit,
+      take: input.limit,
+    }),
+    prisma.inventorySerialUnit.count({ where }),
+  ]);
+  return { items, pagination: { page: input.page, limit: input.limit, total, pages: Math.ceil(total / input.limit) } };
+}
