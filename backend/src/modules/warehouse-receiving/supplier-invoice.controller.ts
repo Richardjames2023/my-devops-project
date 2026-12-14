@@ -2,7 +2,8 @@ import {z} from "zod";
 import type {Response} from "express";
 import type {AuthenticatedRequest} from "../../common/middleware/authenticate";
 import {supplierInvoiceSchema,supplierInvoiceReviewSchema} from "./receiving.validation";
-import {createSupplierInvoice,listSupplierInvoices,reviewSupplierInvoice} from "./supplier-invoice.service";
+import {createSupplierInvoice,listInvoiceEligiblePurchaseOrders,listSupplierInvoices,reviewSupplierInvoice} from "./supplier-invoice.service";
+export async function eligiblePurchaseOrders(_req:AuthenticatedRequest,res:Response){res.status(200).json({purchaseOrders:await listInvoiceEligiblePurchaseOrders()});}
 export async function list(req:AuthenticatedRequest,res:Response){res.status(200).json({invoices:await listSupplierInvoices()});}
 export async function create(req:AuthenticatedRequest,res:Response){
  const body=supplierInvoiceSchema.safeParse(req.body);
