@@ -12,6 +12,7 @@ export async function allocateReservationLocations(
   productVariantId: string,
   quantity: number,
   deliveryZoneId?: string | null,
+  allowedWarehouseIds?: string[],
 ): Promise<void> {
   if (!Number.isSafeInteger(quantity) || quantity <= 0) {
     throw new AppError("Location allocation quantity must be a positive integer", 400);
@@ -62,6 +63,7 @@ export async function allocateReservationLocations(
       ON wd."warehouseId"=w.id AND wd."zoneId"=${deliveryZoneId ?? null}::uuid AND wd."isActive"=true
     WHERE b."productVariantId"=${productVariantId}::uuid
       AND l.type='STORAGE' AND l."isActive"=true AND w."isActive"=true
+      AND (${allowedWarehouseIds ? Prisma.sql`w.id IN (${Prisma.join(allowedWarehouseIds)})` : Prisma.sql`TRUE`})
       AND (${deliveryZoneId ?? null}::uuid IS NULL
         OR NOT EXISTS (SELECT 1 FROM warehouse_delivery_zones wz WHERE wz."zoneId"=${deliveryZoneId ?? null}::uuid AND wz."isActive"=true)
         OR wd.id IS NOT NULL)
