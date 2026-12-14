@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
+import { assertWarehouseStaffAccess } from "../warehouse-receiving/warehouse-access.service";
 import type {
   AllocatePackageInput,
   CreateFulfillmentInput,
@@ -220,4 +221,118 @@ export async function updatePackageStatus(
       data: { status },
     });
   });
+}
+
+
+export async function pickPackageItem(
+  packageItemId: string,
+  input: { locationId: string; quantity: number; idempotencyKey: string },
+  staffAccountId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const replay = await tx.packageItemPick.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+    });
+    if (replay) {
+      if (replay.packageItemId !== packageItemId) throw new AppError("Idempotency key was used for another package item", 409);
+      return { pick: replay, replayed: true };
+    }
+    const item = await tx.packageItem.findUnique({
+      where: { id: packageItemId },
+      include: {
+        orderItem: { select: { id: true, productVariantId: true, quantity: true } },
+        package: { include: { fulfillment: { select: { orderId: true, status: true } } } },
+      },
+    });
+    if (!item) throw new AppError("Package item not found", 404);
+    const orderId = item.package.fulfillment.orderId;
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`);
+    const lockedItem = await tx.packageItem.findUnique({
+      where: { id: packageItemId },
+      include: { package: { include: { fulfillment: { select: { status: true } } } } },
+    });
+    if (!lockedItem) throw new AppError("Package item not found", 404);
+    if (!["PROCESSING", "PARTIALLY_FULFILLED"].includes(lockedItem.package.fulfillment.status)) {
+      throw new AppError("Picking is only available for active fulfillment", 409);
+    }
+    if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0) {
+      throw new AppError("Pick quantity must be a positive whole number", 400);
+    }
+    const previousPicks = await tx.packageItemPick.aggregate({
+      where: { packageItemId },
+      _sum: { quantity: true },
+    });
+    const pickedSoFar = previousPicks._sum.quantity ?? 0;
+    if (pickedSoFar + input.quantity > item.quantity) {
+      throw new AppError("Pick quantity exceeds the remaining package item quantity", 409);
+    }
+
+    const inventory = await tx.inventory.findUnique({
+      where: { productVariantId: item.orderItem.productVariantId },
+      select: { id: true },
+    });
+    if (!inventory) throw new AppError("Inventory not found for package item", 404);
+    const reservation = await tx.inventoryReservation.findUnique({
+      where: { orderId_inventoryId: { orderId, inventoryId: inventory.id } },
+    });
+    if (!reservation || reservation.status !== "CONFIRMED") {
+      throw new AppError("Paid inventory reservation is not available for picking", 409);
+    }
+    const allocation = await tx.inventoryReservationAllocation.findUnique({
+      where: { reservationId_locationId: { reservationId: reservation.id, locationId: input.locationId } },
+    });
+    if (!allocation || allocation.quantity - allocation.pickedQuantity < input.quantity) {
+      throw new AppError("Pick quantity exceeds the unpicked allocation at this location", 409);
+    }
+    const location = await tx.warehouseLocation.findUnique({
+      where: { id: input.locationId },
+      select: { warehouseId: true, type: true, isActive: true },
+    });
+    if (!location?.isActive || location.type !== "STORAGE") {
+      throw new AppError("Picking requires an active storage location", 409);
+    }
+    await assertWarehouseStaffAccess(tx, location.warehouseId, staffAccountId);
+    const allocationClaim = await tx.inventoryReservationAllocation.updateMany({
+      where: {
+        id: allocation.id,
+        pickedQuantity: { lte: allocation.quantity - input.quantity },
+      },
+      data: { pickedQuantity: { increment: input.quantity } },
+    });
+    if (allocationClaim.count !== 1) throw new AppError("Reservation allocation changed during picking", 409);
+
+    const balance = await tx.inventoryLocationBalance.updateMany({
+      where: {
+        locationId: input.locationId,
+        productVariantId: item.orderItem.productVariantId,
+        quantity: { gte: input.quantity },
+      },
+      data: { quantity: { decrement: input.quantity } },
+    });
+    if (balance.count !== 1) throw new AppError("Warehouse location balance is insufficient for this pick", 409);
+
+    const pick = await tx.packageItemPick.create({
+      data: {
+        packageItemId,
+        locationId: input.locationId,
+        pickedByStaffAccountId: staffAccountId,
+        quantity: input.quantity,
+        idempotencyKey: input.idempotencyKey,
+      },
+    });
+    await tx.inventoryLocationMovement.create({
+      data: {
+        productVariantId: item.orderItem.productVariantId,
+        sourceLocationId: input.locationId,
+        quantity: input.quantity,
+        movementType: "PICKED_FOR_ORDER",
+        referenceType: "PACKAGE_ITEM",
+        referenceId: packageItemId,
+        idempotencyKey: input.idempotencyKey,
+        actorStaffAccountId: staffAccountId,
+        reason: "Paid stock picked from its reserved warehouse location",
+      },
+    });
+    return { pick, replayed: false };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30_000 });
 }
