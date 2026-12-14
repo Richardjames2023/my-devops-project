@@ -818,12 +818,12 @@ export async function updatePurchaseOrder(purchaseOrderId:string, input: {
   if(!order)throw new AppError("Purchase order not found",404);
   if(order.status!=="DRAFT"||order.receipts.length)throw new AppError("Only draft purchase orders without receipts can be edited",409);
 
-  const data:Prisma.PurchaseOrderUpdateInput={};
+  const data:any={};
   let supplierDefaultCurrency:string|undefined;
   if(input.supplierId!==undefined){
    const supplier=await tx.supplier.findFirst({where:{id:input.supplierId,isActive:true},select:{id:true,name:true,paymentTerms:true,defaultCurrency:true}});
    if(!supplier)throw new AppError("Active supplier not found",404);
-   data.supplier={connect:{id:supplier.id}};
+   data.supplierId=supplier.id;
    data.supplierName=supplier.name;
    supplierDefaultCurrency=supplier.defaultCurrency??undefined;
    if(input.paymentTerms===undefined&&supplier.paymentTerms)data.paymentTerms=supplier.paymentTerms;
