@@ -546,7 +546,7 @@ describe("PostgreSQL warehouse goods receiving", () => {
   it("serializes cumulative supplier invoices, prevents duplicate invoice numbers, and audits review decisions", async () => {
     const f = await createFixture({ orderedQuantity: 10 });
     try {
-      const { createSupplier } = await import("../src/modules/warehouse-receiving/supplier.service");
+      const { createSupplier, updateSupplier } = await import("../src/modules/warehouse-receiving/supplier.service");
       const { createSupplierInvoice, reviewSupplierInvoice } = await import("../src/modules/warehouse-receiving/supplier-invoice.service");
       const supplier = await createSupplier(f.staffId, {
         code: `SUP-${randomUUID().slice(0, 8).toUpperCase()}`,
@@ -555,6 +555,18 @@ describe("PostgreSQL warehouse goods receiving", () => {
         paymentTerms: "Net 30",
       });
       f.supplierId = supplier.id;
+      const updatedSupplier = await updateSupplier(f.staffId, supplier.id, {
+        contactName: "Accounts Payable Contact",
+        email: "ap@supplier.test",
+        paymentTerms: "Net 45",
+        defaultCurrency: "USD",
+      });
+      expect(updatedSupplier).toMatchObject({
+        contactName: "Accounts Payable Contact",
+        email: "ap@supplier.test",
+        paymentTerms: "Net 45",
+        defaultCurrency: "USD",
+      });
       await pool.query(`UPDATE purchase_orders SET "supplierId" = $1 WHERE id = $2`, [supplier.id, f.purchaseOrderId]);
 
       await receiveGoods(f.purchaseOrderId, receiptInput(f, {
