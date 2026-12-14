@@ -8,12 +8,14 @@ function actor(req: AuthenticatedRequest, res: Response) {
   return req.user.id;
 }
 export async function list(req: AuthenticatedRequest,res: Response) {
+  const staffId=actor(req,res);if(!staffId)return;
   const warehouseId=typeof req.query.warehouseId==="string"?req.query.warehouseId:undefined;
-  res.status(200).json({stocktakes:await listStocktakes(warehouseId)});
+  res.status(200).json({stocktakes:await listStocktakes(staffId,warehouseId)});
 }
 export async function get(req: AuthenticatedRequest,res: Response) {
+  const staffId=actor(req,res);if(!staffId)return;
   const p=z.object({stocktakeId:z.uuid()}).safeParse(req.params); if(!p.success){res.status(400).json({message:"Invalid stocktake ID"});return;}
-  res.status(200).json({stocktake:await getStocktake(p.data.stocktakeId)});
+  res.status(200).json({stocktake:await getStocktake(staffId,p.data.stocktakeId)});
 }
 export async function create(req: AuthenticatedRequest,res: Response) {
   const staffId=actor(req,res);if(!staffId)return;
