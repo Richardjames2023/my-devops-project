@@ -63,7 +63,7 @@ model InventorySerialUnit {
   transferLineId      String?              @db.Uuid
   status              InventorySerialStatus @default(RECEIVING)
   receivedAt          DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  updatedAt           DateTime             @default(now()) @updatedAt
   productVariant      ProductVariant       @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
   goodsReceiptLine    GoodsReceiptLine     @relation(fields: [goodsReceiptLineId], references: [id], onDelete: Restrict)
   batch               InventoryBatch?      @relation(fields: [batchId], references: [id], onDelete: SetNull)
