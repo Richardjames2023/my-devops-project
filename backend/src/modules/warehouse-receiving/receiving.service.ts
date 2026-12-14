@@ -1039,6 +1039,58 @@ export async function disposeQuarantine(input:{
   if(locked.count!==1)throw new AppError("Quarantine location does not contain enough units",409);
   const inventory=await tx.inventory.updateMany({where:{productVariantId:variant.id,quarantineQuantity:{gte:input.quantity}},data:{quarantineQuantity:{decrement:input.quantity},...(input.type==="RELEASE"?{quantity:{increment:input.quantity}}:{})}});
   if(inventory.count!==1)throw new AppError("Aggregate quarantine balance is insufficient or missing",409);
+  const batchBalances = await tx.inventoryBatchLocationBalance.findMany({
+   where: { locationId: location.id, quantity: { gt: 0 }, batch: { productVariantId: variant.id } },
+   include: { batch: true },
+   orderBy: [{ batch: { expiryDate: "asc" } }, { batch: { receivedAt: "asc" } }, { batchId: "asc" }],
+  });
+  let batchRemaining = input.quantity;
+  for (const batchBalance of batchBalances) {
+   if (!batchRemaining) break;
+   const moved = Math.min(batchBalance.quantity, batchRemaining);
+   const claimed = await tx.inventoryBatchLocationBalance.updateMany({
+    where: { id: batchBalance.id, quantity: { gte: moved } },
+    data: { quantity: { decrement: moved } },
+   });
+   if (claimed.count !== 1) throw new AppError("Quarantine batch balance changed during disposition", 409);
+   if (destination) {
+    await tx.inventoryBatchLocationBalance.upsert({
+     where: { batchId_locationId: { batchId: batchBalance.batchId, locationId: destination.id } },
+     create: { batchId: batchBalance.batchId, locationId: destination.id, quantity: moved },
+     update: { quantity: { increment: moved } },
+    });
+   }
+   batchRemaining -= moved;
+  }
+  if (batchRemaining > 0 && destination) {
+   const trackingPolicy = await tx.productVariant.findUnique({
+    where: { id: variant.id },
+    select: { costPrice: true, product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true } } } } },
+   });
+   if (trackingPolicy?.product.category.requiresBatchTracking || trackingPolicy?.product.category.requiresExpiryTracking) {
+    throw new AppError("Quarantined tracked stock has no matching batch balance; reconcile its batch before release", 409);
+   }
+   await applyFifoLocationDelta(tx, { locationId: destination.id, productVariantId: variant.id, delta: batchRemaining, reference: `QUARANTINE-${input.reference}` });
+  }
+  const serialPolicy = await tx.productVariant.findUnique({
+   where: { id: variant.id },
+   select: { product: { select: { category: { select: { requiresSerialTracking: true } } } },
+  });
+  const serialUnits = await tx.inventorySerialUnit.findMany({
+   where: { productVariantId: variant.id, locationId: location.id, status: "QUARANTINED" },
+   orderBy: { serialNumber: "asc" },
+   take: input.quantity,
+   select: { id: true },
+  });
+  if (serialPolicy?.product.category.requiresSerialTracking && serialUnits.length !== input.quantity) {
+   throw new AppError("Serial-tracked quarantine units are missing serial records; disposition cannot continue", 409);
+  }
+  if (serialUnits.length) {
+   await tx.inventorySerialUnit.updateMany({
+    where: { id: { in: serialUnits.map(unit => unit.id) } },
+    data: { locationId: destination?.id ?? null, status: destination ? "AVAILABLE" : "WRITTEN_OFF" },
+   });
+  }
   if(destination){
    await tx.inventoryLocationBalance.upsert({where:{locationId_productVariantId:{locationId:destination.id,productVariantId:variant.id}},create:{locationId:destination.id,productVariantId:variant.id,quantity:input.quantity},update:{quantity:{increment:input.quantity}}});
   }
