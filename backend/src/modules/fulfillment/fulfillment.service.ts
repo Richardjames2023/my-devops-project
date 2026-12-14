@@ -448,7 +448,8 @@ export async function pickPackageItem(
       where: {
         productVariantId: item.orderItem.productVariantId,
         locationId: input.locationId,
-        status: "AVAILABLE",
+        status: "RESERVED",
+        reservationId: reservation.id,
         batchId: { in: consumedBatchIds },
       },
       orderBy: expiryTracked
@@ -463,7 +464,7 @@ export async function pickPackageItem(
     if (serialUnits.length) {
       await tx.inventorySerialUnit.updateMany({
         where: { id: { in: serialUnits.map(unit => unit.id) } },
-        data: { locationId: null, status: "PICKED", packageItemPickId: pick.id },
+        data: { locationId: null, status: "PICKED", reservationId: null, packageItemPickId: pick.id },
       });
     }
     await tx.inventoryLocationMovement.create({
