@@ -7,14 +7,14 @@ export async function applyFifoLocationDelta(
   input: { locationId: string; productVariantId: string; delta: number; reference: string },
 ): Promise<void> {
   if (!Number.isSafeInteger(input.delta) || input.delta === 0) return;
+  const variant = await tx.productVariant.findUnique({
+    where: { id: input.productVariantId },
+    select: { costPrice: true, product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
+  });
+  if (!variant) throw new AppError("Product variant not found while creating inventory cost layer", 404);
   if (input.delta > 0) {
-    const variant = await tx.productVariant.findUnique({
-      where: { id: input.productVariantId },
-      select: { costPrice: true, product: { select: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true } } } } },
-    });
-    if (!variant) throw new AppError("Product variant not found while creating inventory cost layer", 404);
-    if (variant.product.category.requiresBatchTracking || variant.product.category.requiresExpiryTracking) {
-      throw new AppError("This category requires batch and/or expiry details. Increase stock through a recorded goods receipt instead of a generic adjustment.", 409);
+    if (variant.product.category.requiresBatchTracking || variant.product.category.requiresExpiryTracking || variant.product.category.requiresSerialTracking) {
+      throw new AppError("This category requires batch, expiry or serial details. Increase stock through a recorded goods receipt instead of a generic adjustment.", 409);
     }
     const batch = await tx.inventoryBatch.create({
       data: {
@@ -28,6 +28,21 @@ export async function applyFifoLocationDelta(
       data: { batchId: batch.id, locationId: input.locationId, quantity: input.delta },
     });
     return;
+  }
+  if (variant.product.category.requiresSerialTracking) {
+    const serialUnits = await tx.inventorySerialUnit.findMany({
+      where: { productVariantId: input.productVariantId, locationId: input.locationId, status: "AVAILABLE" },
+      orderBy: { serialNumber: "asc" },
+      take: Math.abs(input.delta),
+      select: { id: true },
+    });
+    if (serialUnits.length !== Math.abs(input.delta)) {
+      throw new AppError("Serial-tracked stock does not have enough serial records to support this reduction", 409);
+    }
+    await tx.inventorySerialUnit.updateMany({
+      where: { id: { in: serialUnits.map(unit => unit.id) } },
+      data: { locationId: null, status: "WRITTEN_OFF" },
+    });
   }
   const balances = await tx.inventoryBatchLocationBalance.findMany({
     where: { locationId: input.locationId, quantity: { gt: 0 }, batch: { productVariantId: input.productVariantId } },
