@@ -322,12 +322,12 @@ export async function listInventoryMovementHistory(input: {
     { reason: { contains: input.reference, mode: "insensitive" } },
   ] });
   if (input.warehouseId) filters.push({ OR: [
-    { sourceLocation: { warehouseId: input.warehouseId } },
-    { destinationLocation: { warehouseId: input.warehouseId } },
+    { sourceLocation: { is: { warehouseId: input.warehouseId } } },
+    { destinationLocation: { is: { warehouseId: input.warehouseId } } },
   ] });
   else if (assignedWarehouseIds.length) filters.push({ OR: [
-    { sourceLocation: { warehouseId: { in: assignedWarehouseIds } } },
-    { destinationLocation: { warehouseId: { in: assignedWarehouseIds } } },
+    { sourceLocation: { is: { warehouseId: { in: assignedWarehouseIds } } } },
+    { destinationLocation: { is: { warehouseId: { in: assignedWarehouseIds } } } },
   ] });
   if (input.from || input.to) filters.push({ createdAt: {
     ...(input.from ? { gte: input.from } : {}),
