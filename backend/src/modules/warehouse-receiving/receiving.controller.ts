@@ -1,8 +1,8 @@
 import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
-import { amendPurchaseOrderToleranceSchema, cancelPurchaseOrderSchema, updatePurchaseOrderSchema, completePutawaySchema, createPurchaseOrderSchema, createWarehouseLocationSchema, createWarehouseSchema, inspectGoodsSchema, receiveGoodsSchema, quarantineDispositionSchema, registerBarcodeSchema } from "./receiving.validation";
-import { amendPurchaseOrderTolerance, approvePurchaseOrder, cancelPurchaseOrder, updatePurchaseOrder, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, getPurchaseOrder, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, listQuarantineBalances, listQuarantineDestinations, disposeQuarantine, registerVariantBarcode } from "./receiving.service";
+import { amendPurchaseOrderToleranceSchema, cancelPurchaseOrderSchema, updatePurchaseOrderSchema, completePutawaySchema, createPurchaseOrderSchema, createWarehouseLocationSchema, createWarehouseSchema, updateWarehouseSchema, updateWarehouseLocationSchema, inspectGoodsSchema, receiveGoodsSchema, quarantineDispositionSchema, registerBarcodeSchema } from "./receiving.validation";
+import { amendPurchaseOrderTolerance, approvePurchaseOrder, cancelPurchaseOrder, updatePurchaseOrder, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, updateWarehouse, updateWarehouseLocation, listWarehouseDirectory, getPurchaseOrder, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, listQuarantineBalances, listQuarantineDestinations, disposeQuarantine, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -148,6 +148,32 @@ export async function postPutaway(req: AuthenticatedRequest, res: Response): Pro
 export async function getWarehouses(_req: AuthenticatedRequest, res: Response): Promise<void> {
   const warehouses = await listWarehouses();
   res.status(200).json({ warehouses });
+}
+
+
+export async function getWarehouseDirectory(_req: AuthenticatedRequest, res: Response): Promise<void> {
+  res.status(200).json({ warehouses: await listWarehouseDirectory() });
+}
+
+export async function patchWarehouse(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const params = idSchema.safeParse(req.params.warehouseId);
+  const body = updateWarehouseSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ message: "Validation failed", errors: body.success ? {} : z.flattenError(body.error).fieldErrors });
+    return;
+  }
+  res.status(200).json({ warehouse: await updateWarehouse(params.data, body.data, req.user!.id) });
+}
+
+export async function patchWarehouseLocation(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const warehouse = idSchema.safeParse(req.params.warehouseId);
+  const location = idSchema.safeParse(req.params.locationId);
+  const body = updateWarehouseLocationSchema.safeParse(req.body);
+  if (!warehouse.success || !location.success || !body.success) {
+    res.status(400).json({ message: "Validation failed", errors: body.success ? {} : z.flattenError(body.error).fieldErrors });
+    return;
+  }
+  res.status(200).json({ location: await updateWarehouseLocation(warehouse.data, location.data, body.data, req.user!.id) });
 }
 
 export async function postWarehouse(req: AuthenticatedRequest, res: Response): Promise<void> {
