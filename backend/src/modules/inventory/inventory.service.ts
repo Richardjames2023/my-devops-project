@@ -412,9 +412,9 @@ export async function listInventorySerialUnits(input: {
   staffAccountId: string;
   page: number;
   limit: number;
-  warehouseId?: string;
-  status?: "RECEIVING" | "RESERVED" | "IN_TRANSIT" | "AVAILABLE" | "QUARANTINED" | "PICKED" | "SOLD" | "WRITTEN_OFF";
-  search?: string;
+  warehouseId?: string | undefined;
+  status?: "RECEIVING" | "RESERVED" | "IN_TRANSIT" | "AVAILABLE" | "QUARANTINED" | "PICKED" | "SOLD" | "WRITTEN_OFF" | undefined;
+  search?: string | undefined;
 }) {
   const warehouseIds = await getAccessibleWarehouseIds(prisma, input.staffAccountId, input.warehouseId);
   const filters: Prisma.InventorySerialUnitWhereInput[] = [];
