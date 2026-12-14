@@ -835,7 +835,7 @@ export async function listQuarantineBalances() {
  return prisma.inventoryLocationBalance.findMany({
   where:{quantity:{gt:0},location:{type:"QUARANTINE",isActive:true}},
   orderBy:[{location:{warehouse:{name:"asc"}}},{productVariant:{product:{name:"asc"}}}],
-  include:{location:{include:{warehouse:{select:{id:true,name:true,code:true}}}},productVariant:{include:{product:{select:{name:true}}},select:{id:true,sku:true,name:true,product:{select:{name:true}}}}}
+  include:{location:{include:{warehouse:{select:{id:true,name:true,code:true}}}},productVariant:{select:{id:true,sku:true,name:true,product:{select:{name:true}}}}}
  });
 }
 
