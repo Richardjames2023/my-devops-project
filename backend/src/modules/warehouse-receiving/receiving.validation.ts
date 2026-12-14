@@ -82,11 +82,14 @@ export const inspectGoodsSchema = z.object({
     inspectedQuantity: z.number().int().positive().max(1_000_000),
     acceptedQuantity: z.number().int().min(0).max(1_000_000),
     rejectedQuantity: z.number().int().min(0).max(1_000_000),
+    rejectedSerialNumbers: z.array(z.string().trim().toUpperCase().min(1).max(120)).max(10000).optional(),
     reason: z.string().trim().max(500).optional(),
   }).superRefine((line, ctx) => {
     if (line.acceptedQuantity + line.rejectedQuantity !== line.inspectedQuantity) {
       ctx.addIssue({ code: "custom", path: ["acceptedQuantity"], message: "Accepted plus rejected quantity must equal inspected quantity" });
     }
+    if (line.rejectedSerialNumbers && line.rejectedSerialNumbers.length !== line.rejectedQuantity) ctx.addIssue({ code: "custom", path: ["rejectedSerialNumbers"], message: "Rejected serial count must match rejected quantity" });
+    if (line.rejectedSerialNumbers && new Set(line.rejectedSerialNumbers).size !== line.rejectedSerialNumbers.length) ctx.addIssue({ code: "custom", path: ["rejectedSerialNumbers"], message: "Rejected serial numbers must be unique" });
     if (line.rejectedQuantity > 0 && !line.reason?.trim()) {
       ctx.addIssue({ code: "custom", path: ["reason"], message: "A reason is required for rejected units" });
     }
