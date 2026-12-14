@@ -247,7 +247,7 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
   const scopedWarehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId, warehouseId);
   const locationFilter = {
     isActive: true,
-    warehouse: { isActive: true, ...(scopedWarehouseIds.length ? { id: { in: scopedWarehouseIds } } : {}) },
+    warehouse: { isActive: true, id: { in: scopedWarehouseIds } },
   };
   const inventories = await prisma.inventory.findMany({
     where: { productVariant: { isActive: true } },
@@ -378,7 +378,7 @@ export async function getInventoryExpiryReport(staffAccountId: string, warehouse
         { expiryDate: { not: null } },
         { expiryDate: null, productVariant: { product: { category: { requiresExpiryTracking: true } } } },
       ],
-      balances: { some: { quantity: { gt: 0 }, location: { isActive: true, warehouse: { isActive: true, ...(warehouseIds.length ? { id: { in: warehouseIds } } : {}) } } } },
+      balances: { some: { quantity: { gt: 0 }, location: { isActive: true, warehouse: { isActive: true, id: { in: warehouseIds } } } } },
     },
     include: {
       productVariant: { select: { id: true, sku: true, name: true, product: { select: { name: true, category: { select: { name: true, requiresExpiryTracking: true } } } } } },
@@ -424,7 +424,7 @@ export async function listInventorySerialUnits(input: {
     { productVariant: { sku: { contains: input.search, mode: "insensitive" } } },
     { productVariant: { product: { name: { contains: input.search, mode: "insensitive" } } } },
   ] });
-  if (warehouseIds.length) filters.push({ OR: [
+  filters.push({ OR: [
     { location: { is: { warehouseId: { in: warehouseIds } } } },
     { packageItemPick: { is: { location: { warehouseId: { in: warehouseIds } } } } },
     { transferLine: { is: { sourceLocation: { warehouseId: { in: warehouseIds } } } } },
