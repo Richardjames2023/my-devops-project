@@ -2477,7 +2477,14 @@ enum PurchaseOrderStatus {
   APPROVED
 }
 
-enum InventoryTransferStatus {\n  DRAFT\n  IN_TRANSIT\n  RECEIVED\n  CANCELLED\n}\n\nenum WarehouseLocationType {
+enum InventoryTransferStatus {
+  DRAFT
+  IN_TRANSIT
+  RECEIVED
+  CANCELLED
+}
+
+enum WarehouseLocationType {
   RECEIVING
   STORAGE
   QUARANTINE
