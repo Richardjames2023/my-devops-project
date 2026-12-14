@@ -11,7 +11,7 @@ process.env.DATABASE_URL = databaseUrl;
 
 const pool = new Pool({ connectionString: databaseUrl, max: 6 });
 const [
-  { amendPurchaseOrderTolerance, approvePurchaseOrder, completePutaway, createPurchaseOrder, inspectGoods, issuePurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode },
+  { amendPurchaseOrderTolerance, approvePurchaseOrder, completePutaway, createPurchaseOrder, inspectGoods, issuePurchaseOrder, receiveGoods, registerVariantBarcode, lookupReceivingBarcode, updatePurchaseOrder },
   { disconnectDatabase },
 ] = await Promise.all([
   import("../src/modules/warehouse-receiving/receiving.service"),
@@ -31,6 +31,7 @@ type Fixture = {
   quarantineLocationId: string;
   storageLocationId: string;
   supplierId?: string;
+  additionalVariantId?: string;
 };
 
 async function createFixture(options: { orderedQuantity?: number; tolerance?: number; initialStock?: number; issue?: boolean } = {}): Promise<Fixture> {
@@ -135,6 +136,7 @@ async function cleanupFixture(f: Fixture) {
     (SELECT id FROM inventory WHERE "productVariantId" = $1)`, [f.inventoryId]);
   await pool.query(`DELETE FROM inventory WHERE "productVariantId" = $1`, [f.variantId]);
   await pool.query(`DELETE FROM product_variant_barcodes WHERE "productVariantId" = $1`, [f.variantId]);
+  if (f.additionalVariantId) await pool.query(`DELETE FROM product_variants WHERE id = $1`, [f.additionalVariantId]);
   await pool.query(`DELETE FROM product_variants WHERE id = $1`, [f.variantId]);
   await pool.query(`DELETE FROM products WHERE id = $1`, [f.productId]);
   await pool.query(`DELETE FROM categories WHERE id = $1`, [f.categoryId]);
@@ -170,6 +172,74 @@ describe("PostgreSQL warehouse goods receiving", () => {
   afterAll(async () => {
     await disconnectDatabase();
     await pool.end();
+  });
+
+  it("edits draft purchase orders across supplier, currency, references, and line membership", async () => {
+    const f = await createFixture({ issue: false });
+    try {
+      const { createSupplier } = await import("../src/modules/warehouse-receiving/supplier.service");
+      const supplier = await createSupplier(f.staffId, {
+        code: `PO-SUP-${randomUUID().slice(0, 8).toUpperCase()}`,
+        name: "Purchase Order Edit Supplier",
+        defaultCurrency: "USD",
+        paymentTerms: "Net 30",
+      });
+      f.supplierId = supplier.id;
+      const additionalVariantId = randomUUID();
+      f.additionalVariantId = additionalVariantId;
+      await pool.query(
+        `INSERT INTO product_variants (id, "productId", sku, name, price, "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, 'Alternate', 1200, NOW(), NOW())`,
+        [additionalVariantId, f.productId, `ALT-${randomUUID()}`],
+      );
+      const expectedDeliveryDate = new Date("2027-01-15T00:00:00.000Z");
+      await updatePurchaseOrder(f.purchaseOrderId, {
+        supplierId: supplier.id,
+        supplierReference: "SUPPLIER-PO-778",
+        currency: "EUR",
+        expectedDeliveryDate,
+        paymentTerms: "Net 45",
+        notes: "Updated draft before approval",
+        lines: [
+          { productVariantId: f.variantId, orderedQuantity: 12, unitCost: "430.00" },
+          { productVariantId: additionalVariantId, orderedQuantity: 4, unitCost: "700.00" },
+        ],
+      }, f.staffId);
+
+      let order = await pool.query(
+        `SELECT "supplierId", "supplierReference", currency, "paymentTerms", notes, "expectedDeliveryDate"
+         FROM purchase_orders WHERE id=$1`,
+        [f.purchaseOrderId],
+      );
+      expect(order.rows[0]).toMatchObject({
+        supplierId: supplier.id,
+        supplierReference: "SUPPLIER-PO-778",
+        currency: "EUR",
+        paymentTerms: "Net 45",
+        notes: "Updated draft before approval",
+      });
+      expect(new Date(order.rows[0].expectedDeliveryDate).toISOString()).toBe(expectedDeliveryDate.toISOString());
+      let lines = await pool.query(
+        `SELECT "productVariantId", "orderedQuantity", "unitCost", currency
+         FROM purchase_order_lines WHERE "purchaseOrderId"=$1 ORDER BY "orderedQuantity"`,
+        [f.purchaseOrderId],
+      );
+      expect(lines.rows).toHaveLength(2);
+      expect(lines.rows.map((line: { currency: string }) => line.currency)).toEqual(["EUR", "EUR"]);
+
+      await updatePurchaseOrder(f.purchaseOrderId, {
+        lines: [{ productVariantId: f.variantId, orderedQuantity: 8, unitCost: "440.00" }],
+      }, f.staffId);
+      lines = await pool.query(
+        `SELECT "productVariantId", "orderedQuantity", "unitCost", currency
+         FROM purchase_order_lines WHERE "purchaseOrderId"=$1`,
+        [f.purchaseOrderId],
+      );
+      expect(lines.rows).toHaveLength(1);
+      expect(lines.rows[0]).toMatchObject({ productVariantId: f.variantId, orderedQuantity: 8, unitCost: "440.00", currency: "EUR" });
+    } finally {
+      await cleanupFixture(f);
+    }
   });
 
   it("creates purchase orders as drafts and issues them through an audited transition", async () => {
