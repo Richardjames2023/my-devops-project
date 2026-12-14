@@ -51,6 +51,10 @@ export async function listStaffOrders(query: StaffOrderListQuery) {
         totalAmount: true,
         currency: true,
         shippingAddress: true,
+        assignedStaffAccountId: true,
+        assignedStaffAccount: { select: { id: true, firstName: true, lastName: true, email: true } },
+        heldAt: true,
+        holdReason: true,
         createdAt: true,
         updatedAt: true,
         user: {
@@ -115,6 +119,7 @@ export async function getStaffOrder(orderId: string) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
+      assignedStaffAccount: { select: { id: true, firstName: true, lastName: true, email: true } },
       user: {
         select: { id: true, firstName: true, lastName: true, email: true },
       },
