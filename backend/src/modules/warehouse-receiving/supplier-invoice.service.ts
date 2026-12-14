@@ -27,14 +27,17 @@ export async function createSupplierInvoice(input:InvoiceInput,staffAccountId:st
    const poLine=poLines.find(x=>x.id===line.purchaseOrderLineId)!;
    const received=await tx.goodsReceiptLine.aggregate({where:{purchaseOrderLineId:poLine.id},_sum:{deliveredQuantity:true}});
    const receivedQuantity=received._sum.deliveredQuantity??0;
+   const previouslyInvoiced=await tx.supplierInvoiceLine.aggregate({where:{purchaseOrderLineId:poLine.id,supplierInvoice:{status:{not:"REJECTED"}}},_sum:{invoicedQuantity:true}});
+   const remainingReceived=Math.max(0,receivedQuantity-(previouslyInvoiced._sum.invoicedQuantity??0));
+   const expectedBilledQuantity=Math.min(line.invoicedQuantity,remainingReceived);
    const expectedUnitCost=new Prisma.Decimal(poLine.unitCost);
    const invoicedUnitCost=new Prisma.Decimal(line.invoicedUnitCost);
-   const expectedLine=expectedUnitCost.mul(receivedQuantity);
+   const expectedLine=expectedUnitCost.mul(expectedBilledQuantity);
    const invoicedLine=invoicedUnitCost.mul(line.invoicedQuantity);
    const costVariance=invoicedUnitCost.minus(expectedUnitCost);
    const lineVariance=invoicedLine.minus(expectedLine);
-   const quantityVariance=line.invoicedQuantity-receivedQuantity;
-   if(quantityVariance!==0||!costVariance.isZero())hasVariance=true;
+   const quantityVariance=Math.max(0,line.invoicedQuantity-remainingReceived);
+   if(quantityVariance>0||!costVariance.isZero())hasVariance=true;
    expectedTotal=expectedTotal.plus(expectedLine);invoicedTotal=invoicedTotal.plus(invoicedLine);varianceTotal=varianceTotal.plus(lineVariance);
    prepared.push({purchaseOrderLineId:poLine.id,receivedQuantity,invoicedQuantity:line.invoicedQuantity,expectedUnitCost,invoicedUnitCost,quantityVariance,unitCostVariance:costVariance,lineVariance});
   }
