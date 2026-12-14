@@ -70,7 +70,7 @@ export default function StocktakesPage() {
     if (value === "" || !Number.isInteger(Number(value)) || Number(value) < 0) { setError("Enter a whole-number count of zero or more."); return; }
     setSaving(true); setError("");
     try {
-      const response = await request(`/api/v1/inventory/stocktakes/${selected?.id}/lines/${line.id}/count`, { method: "PATCH", body: JSON.stringify({ countedQuantity: Number(value), countedSerialNumbers: (serialCounts[line.id]??"").split(/[\\n,;]+/).map(value=>value.trim()).filter(Boolean) }) });
+      const response = await request(`/api/v1/inventory/stocktakes/${selected?.id}/lines/${line.id}/count`, { method: "PATCH", body: JSON.stringify({ countedQuantity: Number(value), countedSerialNumbers: (serialCounts[line.id]??"").split(/[\n,;]+/).map(value=>value.trim()).filter(Boolean) }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.message || "Unable to save count");
       if (selected) setSelected({ ...selected, lines: selected.lines.map(item => item.id === line.id ? { ...item, ...payload.line } : item) });
