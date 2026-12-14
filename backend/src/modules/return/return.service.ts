@@ -5,6 +5,7 @@ import { AppError } from "../../common/errors/AppError";
 import { publishNotificationEvent } from "../notifications/notification-outbox.publisher";
 import { publishInventoryLowStockIfCrossed } from "../inventory/inventory-low-stock.notification";
 import { assertWarehouseStaffAccess } from "../warehouse-receiving/warehouse-access.service";
+import { applyFifoLocationDelta } from "../inventory/inventory-batch.service";
 import { hashGuestOrderAccessToken } from "../orders/guest-order-access";
 
 import type {
@@ -707,6 +708,7 @@ async function inspectReturnTransaction(
               create: { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId, quantity: accepted },
               update: { quantity: { increment: accepted } },
             });
+            await applyFifoLocationDelta(tx, { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId, delta: accepted, reference: `RETURN-${returnRequest.id}-${returnItem.id}-${source.locationId}` });
             await tx.inventoryLocationMovement.create({
               data: {
                 productVariantId: returnItem.orderItem.productVariantId,
