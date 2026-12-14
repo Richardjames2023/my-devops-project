@@ -121,6 +121,13 @@ export async function listWorkQueue(req: AuthenticatedRequest, res: Response): P
     res.status(403).json({ message: "Staff authentication is required" });
     return;
   }
-  const orders = await listFulfillmentWorkQueue();
-  res.status(200).json({ orders });
+  const warehouseIdResult = req.query.warehouseId
+    ? z.uuid().safeParse(req.query.warehouseId)
+    : { success: true as const, data: undefined };
+  if (!warehouseIdResult.success) {
+    res.status(400).json({ message: "Invalid warehouseId" });
+    return;
+  }
+  const result = await listFulfillmentWorkQueue(req.user.id, warehouseIdResult.data);
+  res.status(200).json(result);
 }
