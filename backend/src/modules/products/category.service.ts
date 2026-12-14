@@ -139,6 +139,7 @@ export async function createCategory(input: CreateCategoryInput) {
         sortOrder: input.sortOrder ?? 0,
         requiresBatchTracking: input.requiresBatchTracking ?? false,
         requiresExpiryTracking: input.requiresExpiryTracking ?? false,
+        requiresSerialTracking: input.requiresSerialTracking ?? false,
       },
       include: { parent: { select: { id: true, name: true, slug: true } } },
     });
@@ -175,6 +176,7 @@ export async function updateCategory(categoryId: string, input: UpdateCategoryIn
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
         ...(input.requiresBatchTracking !== undefined ? { requiresBatchTracking: input.requiresBatchTracking } : {}),
         ...(input.requiresExpiryTracking !== undefined ? { requiresExpiryTracking: input.requiresExpiryTracking } : {}),
+        ...(input.requiresSerialTracking !== undefined ? { requiresSerialTracking: input.requiresSerialTracking } : {}),
       },
       include: { parent: { select: { id: true, name: true, slug: true } } },
     });
