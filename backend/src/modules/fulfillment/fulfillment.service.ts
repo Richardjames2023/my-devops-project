@@ -338,6 +338,28 @@ export async function pickPackageItem(
         idempotencyKey: input.idempotencyKey,
       },
     });
+    const batchBalances = await tx.inventoryBatchLocationBalance.findMany({
+      where: { locationId: input.locationId, quantity: { gt: 0 }, batch: { productVariantId: item.orderItem.productVariantId } },
+      include: { batch: { select: { id: true, unitCost: true } } },
+      orderBy: [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
+    });
+    let batchQuantityRemaining = input.quantity;
+    for (const batchBalance of batchBalances) {
+      if (batchQuantityRemaining === 0) break;
+      const consumed = Math.min(batchBalance.quantity, batchQuantityRemaining);
+      const claimed = await tx.inventoryBatchLocationBalance.updateMany({
+        where: { id: batchBalance.id, quantity: { gte: consumed } },
+        data: { quantity: { decrement: consumed } },
+      });
+      if (claimed.count !== 1) throw new AppError("FIFO batch balance changed during picking", 409);
+      await tx.packageItemPickBatch.create({
+        data: { pickId: pick.id, batchId: batchBalance.batch.id, quantity: consumed, unitCost: batchBalance.batch.unitCost },
+      });
+      batchQuantityRemaining -= consumed;
+    }
+    if (batchQuantityRemaining > 0) {
+      throw new AppError("FIFO cost layers do not cover this location's physical stock. Reconcile batch balances before picking.", 409);
+    }
     await tx.inventoryLocationMovement.create({
       data: {
         productVariantId: item.orderItem.productVariantId,
