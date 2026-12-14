@@ -387,7 +387,7 @@ export async function listInventorySerialUnits(input: {
   page: number;
   limit: number;
   warehouseId?: string;
-  status?: "RECEIVING" | "AVAILABLE" | "QUARANTINED" | "PICKED" | "SOLD" | "WRITTEN_OFF";
+  status?: "RECEIVING" | "IN_TRANSIT" | "AVAILABLE" | "QUARANTINED" | "PICKED" | "SOLD" | "WRITTEN_OFF";
   search?: string;
 }) {
   const assignments = await prisma.warehouseStaffAssignment.findMany({
@@ -409,6 +409,8 @@ export async function listInventorySerialUnits(input: {
   if (warehouseIds.length) filters.push({ OR: [
     { location: { warehouseId: { in: warehouseIds } } },
     { packageItemPick: { location: { warehouseId: { in: warehouseIds } } } },
+    { transferLine: { sourceLocation: { warehouseId: { in: warehouseIds } } } },
+    { transferLine: { destinationLocation: { warehouseId: { in: warehouseIds } } } },
   ] });
   const where: Prisma.InventorySerialUnitWhereInput = filters.length ? { AND: filters } : {};
   const [items, total] = await prisma.$transaction([
@@ -419,6 +421,7 @@ export async function listInventorySerialUnits(input: {
         batch: { select: { batchNumber: true, expiryDate: true } },
         location: { include: { warehouse: { select: { id: true, code: true, name: true } } } },
         packageItemPick: { include: { location: { include: { warehouse: { select: { id: true, code: true, name: true } } } }, packageItem: { select: { packageId: true } } } },
+        transferLine: { include: { sourceLocation: { include: { warehouse: { select: { id: true, code: true, name: true } } } }, destinationLocation: { include: { warehouse: { select: { id: true, code: true, name: true } } } } } },
       },
       orderBy: [{ receivedAt: "desc" }, { serialNumber: "asc" }],
       skip: (input.page - 1) * input.limit,
