@@ -689,13 +689,13 @@ async function inspectReturnTransaction(
         for (const source of locationMovements) {
           const accepted = Math.min(source.quantity, acceptedToAllocate);
           const rejected = source.quantity - accepted;
+          const sourceLocation = await tx.warehouseLocation.findUnique({
+            where: { id: source.locationId },
+            select: { warehouseId: true },
+          });
+          if (!sourceLocation) throw new AppError("Return quarantine location not found", 409);
+          await assertWarehouseStaffAccess(tx, sourceLocation.warehouseId, inspectedByStaffAccountId);
           if (accepted > 0) {
-            const sourceLocation = await tx.warehouseLocation.findUnique({
-              where: { id: source.locationId },
-              select: { warehouseId: true },
-            });
-            if (!sourceLocation) throw new AppError("Return quarantine location not found", 409);
-            await assertWarehouseStaffAccess(tx, sourceLocation.warehouseId, inspectedByStaffAccountId);
             const storageLocation = await tx.warehouseLocation.findFirst({
               where: { warehouseId: sourceLocation.warehouseId, type: "STORAGE", isActive: true },
               orderBy: { code: "asc" },
