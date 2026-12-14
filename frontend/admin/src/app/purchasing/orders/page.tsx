@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, FilePlus2, RefreshCw, Search, Truck } from "lucide-react";
+import { FilePlus2, RefreshCw, Search, Truck } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
 
 type Variant={id:string;sku:string;name:string;product:{name:string};costPrice:string|null};
@@ -15,7 +15,7 @@ export default function PurchaseOrdersPage(){
  const {request,ready}=useStaffSession();
  const [orders,setOrders]=useState<Order[]>([]);const [suppliers,setSuppliers]=useState<Supplier[]>([]);const [variants,setVariants]=useState<Variant[]>([]);
  const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [search,setSearch]=useState("");const [status,setStatus]=useState("ALL");const [open,setOpen]=useState(false);const [saving,setSaving]=useState(false);
- const [supplierId,setSupplierId]=useState("");const [reference,setReference]=useState("");const [supplierReference,setSupplierReference]=useState("");const [currency,setCurrency]=useState("NGN");const [expectedDate,setExpectedDate]=useState("");const [notes,setNotes]=useState("");
+ const [supplierId,setSupplierId]=useState("");const [reference,setReference]=useState("");const [supplierReference,setSupplierReference]=useState("");const [currency,setCurrency]=useState("NGN");const [notes,setNotes]=useState("");
  const [lines,setLines]=useState<Array<{productVariantId:string;orderedQuantity:string;unitCost:string}>>([{productVariantId:"",orderedQuantity:"1",unitCost:"0"}]);
  const load=useCallback(async()=>{setLoading(true);setError("");try{const [o,s,v]=await Promise.all([request("/api/v1/warehouse/purchase-orders"),request("/api/v1/warehouse/suppliers"),request("/api/v1/warehouse/purchase-order-variants")]);const [op,sp,vp]=await Promise.all([o.json(),s.json(),v.json()]);if(!o.ok)throw new Error(op.message||"Unable to load purchase orders");if(!s.ok)throw new Error(sp.message||"Unable to load suppliers");if(!v.ok)throw new Error(vp.message||"Unable to load product variants");setOrders(op.purchaseOrders??[]);setSuppliers(sp.suppliers??[]);setVariants(vp.variants??[]);}catch(e){setError(e instanceof Error?e.message:"Unable to load purchasing data");}finally{setLoading(false);}},[request]);
  useEffect(()=>{if(ready)void load();},[ready,load]);
