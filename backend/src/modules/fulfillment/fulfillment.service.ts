@@ -215,6 +215,17 @@ export async function updatePackageStatus(
     if (status === "PACKING" && pkg.items.length === 0) {
       throw new AppError("An empty package cannot enter packing", 400);
     }
+    if (status === "PACKED") {
+      for (const item of pkg.items) {
+        const picked = await tx.packageItemPick.aggregate({
+          where: { packageItemId: item.id },
+          _sum: { quantity: true },
+        });
+        if ((picked._sum.quantity ?? 0) !== item.quantity) {
+          throw new AppError("Every package item must be fully picked before the package can be marked packed", 409);
+        }
+      }
+    }
 
     return tx.package.update({
       where: { id: packageId },
@@ -252,6 +263,13 @@ export async function pickPackageItem(
       include: { package: { include: { fulfillment: { select: { status: true } } } } },
     });
     if (!lockedItem) throw new AppError("Package item not found", 404);
+    const packageRecord = await tx.package.findUnique({
+      where: { id: lockedItem.packageId },
+      select: { status: true },
+    });
+    if (!packageRecord || !["PENDING", "PACKING"].includes(packageRecord.status)) {
+      throw new AppError("Picking is only allowed before a package is packed", 409);
+    }
     if (!["PROCESSING", "PARTIALLY_FULFILLED"].includes(lockedItem.package.fulfillment.status)) {
       throw new AppError("Picking is only available for active fulfillment", 409);
     }
