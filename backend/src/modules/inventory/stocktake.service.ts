@@ -55,6 +55,7 @@ export async function recordStocktakeCount(actorId: string, stocktakeId: string,
     await assertWarehouseStaffAccess(tx, line.stocktake.warehouseId, actorId);
     if (line.stocktake.status !== "COUNTING") throw new AppError("Counts can only be recorded while stocktake is counting", 409);
     const updated = await tx.inventoryStocktakeLine.update({ where: { id: lineId }, data: { countedQuantity, variance: countedQuantity - line.expectedQuantity, countedByStaffId: actorId, countedAt: new Date(), ...(notes !== undefined ? { notes: notes.trim() } : {}) } });
+    await createAuditLog(tx, { staffAccountId: actorId, action: "INVENTORY_STOCKTAKE_LINE_COUNTED", entity: "InventoryStocktakeLine", entityId: lineId, oldValues: { countedQuantity: line.countedQuantity, variance: line.variance }, newValues: { countedQuantity, variance: updated.variance, stocktakeId } });
     return updated;
   });
 }
