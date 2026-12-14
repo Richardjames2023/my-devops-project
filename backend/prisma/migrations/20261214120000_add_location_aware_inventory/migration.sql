@@ -92,3 +92,20 @@ FROM "inventory_location_balances" b JOIN "warehouse_locations" l ON l.id=b."loc
 INSERT INTO "inventory_reservation_allocations" ("id","reservationId","locationId","quantity","createdAt")
 SELECT gen_random_uuid(),rr.id,lr."locationId",(LEAST(rr.re,lr.le)-GREATEST(rr.rs,lr.ls))::INTEGER,NOW()
 FROM rr JOIN lr ON lr."productVariantId"=rr."productVariantId" AND LEAST(rr.re,lr.le)>GREATEST(rr.rs,lr.ls);
+
+ALTER TABLE "inventory_reservation_allocations" ADD COLUMN "pickedQuantity" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "inventory_reservation_allocations" ADD CONSTRAINT "inventory_reservation_allocations_pickedQuantity_check" CHECK ("pickedQuantity">=0 AND "pickedQuantity"<="quantity");
+CREATE TABLE "package_item_picks" (
+"id" UUID PRIMARY KEY,
+"packageItemId" UUID NOT NULL,
+"locationId" UUID NOT NULL,
+"pickedByStaffAccountId" UUID NOT NULL,
+"quantity" INTEGER NOT NULL CHECK ("quantity">0),
+"idempotencyKey" VARCHAR(120) NOT NULL UNIQUE,
+"pickedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+CONSTRAINT "package_item_picks_packageItemId_fkey" FOREIGN KEY ("packageItemId") REFERENCES "package_items"("id") ON DELETE CASCADE,
+CONSTRAINT "package_item_picks_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "warehouse_locations"("id") ON DELETE RESTRICT,
+CONSTRAINT "package_item_picks_pickedByStaffAccountId_fkey" FOREIGN KEY ("pickedByStaffAccountId") REFERENCES "staff_accounts"("id") ON DELETE RESTRICT
+);
+CREATE INDEX "package_item_picks_locationId_pickedAt_idx" ON "package_item_picks"("locationId","pickedAt");
+CREATE INDEX "package_item_picks_packageItemId_idx" ON "package_item_picks"("packageItemId");
