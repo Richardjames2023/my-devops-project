@@ -736,6 +736,40 @@ describe("PostgreSQL warehouse goods receiving", () => {
     }
   });
 
+  it("serializes concurrent quarantine dispositions against the same balance", async () => {
+    const f = await createFixture({ orderedQuantity: 10 });
+    try {
+      const { disposeQuarantine } = await import("../src/modules/warehouse-receiving/receiving.service");
+      await receiveGoods(f.purchaseOrderId, receiptInput(f, {
+        lines: [{ purchaseOrderLineId: f.purchaseOrderLineId, deliveredQuantity: 5, acceptedQuantity: 2, damagedQuantity: 3, damageReason: "Quarantine concurrency test" }],
+      }), f.staffId);
+      const disposition = (suffix: string) => disposeQuarantine({
+        reference: `QCON-${suffix}-${randomUUID()}`,
+        idempotencyKey: `qcon-${suffix}-${randomUUID()}`,
+        productVariantId: f.variantId,
+        warehouseId: f.warehouseId,
+        quarantineLocationId: f.quarantineLocationId,
+        destinationLocationId: f.storageLocationId,
+        type: "RELEASE",
+        quantity: 2,
+        reason: "Concurrent release test",
+      }, f.staffId);
+      const results = await Promise.allSettled([disposition("A"), disposition("B")]);
+      expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+      expect(results.filter(result => result.status === "rejected")).toHaveLength(1);
+      const state = await pool.query(
+        `SELECT i."quarantineQuantity",
+          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$2 AND "productVariantId"=$1) AS quarantine_balance,
+          (SELECT COUNT(*)::int FROM quarantine_dispositions WHERE "productVariantId"=$1) AS dispositions
+         FROM inventory i WHERE i."productVariantId"=$1`,
+        [f.variantId, f.quarantineLocationId],
+      );
+      expect(state.rows[0]).toEqual({ quarantineQuantity: 1, quarantine_balance: 1, dispositions: 1 });
+    } finally {
+      await cleanupFixture(f);
+    }
+  });
+
   it("serializes concurrent receipts so cumulative received quantity cannot exceed the PO line", async () => {
     const f = await createFixture({ orderedQuantity: 10 });
     try {
