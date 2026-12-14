@@ -4,6 +4,7 @@ import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
 import type { CreatePurchaseOrderInput, ReceiveGoodsInput, InspectGoodsInput } from "./receiving.validation";
+import { assertWarehouseStaffAccess } from "./warehouse-access.service";
 
 export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staffAccountId: string) {
   return prisma.$transaction(async (tx) => {
@@ -236,6 +237,7 @@ export async function receiveGoods(
       tx.warehouseLocation.findUnique({ where: { id: input.quarantineLocationId } }),
     ]);
     if (!warehouse?.isActive) throw new AppError("Warehouse is not active", 409);
+    await assertWarehouseStaffAccess(tx, warehouse.id, staffAccountId);
     if (!receivingLocation?.isActive || receivingLocation.type !== "RECEIVING" || receivingLocation.warehouseId !== warehouse.id) {
       throw new AppError("Select an active receiving location in the selected warehouse", 400);
     }
@@ -317,12 +319,36 @@ export async function receiveGoods(
           create: { locationId: receivingLocation.id, productVariantId: poLine.productVariantId, quantity: receivedLine.acceptedQuantity },
           update: { quantity: { increment: receivedLine.acceptedQuantity } },
         });
+        await tx.inventoryLocationMovement.create({
+          data: {
+            productVariantId: poLine.productVariantId,
+            destinationLocationId: receivingLocation.id,
+            quantity: receivedLine.acceptedQuantity,
+            movementType: "RECEIPT_STAGED",
+            referenceType: "GOODS_RECEIPT",
+            referenceId: receipt.id,
+            actorStaffAccountId: staffAccountId,
+            reason: "Accepted incoming stock staged for inspection and putaway",
+          },
+        });
       }
       if (receivedLine.damagedQuantity > 0) {
         await tx.inventoryLocationBalance.upsert({
           where: { locationId_productVariantId: { locationId: quarantineLocation.id, productVariantId: poLine.productVariantId } },
           create: { locationId: quarantineLocation.id, productVariantId: poLine.productVariantId, quantity: receivedLine.damagedQuantity },
           update: { quantity: { increment: receivedLine.damagedQuantity } },
+        });
+        await tx.inventoryLocationMovement.create({
+          data: {
+            productVariantId: poLine.productVariantId,
+            destinationLocationId: quarantineLocation.id,
+            quantity: receivedLine.damagedQuantity,
+            movementType: "RECEIPT_QUARANTINED",
+            referenceType: "GOODS_RECEIPT",
+            referenceId: receipt.id,
+            actorStaffAccountId: staffAccountId,
+            reason: "Damaged incoming stock placed directly into quarantine",
+          },
         });
       }
 
@@ -408,6 +434,7 @@ export async function inspectGoods(
       include: { lines: { include: { purchaseOrderLine: true } } },
     });
     if (!receipt?.warehouseId || !receipt.receivingLocationId) throw new AppError("Receipt has no assigned warehouse staging location", 409);
+    await assertWarehouseStaffAccess(tx, receipt.warehouseId, staffAccountId);
 
     const inspection = await tx.goodsInspection.create({
       data: {
@@ -459,6 +486,19 @@ export async function inspectGoods(
           where: { locationId_productVariantId: { locationId: quarantine.id, productVariantId: variantId } },
           create: { locationId: quarantine.id, productVariantId: variantId, quantity: item.rejectedQuantity },
           update: { quantity: { increment: item.rejectedQuantity } },
+        });
+        await tx.inventoryLocationMovement.create({
+          data: {
+            productVariantId: variantId,
+            sourceLocationId: receipt.receivingLocationId,
+            destinationLocationId: quarantine.id,
+            quantity: item.rejectedQuantity,
+            movementType: "INSPECTION_REJECTED",
+            referenceType: "GOODS_INSPECTION",
+            referenceId: inspection.id,
+            actorStaffAccountId: staffAccountId,
+            reason: "Rejected units transferred from receiving to quarantine",
+          },
         });
         await tx.inventory.update({
           where: { productVariantId: variantId },
@@ -556,6 +596,7 @@ export async function completePutaway(
       include: { goodsReceiptLine: { include: { purchaseOrderLine: true } } },
     });
     if (!task || task.status === "CANCELLED") throw new AppError("Putaway task is not active", 409);
+    await assertWarehouseStaffAccess(tx, task.warehouseId, staffAccountId);
     const remaining = task.eligibleQuantity - task.movedQuantity;
     if (input.quantity > remaining) throw new AppError("Putaway quantity exceeds the remaining eligible quantity", 409);
     const destination = await tx.warehouseLocation.findUnique({ where: { id: input.destinationLocationId } });
@@ -576,6 +617,20 @@ export async function completePutaway(
     const inventory = await tx.inventory.update({
       where: { productVariantId: variantId },
       data: { quantity: { increment: input.quantity } },
+    });
+    await tx.inventoryLocationMovement.create({
+      data: {
+        productVariantId: variantId,
+        sourceLocationId: task.sourceLocationId,
+        destinationLocationId: destination.id,
+        quantity: input.quantity,
+        movementType: "PUTAWAY",
+        referenceType: "PUTAWAY_TASK",
+        referenceId: task.id,
+        idempotencyKey: input.idempotencyKey,
+        actorStaffAccountId: staffAccountId,
+        reason: "Inspection-cleared stock moved into sellable storage",
+      },
     });
     const movement = await tx.putawayMovement.create({
       data: {
