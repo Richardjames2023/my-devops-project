@@ -1,3 +1,6 @@
+export async function listInvoiceEligiblePurchaseOrders(){
+ return prisma.purchaseOrder.findMany({where:{status:{in:["OPEN","PARTIALLY_RECEIVED","RECEIVED"]},supplierId:{not:null},receipts:{some:{}}},orderBy:{createdAt:"desc"},take:200,include:{lines:{include:{productVariant:{include:{product:{select:{name:true}}}}}}}});
+}
 import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
