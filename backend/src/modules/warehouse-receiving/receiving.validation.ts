@@ -38,6 +38,8 @@ export const receiveGoodsSchema = z.object({
     acceptedQuantity: z.number().int().min(0).max(1_000_000),
     damagedQuantity: z.number().int().min(0).max(1_000_000),
     damageReason: z.string().trim().max(500).optional(),
+    batchNumber: z.string().trim().min(1).max(100).optional(),
+    expiryDate: z.coerce.date().optional(),
   }).superRefine((line, ctx) => {
     if (line.acceptedQuantity + line.damagedQuantity !== line.deliveredQuantity) {
       ctx.addIssue({ code: "custom", path: ["acceptedQuantity"], message: "Accepted plus damaged quantity must equal delivered quantity" });
