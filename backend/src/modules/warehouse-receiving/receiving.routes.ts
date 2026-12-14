@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
-import { amendOrderTolerance, approveOrder, cancelOrder, updateOrder, createOrder, getGoodsReceipts, getPurchasableVariants, getPutawayTasks, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
+import { amendOrderTolerance, approveOrder, cancelOrder, updateOrder, createOrder, getGoodsReceipts, getPurchasableVariants, getPutawayTasks, getQuarantineBalances, postQuarantineDisposition, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
 import { createTransfer, dispatchTransfer, receiveTransfer } from "./inventory-transfer.controller";
 import { updateWarehouseStaffAssignment } from "./warehouse-staff.controller";
 import * as suppliers from "./supplier.controller";
@@ -29,6 +29,8 @@ router.get("/purchase-orders/:purchaseOrderId/scan", authorize("inventory.receiv
 router.post("/purchase-orders/:purchaseOrderId/receipts", authorize("inventory.receive"), postReceipt);
 router.get("/goods-receipts", authorize("inventory.receive"), getGoodsReceipts);
 router.post("/goods-receipts/:goodsReceiptId/inspections", authorize("inventory.inspect"), postInspection);
+router.get("/quarantine-balances", authorize("inventory.inspect"), getQuarantineBalances);
+router.post("/quarantine-dispositions", authorize("inventory.inspect"), postQuarantineDisposition);
 router.get("/putaway-tasks", authorize("inventory.putaway"), getPutawayTasks);
 router.post("/putaway-tasks/:taskId/movements", authorize("inventory.putaway"), postPutaway);
 router.post("/transfers", authorize("inventory.manage"), createTransfer);
