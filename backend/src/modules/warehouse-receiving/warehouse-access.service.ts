@@ -22,3 +22,24 @@ export async function assertWarehouseStaffAccess(
     throw new AppError("You are not assigned to this warehouse", 403);
   }
 }
+
+export async function setWarehouseStaffAssignment(
+  warehouseId: string,
+  staffAccountId: string,
+  assignedByStaffAccountId: string,
+  isActive: boolean,
+) {
+  return prisma.$transaction(async (tx) => {
+    const [warehouse, staff] = await Promise.all([
+      tx.warehouse.findUnique({ where: { id: warehouseId }, select: { id: true } }),
+      tx.staffAccount.findUnique({ where: { id: staffAccountId }, select: { id: true, status: true } }),
+    ]);
+    if (!warehouse) throw new AppError("Warehouse not found", 404);
+    if (!staff || staff.status !== "ACTIVE") throw new AppError("Only active staff accounts can be assigned to a warehouse", 409);
+    return tx.warehouseStaffAssignment.upsert({
+      where: { warehouseId_staffAccountId: { warehouseId, staffAccountId } },
+      create: { warehouseId, staffAccountId, assignedByStaffAccountId, isActive },
+      update: { isActive, assignedByStaffAccountId },
+    });
+  });
+}
