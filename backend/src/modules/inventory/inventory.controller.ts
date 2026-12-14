@@ -1,6 +1,7 @@
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { z } from "zod";
+import { reconcileLegacyLocationAllocations } from "./inventory-location-reconciliation.service";
 import { createInventorySchema } from "./inventory.validation";
 import {
   createInventory,
@@ -105,4 +106,32 @@ export async function serialRegistry(req: AuthenticatedRequest, res: Response): 
     return;
   }
   res.status(200).json(await listInventorySerialUnits({ ...parsed.data, staffAccountId: req.user.id }));
+}
+
+
+export async function reconcileLegacyLocationAllocationsController(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const parsed = z.object({ orderIds: z.array(z.uuid()).min(1).max(100) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: z.flattenError(parsed.error).fieldErrors,
+    });
+    return;
+  }
+  const results = await reconcileLegacyLocationAllocations(req.user.id, parsed.data.orderIds);
+  const reconciled = results.filter((item) => item.status === "reconciled").length;
+  const failed = results.filter((item) => item.status === "failed").length;
+  res.status(failed > 0 ? 207 : 200).json({
+    message: "Legacy warehouse location allocation reconciliation completed",
+    reconciled,
+    failed,
+    results,
+  });
 }
