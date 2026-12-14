@@ -188,6 +188,7 @@ export async function lookupReceivingBarcode(purchaseOrderId: string, barcode: s
   return {
     barcode: match.barcode,
     packagingLevel: match.packagingLevel,
+    unitsPerPackage: match.unitsPerPackage,
     productVariantId: match.productVariantId,
     sku: match.productVariant.sku,
     variantName: match.productVariant.name,
