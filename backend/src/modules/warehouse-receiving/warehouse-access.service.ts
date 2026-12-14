@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { AppError } from "../../common/errors/AppError";
+import prisma from "../../infrastructure/prisma/client";
 
 /**
  * Backward-compatible warehouse scoping: a warehouse with no active staff
