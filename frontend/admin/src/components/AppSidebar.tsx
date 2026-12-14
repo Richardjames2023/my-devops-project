@@ -99,6 +99,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
     title: "Inventory",
     items: [
       { title: "Warehouses", url: "/warehouses", icon: Warehouse },
+      { title: "Inventory operations", url: "/inventory/operations", icon: Activity },
       { title: "Warehouse workflow", url: "/warehouse-workflow", icon: Warehouse },
       { title: "Low stock", url: "/inventory/low-stock", icon: PackageSearch },
       { title: "Locations", url: "/inventory/locations", icon: MapPin },
