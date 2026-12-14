@@ -8,6 +8,7 @@ import type {
   CreateStockMovementInput,
 } from "./stock-movement.validation";
 import { publishInventoryLowStockIfCrossed } from "./inventory-low-stock.notification";
+import { getAccessibleWarehouseIds } from "../warehouse-receiving/warehouse-access.service";
 
 async function deductAvailableLocationStock(
   tx: import("@prisma/client").Prisma.TransactionClient,
@@ -305,14 +306,7 @@ export async function listInventoryMovementHistory(input: {
   from?: Date;
   to?: Date;
 }) {
-  const assignments = await prisma.warehouseStaffAssignment.findMany({
-    where: { staffAccountId: input.staffAccountId, isActive: true },
-    select: { warehouseId: true },
-  });
-  const assignedWarehouseIds = assignments.map(item => item.warehouseId);
-  if (input.warehouseId && assignedWarehouseIds.length && !assignedWarehouseIds.includes(input.warehouseId)) {
-    throw new AppError("You are not assigned to this warehouse", 403);
-  }
+  const accessibleWarehouseIds = await getAccessibleWarehouseIds(prisma, input.staffAccountId, input.warehouseId);
   const filters: Prisma.InventoryLocationMovementWhereInput[] = [];
   if (input.productVariantId) filters.push({ productVariantId: input.productVariantId });
   if (input.movementType) filters.push({ movementType: input.movementType });
@@ -321,13 +315,9 @@ export async function listInventoryMovementHistory(input: {
     { referenceType: { contains: input.reference, mode: "insensitive" } },
     { reason: { contains: input.reference, mode: "insensitive" } },
   ] });
-  if (input.warehouseId) filters.push({ OR: [
-    { sourceLocation: { is: { warehouseId: input.warehouseId } } },
-    { destinationLocation: { is: { warehouseId: input.warehouseId } } },
-  ] });
-  else if (assignedWarehouseIds.length) filters.push({ OR: [
-    { sourceLocation: { is: { warehouseId: { in: assignedWarehouseIds } } } },
-    { destinationLocation: { is: { warehouseId: { in: assignedWarehouseIds } } } },
+  filters.push({ OR: [
+    { sourceLocation: { is: { warehouseId: { in: accessibleWarehouseIds } } } },
+    { destinationLocation: { is: { warehouseId: { in: accessibleWarehouseIds } } } },
   ] });
   if (input.from || input.to) filters.push({ createdAt: {
     ...(input.from ? { gte: input.from } : {}),
