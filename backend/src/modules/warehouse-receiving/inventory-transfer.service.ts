@@ -52,7 +52,7 @@ export async function createInventoryTransfer(
         where: { locationId_productVariantId: { locationId: from.id, productVariantId: line.productVariantId } },
       });
       const reserved = await tx.inventoryReservationAllocation.aggregate({
-        where: { locationId: from.id, pickedQuantity: { lt: 1000000000 }, reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
+        where: { locationId: from.id, reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
         _sum: { quantity: true, pickedQuantity: true },
       });
       if (!balance || balance.quantity - ((reserved._sum.quantity ?? 0) - (reserved._sum.pickedQuantity ?? 0)) < line.quantity) {
