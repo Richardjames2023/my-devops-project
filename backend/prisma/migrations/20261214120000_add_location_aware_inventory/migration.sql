@@ -75,6 +75,24 @@ FROM "inventory" i CROSS JOIN "warehouse_locations" l
 LEFT JOIN (SELECT b."productVariantId",SUM(b.quantity) q FROM "inventory_location_balances" b JOIN "warehouse_locations" loc ON loc.id=b."locationId" AND loc.type='QUARANTINE' GROUP BY b."productVariantId") x ON x."productVariantId"=i."productVariantId"
 WHERE l.code='LEGACY-QUARANTINE' AND i."quarantineQuantity">COALESCE(x.q,0)
 ON CONFLICT ("locationId","productVariantId") DO UPDATE SET quantity="inventory_location_balances".quantity+EXCLUDED.quantity, "updatedAt"=NOW();
+
+-- Aggregate reservation counters must agree with the live reservation rows.
+DO $ BEGIN
+IF EXISTS (
+  SELECT i.id
+  FROM "inventory" i
+  LEFT JOIN (
+    SELECT "inventoryId",SUM(quantity) AS qty
+    FROM "inventory_reservations"
+    WHERE status='PENDING'
+    GROUP BY "inventoryId"
+  ) r ON r."inventoryId"=i.id
+  WHERE i."reservedQuantity"<>COALESCE(r.qty,0)
+) THEN
+  RAISE EXCEPTION 'Inventory reservedQuantity does not match pending reservation rows; reconcile reservation state before migration';
+END IF;
+END $;
+
 -- Allocate all currently pending reservations across available storage locations.
 DO $$ BEGIN
 IF EXISTS (
