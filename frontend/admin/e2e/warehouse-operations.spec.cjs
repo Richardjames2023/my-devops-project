@@ -89,7 +89,7 @@ test("goods inspection records accepted and rejected quantities against the rece
     status: 200, contentType: "application/json", body: JSON.stringify({ goodsReceipts: [{
       id: "receipt-1", receiptNumber: "GRN-E2E-2", receivedAt: new Date().toISOString(), warehouse: { name: warehouse.name },
       purchaseOrder: { reference: "PO-E2E-2", supplierName: "Test Supplier" }, inspections: [],
-      lines: [{ id: "receipt-line-1", acceptedQuantity: 3, damagedQuantity: 0, deliveredQuantity: 3, purchaseOrderLine: { productVariant: { sku: "SKU-1", name: "Standard", product: { name: "Test Headphones" } } }, inspectionLines: [] }],
+      lines: [{ id: "receipt-line-1", acceptedQuantity: 3, damagedQuantity: 0, deliveredQuantity: 3, purchaseOrderLine: { productVariant: { sku: "SKU-1", name: "Standard", product: { name: "Test Headphones", category: { requiresSerialTracking: true } } } }, serialUnits: [{ serialNumber: "SERIAL-001", status: "RECEIVING" }, { serialNumber: "SERIAL-002", status: "RECEIVING" }, { serialNumber: "SERIAL-003", status: "RECEIVING" }], inspectionLines: [] }],
     }] }),
   }));
   let inspectionBody;
@@ -102,10 +102,11 @@ test("goods inspection records accepted and rejected quantities against the rece
   await page.getByLabel("Accepted").fill("2");
   await page.getByLabel("Rejected").fill("1");
   await page.getByLabel("Rejection reason").fill("Damaged packaging");
+  await page.getByLabel("Rejected serial numbers").fill("SERIAL-003");
   await page.getByLabel("Inspection reference").fill("INS-E2E-2");
   await page.getByRole("button", { name: "Record inspection" }).click();
   await expect(page.getByText(/Inspection INS-E2E-2 recorded/)).toBeVisible();
-  expect(inspectionBody.lines).toEqual([{ goodsReceiptLineId: "receipt-line-1", inspectedQuantity: 3, acceptedQuantity: 2, rejectedQuantity: 1, reason: "Damaged packaging" }]);
+  expect(inspectionBody.lines).toEqual([{ goodsReceiptLineId: "receipt-line-1", inspectedQuantity: 3, acceptedQuantity: 2, rejectedQuantity: 1, reason: "Damaged packaging", rejectedSerialNumbers: ["SERIAL-003"] }]);
 });
 
 test("putaway moves inspection-cleared quantity into a storage location", async ({ page }) => {
