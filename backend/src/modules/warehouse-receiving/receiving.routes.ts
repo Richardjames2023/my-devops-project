@@ -13,6 +13,7 @@ router.get("/suppliers", authorize("purchasing.manage"), suppliers.list);
 router.get("/suppliers/:supplierId", authorize("purchasing.manage"), suppliers.get);
 router.post("/suppliers", authorize("purchasing.manage"), suppliers.create);
 router.patch("/suppliers/:supplierId", authorize("purchasing.manage"), suppliers.update);
+router.get("/supplier-invoices/eligible-purchase-orders", authorize("purchasing.manage"), invoices.eligiblePurchaseOrders);
 router.get("/supplier-invoices", authorize("purchasing.manage"), invoices.list);
 router.post("/supplier-invoices", authorize("purchasing.manage"), invoices.create);
 router.post("/supplier-invoices/:invoiceId/review", authorize("purchasing.manage"), invoices.review);
