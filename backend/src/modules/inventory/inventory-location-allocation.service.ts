@@ -17,17 +17,40 @@ export async function allocateReservationLocations(
     throw new AppError("Location allocation quantity must be a positive integer", 400);
   }
 
+  const trackingPolicy = await tx.productVariant.findUnique({
+    where: { id: productVariantId },
+    select: { product: { select: { category: { select: { requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
+  });
+  if (!trackingPolicy) throw new AppError("Product variant not found for location allocation", 404);
+  const expiryTracked = trackingPolicy.product.category.requiresExpiryTracking;
+  const serialRequired = trackingPolicy.product.category.requiresSerialTracking;
+  const existingSerialCount = await tx.inventorySerialUnit.count({
+    where: { productVariantId, status: { in: ["AVAILABLE", "RESERVED", "IN_TRANSIT", "PICKED"] } },
+  });
+  const serialTracked = serialRequired || existingSerialCount > 0;
+
   const balances = await tx.$queryRaw<Array<{
     locationId: string;
     quantity: number;
+    eligibleQuantity: number;
     reservedAtLocation: number;
   }>>`
     SELECT b."locationId", b.quantity,
       COALESCE((
+        SELECT SUM(ib.quantity)
+        FROM inventory_batch_location_balances ib
+        JOIN inventory_batches batch ON batch.id=ib."batchId"
+        WHERE ib."locationId"=b."locationId"
+          AND batch."productVariantId"=b."productVariantId"
+          AND batch."expiryDate">NOW()
+      ),0)::int AS "eligibleQuantity",
+      COALESCE((
         SELECT SUM(a.quantity-a."pickedQuantity")
         FROM inventory_reservation_allocations a
         JOIN inventory_reservations r ON r.id=a."reservationId"
+        JOIN inventory i ON i.id=r."inventoryId"
         WHERE a."locationId"=b."locationId"
+          AND i."productVariantId"=b."productVariantId"
           AND r.status IN ('PENDING','CONFIRMED')
           AND a."pickedQuantity" < a.quantity
           AND r.id <> ${reservationId}::uuid
@@ -49,7 +72,8 @@ export async function allocateReservationLocations(
   let remaining = quantity;
   const allocations: Array<{ locationId: string; quantity: number }> = [];
   for (const balance of balances) {
-    const available = balance.quantity - balance.reservedAtLocation;
+    const physicalQuantity = expiryTracked ? balance.eligibleQuantity : balance.quantity;
+    const available = physicalQuantity - balance.reservedAtLocation;
     if (available <= 0) continue;
     const allocated = Math.min(available, remaining);
     allocations.push({ locationId: balance.locationId, quantity: allocated });
@@ -65,6 +89,10 @@ export async function allocateReservationLocations(
   }
 
   await tx.inventoryReservationAllocation.deleteMany({ where: { reservationId } });
+  await tx.inventorySerialUnit.updateMany({
+    where: { reservationId, status: "RESERVED" },
+    data: { reservationId: null, status: "AVAILABLE" },
+  });
   await tx.inventoryReservationAllocation.createMany({
     data: allocations.map((allocation) => ({
       reservationId,
@@ -72,6 +100,30 @@ export async function allocateReservationLocations(
       quantity: allocation.quantity,
     })),
   });
+  if (serialTracked) {
+    for (const allocation of allocations) {
+      const serialUnits = await tx.inventorySerialUnit.findMany({
+        where: {
+          productVariantId,
+          locationId: allocation.locationId,
+          status: "AVAILABLE",
+          ...(expiryTracked ? { batch: { expiryDate: { gt: new Date() } } } : {}),
+        },
+        orderBy: expiryTracked
+          ? [{ batch: { expiryDate: "asc" } }, { receivedAt: "asc" }, { serialNumber: "asc" }]
+          : [{ receivedAt: "asc" }, { serialNumber: "asc" }],
+        take: allocation.quantity,
+        select: { id: true },
+      });
+      if (serialUnits.length !== allocation.quantity) {
+        throw new AppError("Serial-tracked inventory does not have enough unreserved serial units at an allocated warehouse location", 409);
+      }
+      await tx.inventorySerialUnit.updateMany({
+        where: { id: { in: serialUnits.map(unit => unit.id) } },
+        data: { status: "RESERVED", reservationId },
+      });
+    }
+  }
 }
 
 /** Deduct the exact reserved locations after payment succeeds. */
