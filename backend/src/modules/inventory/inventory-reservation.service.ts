@@ -173,6 +173,10 @@ export async function releaseInventoryReservation(reservationId: string) {
       data: { reservedQuantity: { decrement: reservation.quantity } },
     });
     if (updatedInventory.count !== 1) throw new AppError("Reserved inventory is inconsistent", 409);
+    await tx.inventorySerialUnit.updateMany({
+      where: { reservationId, status: "RESERVED" },
+      data: { reservationId: null, status: "AVAILABLE" },
+    });
 
     const releasedReservation = await tx.inventoryReservation.findUnique({
       where: { id: reservationId },
