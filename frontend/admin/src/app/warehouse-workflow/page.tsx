@@ -199,18 +199,12 @@ export default function WarehouseWorkflowPage() {
               </div>
 
               <div className="mt-5 flex-1" />
-              {stage.href ? (
-                <Link
-                  href={stage.href}
-                  className="inline-flex w-fit items-center gap-2 rounded-lg bg-[#0D62F1] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[#0B55D0] hover:shadow-md active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/40 focus-visible:ring-offset-2"
-                >
-                  {stage.action} <ArrowRight size={16} />
-                </Link>
-              ) : (
-                <div className="inline-flex w-fit cursor-not-allowed items-center gap-2 rounded-lg bg-muted px-4 py-2.5 text-sm font-medium text-muted-foreground">
-                  {stage.action} <Clock3 size={15} />
-                </div>
-              )}
+              <Link
+                href={stage.href}
+                className="inline-flex w-fit items-center gap-2 rounded-lg bg-[#0D62F1] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[#0B55D0] hover:shadow-md active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/40 focus-visible:ring-offset-2"
+              >
+                {stage.action} <ArrowRight size={16} />
+              </Link>
             </section>
           );
         })}
