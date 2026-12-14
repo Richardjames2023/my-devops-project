@@ -13,7 +13,7 @@ CREATE TABLE "inventory_serial_units" (
   "packageItemPickId" UUID,
   "status" "InventorySerialStatus" NOT NULL DEFAULT 'RECEIVING',
   "receivedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "updatedAt" TIMESTAMP(3) NOT NULL,
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "inventory_serial_units_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "inventory_serial_units_productVariantId_fkey" FOREIGN KEY ("productVariantId") REFERENCES "product_variants"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "inventory_serial_units_goodsReceiptLineId_fkey" FOREIGN KEY ("goodsReceiptLineId") REFERENCES "goods_receipt_lines"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
