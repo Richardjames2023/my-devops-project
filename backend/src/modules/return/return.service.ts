@@ -117,6 +117,29 @@ async function receiveReturnTransaction(
           },
         });
 
+        const quarantineLocation = await tx.warehouseLocation.findFirst({
+          where: { type: "QUARANTINE", isActive: true, code: "LEGACY-QUARANTINE" },
+          orderBy: { createdAt: "asc" },
+        });
+        if (!quarantineLocation) {
+          throw new AppError("No active quarantine location is configured for returned stock", 409);
+        }
+        await tx.inventoryLocationBalance.upsert({
+          where: { locationId_productVariantId: { locationId: quarantineLocation.id, productVariantId: returnItem.orderItem.productVariantId } },
+          create: { locationId: quarantineLocation.id, productVariantId: returnItem.orderItem.productVariantId, quantity: inputItem.receivedQuantity },
+          update: { quantity: { increment: inputItem.receivedQuantity } },
+        });
+        await tx.inventoryLocationMovement.create({
+          data: {
+            productVariantId: returnItem.orderItem.productVariantId,
+            destinationLocationId: quarantineLocation.id,
+            quantity: inputItem.receivedQuantity,
+            movementType: "RETURN_RECEIVED_QUARANTINE",
+            referenceType: "RETURN",
+            referenceId: returnRequest.id,
+            reason: "Returned units received into quarantine pending inspection",
+          },
+        });
         const updatedInventory = await tx.inventory.update({
           where: { id: inventory.id },
           data: {
@@ -620,6 +643,87 @@ async function inspectReturnTransaction(
           },
         });
 
+        let quarantineRemaining = inputItem.inspectedQuantity;
+        const quarantineBalances = await tx.inventoryLocationBalance.findMany({
+          where: {
+            productVariantId: returnItem.orderItem.productVariantId,
+            location: { type: "QUARANTINE", isActive: true },
+            quantity: { gt: 0 },
+          },
+          orderBy: [{ location: { code: "asc" } }, { locationId: "asc" }],
+        });
+        const locationMovements: Array<{ locationId: string; quantity: number }> = [];
+        for (const balance of quarantineBalances) {
+          if (quarantineRemaining === 0) break;
+          const movedQuantity = Math.min(balance.quantity, quarantineRemaining);
+          const removed = await tx.inventoryLocationBalance.updateMany({
+            where: { id: balance.id, quantity: { gte: movedQuantity } },
+            data: { quantity: { decrement: movedQuantity } },
+          });
+          if (removed.count !== 1) throw new AppError("Return quarantine location changed during inspection", 409);
+          locationMovements.push({ locationId: balance.locationId, quantity: movedQuantity });
+          quarantineRemaining -= movedQuantity;
+        }
+        if (quarantineRemaining > 0) {
+          throw new AppError("Quarantine location balances do not cover the inspected return quantity", 409);
+        }
+        if (inputItem.acceptedQuantity > 0) {
+          const storageLocation = await tx.warehouseLocation.findFirst({
+            where: { type: "STORAGE", isActive: true, code: "LEGACY-STORAGE" },
+            orderBy: { createdAt: "asc" },
+          });
+          if (!storageLocation) throw new AppError("No active storage location is configured for accepted returns", 409);
+          await tx.inventoryLocationBalance.upsert({
+            where: { locationId_productVariantId: { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId } },
+            create: { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId, quantity: inputItem.acceptedQuantity },
+            update: { quantity: { increment: inputItem.acceptedQuantity } },
+          });
+        }
+        let acceptedToAllocate = inputItem.acceptedQuantity;
+        let rejectedToAllocate = inputItem.rejectedQuantity;
+        for (const source of locationMovements) {
+          const accepted = Math.min(source.quantity, acceptedToAllocate);
+          const rejected = source.quantity - accepted;
+          if (accepted > 0) {
+            const storageLocation = await tx.warehouseLocation.findFirst({
+              where: { type: "STORAGE", isActive: true, code: "LEGACY-STORAGE" },
+              select: { id: true },
+            });
+            if (!storageLocation) throw new AppError("No active storage location is configured for accepted returns", 409);
+            await tx.inventoryLocationMovement.create({
+              data: {
+                productVariantId: returnItem.orderItem.productVariantId,
+                sourceLocationId: source.locationId,
+                destinationLocationId: storageLocation.id,
+                quantity: accepted,
+                movementType: "RETURN_ACCEPTED",
+                referenceType: "RETURN",
+                referenceId: returnRequest.id,
+                actorStaffAccountId: inspectedByStaffAccountId,
+                reason: "Returned units accepted after inspection",
+              },
+            });
+            acceptedToAllocate -= accepted;
+          }
+          if (rejected > 0) {
+            await tx.inventoryLocationMovement.create({
+              data: {
+                productVariantId: returnItem.orderItem.productVariantId,
+                sourceLocationId: source.locationId,
+                quantity: rejected,
+                movementType: "RETURN_REJECTED",
+                referenceType: "RETURN",
+                referenceId: returnRequest.id,
+                actorStaffAccountId: inspectedByStaffAccountId,
+                reason: "Rejected returned units removed from inventory after inspection",
+              },
+            });
+            rejectedToAllocate -= rejected;
+          }
+        }
+        if (acceptedToAllocate !== 0 || rejectedToAllocate !== 0) {
+          throw new AppError("Return inspection disposition does not match the inspected quantity", 409);
+        }
         await tx.inventory.update({
           where: { id: inventory.id },
           data: {
