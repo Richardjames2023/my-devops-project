@@ -104,8 +104,14 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
         select: { product: { select: { category: { select: { requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
       });
       const expiryTracked = trackingPolicy?.product.category.requiresExpiryTracking ?? false;
-      const serialCountAtSource = await tx.inventorySerialUnit.count({ where: { productVariantId: line.productVariantId, locationId: line.sourceLocationId, status: "AVAILABLE" } });
+      const serialCountAtSource = await tx.inventorySerialUnit.count({ where: { productVariantId: line.productVariantId, locationId: line.sourceLocationId, status: { in: ["AVAILABLE", "RESERVED"] } } });
       const serialTracked = (trackingPolicy?.product.category.requiresSerialTracking ?? false) || serialCountAtSource > 0;
+      const reservedSerialByBatch = serialTracked ? await tx.inventorySerialUnit.groupBy({
+        by: ["batchId"],
+        where: { productVariantId: line.productVariantId, locationId: line.sourceLocationId, status: "RESERVED" },
+        _count: { id: true },
+      }) : [];
+      const reservedSerialCountByBatch = new Map(reservedSerialByBatch.map(item => [item.batchId, item._count.id]));
       const fifo = await tx.inventoryBatchLocationBalance.findMany({
         where: {
           locationId: line.sourceLocationId,
@@ -123,7 +129,9 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
       let batchRemaining=line.quantity;
       for(const layer of fifo){
         if(batchRemaining===0)break;
-        const take=Math.min(layer.quantity,batchRemaining);
+        const batchAvailable = Math.max(0, layer.quantity - (reservedSerialCountByBatch.get(layer.batch.id) ?? 0));
+        if (batchAvailable === 0) continue;
+        const take=Math.min(batchAvailable,batchRemaining);
         const claimed=await tx.inventoryBatchLocationBalance.updateMany({where:{id:layer.id,quantity:{gte:take}},data:{quantity:{decrement:take}}});
         if(claimed.count!==1)throw new AppError("FIFO batch changed while dispatching transfer",409);
         await tx.inventoryTransferLineBatch.create({data:{transferLineId:line.id,batchId:layer.batch.id,quantity:take}});
