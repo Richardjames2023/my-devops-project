@@ -817,21 +817,39 @@ export async function updatePurchaseOrder(purchaseOrderId:string, input: {
   const order=await tx.purchaseOrder.findUnique({where:{id:purchaseOrderId},include:{lines:true,receipts:{select:{id:true}}}});
   if(!order)throw new AppError("Purchase order not found",404);
   if(order.status!=="DRAFT"||order.receipts.length)throw new AppError("Only draft purchase orders without receipts can be edited",409);
-  const data:any={};
-  if(input.supplierId!==undefined){const supplier=await tx.supplier.findFirst({where:{id:input.supplierId,isActive:true}});if(!supplier)throw new AppError("Active supplier not found",404);data.supplierId=supplier.id;data.supplierName=supplier.name;}
+
+  const data:Prisma.PurchaseOrderUpdateInput={};
+  let supplierDefaultCurrency:string|undefined;
+  if(input.supplierId!==undefined){
+   const supplier=await tx.supplier.findFirst({where:{id:input.supplierId,isActive:true},select:{id:true,name:true,paymentTerms:true,defaultCurrency:true}});
+   if(!supplier)throw new AppError("Active supplier not found",404);
+   data.supplier={connect:{id:supplier.id}};
+   data.supplierName=supplier.name;
+   supplierDefaultCurrency=supplier.defaultCurrency??undefined;
+   if(input.paymentTerms===undefined&&supplier.paymentTerms)data.paymentTerms=supplier.paymentTerms;
+  }
   if(input.supplierReference!==undefined)data.supplierReference=input.supplierReference;
   if(input.currency!==undefined)data.currency=input.currency.toUpperCase();
   if(input.notes!==undefined)data.notes=input.notes;
   if(input.expectedDeliveryDate!==undefined)data.expectedDeliveryDate=input.expectedDeliveryDate;
   if(input.paymentTerms!==undefined)data.paymentTerms=input.paymentTerms;
+
+  const effectiveCurrency=(input.currency??supplierDefaultCurrency??order.currency).toUpperCase();
   if(input.lines){
    const variants=await tx.productVariant.findMany({where:{id:{in:input.lines.map(x=>x.productVariantId)}},select:{id:true}});
    if(variants.length!==input.lines.length)throw new AppError("One or more product variants were not found",404);
    await tx.purchaseOrderLine.deleteMany({where:{purchaseOrderId}});
-   data.lines={create:input.lines.map(line=>({productVariantId:line.productVariantId,orderedQuantity:line.orderedQuantity,unitCost:new Prisma.Decimal(line.unitCost),currency:(input.currency??order.currency).toUpperCase()}))};
+   data.lines={create:input.lines.map(line=>({productVariantId:line.productVariantId,orderedQuantity:line.orderedQuantity,unitCost:new Prisma.Decimal(line.unitCost),currency:effectiveCurrency}))};
+  }else if(input.currency!==undefined||supplierDefaultCurrency){
+   await tx.purchaseOrderLine.updateMany({where:{purchaseOrderId},data:{currency:effectiveCurrency}});
   }
+
   const updated=await tx.purchaseOrder.update({where:{id:purchaseOrderId},data,include:{lines:true}});
-  await createAuditLog(tx,{staffAccountId,action:"PURCHASE_ORDER_UPDATED",entity:"PurchaseOrder",entityId:purchaseOrderId,oldValues:{supplierId:order.supplierId,expectedDeliveryDate:order.expectedDeliveryDate?.toISOString()??null,paymentTerms:order.paymentTerms,lineCount:order.lines.length},newValues:{supplierId:updated.supplierId,expectedDeliveryDate:updated.expectedDeliveryDate?.toISOString()??null,paymentTerms:updated.paymentTerms,lineCount:updated.lines.length}});
+  await createAuditLog(tx,{
+   staffAccountId,action:"PURCHASE_ORDER_UPDATED",entity:"PurchaseOrder",entityId:purchaseOrderId,
+   oldValues:{supplierId:order.supplierId,supplierName:order.supplierName,supplierReference:order.supplierReference,currency:order.currency,notes:order.notes,expectedDeliveryDate:order.expectedDeliveryDate?.toISOString()??null,paymentTerms:order.paymentTerms,lineCount:order.lines.length},
+   newValues:{supplierId:updated.supplierId,supplierName:updated.supplierName,supplierReference:updated.supplierReference,currency:updated.currency,notes:updated.notes,expectedDeliveryDate:updated.expectedDeliveryDate?.toISOString()??null,paymentTerms:updated.paymentTerms,lineCount:updated.lines.length},
+  });
   return updated;
  },{timeout:30000});
 }
