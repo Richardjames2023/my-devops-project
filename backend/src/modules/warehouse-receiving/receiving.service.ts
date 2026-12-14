@@ -563,6 +563,25 @@ export async function inspectGoods(
 
       const variantId = receiptLine.purchaseOrderLine.productVariantId;
       if (item.rejectedQuantity > 0) {
+        const trackingPolicy = await tx.productVariant.findUnique({
+          where: { id: variantId },
+          select: { product: { select: { category: { select: { requiresSerialTracking: true } } } } },
+        });
+        if (trackingPolicy?.product.category.requiresSerialTracking) {
+          throw new AppError("Serial-tracked units must be identified as damaged during receipt; inspection rejection needs explicit serial selection before it can be supported", 409);
+        }
+        const batch = await tx.inventoryBatch.findUnique({ where: { sourceReceiptLineId: receiptLine.id } });
+        if (!batch) throw new AppError("Receipt batch is missing; reconcile the receipt before inspection", 409);
+        const batchMoved = await tx.inventoryBatchLocationBalance.updateMany({
+          where: { batchId: batch.id, locationId: receipt.receivingLocationId, quantity: { gte: item.rejectedQuantity } },
+          data: { quantity: { decrement: item.rejectedQuantity } },
+        });
+        if (batchMoved.count !== 1) throw new AppError("Receiving batch balance is inconsistent", 409);
+        await tx.inventoryBatchLocationBalance.upsert({
+          where: { batchId_locationId: { batchId: batch.id, locationId: receipt.quarantineLocationId! } },
+          create: { batchId: batch.id, locationId: receipt.quarantineLocationId!, quantity: item.rejectedQuantity },
+          update: { quantity: { increment: item.rejectedQuantity } },
+        });
         const moved = await tx.inventoryLocationBalance.updateMany({
           where: { locationId: receipt.receivingLocationId, productVariantId: variantId, quantity: { gte: item.rejectedQuantity } },
           data: { quantity: { decrement: item.rejectedQuantity } },
