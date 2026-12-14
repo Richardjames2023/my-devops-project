@@ -18,6 +18,8 @@ export const createCategorySchema = z.object({
   description: z.string().trim().nullable().optional(),
   parentId: parentIdSchema.optional(),
   sortOrder: sortOrderSchema.optional(),
+  requiresBatchTracking: z.boolean().optional(),
+  requiresExpiryTracking: z.boolean().optional(),
 });
 
 export const updateCategorySchema = createCategorySchema
