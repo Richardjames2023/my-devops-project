@@ -6,6 +6,15 @@ import { createAuditLog } from "../../common/utils/audit-log";
 import type { CreatePurchaseOrderInput, ReceiveGoodsInput, InspectGoodsInput } from "./receiving.validation";
 import { assertWarehouseStaffAccess } from "./warehouse-access.service";
 
+export async function listPurchasableVariants() {
+  return prisma.productVariant.findMany({
+    where: { isActive: true, product: { isActive: true } },
+    orderBy: [{ product: { name: "asc" } }, { sku: "asc" }],
+    take: 500,
+    select: { id: true, sku: true, name: true, product: { select: { name: true } }, costPrice: true, barcodes: { where: { isPrimary: true }, take: 1, select: { barcode: true } } },
+  });
+}
+
 export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staffAccountId: string) {
   return prisma.$transaction(async (tx) => {
     const variants = await tx.productVariant.findMany({
