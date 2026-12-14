@@ -156,7 +156,7 @@ export async function postWarehouse(req: AuthenticatedRequest, res: Response): P
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(body.error).fieldErrors });
     return;
   }
-  const warehouse = await createWarehouse(body.data);
+  const warehouse = await createWarehouse(body.data, req.user!.id);
   res.status(201).json({ warehouse });
 }
 
@@ -171,7 +171,7 @@ export async function postWarehouseLocation(req: AuthenticatedRequest, res: Resp
   const location = await createWarehouseLocation(warehouse.data, {
     ...locationInput,
     ...(parentId !== undefined ? { parentId } : {}),
-  });
+  }, req.user!.id);
   res.status(201).json({ location });
 }
 
