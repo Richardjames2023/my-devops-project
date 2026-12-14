@@ -9,6 +9,7 @@ import {
   allocatePackage,
   createFulfillment,
   listReadyOrders,
+  listFulfillmentWorkQueue,
   updatePackageStatus,
   pickPackageItem,
 } from "./fulfillment.service";
@@ -113,4 +114,13 @@ export async function pickItem(req:AuthenticatedRequest,res:Response):Promise<vo
   }
   const result=await pickPackageItem(params.data.packageItemId,body.data,req.user.id);
   res.status(200).json({message:"Package item pick recorded",...result});
+}
+
+export async function listWorkQueue(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (req.user?.identityType !== "STAFF") {
+    res.status(403).json({ message: "Staff authentication is required" });
+    return;
+  }
+  const orders = await listFulfillmentWorkQueue();
+  res.status(200).json({ orders });
 }
