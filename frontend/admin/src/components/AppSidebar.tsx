@@ -108,6 +108,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
       { title: "Stocktakes", url: "/inventory/stocktakes", icon: ClipboardCheck },
       { title: "Movement history", url: "/inventory/movements", icon: History },
       { title: "Goods receipt history", url: "/inventory/receipts", icon: ClipboardList },
+      { title: "Quarantine disposition", url: "/inventory/quarantine", icon: ShieldCheck },
       { title: "Goods inspection", url: "/inventory/inspection", icon: ClipboardCheck },
       { title: "Putaway", url: "/inventory/putaway", icon: PackageCheck },
       { title: "Labels", url: "/inventory/labels", icon: Barcode },
@@ -118,6 +119,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
     items: [
       { title: "Purchase orders", url: "/purchasing/orders", icon: PackagePlus },
       { title: "Suppliers", url: "/purchasing/suppliers", icon: Handshake },
+      { title: "Supplier invoices", url: "/purchasing/invoices", icon: FileDown },
     ],
   },
   {
