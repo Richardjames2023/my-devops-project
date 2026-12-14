@@ -91,7 +91,7 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
         FOR UPDATE
       `;
       const reserved = await tx.inventoryReservationAllocation.aggregate({
-        where:{locationId:line.sourceLocationId,reservation:{status:{in:["PENDING","CONFIRMED"]}}},
+        where:{locationId:line.sourceLocationId,reservation:{status:{in:["PENDING","CONFIRMED"]},inventory:{productVariantId:line.productVariantId}}},
         _sum:{quantity:true,pickedQuantity:true},
       });
       const changed = await tx.inventoryLocationBalance.updateMany({
@@ -104,6 +104,8 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
         select: { product: { select: { category: { select: { requiresExpiryTracking: true, requiresSerialTracking: true } } } } },
       });
       const expiryTracked = trackingPolicy?.product.category.requiresExpiryTracking ?? false;
+      const serialCountAtSource = await tx.inventorySerialUnit.count({ where: { productVariantId: line.productVariantId, locationId: line.sourceLocationId, status: "AVAILABLE" } });
+      const serialTracked = (trackingPolicy?.product.category.requiresSerialTracking ?? false) || serialCountAtSource > 0;
       const fifo = await tx.inventoryBatchLocationBalance.findMany({
         where: {
           locationId: line.sourceLocationId,
@@ -119,32 +121,30 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
           : [{ batch: { receivedAt: "asc" } }, { batchId: "asc" }],
       });
       let batchRemaining=line.quantity;
-      const dispatchedBatchIds:string[]=[];
       for(const layer of fifo){
         if(batchRemaining===0)break;
         const take=Math.min(layer.quantity,batchRemaining);
         const claimed=await tx.inventoryBatchLocationBalance.updateMany({where:{id:layer.id,quantity:{gte:take}},data:{quantity:{decrement:take}}});
         if(claimed.count!==1)throw new AppError("FIFO batch changed while dispatching transfer",409);
         await tx.inventoryTransferLineBatch.create({data:{transferLineId:line.id,batchId:layer.batch.id,quantity:take}});
-        dispatchedBatchIds.push(layer.batch.id);
+        const serialUnits = await tx.inventorySerialUnit.findMany({
+          where: { productVariantId: line.productVariantId, locationId: line.sourceLocationId, status: "AVAILABLE", batchId: layer.batch.id },
+          orderBy: { serialNumber: "asc" },
+          take,
+          select: { id: true },
+        });
+        if (serialTracked && serialUnits.length !== take) {
+          throw new AppError("Serial-tracked transfer batch is missing unit identities at the source location",409);
+        }
+        if (serialUnits.length) {
+          await tx.inventorySerialUnit.updateMany({
+            where: { id: { in: serialUnits.map(unit => unit.id) } },
+            data: { locationId: null, status: "IN_TRANSIT", transferLineId: line.id },
+          });
+        }
         batchRemaining-=take;
       }
       if(batchRemaining>0)throw new AppError("FIFO batch layers do not cover source location stock; reconcile batches before transfer",409);
-      const serialUnits = await tx.inventorySerialUnit.findMany({
-        where: { productVariantId: line.productVariantId, locationId: line.sourceLocationId, status: "AVAILABLE", batchId: { in: dispatchedBatchIds } },
-        orderBy: { serialNumber: "asc" },
-        take: line.quantity,
-        select: { id: true },
-      });
-      if ((trackingPolicy?.product.category.requiresSerialTracking || serialUnits.length > 0) && serialUnits.length !== line.quantity) {
-        throw new AppError("Serial-tracked transfer stock is missing unit identities at the source location",409);
-      }
-      if (serialUnits.length) {
-        await tx.inventorySerialUnit.updateMany({
-          where: { id: { in: serialUnits.map(unit => unit.id) } },
-          data: { locationId: null, status: "IN_TRANSIT", transferLineId: line.id },
-        });
-      }
       await tx.inventoryLocationMovement.create({data:{
         productVariantId:line.productVariantId,sourceLocationId:line.sourceLocationId,
         quantity:line.quantity,movementType:"TRANSFER_DISPATCHED",referenceType:"INVENTORY_TRANSFER",
