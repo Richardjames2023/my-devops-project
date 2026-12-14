@@ -25,6 +25,28 @@ export async function assertWarehouseStaffAccess(
   }
 }
 
+export async function getAccessibleWarehouseIds(
+  tx: Pick<Prisma.TransactionClient, "warehouse">,
+  staffAccountId: string,
+  warehouseId?: string,
+): Promise<string[]> {
+  const warehouses = await tx.warehouse.findMany({
+    where: {
+      isActive: true,
+      ...(warehouseId ? { id: warehouseId } : {}),
+      OR: [
+        { staffAssignments: { none: { isActive: true } } },
+        { staffAssignments: { some: { staffAccountId, isActive: true } } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (warehouseId && warehouses.length === 0) {
+    throw new AppError("You are not assigned to this warehouse", 403);
+  }
+  return warehouses.map(warehouse => warehouse.id);
+}
+
 export async function setWarehouseStaffAssignment(
   warehouseId: string,
   staffAccountId: string,
