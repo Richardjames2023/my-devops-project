@@ -13,11 +13,18 @@ export async function createPurchaseOrder(input: CreatePurchaseOrderInput, staff
       select: { id: true },
     });
     if (variants.length !== input.lines.length) throw new AppError("One or more product variants were not found", 404);
+    const supplier = input.supplierId
+      ? await tx.supplier.findFirst({ where: { id: input.supplierId, isActive: true }, select: { id: true, name: true } })
+      : null;
+    if (input.supplierId && !supplier) throw new AppError("Active supplier not found", 404);
+    const supplierName = supplier?.name ?? input.supplierName?.trim();
+    if (!supplierName) throw new AppError("A supplier is required", 400);
 
     return tx.purchaseOrder.create({
       data: {
         reference: input.reference,
-        supplierName: input.supplierName,
+        supplierName,
+        ...(supplier ? { supplierId: supplier.id } : {}),
         ...(input.supplierReference !== undefined ? { supplierReference: input.supplierReference } : {}),
         currency: input.currency.toUpperCase(),
         overReceiptTolerancePct: input.overReceiptTolerancePct,
