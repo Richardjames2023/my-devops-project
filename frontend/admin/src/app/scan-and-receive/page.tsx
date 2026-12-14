@@ -160,7 +160,7 @@ export default function ScanAndReceivePage() {
     && Number.isInteger(activeAccepted) && Number.isInteger(activeDamaged)
     && activeAccepted >= 0 && activeDamaged >= 0 && activeAccepted + activeDamaged === activeDelivered
     && (activeDamaged === 0 || activeLine.damageReason.trim().length > 0)
-    && (!(selectedLine?.productVariant.product.category?.requiresExpiryTracking) || (!!activeLine?.expiryDate && new Date(activeLine.expiryDate).getTime() > new Date(new Date().toDateString()).getTime()));
+    && (!(selectedLine?.productVariant.product.category?.requiresExpiryTracking) || (!!activeLine?.expiryDate && new Date(activeLine.expiryDate).getTime() > Date.now()));
 
   const chooseOrder = (id: string) => {
     setOrderId(id); setSelectedLineId(""); setActiveLine(null); setReceiveLines([]);
@@ -273,7 +273,7 @@ export default function ScanAndReceivePage() {
     if (activeDelivered > remaining) {
       setError(`This quantity exceeds the ${remaining} units remaining within the approved receipt tolerance.`); return;
     }
-    if (activeLine.expiryDate && new Date(activeLine.expiryDate).getTime() <= new Date(new Date().toDateString()).getTime() && activeAccepted > 0) {
+    if (activeLine.expiryDate && new Date(activeLine.expiryDate).getTime() <= Date.now() && activeAccepted > 0) {
       setError("Expired stock cannot be received as accepted goods."); return;
     }
     setReceiveLines(current => current.some(item => item.purchaseOrderLineId === activeLine.purchaseOrderLineId)
