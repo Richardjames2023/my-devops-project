@@ -8,7 +8,7 @@ import {
 } from "./stock-movement.validation";
 import {
   adjustStock,
-  createStockMovement,
+  createStockMovement,\n  listInventoryMovementHistory,
 } from "./stock-movement.service";
 
 export async function create(
@@ -90,6 +90,6 @@ export async function list(req: AuthenticatedRequest, res: Response): Promise<vo
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
   }
-  const result = await listInventoryMovementHistory(parsed.data);
+  const result = await listInventoryMovementHistory({ ...parsed.data, staffAccountId: req.user.id });
   res.status(200).json(result);
 }
