@@ -32,6 +32,7 @@ model InventoryReservationAllocation {
   createdAt             DateTime              @default(now())
   reservation           InventoryReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
   location              WarehouseLocation     @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  pickedQuantity        Int                   @default(0)
 
   @@unique([reservationId, locationId])
   @@index([locationId])
@@ -272,6 +273,7 @@ model StaffAccount {
   createdInvitations                      StaffInvitation[]                @relation("StaffInvitationCreator")
   assignedRoleRecords                     StaffAccountRole[]               @relation("StaffRoleAssigner")
   createdWarehouseAssignments             WarehouseStaffAssignment[]       @relation("WarehouseStaffAssignmentCreator")
+  inventoryPicks                           PackageItemPick[]
   inspectedReturnItems                    ReturnItemInspection[]           @relation("StaffReturnItemInspections")
   resolvedPaymentInventoryReconciliations PaymentInventoryReconciliation[] @relation("StaffPaymentInventoryReconciliationResolver")
   notifications                           Notification[]
@@ -956,6 +958,7 @@ model WarehouseLocation {
   incomingInventoryMovements InventoryLocationMovement[] @relation("InventoryLocationMovementDestination")
   outgoingTransferLines InventoryTransferLine[] @relation("InventoryTransferLineSource")
   incomingTransferLines InventoryTransferLine[] @relation("InventoryTransferLineDestination")
+  packageItemPicks PackageItemPick[]
   sourcePutawayMoves    PutawayMovement[]            @relation("PutawayMovementSource")
   destinationPutawayMoves PutawayMovement[]          @relation("PutawayMovementDestination")
   putawayTasks          PutawayTask[]
@@ -1519,6 +1522,23 @@ model Package {
   @@map("packages")
 }
 
+model PackageItemPick {
+  id                    String             @id @default(uuid()) @db.Uuid
+  packageItemId         String             @db.Uuid
+  locationId            String             @db.Uuid
+  pickedByStaffAccountId String             @db.Uuid
+  quantity              Int
+  idempotencyKey        String             @unique @db.VarChar(120)
+  pickedAt              DateTime           @default(now())
+  packageItem           PackageItem        @relation(fields: [packageItemId], references: [id], onDelete: Cascade)
+  location              WarehouseLocation  @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  pickedBy              StaffAccount       @relation(fields: [pickedByStaffAccountId], references: [id], onDelete: Restrict)
+
+  @@index([locationId, pickedAt])
+  @@index([packageItemId])
+  @@map("package_item_picks")
+}
+
 model PackageItem {
   id          String    @id @default(uuid()) @db.Uuid
   packageId   String    @db.Uuid
@@ -1528,6 +1548,7 @@ model PackageItem {
   updatedAt   DateTime  @updatedAt
   orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
   package     Package   @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  picks       PackageItemPick[]
 
   @@unique([packageId, orderItemId])
   @@index([packageId])
