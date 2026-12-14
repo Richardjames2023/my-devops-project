@@ -1327,6 +1327,9 @@ describe("PostgreSQL warehouse goods receiving", () => {
         await pool.query('DELETE FROM orders WHERE id=$1', [orderId]);
       }
       if (transferId) await pool.query('DELETE FROM inventory_transfers WHERE id=$1', [transferId]);
+      await pool.query('DELETE FROM inventory_location_movements WHERE "productVariantId"=$1', [f.variantId]);
+      await pool.query('DELETE FROM inventory_location_balances WHERE "productVariantId"=$1', [f.variantId]);
+      await pool.query('DELETE FROM inventory_batch_location_balances WHERE "locationId"=$1', [destinationLocationId]);
       await pool.query('DELETE FROM warehouse_locations WHERE id=$1', [destinationLocationId]);
       await pool.query('DELETE FROM warehouses WHERE id=$1', [destinationWarehouseId]);
       await cleanupFixture(f);
