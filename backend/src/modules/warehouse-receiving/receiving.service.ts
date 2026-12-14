@@ -150,7 +150,7 @@ export async function listPurchaseOrders(status?: "DRAFT" | "OPEN" | "PARTIALLY_
 
 export async function registerVariantBarcode(
   productVariantId: string,
-  input: { barcode: string; symbology: string; packagingLevel: string; isPrimary: boolean },
+  input: { barcode: string; symbology: string; packagingLevel: string; unitsPerPackage: number; isPrimary: boolean },
 ) {
   const variant = await prisma.productVariant.findUnique({ where: { id: productVariantId }, select: { id: true } });
   if (!variant) throw new AppError("Product variant not found", 404);
@@ -177,6 +177,7 @@ export async function lookupReceivingBarcode(purchaseOrderId: string, barcode: s
     where: { purchaseOrderId_productVariantId: { purchaseOrderId, productVariantId: match.productVariantId } },
     include: { purchaseOrder: { select: { status: true } } },
   });
+  if (match.unitsPerPackage < 1) throw new AppError("Barcode package conversion is invalid", 409);
   if (!line || !["OPEN", "PARTIALLY_RECEIVED"].includes(line.purchaseOrder.status)) {
     throw new AppError("This product is not an open line on the selected purchase order", 409);
   }
