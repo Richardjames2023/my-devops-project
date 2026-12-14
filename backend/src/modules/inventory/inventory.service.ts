@@ -250,7 +250,6 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
   const scopedWarehouseIds = warehouseId ? [warehouseId] : assignedIds;
   const locationFilter = {
     isActive: true,
-    type: "STORAGE" as const,
     warehouse: { isActive: true, ...(scopedWarehouseIds.length ? { id: { in: scopedWarehouseIds } } : {}) },
   };
   const inventories = await prisma.inventory.findMany({
@@ -264,7 +263,7 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
             include: { location: { include: { warehouse: { select: { id: true, code: true, name: true } } } } },
           },
           purchaseOrderLines: {
-            where: { purchaseOrder: { status: { in: ["APPROVED", "OPEN", "PARTIALLY_RECEIVED"] } } },
+            where: { purchaseOrder: { status: { in: ["OPEN", "PARTIALLY_RECEIVED"] } } },
             include: {
               purchaseOrder: { select: { reference: true, status: true, expectedDeliveryDate: true } },
               receiptLines: { select: { acceptedQuantity: true } },
@@ -275,7 +274,8 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
     },
     orderBy: { productVariant: { sku: "asc" } },
   });
-  const locationIds = inventories.flatMap(item => item.productVariant.locationBalances.map(balance => balance.locationId));
+  const storageBalances = inventories.map(item => item.productVariant.locationBalances.filter(balance => balance.location.type === "STORAGE"));
+  const locationIds = storageBalances.flatMap(balances => balances.map(balance => balance.locationId));
   const allocations = locationIds.length ? await prisma.inventoryReservationAllocation.groupBy({
     by: ["locationId"],
     where: { locationId: { in: locationIds }, reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
@@ -283,7 +283,9 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
   }) : [];
   const reservedByLocation = new Map(allocations.map(item => [item.locationId, Math.max(0, (item._sum.quantity ?? 0) - (item._sum.pickedQuantity ?? 0))]));
   return inventories.map(inventory => {
-    const locations = inventory.productVariant.locationBalances.map(balance => ({
+    const variantBalances = inventory.productVariant.locationBalances;
+    const quarantine = variantBalances.filter(balance => balance.location.type === "QUARANTINE").reduce((sum, balance) => sum + balance.quantity, 0);
+    const locations = variantBalances.filter(balance => balance.location.type === "STORAGE").map(balance => ({
       locationId: balance.locationId,
       locationCode: balance.location.code,
       locationName: balance.location.name,
@@ -311,7 +313,7 @@ export async function getStockAvailabilityReport(staffAccountId: string, warehou
       sku: inventory.productVariant.sku,
       onHand,
       reserved,
-      quarantine: inventory.quarantineQuantity,
+      quarantine,
       available,
       lowStockThreshold: inventory.lowStockThreshold,
       inboundQuantity: inbound.reduce((sum, line) => sum + line.remainingQuantity, 0),
