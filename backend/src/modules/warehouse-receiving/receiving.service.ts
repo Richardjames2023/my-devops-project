@@ -773,7 +773,10 @@ export async function completePutaway(
       take: input.quantity,
       select: { id: true },
     });
-    if (serialPolicy?.product.category.requiresSerialTracking && serialUnits.length !== input.quantity) {
+    const remainingSerialCount = await tx.inventorySerialUnit.count({
+      where: { goodsReceiptLineId: receiptLine.id, locationId: task.sourceLocationId, status: "RECEIVING" },
+    });
+    if ((serialPolicy?.product.category.requiresSerialTracking || remainingSerialCount > 0) && serialUnits.length !== input.quantity) {
       throw new AppError("Serial-tracked receipt units are missing serial records; putaway cannot continue", 409);
     }
     if (serialUnits.length) {
@@ -1106,7 +1109,10 @@ export async function disposeQuarantine(input:{
    take: input.quantity,
    select: { id: true },
   });
-  if (serialPolicy?.product.category.requiresSerialTracking && serialUnits.length !== input.quantity) {
+  const quarantineSerialCount = await tx.inventorySerialUnit.count({
+   where: { productVariantId: variant.id, locationId: location.id, status: "QUARANTINED" },
+  });
+  if ((serialPolicy?.product.category.requiresSerialTracking || quarantineSerialCount > 0) && serialUnits.length !== input.quantity) {
    throw new AppError("Serial-tracked quarantine units are missing serial records; disposition cannot continue", 409);
   }
   if (serialUnits.length) {
