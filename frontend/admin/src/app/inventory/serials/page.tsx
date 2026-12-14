@@ -4,6 +4,7 @@ import { useCallback,useEffect,useState } from "react";
 import Link from "next/link";
 import { RefreshCw,Search,Hash } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
+import {SelectField} from "@/components/ui/select-field";
 
 type Warehouse={id:string;code:string;name:string};
 type SerialUnit={
@@ -44,8 +45,8 @@ export default function InventorySerialsPage(){
   {error&&<div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
   <section className="flex flex-wrap items-end gap-3 rounded-xl bg-card p-4">
    <label className="grid min-w-48 flex-1 gap-1 text-xs font-medium">Search serial, SKU or product<div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Enter serial number or product" className="h-10 w-full rounded-md border bg-background pl-9 pr-3 text-sm"/></div></label>
-   <label className="grid min-w-44 gap-1 text-xs font-medium">Warehouse<select value={warehouseId} onChange={e=>setWarehouseId(e.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm"><option value="">All assigned warehouses</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
-   <label className="grid min-w-40 gap-1 text-xs font-medium">Status<select value={status} onChange={e=>setStatus(e.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm"><option value="">All statuses</option>{["RECEIVING","RESERVED","IN_TRANSIT","AVAILABLE","QUARANTINED","PICKED","SOLD","WRITTEN_OFF"].map(value=><option key={value}>{value}</option>)}</select></label>
+   <label className="grid min-w-44 gap-1 text-xs font-medium">Warehouse<SelectField value={warehouseId} onValueChange={setWarehouseId} options={[{value:"",label:"All assigned warehouses"},...warehouses.map(w=>({value:w.id,label:w.name}))]} className="h-10 rounded-md border bg-background px-3 text-sm"/></label>
+   <label className="grid min-w-40 gap-1 text-xs font-medium">Status<SelectField value={status} onValueChange={setStatus} options={[{value:"",label:"All statuses"},...["RECEIVING","RESERVED","IN_TRANSIT","AVAILABLE","QUARANTINED","PICKED","SOLD","WRITTEN_OFF"].map(value=>({value,label:value}))]} className="h-10 rounded-md border bg-background px-3 text-sm"/></label>
    <button onClick={()=>void load()} className="h-10 rounded-md bg-[#0D62F1] px-4 text-sm font-medium text-white">Apply filters</button>
   </section>
   <section className="overflow-hidden rounded-xl bg-card">
