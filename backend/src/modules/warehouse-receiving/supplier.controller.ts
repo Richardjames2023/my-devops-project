@@ -14,6 +14,8 @@ const bodySchema = z.object({
   city: z.string().trim().max(120).optional(),
   state: z.string().trim().max(120).optional(),
   notes: z.string().trim().max(1000).optional(),
+  paymentTerms: z.string().trim().max(240).optional(),
+  defaultCurrency: z.string().trim().length(3).optional(),
 });
 function actor(req: AuthenticatedRequest, res: Response) {
   if (!req.user || req.user.identityType !== "STAFF") { res.status(401).json({ message: "Staff authentication required" }); return null; }
