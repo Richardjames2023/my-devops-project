@@ -19,10 +19,10 @@ async function deductAvailableLocationStock(
 ) {
   const balances = await tx.$queryRaw<Array<{ id: string; locationId: string; quantity: number; reserved: number }>>`
     SELECT b.id,b."locationId",b.quantity,
-      COALESCE((SELECT SUM(a.quantity)
+      COALESCE((SELECT SUM(a.quantity-a."pickedQuantity")
         FROM inventory_reservation_allocations a
         JOIN inventory_reservations r ON r.id=a."reservationId"
-        WHERE a."locationId"=b."locationId" AND r.status='PENDING'),0)::int AS reserved
+        WHERE a."locationId"=b."locationId" AND r.status IN ('PENDING','CONFIRMED') AND a."pickedQuantity"<a.quantity),0)::int AS reserved
     FROM inventory_location_balances b
     JOIN warehouse_locations l ON l.id=b."locationId"
     JOIN warehouses w ON w.id=l."warehouseId"
