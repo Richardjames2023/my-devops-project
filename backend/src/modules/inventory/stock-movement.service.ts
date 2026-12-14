@@ -7,6 +7,51 @@ import type {
 } from "./stock-movement.validation";
 import { publishInventoryLowStockIfCrossed } from "./inventory-low-stock.notification";
 
+async function deductAvailableLocationStock(
+  tx: import("@prisma/client").Prisma.TransactionClient,
+  productVariantId: string,
+  quantity: number,
+  movementType: string,
+  referenceType: string,
+  referenceId: string,
+  reason: string,
+  staffAccountId?: string,
+) {
+  const balances = await tx.$queryRaw<Array<{ id: string; locationId: string; quantity: number; reserved: number }>>`
+    SELECT b.id,b."locationId",b.quantity,
+      COALESCE((SELECT SUM(a.quantity)
+        FROM inventory_reservation_allocations a
+        JOIN inventory_reservations r ON r.id=a."reservationId"
+        WHERE a."locationId"=b."locationId" AND r.status='PENDING'),0)::int AS reserved
+    FROM inventory_location_balances b
+    JOIN warehouse_locations l ON l.id=b."locationId"
+    JOIN warehouses w ON w.id=l."warehouseId"
+    WHERE b."productVariantId"=${productVariantId}::uuid
+      AND l.type='STORAGE' AND l."isActive" AND w."isActive"
+    ORDER BY w.code,l.code,b.id
+    FOR UPDATE OF b
+  `;
+  let remaining=quantity;
+  for(const balance of balances){
+    const available=balance.quantity-balance.reserved;
+    if(available<=0) continue;
+    const moved=Math.min(available,remaining);
+    const changed=await tx.inventoryLocationBalance.updateMany({
+      where:{id:balance.id,quantity:{gte:moved}},
+      data:{quantity:{decrement:moved}},
+    });
+    if(changed.count!==1) throw new AppError("Warehouse location changed during stock deduction",409);
+    await tx.inventoryLocationMovement.create({data:{
+      productVariantId,sourceLocationId:balance.locationId,quantity:moved,movementType,
+      referenceType,referenceId,reason,
+      ...(staffAccountId?{actorStaffAccountId:staffAccountId}:{})
+    }});
+    remaining-=moved;
+    if(remaining===0) break;
+  }
+  if(remaining>0) throw new AppError("Warehouse location stock does not cover the aggregate available quantity",409);
+}
+
 export async function createStockMovement(
   input: CreateStockMovementInput,
 ) {
@@ -65,6 +110,16 @@ export async function createStockMovement(
     if (updated.count !== 1) {
       throw new AppError("Inventory changed before the write-off could be recorded", 409);
     }
+
+    await deductAvailableLocationStock(
+      tx,
+      inventory.productVariantId,
+      input.quantity,
+      input.type,
+      "STOCK_MOVEMENT",
+      input.reference ?? inventory.id,
+      input.reason ?? `Inventory ${input.type.toLowerCase()} write-off`,
+    );
 
     const updatedInventory = await tx.inventory.findUnique({
       where: { id: inventory.id },
@@ -144,6 +199,29 @@ export async function adjustStock(
             : { decrement: input.quantity },
       },
     });
+
+    if (input.direction === "DECREASE") {
+      await deductAvailableLocationStock(
+        tx,before.productVariantId,input.quantity,"ADJUSTMENT_DECREASE",
+        "INVENTORY_ADJUSTMENT",before.id,input.reason,staffAccountId,
+      );
+    } else {
+      const storage = await tx.warehouseLocation.findFirst({
+        where:{code:"LEGACY-STORAGE",type:"STORAGE",isActive:true},
+        orderBy:{createdAt:"asc"},
+      });
+      if(!storage) throw new AppError("No active storage location is configured for stock increases",409);
+      await tx.inventoryLocationBalance.upsert({
+        where:{locationId_productVariantId:{locationId:storage.id,productVariantId:before.productVariantId}},
+        create:{locationId:storage.id,productVariantId:before.productVariantId,quantity:input.quantity},
+        update:{quantity:{increment:input.quantity}},
+      });
+      await tx.inventoryLocationMovement.create({data:{
+        productVariantId:before.productVariantId,destinationLocationId:storage.id,
+        quantity:input.quantity,movementType:"ADJUSTMENT_INCREASE",referenceType:"INVENTORY_ADJUSTMENT",
+        referenceId:before.id,actorStaffAccountId:staffAccountId,reason:input.reason,
+      }});
+    }
 
     await publishInventoryLowStockIfCrossed(tx, before, updated);
 
