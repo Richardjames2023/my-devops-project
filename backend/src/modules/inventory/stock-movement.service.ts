@@ -1,5 +1,6 @@
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
+import { applyFifoLocationDelta } from "./inventory-batch.service";
 import { createAuditLog } from "../../common/utils/audit-log";
 import type {
   AdjustStockInput,
@@ -46,6 +47,7 @@ async function deductAvailableLocationStock(
       data:{quantity:{decrement:moved}},
     });
     if(changed.count!==1) throw new AppError("Warehouse location changed during stock deduction",409);
+    await applyFifoLocationDelta(tx, { locationId: balance.locationId, productVariantId, delta: -moved, reference: `WRITE-OFF-${referenceId}-${balance.id}` });
     await tx.inventoryLocationMovement.create({data:{
       productVariantId,sourceLocationId:balance.locationId,quantity:moved,movementType,
       referenceType,referenceId,reason,
@@ -233,6 +235,7 @@ export async function adjustStock(
         create:{locationId:storage.id,productVariantId:before.productVariantId,quantity:input.quantity},
         update:{quantity:{increment:input.quantity}},
       });
+      await applyFifoLocationDelta(tx, { locationId: storage.id, productVariantId: before.productVariantId, delta: input.quantity, reference: `ADJUSTMENT-${before.id}-${Date.now()}` });
       await tx.inventoryLocationMovement.create({data:{
         productVariantId:before.productVariantId,destinationLocationId:storage.id,
         quantity:input.quantity,movementType:"ADJUSTMENT_INCREASE",referenceType:"INVENTORY_ADJUSTMENT",
