@@ -1049,4 +1049,288 @@ describe("PostgreSQL warehouse goods receiving", () => {
     }
   });
 
+  it("preserves serial identities across warehouse transfer, reservation, picking, and delivery", async () => {
+    const f = await createFixture({ orderedQuantity: 2 });
+    const destinationWarehouseId = randomUUID();
+    const destinationLocationId = randomUUID();
+    const orderId = randomUUID();
+    const orderItemId = randomUUID();
+    let fulfillmentId = "";
+    let packageId = "";
+    let deliveryId = "";
+    let transferId = "";
+    const serialNumbers = ["SERIAL-LIFECYCLE-001", "SERIAL-LIFECYCLE-002"];
+
+    try {
+      const [
+        { createInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer },
+        { createInventoryReservation, confirmInventoryReservation },
+        { createFulfillment, allocatePackage, updatePackageStatus, pickPackageItem },
+        { createDelivery, updateDeliveryStatus },
+      ] = await Promise.all([
+        import("../src/modules/warehouse-receiving/inventory-transfer.service"),
+        import("../src/modules/inventory/inventory-reservation.service"),
+        import("../src/modules/fulfillment/fulfillment.service"),
+        import("../src/modules/delivery/delivery.service"),
+      ]);
+
+      await pool.query('UPDATE categories SET "requiresSerialTracking"=true WHERE id=$1', [f.categoryId]);
+      await pool.query(
+        `INSERT INTO warehouses (id, code, name, "createdAt", "updatedAt")
+         VALUES ($1, $2, 'Serial Lifecycle Destination', NOW(), NOW())`,
+        [destinationWarehouseId, `WH-SERIAL-DEST-${randomUUID()}`],
+      );
+      await pool.query(
+        `INSERT INTO warehouse_locations (id, "warehouseId", code, name, type, "createdAt", "updatedAt")
+         VALUES ($1, $2, 'DEST-STORAGE', 'Destination Storage', 'STORAGE', NOW(), NOW())`,
+        [destinationLocationId, destinationWarehouseId],
+      );
+
+      const receipt = await receiveGoods(f.purchaseOrderId, receiptInput(f, {
+        lines: [{
+          purchaseOrderLineId: f.purchaseOrderLineId,
+          deliveredQuantity: 2,
+          acceptedQuantity: 2,
+          damagedQuantity: 0,
+          acceptedSerialNumbers: serialNumbers,
+        }],
+      }), f.staffId);
+
+      await inspectGoods(receipt.receipt.id, {
+        reference: `SERIAL-LIFECYCLE-INSP-${randomUUID()}`,
+        idempotencyKey: `serial-lifecycle-inspect-${randomUUID()}`,
+        lines: [{
+          goodsReceiptLineId: receipt.receipt.lines[0].id,
+          inspectedQuantity: 2,
+          acceptedQuantity: 2,
+          rejectedQuantity: 0,
+        }],
+      }, f.staffId);
+
+      const putaway = await pool.query(
+        'SELECT id FROM putaway_tasks WHERE "goodsReceiptLineId"=$1',
+        [receipt.receipt.lines[0].id],
+      );
+      expect(putaway.rows).toHaveLength(1);
+      await completePutaway(putaway.rows[0].id, {
+        destinationLocationId: f.storageLocationId,
+        quantity: 2,
+        idempotencyKey: `serial-lifecycle-putaway-${randomUUID()}`,
+      }, f.staffId);
+
+      let units = await pool.query(
+        `SELECT "serialNumber", status, "locationId", "transferLineId"
+         FROM inventory_serial_units WHERE "goodsReceiptLineId"=$1 ORDER BY "serialNumber"`,
+        [receipt.receipt.lines[0].id],
+      );
+      expect(units.rows).toEqual(serialNumbers.map((serialNumber) => ({
+        serialNumber,
+        status: "AVAILABLE",
+        locationId: f.storageLocationId,
+        transferLineId: null,
+      })));
+
+      const transfer = await createInventoryTransfer({
+        sourceWarehouseId: f.warehouseId,
+        destinationWarehouseId,
+        notes: "Serial lifecycle integration test",
+        lines: [{
+          productVariantId: f.variantId,
+          sourceLocationId: f.storageLocationId,
+          destinationLocationId,
+          quantity: 2,
+        }],
+      }, f.staffId);
+      transferId = transfer.id;
+
+      const dispatched = await dispatchInventoryTransfer(transfer.id, f.staffId);
+      expect(dispatched.status).toBe("IN_TRANSIT");
+      units = await pool.query(
+        `SELECT "serialNumber", status, "locationId", "transferLineId"
+         FROM inventory_serial_units WHERE "goodsReceiptLineId"=$1 ORDER BY "serialNumber"`,
+        [receipt.receipt.lines[0].id],
+      );
+      expect(units.rows).toHaveLength(2);
+      expect(units.rows.every((unit: { status: string; locationId: string | null; transferLineId: string | null }) =>
+        unit.status === "IN_TRANSIT" && unit.locationId === null && unit.transferLineId === transfer.lines[0].id,
+      )).toBe(true);
+
+      const received = await receiveInventoryTransfer(transfer.id, {
+        lines: [{ lineId: transfer.lines[0].id, receivedQuantity: 2 }],
+      }, f.staffId);
+      expect(received.status).toBe("RECEIVED");
+      units = await pool.query(
+        `SELECT "serialNumber", status, "locationId", "transferLineId"
+         FROM inventory_serial_units WHERE "goodsReceiptLineId"=$1 ORDER BY "serialNumber"`,
+        [receipt.receipt.lines[0].id],
+      );
+      expect(units.rows).toEqual(serialNumbers.map((serialNumber) => ({
+        serialNumber,
+        status: "AVAILABLE",
+        locationId: destinationLocationId,
+        transferLineId: null,
+      })));
+
+      await pool.query(
+        `INSERT INTO orders
+         (id, "orderNumber", status, subtotal, "totalAmount", "shippingAddress", "createdAt", "updatedAt")
+         VALUES ($1, $2, 'PENDING', 2000, 2000, $3, NOW(), NOW())`,
+        [orderId, `SERIAL-LIFECYCLE-${orderId}`, JSON.stringify({ fullName: "Serial Lifecycle Customer" })],
+      );
+      await pool.query(
+        `INSERT INTO order_items
+         (id, "orderId", "productVariantId", "productName", "variantName", sku, quantity,
+          "unitPrice", "totalPrice", "hasWarranty", "warrantyDuration", "createdAt")
+         VALUES ($1, $2, $3, 'Serial Lifecycle Product', 'Standard', $4, 2, 1000, 2000, false, NULL, NOW())`,
+        [orderItemId, orderId, f.variantId, `SERIAL-${f.variantId}`],
+      );
+
+      const inventory = await pool.query(
+        'SELECT id FROM inventory WHERE "productVariantId"=$1',
+        [f.variantId],
+      );
+      expect(inventory.rows).toHaveLength(1);
+      const reservationResult = await createInventoryReservation({
+        orderId,
+        inventoryId: inventory.rows[0].id,
+        quantity: 2,
+      });
+      await pool.query(
+        `INSERT INTO payments
+         (id, "orderId", reference, provider, status, amount, currency, "paidAt", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, 'PAYSTACK', 'SUCCESS', 2000, 'NGN', NOW(), NOW(), NOW())`,
+        [randomUUID(), orderId, `SERIAL-PAY-${randomUUID()}`],
+      );
+      const confirmed = await confirmInventoryReservation(reservationResult.reservation.id);
+      expect(confirmed.reservation?.status).toBe("CONFIRMED");
+
+      units = await pool.query(
+        `SELECT "serialNumber", status, "locationId", "reservationId"
+         FROM inventory_serial_units WHERE "goodsReceiptLineId"=$1 ORDER BY "serialNumber"`,
+        [receipt.receipt.lines[0].id],
+      );
+      expect(units.rows).toEqual(serialNumbers.map((serialNumber) => ({
+        serialNumber,
+        status: "RESERVED",
+        locationId: destinationLocationId,
+        reservationId: reservationResult.reservation.id,
+      })));
+
+      await pool.query('UPDATE orders SET status = \'CONFIRMED\' WHERE id=$1', [orderId]);
+      const fulfillment = await createFulfillment({ orderId });
+      fulfillmentId = fulfillment.id;
+      const pkg = await allocatePackage(fulfillment.id, {
+        items: [{ orderItemId, quantity: 2 }],
+      });
+      packageId = pkg.id;
+
+      await updatePackageStatus(pkg.id, "PACKING");
+      const picked = await pickPackageItem(pkg.items[0].id, {
+        locationId: destinationLocationId,
+        quantity: 2,
+        idempotencyKey: `serial-lifecycle-pick-${randomUUID()}`,
+      }, f.staffId);
+      expect(picked.replayed).toBe(false);
+
+      units = await pool.query(
+        `SELECT "serialNumber", status, "locationId", "reservationId", "packageItemPickId"
+         FROM inventory_serial_units WHERE "goodsReceiptLineId"=$1 ORDER BY "serialNumber"`,
+        [receipt.receipt.lines[0].id],
+      );
+      expect(units.rows).toEqual(serialNumbers.map((serialNumber) => ({
+        serialNumber,
+        status: "PICKED",
+        locationId: null,
+        reservationId: null,
+        packageItemPickId: picked.pick.id,
+      })));
+
+      await updatePackageStatus(pkg.id, "PACKED");
+      await updatePackageStatus(pkg.id, "HANDED_TO_COURIER");
+      const delivery = await createDelivery({ packageId: pkg.id });
+      deliveryId = delivery.id;
+      await updateDeliveryStatus(delivery.id, "ASSIGNED");
+      await updateDeliveryStatus(delivery.id, "PICKED_UP");
+      await updateDeliveryStatus(delivery.id, "IN_TRANSIT");
+      await updateDeliveryStatus(delivery.id, "OUT_FOR_DELIVERY");
+      const delivered = await updateDeliveryStatus(delivery.id, "DELIVERED");
+      expect(delivered.status).toBe("DELIVERED");
+
+      units = await pool.query(
+        `SELECT "serialNumber", status, "locationId", "reservationId", "packageItemPickId"
+         FROM inventory_serial_units WHERE "goodsReceiptLineId"=$1 ORDER BY "serialNumber"`,
+        [receipt.receipt.lines[0].id],
+      );
+      expect(units.rows).toEqual(serialNumbers.map((serialNumber) => ({
+        serialNumber,
+        status: "SOLD",
+        locationId: null,
+        reservationId: null,
+        packageItemPickId: picked.pick.id,
+      })));
+
+      const finalState = await pool.query(
+        `SELECT t.status AS transfer_status, r.status AS reservation_status,
+                p.status AS package_status, d.status AS delivery_status,
+                o.status AS order_status, f.status AS fulfillment_status,
+                i.quantity AS inventory_quantity, i."reservedQuantity" AS reserved_quantity,
+                a.quantity AS allocated_quantity, a."pickedQuantity" AS picked_quantity,
+                source.quantity AS source_quantity, destination.quantity AS destination_quantity,
+                source_batch.quantity AS source_batch_quantity,
+                destination_batch.quantity AS destination_batch_quantity
+         FROM inventory_transfers t
+         JOIN inventory_reservations r ON r."orderId"=$2
+         JOIN inventory i ON i.id=r."inventoryId"
+         JOIN inventory_reservation_allocations a ON a."reservationId"=r.id
+         JOIN orders o ON o.id=r."orderId"
+         JOIN fulfillments f ON f."orderId"=o.id
+         JOIN packages p ON p."fulfillmentId"=f.id
+         JOIN deliveries d ON d."packageId"=p.id
+         LEFT JOIN inventory_location_balances source
+           ON source."locationId"=$3 AND source."productVariantId"=i."productVariantId"
+         LEFT JOIN inventory_location_balances destination
+           ON destination."locationId"=$4 AND destination."productVariantId"=i."productVariantId"
+         LEFT JOIN inventory_batch_location_balances source_batch
+           ON source_batch."locationId"=$3
+          AND source_batch."batchId"=(SELECT id FROM inventory_batches WHERE "sourceReceiptLineId"=$5)
+         LEFT JOIN inventory_batch_location_balances destination_batch
+           ON destination_batch."locationId"=$4
+          AND destination_batch."batchId"=(SELECT id FROM inventory_batches WHERE "sourceReceiptLineId"=$5)
+         WHERE t.id=$1`,
+        [transfer.id, orderId, f.storageLocationId, destinationLocationId, receipt.receipt.lines[0].id],
+      );
+      expect(finalState.rows).toHaveLength(1);
+      expect(finalState.rows[0]).toMatchObject({
+        transfer_status: "RECEIVED",
+        reservation_status: "CONFIRMED",
+        package_status: "DELIVERED",
+        delivery_status: "DELIVERED",
+        order_status: "FULFILLED",
+        fulfillment_status: "FULFILLED",
+        inventory_quantity: 0,
+        reserved_quantity: 0,
+        allocated_quantity: 2,
+        picked_quantity: 2,
+      });
+      expect(Number(finalState.rows[0].source_quantity ?? 0)).toBe(0);
+      expect(Number(finalState.rows[0].destination_quantity ?? 0)).toBe(0);
+      expect(Number(finalState.rows[0].source_batch_quantity ?? 0)).toBe(0);
+      expect(Number(finalState.rows[0].destination_batch_quantity ?? 0)).toBe(0);
+    } finally {
+      if (deliveryId) await pool.query('DELETE FROM deliveries WHERE id=$1', [deliveryId]);
+      if (packageId) await pool.query('DELETE FROM packages WHERE id=$1', [packageId]);
+      if (fulfillmentId) await pool.query('DELETE FROM fulfillments WHERE id=$1', [fulfillmentId]);
+      if (orderId) {
+        await pool.query('DELETE FROM inventory_reservations WHERE "orderId"=$1', [orderId]);
+        await pool.query('DELETE FROM payments WHERE "orderId"=$1', [orderId]);
+        await pool.query('DELETE FROM order_items WHERE "orderId"=$1', [orderId]);
+        await pool.query('DELETE FROM orders WHERE id=$1', [orderId]);
+      }
+      if (transferId) await pool.query('DELETE FROM inventory_transfers WHERE id=$1', [transferId]);
+      await pool.query('DELETE FROM warehouse_locations WHERE id=$1', [destinationLocationId]);
+      await pool.query('DELETE FROM warehouses WHERE id=$1', [destinationWarehouseId]);
+      await cleanupFixture(f);
+    }
+  });
+
 });
