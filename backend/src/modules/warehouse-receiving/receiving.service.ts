@@ -283,6 +283,25 @@ export async function receiveGoods(
     const orderLines = order.lines.filter((line) => lineIds.includes(line.id));
     if (orderLines.length !== input.lines.length) throw new AppError("Receipt contains a line that does not belong to this purchase order", 400);
 
+    const trackingVariants = await tx.productVariant.findMany({
+      where: { id: { in: orderLines.map(line => line.productVariantId) } },
+      include: { product: { include: { category: { select: { requiresBatchTracking: true, requiresExpiryTracking: true } } } } },
+    });
+    const trackingByVariant = new Map(trackingVariants.map(variant => [variant.id, variant.product.category]));
+    for (const receivedLine of input.lines) {
+      const poLine = orderLines.find(line => line.id === receivedLine.purchaseOrderLineId)!;
+      const policy = trackingByVariant.get(poLine.productVariantId);
+      if ((policy?.requiresBatchTracking || policy?.requiresExpiryTracking) && !receivedLine.batchNumber?.trim()) {
+        throw new AppError(`A batch number is required for ${poLine.productVariantId}`, 400);
+      }
+      if (policy?.requiresExpiryTracking && !receivedLine.expiryDate) {
+        throw new AppError(`An expiry date is required for ${poLine.productVariantId}`, 400);
+      }
+      if (receivedLine.expiryDate && receivedLine.expiryDate.getTime() <= Date.now()) {
+        throw new AppError("Expired stock cannot be received as sellable goods", 409);
+      }
+    }
+
     // Enforce the purchase order's approved over-receipt tolerance before
     // creating any receipt, inventory balance, or stock movement.
     for (const receivedLine of input.lines) {
@@ -324,6 +343,8 @@ export async function receiveGoods(
               deliveredQuantity: line.deliveredQuantity,
               acceptedQuantity: line.acceptedQuantity,
               damagedQuantity: line.damagedQuantity,
+              ...(line.batchNumber ? { batchNumber: line.batchNumber.trim() } : {}),
+              ...(line.expiryDate ? { expiryDate: line.expiryDate } : {}),
               unitCost: poLine.unitCost,
               ...(line.damageReason !== undefined ? { damageReason: line.damageReason } : {}),
             };
@@ -679,7 +700,8 @@ export async function completePutaway(
       create: {
         productVariantId: variantId,
         sourceReceiptLineId: receiptLine.id,
-        batchNumber: receiptLine.goodsReceipt.receiptNumber,
+        batchNumber: receiptLine.batchNumber ?? receiptLine.goodsReceipt.receiptNumber,
+        expiryDate: receiptLine.expiryDate,
         unitCost: receiptLine.unitCost,
         currency: receiptLine.purchaseOrderLine.currency,
         receivedAt: new Date(),
