@@ -602,7 +602,7 @@ export async function completePutaway(
     }
     const task = await tx.putawayTask.findUnique({
       where: { id: taskId },
-      include: { goodsReceiptLine: { include: { purchaseOrderLine: true } } },
+      include: { goodsReceiptLine: { include: { purchaseOrderLine: true, goodsReceipt: { select: { receiptNumber: true } } } } },
     });
     if (!task || task.status === "CANCELLED") throw new AppError("Putaway task is not active", 409);
     await assertWarehouseStaffAccess(tx, task.warehouseId, staffAccountId);
@@ -626,6 +626,24 @@ export async function completePutaway(
     const inventory = await tx.inventory.update({
       where: { productVariantId: variantId },
       data: { quantity: { increment: input.quantity } },
+    });
+    const receiptLine = task.goodsReceiptLine;
+    const batch = await tx.inventoryBatch.upsert({
+      where: { sourceReceiptLineId: receiptLine.id },
+      create: {
+        productVariantId: variantId,
+        sourceReceiptLineId: receiptLine.id,
+        batchNumber: receiptLine.goodsReceipt.receiptNumber,
+        unitCost: receiptLine.unitCost,
+        currency: receiptLine.purchaseOrderLine.currency,
+        receivedAt: new Date(),
+      },
+      update: {},
+    });
+    await tx.inventoryBatchLocationBalance.upsert({
+      where: { batchId_locationId: { batchId: batch.id, locationId: destination.id } },
+      create: { batchId: batch.id, locationId: destination.id, quantity: input.quantity },
+      update: { quantity: { increment: input.quantity } },
     });
     await tx.inventoryLocationMovement.create({
       data: {
