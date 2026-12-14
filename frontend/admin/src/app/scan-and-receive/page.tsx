@@ -157,7 +157,7 @@ export default function ScanAndReceivePage() {
   };
   const updateActive = (patch: Partial<ReceiptLine>) => setActiveLine(current => current ? { ...current, ...patch } : current);
 
-  const findBarcode = async (value = barcode) => {
+  const findBarcode = useCallback(async (value = barcode) => {
     if (!orderId || !value.trim()) { setScanMessage("Choose a purchase order and scan or enter a barcode."); return; }
     setError(""); setScanMessage("");
     try {
@@ -178,7 +178,7 @@ export default function ScanAndReceivePage() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Barcode lookup failed.");
     }
-  };
+  }, [barcode, orderId, order, receiveLines, request]);
 
   const openCamera = async () => {
     setCameraError("");
@@ -228,7 +228,7 @@ export default function ScanAndReceivePage() {
       active = false; window.cancelAnimationFrame(frame);
       stream.getTracks().forEach(track => track.stop()); cameraStreamRef.current = null;
     };
-  }, [cameraOpen]);
+  }, [cameraOpen, findBarcode]);
   const closeCamera = () => {
     setCameraOpen(false); setCameraError("");
     cameraStreamRef.current?.getTracks().forEach(track => track.stop());
@@ -320,7 +320,7 @@ export default function ScanAndReceivePage() {
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0"/><span>{error}</span></div>}
       {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-4 py-3 text-sm text-emerald-600"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0"/><span>{notice}</span></div>}
 
-      {loading ? <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">Loading receiving workspace…</div> : !error && (
+      {loading ? <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">Loading receiving workspace…</div> : (
         <>
           <section className="rounded-lg border bg-card">
             <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
