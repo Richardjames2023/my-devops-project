@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
-import { assertWarehouseStaffAccess } from "./warehouse-access.service";
+import { assertWarehouseStaffAccess, getAccessibleWarehouseIds } from "./warehouse-access.service";
 
 type TransferLineInput = {
   productVariantId: string;
@@ -71,6 +71,27 @@ export async function createInventoryTransfer(
       include: { lines: true, sourceWarehouse: true, destinationWarehouse: true },
     });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30_000 });
+}
+
+export async function listInventoryTransfers(staffAccountId: string) {
+  const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId);
+  if (!warehouseIds.length) return [];
+  return prisma.inventoryTransfer.findMany({
+    where: { OR: [{ sourceWarehouseId: { in: warehouseIds } }, { destinationWarehouseId: { in: warehouseIds } }] },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 100,
+    include: {
+      sourceWarehouse: { select: { id: true, code: true, name: true } },
+      destinationWarehouse: { select: { id: true, code: true, name: true } },
+      lines: {
+        include: {
+          productVariant: { select: { id: true, sku: true, name: true, product: { select: { name: true } } } },
+          sourceLocation: { select: { id: true, code: true, name: true } },
+          destinationLocation: { select: { id: true, code: true, name: true } },
+        },
+      },
+    },
+  });
 }
 
 export async function dispatchInventoryTransfer(transferId: string, staffAccountId: string) {
