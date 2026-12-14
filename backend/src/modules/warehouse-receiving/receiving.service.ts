@@ -913,14 +913,15 @@ export async function updateWarehouse(warehouseId: string, input: { name?: strin
     const current = await tx.warehouse.findUnique({ where: { id: warehouseId } });
     if (!current) throw new AppError("Warehouse not found", 404);
     if (input.isActive === false && current.isActive) {
-      const [stock, batches, transfers, assignments, activeLocations] = await Promise.all([
+      const [stock, batches, serialUnits, transfers, assignments, activeLocations] = await Promise.all([
         tx.inventoryLocationBalance.count({ where: { quantity: { gt: 0 }, location: { warehouseId } } }),
         tx.inventoryBatchLocationBalance.count({ where: { quantity: { gt: 0 }, location: { warehouseId } } }),
+        tx.inventorySerialUnit.count({ where: { location: { is: { warehouseId } }, status: { in: ["RECEIVING", "RESERVED", "AVAILABLE", "QUARANTINED", "IN_TRANSIT"] } } }),
         tx.inventoryTransfer.count({ where: { status: "IN_TRANSIT", OR: [{ sourceWarehouseId: warehouseId }, { destinationWarehouseId: warehouseId }] } }),
         tx.warehouseStaffAssignment.count({ where: { warehouseId, isActive: true } }),
         tx.warehouseLocation.count({ where: { warehouseId, isActive: true } }),
       ]);
-      if (stock || batches || transfers || assignments || activeLocations) {
+      if (stock || batches || serialUnits || transfers || assignments || activeLocations) {
         throw new AppError("Deactivate or move stock, transfers, staff assignments and locations before deactivating this warehouse", 409);
       }
     }
