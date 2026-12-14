@@ -236,3 +236,100 @@ export async function expireStaleInventoryReservations(options?: {
     hasMore: candidates.length === limit,
   };
 }
+
+
+export async function getStockAvailabilityReport(staffAccountId: string, warehouseId?: string) {
+  const assignments = await prisma.warehouseStaffAssignment.findMany({
+    where: { staffAccountId, isActive: true },
+    select: { warehouseId: true },
+  });
+  const assignedIds = assignments.map(item => item.warehouseId);
+  if (warehouseId && assignedIds.length && !assignedIds.includes(warehouseId)) {
+    throw new AppError("You are not assigned to this warehouse", 403);
+  }
+  const scopedWarehouseIds = warehouseId ? [warehouseId] : assignedIds;
+  const locationFilter = {
+    isActive: true,
+    type: "STORAGE" as const,
+    warehouse: { isActive: true, ...(scopedWarehouseIds.length ? { id: { in: scopedWarehouseIds } } : {}) },
+  };
+  const inventories = await prisma.inventory.findMany({
+    where: { productVariant: { isActive: true } },
+    include: {
+      productVariant: {
+        include: {
+          product: { include: { category: true } },
+          locationBalances: {
+            where: { location: locationFilter },
+            include: { location: { include: { warehouse: { select: { id: true, code: true, name: true } } } } },
+          },
+          purchaseOrderLines: {
+            where: { purchaseOrder: { status: { in: ["APPROVED", "OPEN", "PARTIALLY_RECEIVED"] } } },
+            include: {
+              purchaseOrder: { select: { reference: true, status: true, expectedDeliveryDate: true } },
+              receiptLines: { select: { acceptedQuantity: true } },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { productVariant: { sku: "asc" } },
+  });
+  const locationIds = inventories.flatMap(item => item.productVariant.locationBalances.map(balance => balance.locationId));
+  const allocations = locationIds.length ? await prisma.inventoryReservationAllocation.groupBy({
+    by: ["locationId"],
+    where: { locationId: { in: locationIds }, reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
+    _sum: { quantity: true, pickedQuantity: true },
+  }) : [];
+  const reservedByLocation = new Map(allocations.map(item => [item.locationId, Math.max(0, (item._sum.quantity ?? 0) - (item._sum.pickedQuantity ?? 0))]));
+  return inventories.map(inventory => {
+    const locations = inventory.productVariant.locationBalances.map(balance => ({
+      locationId: balance.locationId,
+      locationCode: balance.location.code,
+      locationName: balance.location.name,
+      warehouse: balance.location.warehouse,
+      onHand: balance.quantity,
+      reserved: reservedByLocation.get(balance.locationId) ?? 0,
+      available: Math.max(0, balance.quantity - (reservedByLocation.get(balance.locationId) ?? 0)),
+    }));
+    const onHand = locations.reduce((sum, location) => sum + location.onHand, 0);
+    const reserved = locations.reduce((sum, location) => sum + location.reserved, 0);
+    const available = Math.max(0, onHand - reserved);
+    const inbound = inventory.productVariant.purchaseOrderLines.map(line => ({
+      reference: line.purchaseOrder.reference,
+      status: line.purchaseOrder.status,
+      expectedDeliveryDate: line.purchaseOrder.expectedDeliveryDate,
+      remainingQuantity: Math.max(0, line.orderedQuantity - line.receiptLines.reduce((sum, receipt) => sum + receipt.acceptedQuantity, 0)),
+    })).filter(line => line.remainingQuantity > 0);
+    return {
+      inventoryId: inventory.id,
+      productId: inventory.productVariant.productId,
+      productName: inventory.productVariant.product.name,
+      category: inventory.productVariant.product.category.name,
+      variantId: inventory.productVariantId,
+      variantName: inventory.productVariant.name,
+      sku: inventory.productVariant.sku,
+      onHand,
+      reserved,
+      quarantine: inventory.quarantineQuantity,
+      available,
+      lowStockThreshold: inventory.lowStockThreshold,
+      inboundQuantity: inbound.reduce((sum, line) => sum + line.remainingQuantity, 0),
+      locations,
+      inbound,
+      isLowStock: available <= inventory.lowStockThreshold,
+    };
+  });
+}
+
+export async function getReplenishmentReport(staffAccountId: string, warehouseId?: string) {
+  const availability = await getStockAvailabilityReport(staffAccountId, warehouseId);
+  return availability
+    .filter(item => item.available <= item.lowStockThreshold)
+    .map(item => ({
+      ...item,
+      suggestedOrderQuantity: Math.max(0, item.lowStockThreshold * 2 - item.available - item.inboundQuantity),
+      replenishmentStatus: item.inboundQuantity > 0 ? "ON_ORDER" : "NEEDS_REORDER",
+    }))
+    .sort((a, b) => a.available - a.lowStockThreshold - (b.available - b.lowStockThreshold));
+}
