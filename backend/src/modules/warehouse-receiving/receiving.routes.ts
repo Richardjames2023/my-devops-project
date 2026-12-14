@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
-import { amendOrderTolerance, createOrder, getPutawayTasks, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
+import { amendOrderTolerance, createOrder, getGoodsReceipts, getPutawayTasks, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
 import { createTransfer, dispatchTransfer, receiveTransfer } from "./inventory-transfer.controller";
 import { updateWarehouseStaffAssignment } from "./warehouse-staff.controller";
 import * as suppliers from "./supplier.controller";
@@ -23,6 +23,7 @@ router.post("/purchase-orders/:purchaseOrderId/issue", authorize("purchasing.man
 router.patch("/purchase-orders/:purchaseOrderId/receipt-tolerance", authorize("purchasing.manage"), amendOrderTolerance);
 router.get("/purchase-orders/:purchaseOrderId/scan", authorize("inventory.receive"), scanBarcode);
 router.post("/purchase-orders/:purchaseOrderId/receipts", authorize("inventory.receive"), postReceipt);
+router.get("/goods-receipts", authorize("inventory.receive"), getGoodsReceipts);
 router.post("/goods-receipts/:goodsReceiptId/inspections", authorize("inventory.inspect"), postInspection);
 router.get("/putaway-tasks", authorize("inventory.putaway"), getPutawayTasks);
 router.post("/putaway-tasks/:taskId/movements", authorize("inventory.putaway"), postPutaway);
