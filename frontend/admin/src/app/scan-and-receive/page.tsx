@@ -34,7 +34,7 @@ type ReceiptLine = {
 type Receipt = {
   id: string; receiptNumber: string; receivedAt: string;
   purchaseOrder?: { reference: string; supplierName: string };
-  warehouse?: { name: string }; lines: Array<{ deliveredQuantity: number; acceptedQuantity: number; damagedQuantity: number }>;
+  warehouse?: { name: string }; lines: Array<{ purchaseOrderLineId: string; deliveredQuantity: number; acceptedQuantity: number; damagedQuantity: number }>;
 };
 type DetectedBarcode = { rawValue?: string };
 type NativeBarcodeDetector = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> };
@@ -119,7 +119,7 @@ export default function ScanAndReceivePage() {
       const matchingOrder = orders.find(item => item.reference === receipt.purchaseOrder?.reference);
       if (!matchingOrder) continue;
       for (const line of receipt.lines ?? []) {
-        const orderLine = matchingOrder.lines.find(item => item.id === (line as unknown as { purchaseOrderLineId?: string }).purchaseOrderLineId);
+        const orderLine = matchingOrder.lines.find(item => item.id === line.purchaseOrderLineId);
         if (orderLine) totals.set(orderLine.id, (totals.get(orderLine.id) ?? 0) + line.deliveredQuantity);
       }
     }
@@ -249,9 +249,7 @@ export default function ScanAndReceivePage() {
       return;
     }
     const remaining = selectedLine.orderedQuantity - (receivedByLine.get(selectedLine.id) ?? 0);
-    const queuedQuantity = receiveLines.filter(item => item.purchaseOrderLineId === selectedLine.id)
-      .reduce((sum, item) => sum + Number(item.deliveredQuantity), 0);
-    if (activeDelivered + queuedQuantity > remaining && !receiveLines.some(item => item.purchaseOrderLineId === selectedLine.id)) {
+    if (activeDelivered > remaining) {
       setError(`This quantity exceeds the ${remaining} units remaining on the purchase order.`); return;
     }
     setReceiveLines(current => current.some(item => item.purchaseOrderLineId === activeLine.purchaseOrderLineId)
