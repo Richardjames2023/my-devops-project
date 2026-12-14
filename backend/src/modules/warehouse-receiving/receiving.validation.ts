@@ -4,7 +4,8 @@ const money = z.string().regex(/^\d+(?:\.\d{1,2})?$/, "Enter a valid amount");
 
 export const createPurchaseOrderSchema = z.object({
   reference: z.string().trim().min(2).max(80),
-  supplierName: z.string().trim().min(2).max(180),
+  supplierName: z.string().trim().min(2).max(180).optional(),
+  supplierId: z.uuid().optional(),
   supplierReference: z.string().trim().max(120).optional(),
   currency: z.string().trim().length(3).default("NGN"),
   overReceiptTolerancePct: z.number().min(0).max(100).default(0),
@@ -15,6 +16,7 @@ export const createPurchaseOrderSchema = z.object({
     unitCost: money,
   })).min(1).max(200),
 }).superRefine((data, ctx) => {
+  if (!data.supplierId && !data.supplierName?.trim()) ctx.addIssue({ code: "custom", path: ["supplierId"], message: "Select a supplier or provide a supplier name" });
   const ids = data.lines.map((line) => line.productVariantId);
   if (new Set(ids).size !== ids.length) {
     ctx.addIssue({ code: "custom", path: ["lines"], message: "A product variant may appear only once on a purchase order" });
