@@ -164,6 +164,7 @@ export async function listPurchaseOrders(status?: "DRAFT" | "OPEN" | "PARTIALLY_
 export async function registerVariantBarcode(
   productVariantId: string,
   input: { barcode: string; symbology: string; packagingLevel: string; unitsPerPackage: number; isPrimary: boolean },
+  staffAccountId: string,
 ) {
   const variant = await prisma.productVariant.findUnique({ where: { id: productVariantId }, select: { id: true } });
   if (!variant) throw new AppError("Product variant not found", 404);
@@ -174,9 +175,9 @@ export async function registerVariantBarcode(
         data: { isPrimary: false },
       });
     }
-    return tx.productVariantBarcode.create({
-      data: { productVariantId, ...input },
-    });
+    const barcode = await tx.productVariantBarcode.create({ data: { productVariantId, ...input } });
+    await createAuditLog(tx, { staffAccountId, action: "PRODUCT_VARIANT_BARCODE_REGISTERED", entity: "ProductVariantBarcode", entityId: barcode.id, newValues: { productVariantId, barcode: barcode.barcode, packagingLevel: barcode.packagingLevel, unitsPerPackage: barcode.unitsPerPackage, isPrimary: barcode.isPrimary } });
+    return barcode;
   });
 }
 
