@@ -40,6 +40,7 @@ export async function listFulfillmentWorkQueue(staffAccountId: string, warehouse
           packages: {
             orderBy: { createdAt: "asc" },
             include: {
+              delivery: { select: { id: true, status: true } },
               items: {
                 include: {
                   orderItem: {
