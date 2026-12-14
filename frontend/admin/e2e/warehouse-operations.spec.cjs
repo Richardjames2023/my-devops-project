@@ -43,7 +43,7 @@ test("purchase order creation persists through the purchasing API", async ({ pag
   await page.getByRole("button", { name: "New purchase order" }).click();
   await page.getByLabel("PO reference").fill("PO-E2E-1001");
   await page.getByLabel("Supplier", { exact: true }).selectOption("supplier-1");
-  await page.getByLabel("Select product / variant").selectOption("variant-1");
+  await page.locator("select").nth(2).selectOption("variant-1");
   await page.getByLabel("Ordered quantity").fill("4");
   await page.getByLabel("Unit cost").fill("12500");
   await page.getByRole("button", { name: "Save draft purchase order" }).click();
