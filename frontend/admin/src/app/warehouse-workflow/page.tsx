@@ -48,11 +48,11 @@ const stages = [
     description:
       "Choose an active storage location and move eligible quantities from the receiving area. Partial putaway is supported.",
     detail: "Only completed putaway movements increase sellable inventory.",
-    href: null,
-    action: "Putaway workspace",
+    href: "/inventory/putaway",
+    action: "Open putaway",
     icon: PackageCheck,
     tone: "amber",
-    state: "Workspace pending",
+    state: "Available",
   },
   {
     number: "04",
