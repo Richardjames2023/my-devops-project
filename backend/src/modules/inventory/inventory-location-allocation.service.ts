@@ -11,6 +11,7 @@ export async function allocateReservationLocations(
   reservationId: string,
   productVariantId: string,
   quantity: number,
+  deliveryZoneId?: string | null,
 ): Promise<void> {
   if (!Number.isSafeInteger(quantity) || quantity <= 0) {
     throw new AppError("Location allocation quantity must be a positive integer", 400);
@@ -34,9 +35,14 @@ export async function allocateReservationLocations(
     FROM inventory_location_balances b
     JOIN warehouse_locations l ON l.id=b."locationId"
     JOIN warehouses w ON w.id=l."warehouseId"
+    LEFT JOIN warehouse_delivery_zones wd
+      ON wd."warehouseId"=w.id AND wd."zoneId"=${deliveryZoneId ?? null}::uuid AND wd."isActive"=true
     WHERE b."productVariantId"=${productVariantId}::uuid
       AND l.type='STORAGE' AND l."isActive"=true AND w."isActive"=true
-    ORDER BY w.code,l.code,b.id
+      AND (${deliveryZoneId ?? null}::uuid IS NULL
+        OR NOT EXISTS (SELECT 1 FROM warehouse_delivery_zones wz WHERE wz."zoneId"=${deliveryZoneId ?? null}::uuid AND wz."isActive"=true)
+        OR wd.id IS NOT NULL)
+    ORDER BY COALESCE(wd.priority,100),w.code,l.code,b.id
     FOR UPDATE OF b
   `;
 
