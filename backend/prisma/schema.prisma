@@ -94,6 +94,7 @@ model Supplier {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   purchaseOrders PurchaseOrder[]
+  invoices SupplierInvoice[]
 
   @@index([isActive, name])
   @@index([email])
@@ -435,6 +436,8 @@ model StaffAccount {
   chatMessages                            ChatMessage[]                    @relation("ChatMessageAgent")
   chatEvents                              ChatEvent[]                      @relation("ChatEventActor")
   chatConversationReadStates               ChatConversationReadState[]
+  createdSupplierInvoices                 SupplierInvoice[] @relation("SupplierInvoiceCreator")
+  reviewedSupplierInvoices                SupplierInvoice[] @relation("SupplierInvoiceReviewer")
   createdPurchaseOrders                   PurchaseOrder[]                   @relation("PurchaseOrderCreator")
   receivedGoodsReceipts                   GoodsReceipt[]                    @relation("GoodsReceiptReceiver")
   performedGoodsInspections                GoodsInspection[]                 @relation("GoodsInspectionInspector")
@@ -1017,6 +1020,7 @@ model PurchaseOrder {
   createdBy               StaffAccount        @relation("PurchaseOrderCreator", fields: [createdByStaffAccountId], references: [id], onDelete: Restrict)
   lines                   PurchaseOrderLine[]
   receipts                GoodsReceipt[]
+  invoices                SupplierInvoice[]
 
   @@index([status, createdAt])
   @@index([supplierId])
@@ -1033,6 +1037,7 @@ model PurchaseOrderLine {
   purchaseOrder    PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   productVariant   ProductVariant      @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
   receiptLines     GoodsReceiptLine[]
+  supplierInvoiceLines SupplierInvoiceLine[]
 
   @@unique([purchaseOrderId, productVariantId])
   @@index([productVariantId])
@@ -2819,4 +2824,61 @@ model QuarantineDisposition {
   @@index([warehouseId, createdAt])
   @@index([productVariantId, createdAt])
   @@map("quarantine_dispositions")
+}
+
+
+enum SupplierInvoiceStatus {
+  DRAFT
+  VARIANCE
+  APPROVED
+  REJECTED
+}
+
+model SupplierInvoice {
+  id                    String                @id @default(uuid()) @db.Uuid
+  invoiceNumber         String                @db.VarChar(100)
+  purchaseOrderId       String                @db.Uuid
+  supplierId            String?               @db.Uuid
+  invoiceDate           DateTime
+  dueDate               DateTime?
+  currency              String                @db.VarChar(3)
+  expectedTotal         Decimal               @db.Decimal(14,2)
+  invoicedTotal         Decimal               @db.Decimal(14,2)
+  varianceTotal         Decimal               @db.Decimal(14,2)
+  status                SupplierInvoiceStatus @default(DRAFT)
+  reviewReason          String?               @db.VarChar(500)
+  reviewedByStaffId     String?               @db.Uuid
+  reviewedAt            DateTime?
+  createdByStaffId      String                @db.Uuid
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  purchaseOrder         PurchaseOrder         @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  supplier              Supplier?             @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  createdBy             StaffAccount          @relation("SupplierInvoiceCreator", fields: [createdByStaffId], references: [id], onDelete: Restrict)
+  reviewedBy            StaffAccount?         @relation("SupplierInvoiceReviewer", fields: [reviewedByStaffId], references: [id], onDelete: Restrict)
+  lines                 SupplierInvoiceLine[]
+
+  @@unique([supplierId, invoiceNumber])
+  @@index([purchaseOrderId, status])
+  @@index([dueDate, status])
+  @@map("supplier_invoices")
+}
+
+model SupplierInvoiceLine {
+  id                    String         @id @default(uuid()) @db.Uuid
+  supplierInvoiceId     String         @db.Uuid
+  purchaseOrderLineId   String         @db.Uuid
+  receivedQuantity      Int
+  invoicedQuantity      Int
+  expectedUnitCost      Decimal        @db.Decimal(12,2)
+  invoicedUnitCost      Decimal        @db.Decimal(12,2)
+  quantityVariance      Int
+  unitCostVariance      Decimal        @db.Decimal(12,2)
+  lineVariance          Decimal        @db.Decimal(14,2)
+  supplierInvoice       SupplierInvoice @relation(fields: [supplierInvoiceId], references: [id], onDelete: Cascade)
+  purchaseOrderLine     PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
+
+  @@unique([supplierInvoiceId, purchaseOrderLineId])
+  @@index([purchaseOrderLineId])
+  @@map("supplier_invoice_lines")
 }
