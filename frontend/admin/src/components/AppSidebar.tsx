@@ -104,7 +104,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
       { title: "Locations", url: "/inventory/locations", icon: MapPin },
       { title: "Adjust and write off", url: "/inventory/adjustments", icon: Wrench },
       { title: "Transfers", url: "/inventory/transfers", icon: ArrowLeftRight },
-      { title: "Stock Tick", url: "/inventory/stock-take", icon: ClipboardList },
+      { title: "Stocktakes", url: "/inventory/stocktakes", icon: ClipboardCheck },
       { title: "Movement history", url: "/inventory/movements", icon: History },
       { title: "Goods receipt history", url: "/inventory/receipts", icon: ClipboardList },
       { title: "Goods inspection", url: "/inventory/inspection", icon: ClipboardCheck },
