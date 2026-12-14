@@ -105,15 +105,36 @@ export async function dispatchInventoryTransfer(transferId: string, staffAccount
         orderBy:[{batch:{receivedAt:"asc"}},{batchId:"asc"}],
       });
       let batchRemaining=line.quantity;
+      const dispatchedBatchIds:string[]=[];
       for(const layer of fifo){
         if(batchRemaining===0)break;
         const take=Math.min(layer.quantity,batchRemaining);
         const claimed=await tx.inventoryBatchLocationBalance.updateMany({where:{id:layer.id,quantity:{gte:take}},data:{quantity:{decrement:take}}});
         if(claimed.count!==1)throw new AppError("FIFO batch changed while dispatching transfer",409);
         await tx.inventoryTransferLineBatch.create({data:{transferLineId:line.id,batchId:layer.batch.id,quantity:take}});
+        dispatchedBatchIds.push(layer.batch.id);
         batchRemaining-=take;
       }
       if(batchRemaining>0)throw new AppError("FIFO batch layers do not cover source location stock; reconcile batches before transfer",409);
+      const trackingPolicy = await tx.productVariant.findUnique({
+        where: { id: line.productVariantId },
+        select: { product: { select: { category: { select: { requiresSerialTracking: true } } } } },
+      });
+      const serialUnits = await tx.inventorySerialUnit.findMany({
+        where: { productVariantId: line.productVariantId, locationId: line.sourceLocationId, status: "AVAILABLE", batchId: { in: dispatchedBatchIds } },
+        orderBy: { serialNumber: "asc" },
+        take: line.quantity,
+        select: { id: true },
+      });
+      if ((trackingPolicy?.product.category.requiresSerialTracking || serialUnits.length > 0) && serialUnits.length !== line.quantity) {
+        throw new AppError("Serial-tracked transfer stock is missing unit identities at the source location",409);
+      }
+      if (serialUnits.length) {
+        await tx.inventorySerialUnit.updateMany({
+          where: { id: { in: serialUnits.map(unit => unit.id) } },
+          data: { locationId: null, status: "IN_TRANSIT", transferLineId: line.id },
+        });
+      }
       await tx.inventoryLocationMovement.create({data:{
         productVariantId:line.productVariantId,sourceLocationId:line.sourceLocationId,
         quantity:line.quantity,movementType:"TRANSFER_DISPATCHED",referenceType:"INVENTORY_TRANSFER",
@@ -154,6 +175,12 @@ export async function receiveInventoryTransfer(
         create:{locationId:line.destinationLocationId,productVariantId:line.productVariantId,quantity:received.receivedQuantity},
         update:{quantity:{increment:received.receivedQuantity}},
       });
+      const trackingPolicy = await tx.productVariant.findUnique({
+        where: { id: line.productVariantId },
+        select: { product: { select: { category: { select: { requiresSerialTracking: true } } } },
+      });
+      const inTransitSerialCount = await tx.inventorySerialUnit.count({ where: { transferLineId: line.id, status: "IN_TRANSIT" } });
+      let serialReceived = 0;
       let batchReceiptRemaining=received.receivedQuantity;
       for(const allocation of line.batchAllocations){
         if(batchReceiptRemaining===0)break;
@@ -166,6 +193,22 @@ export async function receiveInventoryTransfer(
           update:{quantity:{increment:receivedFromBatch}},
         });
         await tx.inventoryTransferLineBatch.update({where:{id:allocation.id},data:{receivedQuantity:{increment:receivedFromBatch}}});
+        const serialUnits = await tx.inventorySerialUnit.findMany({
+          where: { transferLineId: line.id, batchId: allocation.batchId, status: "IN_TRANSIT" },
+          orderBy: { serialNumber: "asc" },
+          take: receivedFromBatch,
+          select: { id: true },
+        });
+        if ((trackingPolicy?.product.category.requiresSerialTracking || inTransitSerialCount > 0) && serialUnits.length !== receivedFromBatch) {
+          throw new AppError("Transfer is missing serial identities for the batch quantity being received",409);
+        }
+        if (serialUnits.length) {
+          await tx.inventorySerialUnit.updateMany({
+            where: { id: { in: serialUnits.map(unit => unit.id) } },
+            data: { locationId: line.destinationLocationId, status: "AVAILABLE", transferLineId: null },
+          });
+          serialReceived += serialUnits.length;
+        }
         batchReceiptRemaining-=receivedFromBatch;
       }
       if(batchReceiptRemaining>0)throw new AppError("Transfer receipt exceeds its dispatched FIFO batch allocations",409);
