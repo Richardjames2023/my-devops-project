@@ -611,6 +611,50 @@ describe("PostgreSQL warehouse goods receiving", () => {
     }
   });
 
+  it("audits warehouse creation, location creation, and staff assignment changes", async () => {
+    const f = await createFixture();
+    const warehouseCode = `AUD-${randomUUID().slice(0, 8).toUpperCase()}`;
+    let warehouseId = "";
+    try {
+      const { createWarehouse, createWarehouseLocation } = await import("../src/modules/warehouse-receiving/receiving.service");
+      const { setWarehouseStaffAssignment } = await import("../src/modules/warehouse-receiving/warehouse-access.service");
+      const warehouse = await createWarehouse({ code: warehouseCode, name: "Audit Test Warehouse" }, f.staffId);
+      warehouseId = warehouse.id;
+      const location = await createWarehouseLocation(warehouse.id, {
+        code: "AUD-STORAGE",
+        name: "Audit Storage",
+        type: "STORAGE",
+      }, f.staffId);
+      const assigned = await setWarehouseStaffAssignment(warehouse.id, f.staffId, f.staffId, true);
+      expect(assigned.isActive).toBe(true);
+      const unassigned = await setWarehouseStaffAssignment(warehouse.id, f.staffId, f.staffId, false);
+      expect(unassigned.isActive).toBe(false);
+
+      const audit = await pool.query(
+        `SELECT action, entity, "entityId" FROM audit_logs
+         WHERE "staffAccountId"=$1 AND (
+           ("entity"='Warehouse' AND "entityId"=$2) OR
+           ("entity"='WarehouseLocation' AND "entityId"=$3) OR
+           ("entity"='WarehouseStaffAssignment' AND "entityId"=$4)
+         ) ORDER BY "createdAt"`,
+        [f.staffId, warehouse.id, location.id, assigned.id],
+      );
+      expect(audit.rows.map((row: { action: string }) => row.action)).toEqual(expect.arrayContaining([
+        "WAREHOUSE_CREATED",
+        "WAREHOUSE_LOCATION_CREATED",
+        "WAREHOUSE_STAFF_ASSIGNED",
+        "WAREHOUSE_STAFF_UNASSIGNED",
+      ]));
+    } finally {
+      if (warehouseId) {
+        await pool.query(`DELETE FROM warehouse_staff_assignments WHERE "warehouseId"=$1`, [warehouseId]);
+        await pool.query(`DELETE FROM warehouse_locations WHERE "warehouseId"=$1`, [warehouseId]);
+        await pool.query(`DELETE FROM warehouses WHERE id=$1`, [warehouseId]);
+      }
+      await cleanupFixture(f);
+    }
+  });
+
   it("supports partial quarantine release, write-off, and idempotent disposition retries", async () => {
     const f = await createFixture({ orderedQuantity: 10 });
     try {
