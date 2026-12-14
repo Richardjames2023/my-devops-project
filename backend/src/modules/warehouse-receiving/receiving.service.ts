@@ -683,8 +683,10 @@ export async function inspectGoods(
   }, { timeout: 30_000 });
 }
 
-export async function listGoodsReceipts() {
+export async function listGoodsReceipts(staffAccountId: string) {
+  const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId);
   return prisma.goodsReceipt.findMany({
+    where: { warehouseId: { in: warehouseIds } },
     orderBy: { receivedAt: "desc" },
     take: 100,
     include: {
@@ -704,9 +706,13 @@ export async function listGoodsReceipts() {
   });
 }
 
-export async function listPutawayTasks(status?: "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED") {
+export async function listPutawayTasks(staffAccountId: string, status?: "PENDING" | "IN_PROGRESS" | "PARTIALLY_COMPLETED" | "COMPLETED" | "CANCELLED") {
+  const warehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId);
   return prisma.putawayTask.findMany({
-    where: status ? { status } : { status: { in: ["PENDING", "IN_PROGRESS", "PARTIALLY_COMPLETED"] } },
+    where: {
+      warehouseId: { in: warehouseIds },
+      ...(status ? { status } : { status: { in: ["PENDING", "IN_PROGRESS", "PARTIALLY_COMPLETED"] } }),
+    },
     orderBy: { createdAt: "asc" },
     include: {
       goodsReceiptLine: { include: { goodsReceipt: { select: { receiptNumber: true, warehouseId: true } }, purchaseOrderLine: { include: { productVariant: { include: { product: { select: { name: true } } } } } } } },
