@@ -260,10 +260,15 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
       if (isChatMessage(message)) addMessage(message);
     });
     socket.on("chat:typing", (payload: { conversationId?: string; actorType?: string; isTyping?: boolean }) => {
-      if (payload?.conversationId !== conversation.id || payload.actorType !== "AGENT" && payload.actorType !== "BOT") return;
+      if (payload?.conversationId !== conversation.id || (payload.actorType !== "AGENT" && payload.actorType !== "BOT")) return;
       setAssistantTyping(Boolean(payload.isTyping));
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-      typingTimerRef.current = setTimeout(() => setAssistantTyping(false), 4_000);
+      // Agent typing can be refreshed by periodic typing events. A bot's
+      // generation can legitimately take longer than four seconds; its
+      // state is cleared by the matching server completion event.
+      if (payload.actorType === "AGENT" && payload.isTyping) {
+        typingTimerRef.current = setTimeout(() => setAssistantTyping(false), 4_000);
+      }
     });
     socket.on("chat:conversation:status", (payload: { status?: string }) => {
       if (payload?.status && ["BOT_ACTIVE", "WAITING_FOR_AGENT", "HUMAN_ACTIVE", "CLOSED"].includes(payload.status)) {
@@ -335,6 +340,11 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
     setError("");
     setDraft("");
     socketRef.current?.emit("chat:typing", { conversationId: conversation.id, isTyping: false });
+    // The message endpoint waits for AI generation before returning. Show the
+    // assistant's thinking state locally as soon as the request is submitted,
+    // rather than relying on a realtime event arriving first.
+    const waitingForBot = conversation.status === "BOT_ACTIVE";
+    if (waitingForBot) setAssistantTyping(true);
     let accepted = false;
     try {
       const authenticated = await restoreAuthSession();
@@ -385,6 +395,7 @@ export default function CustomerSupportChat({ orderId, guestOrderAccessToken }: 
           ? "Your message was sent, but the chat could not refresh."
           : "Your message could not be sent.");
     } finally {
+      if (waitingForBot) setAssistantTyping(false);
       setBusy(false);
     }
   };
