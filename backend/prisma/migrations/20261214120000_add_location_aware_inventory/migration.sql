@@ -77,7 +77,7 @@ WHERE l.code='LEGACY-QUARANTINE' AND i."quarantineQuantity">COALESCE(x.q,0)
 ON CONFLICT ("locationId","productVariantId") DO UPDATE SET quantity="inventory_location_balances".quantity+EXCLUDED.quantity, "updatedAt"=NOW();
 
 -- Aggregate reservation counters must agree with the live reservation rows.
-DO $ BEGIN
+DO $$ BEGIN
 IF EXISTS (
   SELECT i.id
   FROM "inventory" i
@@ -91,7 +91,7 @@ IF EXISTS (
 ) THEN
   RAISE EXCEPTION 'Inventory reservedQuantity does not match pending reservation rows; reconcile reservation state before migration';
 END IF;
-END $;
+END $$;
 
 -- Allocate all currently pending reservations across available storage locations.
 DO $$ BEGIN
