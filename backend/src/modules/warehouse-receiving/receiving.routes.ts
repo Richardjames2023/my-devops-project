@@ -3,12 +3,14 @@ import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
 import { amendOrderTolerance, createOrder, getPutawayTasks, getWarehouses, issueOrder, listOrders, postInspection, postPutaway, postReceipt, postWarehouse, postWarehouseLocation, scanBarcode, registerBarcode } from "./receiving.controller";
 import { createTransfer, dispatchTransfer, receiveTransfer } from "./inventory-transfer.controller";
+import { updateWarehouseStaffAssignment } from "./warehouse-staff.controller";
 
 const router = Router();
 router.use(authenticate);
 router.get("/warehouses", authorize("inventory.receive"), getWarehouses);
 router.post("/warehouses", authorize("inventory.manage"), postWarehouse);
 router.post("/warehouses/:warehouseId/locations", authorize("inventory.manage"), postWarehouseLocation);
+router.put("/warehouses/:warehouseId/staff/:staffAccountId", authorize("inventory.manage"), updateWarehouseStaffAssignment);
 router.post("/product-variants/:variantId/barcodes", authorize("products.manage"), registerBarcode);
 router.get("/purchase-orders", authorize("inventory.receive"), listOrders);
 router.post("/purchase-orders", authorize("purchasing.manage"), createOrder);
