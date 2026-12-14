@@ -2,7 +2,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
 import { amendPurchaseOrderToleranceSchema, completePutawaySchema, createPurchaseOrderSchema, createWarehouseLocationSchema, createWarehouseSchema, inspectGoodsSchema, receiveGoodsSchema, registerBarcodeSchema } from "./receiving.validation";
-import { amendPurchaseOrderTolerance, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
+import { amendPurchaseOrderTolerance, completePutaway, createPurchaseOrder, createWarehouse, createWarehouseLocation, inspectGoods, issuePurchaseOrder, listGoodsReceipts, listPurchasableVariants, listPurchaseOrders, listPutawayTasks, listWarehouses, lookupReceivingBarcode, receiveGoods, registerVariantBarcode } from "./receiving.service";
 
 const idSchema = z.string().uuid();
 
@@ -159,4 +159,9 @@ export async function postWarehouseLocation(req: AuthenticatedRequest, res: Resp
 export async function getGoodsReceipts(_req: AuthenticatedRequest, res: Response): Promise<void> {
   const receipts = await listGoodsReceipts();
   res.status(200).json({ goodsReceipts: receipts });
+}
+
+export async function getPurchasableVariants(_req: AuthenticatedRequest, res: Response): Promise<void> {
+  const variants = await listPurchasableVariants();
+  res.status(200).json({ variants });
 }
