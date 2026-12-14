@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ClipboardCheck, Plus, RefreshCw, Save, Send, CheckCircle2 } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
+import {SelectField} from "@/components/ui/select-field";
 
 type Warehouse = { id: string; code: string; name: string };
 type Line = { id: string; locationId: string; productVariantId: string; batchId:string|null; batch:{batchNumber:string;expiryDate:string|null}|null; countedSerialNumbers:string[]; expectedQuantity: number | null; countedQuantity: number | null; variance: number | null; notes: string | null; location: { code: string; name: string }; productVariant: { sku: string; name: string; product: { name: string; category:{requiresSerialTracking:boolean} } } };
@@ -100,7 +101,7 @@ export default function StocktakesPage() {
     {error && <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</div>}
     {notice && <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-600">{notice}</div>}
     <section className="grid gap-3 rounded-xl bg-card p-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
-      <label className="grid gap-1.5 text-sm"><span className="font-medium">Warehouse</span><select value={warehouseId} onChange={e=>setWarehouseId(e.target.value)} className="h-10 rounded-md border bg-background px-3">{warehouses.map(w=><option key={w.id} value={w.id}>{w.name} · {w.code}</option>)}</select></label>
+      <label className="grid gap-1.5 text-sm"><span className="font-medium">Warehouse</span><SelectField value={warehouseId} onValueChange={setWarehouseId} options={warehouses.map(w=>({value:w.id,label:`${w.name} · ${w.code}`}))} className="h-10 rounded-md border bg-background px-3"/></label>
       <label className="grid gap-1.5 text-sm"><span className="font-medium">Stocktake reference</span><input value={reference} onChange={e=>setReference(e.target.value)} placeholder="ST-2026-001" className="h-10 rounded-md border bg-background px-3"/></label>
       <button disabled={saving||!warehouseId||!reference.trim()} onClick={()=>void create()} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[#0D62F1] px-4 text-sm font-medium text-white disabled:opacity-50"><Plus className="h-4 w-4"/>Start stocktake</button>
     </section>
