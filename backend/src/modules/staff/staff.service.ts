@@ -862,7 +862,10 @@ export async function requestStaffPasswordReset(
         templateKey: "staff.password-reset",
         templateData: {
           firstName: current.firstName,
-          actionUrl: "/reset-password#token=" + encodeURIComponent(resetToken),
+          actionUrl:
+            (env.STAFF_PASSWORD_RESET_URL ?? `${env.APP_BASE_URL}/reset-password`) +
+            "#token=" +
+            encodeURIComponent(resetToken),
         },
       },
     });
