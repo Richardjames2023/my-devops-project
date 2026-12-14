@@ -215,8 +215,9 @@ export async function getPurchasableVariants(_req: AuthenticatedRequest, res: Re
   res.status(200).json({ variants });
 }
 
-export async function getQuarantineBalances(_req:AuthenticatedRequest,res:Response):Promise<void>{
- res.status(200).json({quarantineBalances:await listQuarantineBalances()});
+export async function getQuarantineBalances(req:AuthenticatedRequest,res:Response):Promise<void>{
+ if(!req.user||req.user.identityType!=="STAFF"){res.status(401).json({message:"Staff authentication required"});return;}
+ res.status(200).json({quarantineBalances:await listQuarantineBalances(req.user.id)});
 }
 export async function postQuarantineDisposition(req:AuthenticatedRequest,res:Response):Promise<void>{
  const body=quarantineDispositionSchema.safeParse(req.body);
@@ -224,4 +225,4 @@ export async function postQuarantineDisposition(req:AuthenticatedRequest,res:Res
  const result=await disposeQuarantine(body.data,req.user!.id);
  res.status(result.replayed?200:201).json(result);
 }
-export async function getQuarantineDestinations(_req:AuthenticatedRequest,res:Response):Promise<void>{res.status(200).json({locations:await listQuarantineDestinations()});}
+export async function getQuarantineDestinations(req:AuthenticatedRequest,res:Response):Promise<void>{if(!req.user||req.user.identityType!=="STAFF"){res.status(401).json({message:"Staff authentication required"});return;}res.status(200).json({locations:await listQuarantineDestinations(req.user.id)});}
