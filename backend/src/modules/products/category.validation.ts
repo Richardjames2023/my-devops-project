@@ -20,6 +20,7 @@ export const createCategorySchema = z.object({
   sortOrder: sortOrderSchema.optional(),
   requiresBatchTracking: z.boolean().optional(),
   requiresExpiryTracking: z.boolean().optional(),
+  requiresSerialTracking: z.boolean().optional(),
 });
 
 export const updateCategorySchema = createCategorySchema
