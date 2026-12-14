@@ -160,7 +160,9 @@ export const chatConversationLimiter = rateLimit({
 
 export const chatReadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 90,
+  // Socket.IO delivers messages immediately; this limit accommodates the
+  // slower REST recovery poll plus initial history and reconnect reads.
+  limit: 180,
   keyGenerator: chatRateLimitKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
