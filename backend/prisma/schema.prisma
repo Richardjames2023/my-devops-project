@@ -412,6 +412,7 @@ model StaffAccount {
   updatedAt                               DateTime                         @updatedAt
   roles                                   StaffAccountRole[]
   warehouseAssignments                   WarehouseStaffAssignment[]
+  createdQuarantineDispositions          QuarantineDisposition[]        @relation("QuarantineDispositionCreator")
   createdInventoryTransfers              InventoryTransfer[]             @relation("InventoryTransferCreator")
   receivedInventoryTransfers             InventoryTransfer[]             @relation("InventoryTransferReceiver")
   assignedDeliveries                      Delivery[]                       @relation("DeliveryAssignedStaff")
@@ -910,6 +911,7 @@ model ProductImage {
 
 model ProductVariant {
   inventoryBatches InventoryBatch[]
+  quarantineDispositions QuarantineDisposition[]
   stocktakeLines InventoryStocktakeLine[]
   id               String      @id @default(uuid()) @db.Uuid
   productId        String      @db.Uuid
@@ -1086,6 +1088,7 @@ model GoodsReceiptLine {
 model Warehouse {
   deliveryZoneAssignments WarehouseDeliveryZone[]
   stocktakes  InventoryStocktake[]
+  quarantineDispositions QuarantineDisposition[]
   id          String              @id @default(uuid()) @db.Uuid
   code        String              @unique @db.VarChar(40)
   name        String              @db.VarChar(160)
@@ -1105,6 +1108,8 @@ model Warehouse {
 
 model WarehouseLocation {
   batchBalances InventoryBatchLocationBalance[]
+  quarantineDispositionsFrom QuarantineDisposition[] @relation("QuarantineDispositionSource")
+  quarantineDispositionsTo QuarantineDisposition[] @relation("QuarantineDispositionDestination")
   stocktakeLines InventoryStocktakeLine[]
   id                    String                       @id @default(uuid()) @db.Uuid
   warehouseId           String                       @db.Uuid
@@ -2784,4 +2789,34 @@ model SocialAccount {
   @@unique([provider, providerUserId])
   @@index([userId])
   @@map("social_accounts")
+}
+
+
+enum QuarantineDispositionType {
+  RELEASE
+  WRITE_OFF
+}
+
+model QuarantineDisposition {
+  id                      String                    @id @default(uuid()) @db.Uuid
+  reference               String                    @unique @db.VarChar(80)
+  productVariantId        String                    @db.Uuid
+  warehouseId             String                    @db.Uuid
+  quarantineLocationId    String                    @db.Uuid
+  destinationLocationId   String?                   @db.Uuid
+  type                    QuarantineDispositionType
+  quantity                Int
+  reason                  String                    @db.VarChar(500)
+  idempotencyKey          String                    @unique @db.VarChar(120)
+  createdByStaffAccountId String                    @db.Uuid
+  createdAt               DateTime                  @default(now())
+  productVariant          ProductVariant            @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  warehouse               Warehouse                 @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  quarantineLocation      WarehouseLocation         @relation("QuarantineDispositionSource", fields: [quarantineLocationId], references: [id], onDelete: Restrict)
+  destinationLocation     WarehouseLocation?        @relation("QuarantineDispositionDestination", fields: [destinationLocationId], references: [id], onDelete: Restrict)
+  createdBy               StaffAccount              @relation("QuarantineDispositionCreator", fields: [createdByStaffAccountId], references: [id], onDelete: Restrict)
+
+  @@index([warehouseId, createdAt])
+  @@index([productVariantId, createdAt])
+  @@map("quarantine_dispositions")
 }
