@@ -102,6 +102,7 @@ export default function InboxPage() {
   const [socketConnected, setSocketConnected] = useState(false);
   const [customerTyping, setCustomerTyping] = useState(false);
   const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingIndicatorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const socketRef = useRef<ReturnType<typeof createStaffChatRealtimeSocket> | null>(null);
   const [counts, setCounts] = useState({ waiting: 0, active: 0, closed: 0 });
   const [queue, setQueue] = useState<Queue>("waiting");
@@ -471,6 +472,8 @@ export default function InboxPage() {
       const handleTyping = (payload: { conversationId?: string; actorType?: string; isTyping?: boolean }) => {
         if (payload?.conversationId !== selectedId || payload.actorType !== "CUSTOMER") return;
         setCustomerTyping(Boolean(payload.isTyping));
+        if (typingIndicatorTimerRef.current) clearTimeout(typingIndicatorTimerRef.current);
+        if (payload.isTyping) typingIndicatorTimerRef.current = setTimeout(() => setCustomerTyping(false), 4_000);
       };
       socket.on("chat:typing", handleTyping);
 
@@ -493,11 +496,13 @@ export default function InboxPage() {
       active = false;
       window.clearInterval(timer);
       if (socket) {
+        socket.emit("chat:typing", { conversationId: selectedId, isTyping: false });
         socket.off("chat:message:new", handleRealtimeEvent);
         socket.off("chat:conversation:status", handleRealtimeEvent);
         socket.off("chat:conversation:assigned", handleRealtimeEvent);
         socket.off("chat:typing");
         if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+        if (typingIndicatorTimerRef.current) clearTimeout(typingIndicatorTimerRef.current);
         if (joined) leaveStaffChatRealtimeConversation(socket, selectedId);
       }
     };
