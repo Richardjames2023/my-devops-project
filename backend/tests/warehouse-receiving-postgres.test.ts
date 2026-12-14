@@ -895,4 +895,75 @@ describe("PostgreSQL warehouse goods receiving", () => {
       await cleanupFixture(f);
     }
   });
+  it("counts batch-tracked stock by batch and requires an independent stocktake approver", async () => {
+    const f = await createFixture({ initialStock: 5 });
+    const batchId = randomUUID();
+    const approverId = randomUUID();
+    let stocktakeId = "";
+    try {
+      const { createStocktake, getStocktake, recordStocktakeCount, submitStocktake, approveStocktake } =
+        await import("../src/modules/inventory/stocktake.service");
+      await pool.query('UPDATE categories SET "requiresBatchTracking"=true WHERE id=$1', [f.categoryId]);
+      await pool.query(
+        `INSERT INTO inventory_batches (id, "productVariantId", "batchNumber", "unitCost", currency, "createdAt", "receivedAt")
+         VALUES ($1,$2,$3,425.50,'NGN',NOW(),NOW())`,
+        [batchId, f.variantId, `BATCH-${randomUUID()}`],
+      );
+      await pool.query(
+        `INSERT INTO inventory_location_balances (id, "locationId", "productVariantId", quantity, "createdAt", "updatedAt")
+         VALUES ($1,$2,$3,5,NOW(),NOW())`,
+        [randomUUID(), f.storageLocationId, f.variantId],
+      );
+      await pool.query(
+        `INSERT INTO inventory_batch_location_balances (id, "batchId", "locationId", quantity, "createdAt", "updatedAt")
+         VALUES ($1,$2,$3,5,NOW(),NOW())`,
+        [randomUUID(), batchId, f.storageLocationId],
+      );
+
+      const created = await createStocktake(f.staffId, {
+        warehouseId: f.warehouseId,
+        reference: `ST-BATCH-${randomUUID()}`,
+      });
+      stocktakeId = created.id;
+      const counting = await getStocktake(f.staffId, stocktakeId);
+      expect(counting.lines).toHaveLength(1);
+      expect(counting.lines[0].batchId).toBe(batchId);
+      expect(counting.lines[0].expectedQuantity).toBeNull();
+
+      await recordStocktakeCount(f.staffId, stocktakeId, counting.lines[0].id, 3);
+      await submitStocktake(f.staffId, stocktakeId);
+      await expect(approveStocktake(f.staffId, stocktakeId)).rejects.toThrow(/different staff member/i);
+
+      await pool.query(
+        `INSERT INTO staff_accounts (id, email, "firstName", "lastName", status, "createdAt", "updatedAt")
+         VALUES ($1,$2,'Independent','Approver','ACTIVE',NOW(),NOW())`,
+        [approverId, `${approverId}@stocktake-approver.test`],
+      );
+      const approved = await approveStocktake(approverId, stocktakeId);
+      expect(approved.status).toBe("COMPLETED");
+
+      const balances = await pool.query(
+        `SELECT i.quantity,
+          (SELECT quantity FROM inventory_location_balances WHERE "locationId"=$2 AND "productVariantId"=$3) AS location_quantity,
+          (SELECT quantity FROM inventory_batch_location_balances WHERE "batchId"=$4 AND "locationId"=$2) AS batch_quantity
+         FROM inventory i WHERE i."productVariantId"=$3`,
+        [f.variantId, f.storageLocationId, f.variantId, batchId],
+      );
+      expect(balances.rows[0]).toEqual({ quantity: 3, location_quantity: 3, batch_quantity: 3 });
+      const movement = await pool.query(
+        `SELECT "movementType", quantity FROM inventory_location_movements
+         WHERE "referenceType"='STOCKTAKE' AND "referenceId"=$1`,
+        [stocktakeId],
+      );
+      expect(movement.rows).toEqual([{ movementType: "STOCKTAKE_ADJUSTMENT", quantity: 2 }]);
+    } finally {
+      if (stocktakeId) await pool.query('DELETE FROM inventory_stocktakes WHERE id=$1', [stocktakeId]);
+      await pool.query('DELETE FROM audit_logs WHERE "staffAccountId"=$1', [approverId]);
+      await pool.query('DELETE FROM staff_accounts WHERE id=$1', [approverId]);
+      await pool.query('DELETE FROM inventory_batch_location_balances WHERE "batchId"=$1', [batchId]);
+      await pool.query('DELETE FROM inventory_batches WHERE id=$1', [batchId]);
+      await cleanupFixture(f);
+    }
+  });
+
 });
