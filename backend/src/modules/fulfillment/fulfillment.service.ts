@@ -52,7 +52,6 @@ export async function listFulfillmentWorkQueue(staffAccountId: string, warehouse
       },
     }),
     prisma.order.findMany({
-    prisma.order.findMany({
     where: {
       status: "CONFIRMED",
       heldAt: null,
