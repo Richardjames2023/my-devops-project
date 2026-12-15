@@ -5,7 +5,7 @@ export const createDeliverySchema = z.object({
 });
 
 export const assignDeliverySchema = z.object({
-  staffAccountId: z.uuid("Invalid staff account ID"),
+  deliveryAgentAccountId: z.uuid("Invalid delivery partner account ID"),
 });
 
 export const updateDeliveryStatusSchema = z.object({

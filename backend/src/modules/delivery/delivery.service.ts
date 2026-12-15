@@ -50,7 +50,7 @@ export async function createDelivery(input: CreateDeliveryInput) {
 
 export async function assignDelivery(
   deliveryId: string,
-  staffAccountId: string,
+  deliveryAgentAccountId: string,
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw(
@@ -66,22 +66,17 @@ export async function assignDelivery(
       throw new AppError("A closed delivery cannot be assigned", 409);
     }
 
-    const agent = await tx.staffAccount.findFirst({
-      where: {
-        id: staffAccountId,
-        status: "ACTIVE",
-        roles: { some: { role: { name: "DELIVERY_AGENT" } } },
-      },
+    const agent = await tx.deliveryAgentAccount.findFirst({
+      where: { id: deliveryAgentAccountId, status: "ACTIVE", emailVerifiedAt: { not: null }, profile: { isNot: null } },
       select: { id: true },
     });
-    if (!agent) {
-      throw new AppError("An active staff member with the DELIVERY_AGENT role is required", 400);
-    }
+    if (!agent) throw new AppError("An active delivery partner account is required", 400);
 
     const updated = await tx.delivery.update({
       where: { id: delivery.id },
       data: {
-        assignedStaffAccountId: agent.id,
+        assignedStaffAccountId: null,
+        assignedDeliveryAgentAccountId: agent.id,
         ...(delivery.status === "PENDING" || delivery.status === "FAILED"
           ? { status: "ASSIGNED" }
           : {}),
@@ -96,8 +91,8 @@ export async function assignDelivery(
       deduplicationKey: randomUUID(),
       payload: {
         deliveryId: delivery.id,
-        assignedStaffAccountId: agent.id,
-        previousStaffAccountId: delivery.assignedStaffAccountId,
+        assignedDeliveryAgentAccountId: agent.id,
+        previousDeliveryAgentAccountId: delivery.assignedDeliveryAgentAccountId,
       },
     });
 
@@ -180,32 +175,19 @@ export async function listDispatchDeliveries(filters: DispatchQueueFilters) {
 }
 
 export async function listDeliveryAgents() {
-  return prisma.staffAccount.findMany({
-    where: {
-      status: "ACTIVE",
-      roles: { some: { role: { name: "DELIVERY_AGENT" } } },
-    },
+  return prisma.deliveryAgentAccount.findMany({
+    where: { status: "ACTIVE", emailVerifiedAt: { not: null } },
     select: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      email: true,
-      status: true,
-      deliveryAgentProfile: {
+      id: true, firstName: true, lastName: true, email: true, status: true,
+      profile: {
         include: {
-          hubAssignments: {
-            where: { unassignedAt: null },
-            include: { hub: true },
-            take: 1,
-          },
+          hubAssignments: { where: { unassignedAt: null }, include: { hub: true }, take: 1 },
           vehicles: { where: { isActive: true }, orderBy: { createdAt: "desc" } },
         },
       },
       _count: {
         select: {
-          assignedDeliveries: {
-            where: { status: { in: ["ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"] } },
-          },
+          deliveries: { where: { status: { in: ["ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"] } } },
         },
       },
     },
@@ -213,9 +195,9 @@ export async function listDeliveryAgents() {
   });
 }
 
-export async function listAssignedDeliveries(staffAccountId: string) {
+export async function listAssignedDeliveries(deliveryAgentAccountId: string) {
   return prisma.delivery.findMany({
-    where: { assignedStaffAccountId: staffAccountId },
+    where: { assignedDeliveryAgentAccountId: deliveryAgentAccountId },
     orderBy: { package: { fulfillment: { order: { createdAt: "desc" } } } },
     include: {
       package: {
@@ -251,18 +233,18 @@ export async function listAssignedDeliveries(staffAccountId: string) {
 }
 
 type DeliveryActor = {
-  staffAccountId: string;
+  deliveryAgentAccountId: string;
   canManageAllDeliveries: boolean;
 };
 
 function assertDeliveryAssignment(
-  delivery: { assignedStaffAccountId: string | null },
+  delivery: { assignedDeliveryAgentAccountId: string | null },
   actor?: DeliveryActor,
 ): void {
   if (
     actor &&
     !actor.canManageAllDeliveries &&
-    delivery.assignedStaffAccountId !== actor.staffAccountId
+    delivery.assignedDeliveryAgentAccountId !== actor.deliveryAgentAccountId
   ) {
     // Do not disclose whether another agent's delivery exists.
     throw new AppError("Delivery not found", 404);
@@ -460,38 +442,28 @@ export async function createDeliveryAttempt(
 }
 
 
-export async function getDeliveryAgentProfile(staffAccountId: string) {
-  const staff = await prisma.staffAccount.findFirst({
-    where: {
-      id: staffAccountId,
-      status: "ACTIVE",
-      roles: { some: { role: { name: "DELIVERY_AGENT" } } },
-    },
+export async function getDeliveryAgentProfile(deliveryAgentAccountId: string) {
+  const account = await prisma.deliveryAgentAccount.findFirst({
+    where: { id: deliveryAgentAccountId, status: "ACTIVE", emailVerifiedAt: { not: null } },
     select: { id: true },
   });
-  if (!staff) throw new AppError("Delivery agent account not found", 404);
-
-  const agentCode = `CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
-  const profile = await prisma.deliveryAgentProfile.upsert({
-    where: { staffAccountId },
-    create: { staffAccountId, agentCode },
+  if (!account) throw new AppError("Delivery partner account not found", 404);
+  const agentCode = `CCB-AG-${account.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+  return prisma.deliveryAgentProfile.upsert({
+    where: { deliveryAgentAccountId },
+    create: { deliveryAgentAccountId, agentCode },
     update: {},
     include: {
-      staffAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } },
-      hubAssignments: {
-        where: { unassignedAt: null },
-        include: { hub: true },
-        take: 1,
-      },
+      deliveryAgentAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } },
+      hubAssignments: { where: { unassignedAt: null }, include: { hub: true }, take: 1 },
       vehicles: { orderBy: { createdAt: "desc" } },
       shifts: { orderBy: { startsAt: "desc" }, take: 10 },
     },
   });
-  return profile;
 }
 
 export async function updateDeliveryAgentProfile(
-  staffAccountId: string,
+  deliveryAgentAccountId: string,
   input: {
     phone?: string | null;
     photoUrl?: string | null;
@@ -501,12 +473,12 @@ export async function updateDeliveryAgentProfile(
     availabilityStatus?: "OFFLINE" | "AVAILABLE" | "ON_DELIVERY" | "UNAVAILABLE";
   },
 ) {
-  await getDeliveryAgentProfile(staffAccountId);
+  await getDeliveryAgentProfile(deliveryAgentAccountId);
   return prisma.deliveryAgentProfile.update({
-    where: { staffAccountId },
+    where: { deliveryAgentAccountId },
     data: input,
     include: {
-      staffAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } },
+      deliveryAgentAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } },
       hubAssignments: { where: { unassignedAt: null }, include: { hub: true }, take: 1 },
       vehicles: { orderBy: { createdAt: "desc" } },
       shifts: { orderBy: { startsAt: "desc" }, take: 10 },
@@ -590,7 +562,7 @@ export async function updateDeliveryHub(hubId: string, input: UpdateDeliveryHubI
   });
 }
 
-export async function assignDeliveryAgentToHub(hubId: string, staffAccountId: string, assignedByStaffAccountId: string) {
+export async function assignDeliveryAgentToHub(hubId: string, deliveryAgentAccountId: string, assignedByStaffAccountId: string) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM delivery_hubs WHERE id = ${hubId}::uuid FOR UPDATE`;
     const hub = await tx.deliveryHub.findUnique({ where: { id: hubId } });
@@ -603,7 +575,7 @@ export async function assignDeliveryAgentToHub(hubId: string, staffAccountId: st
     if (!staff) throw new AppError("An active DELIVERY_AGENT staff account is required", 400);
     const agentCode = `CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
     const profile = await tx.deliveryAgentProfile.upsert({
-      where: { staffAccountId }, create: { staffAccountId, agentCode }, update: {}, select: { id: true },
+      where: { deliveryAgentAccountId }, create: { deliveryAgentAccountId, agentCode }, update: {}, select: { id: true },
     });
     await tx.$queryRaw`SELECT id FROM delivery_agent_profiles WHERE id = ${profile.id}::uuid FOR UPDATE`;
     const current = await tx.deliveryAgentHubAssignment.findFirst({
@@ -622,9 +594,9 @@ export async function assignDeliveryAgentToHub(hubId: string, staffAccountId: st
   });
 }
 
-export async function unassignDeliveryAgentFromHub(hubId: string, staffAccountId: string) {
+export async function unassignDeliveryAgentFromHub(hubId: string, deliveryAgentAccountId: string) {
   return prisma.$transaction(async (tx) => {
-    const profile = await tx.deliveryAgentProfile.findUnique({ where: { staffAccountId }, select: { id: true } });
+    const profile = await tx.deliveryAgentProfile.findUnique({ where: { deliveryAgentAccountId }, select: { id: true } });
     if (!profile) throw new AppError("Delivery agent profile not found", 404);
     await tx.$queryRaw`SELECT id FROM delivery_agent_profiles WHERE id = ${profile.id}::uuid FOR UPDATE`;
     const current = await tx.deliveryAgentHubAssignment.findFirst({
@@ -658,15 +630,15 @@ const agentVehicleInclude = {
   },
 };
 
-async function requireDeliveryAgentProfile(staffAccountId: string) {
-  await getDeliveryAgentProfile(staffAccountId);
-  const profile = await prisma.deliveryAgentProfile.findUnique({ where: { staffAccountId }, select: { id: true } });
+async function requireDeliveryAgentProfile(deliveryAgentAccountId: string) {
+  await getDeliveryAgentProfile(deliveryAgentAccountId);
+  const profile = await prisma.deliveryAgentProfile.findUnique({ where: { deliveryAgentAccountId }, select: { id: true } });
   if (!profile) throw new AppError("Delivery agent profile not found", 404);
   return profile;
 }
 
 export async function createAgentVehicle(staffAccountId: string, input: AgentVehicleInput) {
-  const profile = await requireDeliveryAgentProfile(staffAccountId);
+  const profile = await requireDeliveryAgentProfile(deliveryAgentAccountId);
   const registrationNumber = input.registrationNumber.trim().toUpperCase();
   const duplicate = await prisma.agentVehicle.findUnique({ where: { registrationNumber }, select: { id: true } });
   if (duplicate) throw new AppError("A vehicle with this registration number already exists", 409);

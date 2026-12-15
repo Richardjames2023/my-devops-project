@@ -13,9 +13,9 @@ const paramsSchema = z.object({
   documentType: z.enum(["registration", "insurance", "roadworthiness"]),
 });
 
-function requireStaff(req: AuthenticatedRequest): string {
-  if (!req.user || req.user.identityType !== "STAFF") {
-    throw new AppError("Staff authentication required", 401);
+function requireDeliveryAgent(req: AuthenticatedRequest): string {
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
+    throw new AppError("Delivery partner authentication required", 401);
   }
   return req.user.id;
 }
@@ -24,14 +24,14 @@ export async function uploadMyAgentVehicleDocumentController(
   req: AuthenticatedRequest,
   res: Response,
 ): Promise<void> {
-  const staffAccountId = requireStaff(req);
+  const deliveryAgentAccountId = requireDeliveryAgent(req);
   const parsed = paramsSchema.safeParse(req.params);
   if (!parsed.success) {
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
   }
   const result = await uploadAgentVehicleDocumentForOwner(
-    staffAccountId,
+    deliveryAgentAccountId,
     parsed.data.vehicleId,
     parsed.data.documentType,
     req.file,

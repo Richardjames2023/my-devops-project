@@ -38,7 +38,7 @@ type VehicleDocumentRecord = {
   roadworthinessDocumentPublicId: string | null;
 };
 
-async function getOwnedVehicle(staffAccountId: string, vehicleId: string): Promise<VehicleDocumentRecord> {
+async function getOwnedVehicle(deliveryAgentAccountId: string, vehicleId: string): Promise<VehicleDocumentRecord> {
   const vehicle = await prisma.agentVehicle.findFirst({
     where: {
       id: vehicleId,

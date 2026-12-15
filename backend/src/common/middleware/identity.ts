@@ -135,3 +135,39 @@ export async function requireDeliveryAgent(
     next(error);
   }
 }
+
+
+export async function requireDeliveryAgentOrDeliveryManager(
+  req: AuthenticatedRequest,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> {
+  if (!req.user) { next(new AppError("Authentication required", 401)); return; }
+  try {
+    if (req.user.identityType === "DELIVERY_AGENT") {
+      await requireDeliveryAgent(req, _res, next);
+      return;
+    }
+    if (req.user.identityType !== "STAFF") {
+      next(new AppError("A delivery partner or delivery manager account is required", 403));
+      return;
+    }
+    const staff = await prisma.staffAccount.findUnique({
+      where: { id: req.user.id },
+      select: {
+        status: true, sessionVersion: true,
+        roles: { select: { role: { select: { name: true, permissions: { select: { permission: { select: { name: true } } } } } } } },
+      },
+    });
+    if (!staff || staff.status !== "ACTIVE" || staff.sessionVersion !== (req.user.sessionVersion ?? 0) ||
+        staff.roles.some(({ role }) => role.name === "DELIVERY_AGENT")) {
+      next(new AppError("Staff account is inactive or unavailable", 401)); return;
+    }
+    const roles = staff.roles.map(({ role }) => role.name);
+    const permissions = [...new Set(staff.roles.flatMap(({ role }) => role.permissions.map(({ permission }) => permission.name)))];
+    if (!roles.includes("BUSINESS_OWNER") && !permissions.includes("deliveries.manage") && !permissions.includes("orders.manage")) {
+      next(new AppError("You do not have permission to manage deliveries", 403)); return;
+    }
+    req.user.roles = roles; req.user.permissions = permissions; next();
+  } catch (error) { next(error); }
+}

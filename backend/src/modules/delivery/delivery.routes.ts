@@ -29,7 +29,8 @@ import {
 } from "./agent-vehicle-document.controller";
 import { uploadAgentVehicleDocument } from "./agent-vehicle-document.upload";
 import { authenticate } from "../../common/middleware/authenticate";
-import { authorize, requireCustomer, requireStaff } from "../../common/middleware/authorize";
+import { authorize, requireCustomer } from "../../common/middleware/authorize";
+import { requireDeliveryAgent, requireDeliveryAgentOrDeliveryManager } from "../../common/middleware/identity";
 import { guestOrderRetrievalLimiter } from "../../common/middleware/rate-limit.middleware";
 import {
   updateTracking,
@@ -66,40 +67,40 @@ router.get(
 router.get("/hubs", authenticate, authorize("orders.manage"), listDeliveryHubsController);
 router.post("/hubs", authenticate, authorize("orders.manage"), createDeliveryHubController);
 router.patch("/hubs/:hubId", authenticate, authorize("orders.manage"), updateDeliveryHubController);
-router.post("/hubs/:hubId/agents/:staffAccountId", authenticate, authorize("orders.manage"), assignDeliveryAgentToHubController);
-router.delete("/hubs/:hubId/agents/:staffAccountId", authenticate, authorize("orders.manage"), unassignDeliveryAgentFromHubController);
+router.post("/hubs/:hubId/agents/:deliveryAgentAccountId", authenticate, authorize("orders.manage"), assignDeliveryAgentToHubController);
+router.delete("/hubs/:hubId/agents/:deliveryAgentAccountId", authenticate, authorize("orders.manage"), unassignDeliveryAgentFromHubController);
 
 router.get(
   "/agent-profile/me",
   authenticate,
-  requireStaff,
+  requireDeliveryAgent,
   getMyDeliveryAgentProfileController,
 );
 
 router.patch(
   "/agent-profile/me",
   authenticate,
-  requireStaff,
+  requireDeliveryAgent,
   updateMyDeliveryAgentProfileController,
 );
 
 // Delivery agents manage only their own registered vehicles.
-router.get("/agent-profile/me/vehicles", authenticate, requireStaff, listMyAgentVehiclesController);
-router.post("/agent-profile/me/vehicles", authenticate, requireStaff, createMyAgentVehicleController);
-router.patch("/agent-profile/me/vehicles/:vehicleId", authenticate, requireStaff, updateMyAgentVehicleController);
-router.post("/agent-profile/me/vehicles/:vehicleId/resubmit", authenticate, requireStaff, resubmitMyAgentVehicleController);
-router.delete("/agent-profile/me/vehicles/:vehicleId", authenticate, requireStaff, deactivateMyAgentVehicleController);
+router.get("/agent-profile/me/vehicles", authenticate, requireDeliveryAgent, listMyAgentVehiclesController);
+router.post("/agent-profile/me/vehicles", authenticate, requireDeliveryAgent, createMyAgentVehicleController);
+router.patch("/agent-profile/me/vehicles/:vehicleId", authenticate, requireDeliveryAgent, updateMyAgentVehicleController);
+router.post("/agent-profile/me/vehicles/:vehicleId/resubmit", authenticate, requireDeliveryAgent, resubmitMyAgentVehicleController);
+router.delete("/agent-profile/me/vehicles/:vehicleId", authenticate, requireDeliveryAgent, deactivateMyAgentVehicleController);
 router.post(
   "/agent-profile/me/vehicles/:vehicleId/documents/:documentType",
   authenticate,
-  requireStaff,
+  requireDeliveryAgent,
   uploadAgentVehicleDocument,
   uploadMyAgentVehicleDocumentController,
 );
 router.get(
   "/agent-profile/me/vehicles/:vehicleId/documents/:documentType",
   authenticate,
-  requireStaff,
+  requireDeliveryAgent,
   getMyAgentVehicleDocumentController,
 );
 
@@ -118,8 +119,8 @@ router.get(
 router.get(
   "/mine",
   authenticate,
-  requireStaff,
-  authorize("deliveries.read"),
+  requireDeliveryAgent,
+  listAssignedDeliveriesController,
   listAssignedDeliveriesController,
 );
 
@@ -147,14 +148,14 @@ router.patch(
 router.patch(
   "/:deliveryId/status",
   authenticate,
-  authorize("deliveries.manage"),
+  requireDeliveryAgentOrDeliveryManager,
   updateStatus,
 );
 
 router.post(
   "/:deliveryId/attempts",
   authenticate,
-  authorize("deliveries.manage"),
+  requireDeliveryAgentOrDeliveryManager,
   createDeliveryAttemptController,
 );
 

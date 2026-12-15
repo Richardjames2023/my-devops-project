@@ -120,7 +120,7 @@ export async function assignDeliveryController(
 
   const delivery = await assignDelivery(
     paramsResult.data.deliveryId,
-    bodyResult.data.staffAccountId,
+    bodyResult.data.deliveryAgentAccountId,
   );
   res.status(200).json({
     message: "Delivery assigned successfully",
@@ -203,8 +203,8 @@ export async function updateStatus(
     paramsResult.data.deliveryId,
     bodyResult.data.status,
     {
-      staffAccountId: req.user.id,
-      canManageAllDeliveries: req.user.permissions.includes("orders.manage"),
+      deliveryAgentAccountId: req.user.id,
+      canManageAllDeliveries: req.user.identityType === "STAFF",
     },
   );
 
@@ -272,7 +272,7 @@ export async function getMyDeliveryAgentProfileController(
   req: AuthenticatedRequest,
   res: Response,
 ): Promise<void> {
-  if (!req.user || req.user.identityType !== "STAFF") {
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
     res.status(401).json({ message: "Staff authentication required" });
     return;
   }
