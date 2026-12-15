@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../src/common/middleware/authenticate";
 import prisma from "../src/infrastructure/prisma/client";
-import { requireCustomer, requireStaff } from "../src/common/middleware/identity";
+import { requireCustomer, requireStaff, requireDeliveryAgent } from "../src/common/middleware/identity";
 import {
   completeStaffInvitationSchema,
   exchangeStaffInvitationSchema,
   staffInvitationSchema,
 } from "../src/modules/staff/staff.validation";
 
-function request(identityType: "CUSTOMER" | "STAFF"): AuthenticatedRequest {
+function request(identityType: "CUSTOMER" | "STAFF" | "DELIVERY_AGENT"): AuthenticatedRequest {
   return {
     user: { id: "00000000-0000-4000-8000-000000000001", identityType, roles: [], permissions: [] },
   } as AuthenticatedRequest;
@@ -208,5 +208,38 @@ describe("staff invitation validation", () => {
       ...base,
       password: "A-strong-password-2026",
     }).success).toBe(true);
+  });
+});
+
+
+describe("separate external delivery partner identity middleware", () => {
+  it("allows an active, verified delivery partner with a current session and profile", async () => {
+    vi.spyOn(prisma.deliveryAgentAccount, "findUnique").mockResolvedValue({
+      status: "ACTIVE", emailVerifiedAt: new Date(), sessionVersion: 0, profile: { id: "profile-id" },
+    } as never);
+    const req = request("DELIVERY_AGENT");
+    const next = vi.fn();
+    await requireDeliveryAgent(req, response, next);
+    expect(next).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledWith();
+    expect(req.user?.roles).toEqual(["DELIVERY_AGENT"]);
+    expect(req.user?.permissions).toEqual([]);
+  });
+
+  it("rejects staff identities from delivery partner-only routes", async () => {
+    const lookup = vi.spyOn(prisma.deliveryAgentAccount, "findUnique");
+    const next = vi.fn();
+    await requireDeliveryAgent(request("STAFF"), response, next);
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("rejects suspended, unverified, or profile-less partner accounts", async () => {
+    vi.spyOn(prisma.deliveryAgentAccount, "findUnique").mockResolvedValue({
+      status: "SUSPENDED", emailVerifiedAt: null, sessionVersion: 0, profile: null,
+    } as never);
+    const next = vi.fn();
+    await requireDeliveryAgent(request("DELIVERY_AGENT"), response, next);
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 401 }));
   });
 });

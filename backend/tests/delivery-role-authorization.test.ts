@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 
 const mocks = vi.hoisted(() => ({
   findStaff: vi.fn(),
+  findAgent: vi.fn(),
   assignDelivery: vi.fn(),
   listAssignedDeliveries: vi.fn(),
   updateDeliveryStatus: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../src/infrastructure/prisma/client", () => ({
   default: {
     staffAccount: { findUnique: mocks.findStaff },
+    deliveryAgentAccount: { findUnique: mocks.findAgent },
   },
 }));
 
@@ -37,9 +39,9 @@ import { JWT_ACCESS_SECRET } from "../src/config/auth";
 const staffId = "c3a8d2e1-3f4b-4a5c-9d6e-7f8a9b0c1d2e";
 const deliveryId = "e5c0f4a3-5b6d-6c7e-9f8a-0b1c2d3e4f5a";
 
-function makeToken() {
+function makeToken(identityType: "STAFF" | "DELIVERY_AGENT" = "DELIVERY_AGENT") {
   return jwt.sign(
-    { identityType: "STAFF", roles: [], permissions: [] },
+    { identityType, roles: identityType === "DELIVERY_AGENT" ? ["DELIVERY_AGENT"] : [], permissions: [] },
     JWT_ACCESS_SECRET,
     { subject: staffId, expiresIn: "5m" },
   );
@@ -48,6 +50,7 @@ function makeToken() {
 function staffRecord(roleName: string, permissionNames: string[]) {
   return {
     status: "ACTIVE",
+    sessionVersion: 0,
     roles: [{
       role: {
         name: roleName,
@@ -62,6 +65,7 @@ function staffRecord(roleName: string, permissionNames: string[]) {
 describe("Delivery Agent route permissions", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.findAgent.mockResolvedValue({ status: "ACTIVE", sessionVersion: 0, emailVerifiedAt: new Date(), profile: { id: "profile-id" } });
     mocks.findStaff.mockResolvedValue(
       staffRecord("DELIVERY_AGENT", ["deliveries.read", "deliveries.manage"]),
     );
@@ -93,7 +97,7 @@ describe("Delivery Agent route permissions", () => {
       deliveryId,
       "PICKED_UP",
       {
-        staffAccountId: staffId,
+        deliveryAgentAccountId: staffId,
         canManageAllDeliveries: false,
       },
     );
