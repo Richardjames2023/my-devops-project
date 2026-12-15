@@ -143,6 +143,7 @@ export async function listDispatchDeliveries(filters: DispatchQueueFilters) {
       take: filters.pageSize,
       include: {
         assignedStaff: { select: { id: true, firstName: true, lastName: true, email: true, status: true } },
+        assignedDeliveryAgent: { select: { id: true, firstName: true, lastName: true, email: true, status: true } },
         package: {
           include: {
             fulfillment: {
