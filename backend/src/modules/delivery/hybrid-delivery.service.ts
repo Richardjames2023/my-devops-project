@@ -6,6 +6,7 @@ import type {
   CreateCourierProviderInput,
   UpdateCourierProviderInput,
   RecordTrackingEventInput,
+  AgentLocationUpdateInput,
 } from "./hybrid-delivery.validation";
 
 export function listCourierProviders(includeInactive = false) {
@@ -49,6 +50,58 @@ export async function updateCourierProvider(code: string, input: UpdateCourierPr
     }
     throw error;
   }
+}
+
+export async function recordAssignedAgentLocation(
+  deliveryId: string,
+  staffAccountId: string,
+  input: AgentLocationUpdateInput,
+) {
+  return prisma.$transaction(async (tx) => {
+    // Lock the assignment while validating and recording the location so a
+    // concurrent reassignment cannot attribute a GPS fix to the wrong agent.
+    await tx.$queryRaw`SELECT id FROM deliveries WHERE id = ${deliveryId}::uuid FOR UPDATE`;
+
+    const delivery = await tx.delivery.findUnique({
+      where: { id: deliveryId },
+      select: { id: true, channel: true, status: true, assignedStaffAccountId: true },
+    });
+    if (!delivery || delivery.assignedStaffAccountId !== staffAccountId) {
+      throw new AppError("Delivery not found", 404);
+    }
+    if (delivery.channel !== "INTERNAL") {
+      throw new AppError("Live agent location is only available for internal deliveries", 409);
+    }
+    if (!["ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(delivery.status)) {
+      throw new AppError("Location cannot be recorded for an inactive delivery", 409);
+    }
+
+    const existing = await tx.deliveryTrackingEvent.findUnique({
+      where: { deduplicationKey: input.deduplicationKey },
+    });
+    if (existing) {
+      if (existing.deliveryId !== deliveryId || existing.source !== "INTERNAL_AGENT") {
+        throw new AppError("Tracking event deduplication key has already been used", 409);
+      }
+      return { event: existing, duplicate: true };
+    }
+
+    const event = await tx.deliveryTrackingEvent.create({
+      data: {
+        deliveryId,
+        source: "INTERNAL_AGENT",
+        deduplicationKey: input.deduplicationKey,
+        rawStatus: "LOCATION_UPDATE",
+        occurredAt: new Date(input.occurredAt),
+        location: {
+          latitude: input.latitude,
+          longitude: input.longitude,
+          ...(input.accuracyMeters !== undefined ? { accuracyMeters: input.accuracyMeters } : {}),
+        },
+      },
+    });
+    return { event, duplicate: false };
+  });
 }
 
 export async function listDeliveryTrackingEvents(deliveryId: string) {
