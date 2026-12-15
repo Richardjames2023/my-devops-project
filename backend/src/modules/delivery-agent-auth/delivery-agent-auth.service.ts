@@ -25,7 +25,7 @@ function tokens(accountId: string, sessionVersion: number) {
 }
 const safeAccountSelect = {
   id: true, email: true, firstName: true, lastName: true, phone: true,
-  status: true, emailVerifiedAt: true, sessionVersion: true,
+  status: true, emailVerifiedAt: true,
   profile: {
     select: {
       id: true, agentCode: true, phone: true, photoUrl: true,
