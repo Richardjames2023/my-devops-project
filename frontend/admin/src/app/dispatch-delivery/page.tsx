@@ -21,8 +21,6 @@ type Tab = "overview" | "internal" | "external" | "shipments";
 type LiveAgent = {id:string;firstName:string;lastName:string;email:string;status:string;_count:{assignedDeliveries:number}};
 type LiveDelivery = { id:string; status:string; channel:string; provider:string|null; externalReference:string|null; assignedStaffAccountId:string|null; assignedStaff:{id:string;firstName:string;lastName:string}|null; package:{id:string;trackingNumber:string|null;fulfillment:{order:{orderNumber:string;customerName:string|null;customerEmail:string|null;customerPhone:string|null;shippingAddress:unknown}}}; attempts:{id:string;status:string;attemptedAt:string;notes:string|null}[] };
 
-const seed: Shipment[] = [];
-
 
 const statuses: Status[] = ["Ready for dispatch","Assigned","Picked up","In transit","Out for delivery","Delivered","Failed","Cancelled","Returned"];
 const statusTone: Record<Status,string> = {
@@ -51,7 +49,7 @@ export default function DispatchDeliveryPage() {
   const { request, ready } = useStaffSession();
   const [liveLoading,setLiveLoading] = useState(true);
   const [liveError,setLiveError] = useState("");
-  const [rows,setRows] = useState<Shipment[]>(seed);
+  const [rows,setRows] = useState<Shipment[]>([]);
   const [liveAgents,setLiveAgents] = useState<LiveAgent[]>([]);
   const [saving,setSaving] = useState(false);
   const [activeTab,setActiveTab] = useState<Tab>("overview");
@@ -92,7 +90,7 @@ export default function DispatchDeliveryPage() {
     try {const response=await request("/api/v1/deliveries/"+id+"/assignment",{method:"PATCH",body:JSON.stringify({staffAccountId:staff.id})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to assign agent");setActionFeedback("Delivery assigned to "+agent+".");await loadLive();}
     catch(e){setActionFeedback(e instanceof Error?e.message:"Unable to assign agent");}finally{setSaving(false);}
   };
-  const addEvent = async (id:string,title:string,detailText:string,status?:Status)=>{
+  const addEvent = async (id:string,_title:string,_detailText:string,status?:Status)=>{
     if(!status)return;const map:Record<Status,string>={"Ready for dispatch":"PENDING",Assigned:"ASSIGNED","Picked up":"PICKED_UP","In transit":"IN_TRANSIT","Out for delivery":"OUT_FOR_DELIVERY",Delivered:"DELIVERED",Failed:"FAILED"};setSaving(true);
     try{const response=await request("/api/v1/deliveries/"+id+"/status",{method:"PATCH",body:JSON.stringify({status:map[status]})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to update delivery");setActionFeedback("Delivery status updated.");await loadLive();}
     catch(e){setActionFeedback(e instanceof Error?e.message:"Unable to update delivery");}finally{setSaving(false);}
