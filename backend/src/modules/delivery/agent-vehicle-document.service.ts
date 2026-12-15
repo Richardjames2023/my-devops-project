@@ -43,7 +43,7 @@ async function getOwnedVehicle(deliveryAgentAccountId: string, vehicleId: string
     where: {
       id: vehicleId,
       isActive: true,
-      profile: { is: { staffAccountId } },
+      profile: { is: { deliveryAgentAccountId } },
     },
     select: {
       id: true,
@@ -127,7 +127,7 @@ async function cleanupUploadedAsset(publicId: string, vehicleId: string) {
 }
 
 export async function uploadAgentVehicleDocumentForOwner(
-  staffAccountId: string,
+  deliveryAgentAccountId: string,
   vehicleId: string,
   type: AgentVehicleDocumentType,
   file: Express.Multer.File | undefined,
@@ -139,7 +139,7 @@ export async function uploadAgentVehicleDocumentForOwner(
     throw new AppError("The uploaded file is not a valid PDF, JPEG, or PNG document", 400);
   }
 
-  const current = await getOwnedVehicle(staffAccountId, vehicleId);
+  const current = await getOwnedVehicle(deliveryAgentAccountId, vehicleId);
   const uploaded = await uploadAuthenticatedDocument(vehicleId, file, detected.ext);
   try {
     await prisma.agentVehicle.update({

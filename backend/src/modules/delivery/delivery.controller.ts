@@ -273,7 +273,7 @@ export async function getMyDeliveryAgentProfileController(
   res: Response,
 ): Promise<void> {
   if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
-    res.status(401).json({ message: "Staff authentication required" });
+    res.status(401).json({ message: "Delivery partner authentication required" });
     return;
   }
   const profile = await getDeliveryAgentProfile(req.user.id);
@@ -284,7 +284,7 @@ export async function updateMyDeliveryAgentProfileController(
   req: AuthenticatedRequest,
   res: Response,
 ): Promise<void> {
-  if (!req.user || req.user.identityType !== "STAFF") {
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
     res.status(401).json({ message: "Staff authentication required" });
     return;
   }
@@ -375,7 +375,7 @@ export async function assignDeliveryAgentToHubController(req: AuthenticatedReque
     res.status(401).json({ message: "Staff authentication required" });
     return;
   }
-  const assignment = await assignDeliveryAgentToHub(params.data.hubId, params.data.staffAccountId, req.user.id);
+  const assignment = await assignDeliveryAgentToHub(params.data.hubId, params.data.deliveryAgentAccountId, req.user.id);
   res.status(200).json({ message: "Delivery agent assigned to hub successfully", assignment });
 }
 

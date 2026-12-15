@@ -57,6 +57,11 @@ export async function getMyAgentVehicleDocumentController(
   res.status(200).json({ message: "Vehicle document access link created", document });
 }
 
+function requireStaff(req: AuthenticatedRequest): string {
+  if (!req.user || req.user.identityType !== "STAFF") throw new AppError("Staff authentication required", 401);
+  return req.user.id;
+}
+
 export async function getAgentVehicleDocumentForReviewController(
   req: AuthenticatedRequest,
   res: Response,
