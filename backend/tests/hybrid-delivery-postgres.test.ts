@@ -17,13 +17,14 @@ const {
   listCourierProviders,
   updateCourierProvider,
   recordDeliveryTrackingEvent,
+  recordAssignedAgentLocation,
   listDeliveryTrackingEvents,
 } = await import("../src/modules/delivery/hybrid-delivery.service");
 const { processCourierWebhook } = await import("../src/modules/delivery/courier-webhook.service");
 const { getGuestOrderDeliveryTracking } = await import("../src/modules/delivery/delivery-tracking.service");
 const { hashGuestOrderAccessToken } = await import("../src/modules/orders/guest-order-access");
 const { assignDelivery, updateDeliveryStatus, createDeliveryAttempt } = await import("../src/modules/delivery/delivery.service");
-const { staffRecordTrackingEventSchema } = await import("../src/modules/delivery/hybrid-delivery.validation");
+const { staffRecordTrackingEventSchema, agentLocationUpdateSchema } = await import("../src/modules/delivery/hybrid-delivery.validation");
 const {
   requestCourierShipment,
   requestCourierTracking,
@@ -330,6 +331,28 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     await expect(updateDeliveryStatus(fixture.deliveryId, "OUT_FOR_DELIVERY")).rejects.toMatchObject({ statusCode: 409 });
     await expect(createDeliveryAttempt(fixture.deliveryId, { status: "CUSTOMER_UNAVAILABLE" })).rejects.toMatchObject({ statusCode: 409 });
     await pool.query("UPDATE deliveries SET channel = 'INTERNAL' WHERE id = $1", [fixture.deliveryId]);
+  });
+
+  it("validates GPS fixes and rejects location updates from unassigned staff", async () => {
+    const location = {
+      deduplicationKey: `agent-gps-${randomUUID()}`,
+      occurredAt: new Date().toISOString(),
+      latitude: 9.0765,
+      longitude: 7.3986,
+      accuracyMeters: 12,
+    };
+    expect(agentLocationUpdateSchema.safeParse(location).success).toBe(true);
+    expect(agentLocationUpdateSchema.safeParse({ ...location, latitude: 91 }).success).toBe(false);
+    expect(agentLocationUpdateSchema.safeParse({ ...location, longitude: 181 }).success).toBe(false);
+    expect(agentLocationUpdateSchema.safeParse({ ...location, accuracyMeters: -1 }).success).toBe(false);
+
+    await pool.query(
+      `UPDATE deliveries SET channel = 'INTERNAL', status = 'IN_TRANSIT', "assignedStaffAccountId" = NULL WHERE id = $1`,
+      [fixture.deliveryId],
+    );
+    await expect(
+      recordAssignedAgentLocation(fixture.deliveryId, randomUUID(), location),
+    ).rejects.toMatchObject({ statusCode: 404, message: "Delivery not found" });
   });
 
   it("rejects tracking event sources that do not match the delivery channel", async () => {
