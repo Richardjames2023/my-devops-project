@@ -77,8 +77,8 @@ function addressParts(value: unknown): { address: string; area: string } {
   if (!value || typeof value !== "object" || Array.isArray(value)) return { address: "Address not provided", area: "" };
   const item = value as Record<string, unknown>;
   const read = (...keys: string[]) => keys.map((key) => item[key]).find((entry) => typeof entry === "string" && entry.trim()) as string | undefined;
-  const address = [read("addressLine1", "street", "line1", "address"), read("addressLine2", "line2"), read("landmark")].filter(Boolean).join(", ") || "Address not provided";
-  const area = [read("area", "neighborhood", "city", "town"), read("state"), read("country")].filter(Boolean).join(", ");
+  const address = [read("addressLine1", "streetAddress", "street", "line1", "address", "formattedAddress"), read("addressLine2", "line2"), read("landmark")].filter(Boolean).join(", ") || "Address not provided";
+  const area = [read("area", "neighborhood", "city", "town", "locality"), read("state"), read("country")].filter(Boolean).join(", ");
   return { address, area };
 }
 
@@ -141,7 +141,7 @@ export default function DeliveryAgentWorkspace() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const signatureCanvasRef = useRef<HTMLCanvasElement>(null);
   const isSigningRef = useRef(false);
-  const [recipient, setRecipient] = useState("Zainab Bello");
+  const [recipient, setRecipient] = useState("");
   const [deliveryNote, setDeliveryNote] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
   const [notice, setNotice] = useState("");
@@ -558,7 +558,7 @@ export default function DeliveryAgentWorkspace() {
                   </div>
                 </div>
                 <div className="relative mt-4 h-1.5 overflow-hidden sm:mt-5 sm:h-2 rounded-full bg-[#0d4dbb]/40"><div className="h-full rounded-full bg-white shadow-[0_0_12px_rgba(255,255,255,.65)] transition-all duration-700" style={{ width: `${acceptedShare}%` }} /></div>
-                <div className="relative mt-3 flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-blue-100 sm:mt-4 sm:gap-2"><span className="inline-flex items-center gap-1.5"><Package size={13}/> {offered.length} pending offers</span><span className="inline-flex items-center gap-1.5"><MapPin size={13}/> {hubName}</span></div>
+                <div className="relative mt-3 flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-blue-100 sm:mt-4 sm:gap-2"><span className="inline-flex items-center gap-1.5"><Package size={13}/> {accepted.length} assigned</span><span className="inline-flex items-center gap-1.5"><MapPin size={13}/> {hubName}</span></div>
               </section>
 
               <section aria-label="Today's delivery summary" className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -657,7 +657,7 @@ export default function DeliveryAgentWorkspace() {
               <p className="text-center text-[9px] text-slate-400">ClickClickBuy delivery log · Assigned delivery records</p>
             </div>
           ) : (
-            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy agent details, assigned hub and vehicle records.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">AO</div><div><p className="text-base font-bold">{agentName}</p><p className="mt-1 text-xs text-slate-500">Internal delivery agent</p></div></div><div className="mt-5 grid gap-x-6 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">{agentProfile?.phone || "Not provided"}</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">{hubAddress}</span></div></div></div><button onClick={updateAgentAvailability} className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button><div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">Vehicle records will appear here when the vehicle workspace is connected to the delivery APIs.</div></div>
+            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy agent details, assigned hub and vehicle records.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">{agentInitials}</div><div><p className="text-base font-bold">{agentName}</p><p className="mt-1 text-xs text-slate-500">Internal delivery agent</p></div></div><div className="mt-5 grid gap-x-6 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">{agentProfile?.phone || "Not provided"}</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">{hubAddress}</span></div></div></div><button onClick={updateAgentAvailability} className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button><div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">Vehicle records will appear here when the vehicle workspace is connected to the delivery APIs.</div></div>
           )}
             </>
           )}
