@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize } from "../../common/middleware/authorize";
+import { requireDeliveryAgent } from "../../common/middleware/identity";
 import {
   getCourierProviders,
   postCourierProvider,
@@ -24,7 +25,7 @@ router.post("/courier-providers", authenticate, authorize("deliveries.manage"), 
 router.patch("/courier-providers/:code", authenticate, authorize("deliveries.manage"), patchCourierProvider);
 router.get("/courier-providers/:code/credentials", authenticate, authorize("deliveries.read"), getCourierProviderCredentialsStatus);
 router.put("/courier-providers/:code/credentials", authenticate, authorize("deliveries.manage"), putCourierProviderCredentials);
-router.post("/mine/:deliveryId/location", authenticate, authorize("deliveries.manage"), postMyDeliveryLocation);
+router.post("/mine/:deliveryId/location", authenticate, requireDeliveryAgent, postMyDeliveryLocation);
 router.get("/:deliveryId/tracking-events", authenticate, authorize("deliveries.read"), getDeliveryTrackingEvents);
 router.post("/:deliveryId/tracking-events", authenticate, authorize("deliveries.manage"), postDeliveryTrackingEvent);
 router.post("/:deliveryId/courier-shipments", authenticate, authorize("deliveries.manage"), postCourierShipment);

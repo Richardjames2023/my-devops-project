@@ -54,7 +54,7 @@ export async function updateCourierProvider(code: string, input: UpdateCourierPr
 
 export async function recordAssignedAgentLocation(
   deliveryId: string,
-  staffAccountId: string,
+  deliveryAgentAccountId: string,
   input: AgentLocationUpdateInput,
 ) {
   return prisma.$transaction(async (tx) => {
@@ -64,9 +64,9 @@ export async function recordAssignedAgentLocation(
 
     const delivery = await tx.delivery.findUnique({
       where: { id: deliveryId },
-      select: { id: true, channel: true, status: true, assignedStaffAccountId: true },
+      select: { id: true, channel: true, status: true, assignedDeliveryAgentAccountId: true },
     });
-    if (!delivery || delivery.assignedStaffAccountId !== staffAccountId) {
+    if (!delivery || delivery.assignedDeliveryAgentAccountId !== deliveryAgentAccountId) {
       throw new AppError("Delivery not found", 404);
     }
     if (delivery.channel !== "INTERNAL") {

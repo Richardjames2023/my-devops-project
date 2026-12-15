@@ -72,8 +72,8 @@ export async function patchCourierProvider(req: AuthenticatedRequest, res: Respo
 }
 
 export async function postMyDeliveryLocation(req: AuthenticatedRequest, res: Response): Promise<void> {
-  if (!req.user || req.user.identityType !== "STAFF") {
-    throw new AppError("Staff authentication required", 401);
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
+    throw new AppError("Delivery partner authentication required", 401);
   }
   const params = deliveryEventsParamsSchema.safeParse(req.params);
   const body = agentLocationUpdateSchema.safeParse(req.body);

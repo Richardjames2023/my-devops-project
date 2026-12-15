@@ -309,11 +309,11 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     );
   });
 
-  it("prevents internal staff assignment to an external delivery", async () => {
+  it("prevents delivery partner assignment to an external delivery", async () => {
     await pool.query(`UPDATE deliveries SET channel = 'EXTERNAL' WHERE id = $1`, [fixture.deliveryId]);
     await expect(assignDelivery(fixture.deliveryId, randomUUID())).rejects.toMatchObject({
       statusCode: 409,
-      message: "Internal staff can only be assigned to internal deliveries",
+      message: "Delivery partners can only be assigned to internal deliveries",
     });
     await pool.query(`UPDATE deliveries SET channel = 'INTERNAL' WHERE id = $1`, [fixture.deliveryId]);
   });
@@ -347,12 +347,50 @@ describe("PostgreSQL hybrid delivery foundation", () => {
     expect(agentLocationUpdateSchema.safeParse({ ...location, accuracyMeters: -1 }).success).toBe(false);
 
     await pool.query(
-      `UPDATE deliveries SET channel = 'INTERNAL', status = 'IN_TRANSIT', "assignedStaffAccountId" = NULL WHERE id = $1`,
+      `UPDATE deliveries SET channel = 'INTERNAL', status = 'IN_TRANSIT', "assignedStaffAccountId" = NULL, "assignedDeliveryAgentAccountId" = NULL WHERE id = $1`,
       [fixture.deliveryId],
     );
     await expect(
       recordAssignedAgentLocation(fixture.deliveryId, randomUUID(), location),
     ).rejects.toMatchObject({ statusCode: 404, message: "Delivery not found" });
+  });
+
+
+  it("records GPS fixes only for the assigned external delivery partner identity", async () => {
+    const account = await prisma.deliveryAgentAccount.create({
+      data: {
+        email: `gps-agent-${randomUUID()}@example.test`,
+        firstName: "GPS",
+        lastName: "Agent",
+        status: "ACTIVE",
+        emailVerifiedAt: new Date(),
+        profile: { create: { agentCode: `GPS-${randomUUID().slice(0, 12)}` } },
+      },
+    });
+    const location = {
+      deduplicationKey: `assigned-agent-gps-${randomUUID()}`,
+      occurredAt: new Date().toISOString(),
+      latitude: 9.0765,
+      longitude: 7.3986,
+      accuracyMeters: 10,
+    };
+    try {
+      await pool.query(
+        `UPDATE deliveries SET channel = 'INTERNAL', status = 'IN_TRANSIT',
+          "assignedStaffAccountId" = NULL, "assignedDeliveryAgentAccountId" = $2 WHERE id = $1`,
+        [fixture.deliveryId, account.id],
+      );
+      const result = await recordAssignedAgentLocation(fixture.deliveryId, account.id, location);
+      expect(result.duplicate).toBe(false);
+      expect(result.event.source).toBe("INTERNAL_AGENT");
+      await expect(recordAssignedAgentLocation(fixture.deliveryId, randomUUID(), {
+        ...location, deduplicationKey: `unassigned-${randomUUID()}`,
+      })).rejects.toMatchObject({ statusCode: 404 });
+    } finally {
+      await prisma.deliveryTrackingEvent.deleteMany({ where: { deliveryId: fixture.deliveryId, deduplicationKey: location.deduplicationKey } });
+      await pool.query(`UPDATE deliveries SET "assignedDeliveryAgentAccountId" = NULL WHERE id = $1`, [fixture.deliveryId]);
+      await prisma.deliveryAgentAccount.delete({ where: { id: account.id } });
+    }
   });
 
   it("rejects tracking event sources that do not match the delivery channel", async () => {
