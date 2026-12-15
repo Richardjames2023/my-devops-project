@@ -14,6 +14,7 @@ import {
   pickPackageItem,
 } from "./fulfillment.service";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
+import { reconcileLegacyLocationAllocations } from "../inventory/inventory-location-reconciliation.service";
 
 const packageIdSchema = z.object({
   packageId: z.uuid("Invalid package ID"),
@@ -130,4 +131,26 @@ export async function listWorkQueue(req: AuthenticatedRequest, res: Response): P
   }
   const result = await listFulfillmentWorkQueue(req.user.id, warehouseIdResult.data);
   res.status(200).json(result);
+}
+
+
+export async function reconcileWorkQueueReservations(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (req.user?.identityType !== "STAFF") {
+    res.status(403).json({ message: "Staff authentication is required" });
+    return;
+  }
+  const parsed = z.object({ orderIds: z.array(z.uuid()).min(1).max(100) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const results = await reconcileLegacyLocationAllocations(req.user.id, parsed.data.orderIds);
+  const reconciled = results.filter((item) => item.status === "reconciled").length;
+  const failed = results.filter((item) => item.status === "failed").length;
+  res.status(failed > 0 ? 207 : 200).json({
+    message: "Eligible legacy reservation allocations processed",
+    reconciled,
+    failed,
+    results,
+  });
 }
