@@ -299,6 +299,64 @@ async function renderStaffInvitationDelivery(
   return renderStaffInvitationEmail(invitation.email, url.toString());
 }
 
+
+async function renderDeliveryAgentInvitationDelivery(
+  delivery: ClaimedDelivery,
+  tx: Prisma.TransactionClient,
+) {
+  const data = delivery.templateData;
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid delivery partner invitation email payload");
+  const payload = data as Record<string, unknown>;
+  if (typeof payload.invitationId !== "string" || !isEncryptedSecretEnvelope(payload.encryptedToken)) {
+    throw new Error("Invalid delivery partner invitation email payload");
+  }
+  if (!env.STAFF_INVITATION_ENCRYPTION_KEY && !env.STAFF_INVITATION_ENCRYPTION_KEYRING) {
+    throw new Error("Invitation email encryption is not configured");
+  }
+  const keyring = getInvitationEncryptionKeyring(
+    env.STAFF_INVITATION_ENCRYPTION_KEY, env.STAFF_INVITATION_ENCRYPTION_KEYRING,
+    env.STAFF_INVITATION_ENCRYPTION_ACTIVE_KEY_ID,
+  );
+  const token = decryptInvitationSecret(payload.encryptedToken, keyring);
+  const [invitation] = await tx.$queryRaw<Array<{ email: string; tokenHash: string; isValid: boolean }>>`
+    SELECT email, "tokenHash", status = 'PENDING' AND "expiresAt" > NOW() AS "isValid"
+    FROM delivery_agent_invitations WHERE id = ${payload.invitationId}::uuid FOR UPDATE
+  `;
+  const expectedHash = hashRefreshToken(token);
+  const expected = Buffer.from(expectedHash, "hex");
+  const current = Buffer.from(invitation?.tokenHash ?? "", "hex");
+  if (!invitation?.isValid || invitation.email !== delivery.recipientEmail ||
+      expected.length !== current.length || !timingSafeEqual(expected, current)) {
+    throw new StaleStaffInvitationDeliveryError();
+  }
+  if (!env.APP_BASE_URL) throw new Error("Application base URL is not configured");
+  const url = new URL("/delivery-agent/accept-invitation", env.APP_BASE_URL);
+  if (!isValidStaffInvitationAcceptanceUrl(url.toString(), env.NODE_ENV)) throw new Error("Delivery partner invitation URL is invalid");
+  url.hash = new URLSearchParams({ token }).toString();
+  return renderStaffInvitationEmail(invitation.email, url.toString());
+}
+
+async function sendDeliveryAgentInvitationDelivery(
+  delivery: ClaimedDelivery,
+  provider: EmailProvider,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const rendered = await renderDeliveryAgentInvitationDelivery(delivery, tx);
+    const result = await provider.send({
+      to: delivery.recipientEmail, subject: rendered.subject, html: rendered.html,
+      text: rendered.text, idempotencyKey: "notification-email:" + delivery.id,
+    });
+    const updated = await tx.notificationEmailDelivery.updateMany({
+      where: { id: delivery.id, status: "PROCESSING", lockedBy: delivery.lockedBy },
+      data: {
+        status: "ACCEPTED", providerMessageId: result.messageId, acceptedAt: new Date(),
+        lockedAt: null, lockedBy: null, lastError: null,
+      },
+    });
+    if (updated.count !== 1) throw new Error("Notification email delivery lease was lost");
+  }, { maxWait: 10_000, timeout: 45_000 });
+}
+
 async function sendStaffInvitationDelivery(
   delivery: ClaimedDelivery,
   provider: EmailProvider,
@@ -425,6 +483,31 @@ export async function processNotificationEmailBatch(
   let failed = 0;
 
   for (const delivery of deliveries) {
+    if (delivery.templateKey === "delivery-agent.invitation") {
+      try {
+        await sendDeliveryAgentInvitationDelivery(delivery, provider);
+        accepted += 1;
+      } catch (error) {
+        if (error instanceof StaleStaffInvitationDeliveryError) {
+          await markSuppressed(delivery);
+          continue;
+        }
+        failed += 1;
+        try {
+          const safeError = error instanceof EmailProviderError
+            ? new EmailProviderError("Delivery partner invitation email delivery failed", error.retryable, error.statusCode)
+            : new Error("Delivery partner invitation email could not be prepared or sent");
+          await markFailed(delivery, safeError);
+        } catch (recordError) {
+          logger.error("Failed to record delivery partner invitation email failure", undefined,
+            { deliveryId: delivery.id, ...safeEmailErrorContext(recordError) });
+        }
+        logger.error("Delivery partner invitation email delivery failed", undefined,
+          { deliveryId: delivery.id, ...safeEmailErrorContext(error) });
+      }
+      continue;
+    }
+
     if (delivery.templateKey === "staff.invitation") {
       try {
         await sendStaffInvitationDelivery(delivery, provider);
