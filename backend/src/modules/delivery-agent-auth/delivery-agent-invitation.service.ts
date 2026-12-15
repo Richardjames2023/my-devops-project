@@ -10,6 +10,24 @@ import { isValidStaffInvitationAcceptanceUrl } from "../../config/url-validation
 import { encryptInvitationSecret, getInvitationEncryptionKeyring } from "../staff/staff-invitation-encryption";
 
 const normalizeEmail = (value: string) => value.trim().toLowerCase();
+
+async function assertDeliveryAgentManager(tx: Prisma.TransactionClient, actorId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM staff_accounts WHERE id = ${actorId}::uuid FOR UPDATE`;
+  const actor = await tx.staffAccount.findUnique({
+    where: { id: actorId },
+    select: {
+      status: true,
+      roles: { select: { role: { select: { name: true, permissions: { select: { permission: { select: { name: true } } } } } } } },
+    },
+  });
+  const roles = actor?.roles.map(({ role }) => role.name) ?? [];
+  const permissions = actor?.roles.flatMap(({ role }) => role.permissions.map(({ permission }) => permission.name)) ?? [];
+  if (!actor || actor.status !== "ACTIVE" || roles.includes("DELIVERY_AGENT") ||
+      (!roles.includes("BUSINESS_OWNER") && !permissions.includes("orders.manage"))) {
+    throw new AppError("An active delivery operations manager is required", 403);
+  }
+}
+
 async function expiry(tx: Prisma.TransactionClient): Promise<Date> {
   const [row] = await tx.$queryRaw<Array<{ expiresAt: Date }>>`
     SELECT NOW() + (${env.STAFF_INVITATION_TTL_HOURS} * INTERVAL '1 hour') AS "expiresAt"
@@ -78,6 +96,7 @@ export async function createDeliveryAgentInvitation(
   const email = normalizeEmail(input.email);
   const token = crypto.randomBytes(32).toString("hex");
   return prisma.$transaction(async (tx) => {
+    await assertDeliveryAgentManager(tx, actorId);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${email}, 0))`;
     const existing = await tx.deliveryAgentAccount.findUnique({ where: { email }, select: { id: true } });
     if (existing) throw new AppError("A delivery partner account already exists for this email", 409);
@@ -125,6 +144,7 @@ export async function listDeliveryAgentInvitations() {
 }
 export async function revokeDeliveryAgentInvitation(actorId: string, id: string) {
   await prisma.$transaction(async (tx) => {
+    await assertDeliveryAgentManager(tx, actorId);
     const rows = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT id FROM delivery_agent_invitations WHERE id = ${id}::uuid FOR UPDATE
     `;
