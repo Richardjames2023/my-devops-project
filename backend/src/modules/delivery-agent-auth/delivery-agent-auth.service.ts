@@ -3,7 +3,7 @@ import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { generateAccessToken } from "../../common/utils/jwt";
 import { generateRefreshToken, hashRefreshToken } from "../../common/utils/refreshToken";
-import { hashPassword, verifyPassword } from "../../common/utils/password";
+import { verifyPassword } from "../../common/utils/password";
 import { REFRESH_TOKEN_EXPIRES_IN_DAYS } from "../../config/auth";
 
 function expiresAtFromNow(): Date {
