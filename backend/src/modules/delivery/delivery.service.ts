@@ -606,7 +606,7 @@ export async function unassignDeliveryAgentFromHub(hubId: string, deliveryAgentA
     if (!current) throw new AppError("Agent is not currently assigned to this hub", 404);
     return tx.deliveryAgentHubAssignment.update({
       where: { id: current.id }, data: { unassignedAt: new Date() },
-      include: { hub: true, profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } } },
+      include: { hub: true, profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true } }, deliveryAgentAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } } },
     });
   });
 }

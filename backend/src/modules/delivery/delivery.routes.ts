@@ -121,7 +121,6 @@ router.get(
   authenticate,
   requireDeliveryAgent,
   listAssignedDeliveriesController,
-  listAssignedDeliveriesController,
 );
 
 router.post(
