@@ -37,10 +37,7 @@ export async function recordAgentDeliveryLocation(
       },
     });
 
-    if (
-      !delivery ||
-      delivery.assignedDeliveryAgentAccountId !== deliveryAgentAccountId
-    ) {
+    if (!delivery || delivery.assignedDeliveryAgentAccountId !== deliveryAgentAccountId) {
       throw new AppError("Delivery not found", 404);
     }
     if (delivery.channel !== "INTERNAL") {
@@ -59,13 +56,14 @@ export async function recordAgentDeliveryLocation(
         input.longitude.toFixed(6),
       ].join(":"))
       .digest("hex");
+    const deduplicationKey = `agent-gps:${digest}`;
 
-    const event = await tx.deliveryTrackingEvent.create({
-      data: {
+    const result = await tx.deliveryTrackingEvent.createMany({
+      data: [{
         deliveryId,
         source: "INTERNAL_AGENT",
         externalEventId: digest,
-        deduplicationKey: `agent-gps:${digest}`,
+        deduplicationKey,
         rawStatus: "LOCATION_UPDATE",
         occurredAt,
         location: {
@@ -79,15 +77,16 @@ export async function recordAgentDeliveryLocation(
           deliveryAgentAccountId,
           receivedAt: new Date().toISOString(),
         },
-      },
-      select: {
-        id: true,
-        deliveryId: true,
-        occurredAt: true,
-        location: true,
-      },
+      }],
+      skipDuplicates: true,
     });
 
-    return { event, duplicate: false };
+    const event = await tx.deliveryTrackingEvent.findUnique({
+      where: { deduplicationKey },
+      select: { id: true, deliveryId: true, occurredAt: true, location: true },
+    });
+    if (!event) throw new AppError("Unable to persist delivery location", 500);
+
+    return { event, duplicate: result.count === 0 };
   });
 }
