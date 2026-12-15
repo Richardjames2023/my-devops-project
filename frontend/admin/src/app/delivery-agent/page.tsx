@@ -408,7 +408,7 @@ export default function DeliveryAgentWorkspace() {
       const notes = [
         `Recipient: ${recipient.trim()}`,
         deliveryNote.trim() ? `Delivery note: ${deliveryNote.trim()}` : "",
-      ].filter(Boolean).join("\\n");
+      ].filter(Boolean).join("\n");
       const response = await request(`/api/v1/deliveries/${activeJob.id}/attempts`, {
         method: "POST", body: JSON.stringify({ status: "SUCCESSFUL", notes }),
       });
