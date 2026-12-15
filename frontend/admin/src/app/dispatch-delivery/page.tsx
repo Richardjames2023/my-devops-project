@@ -10,7 +10,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Channel = "Internal" | "External";
-type Status = "Ready for dispatch" | "Assigned" | "Picked up" | "In transit" | "Out for delivery" | "Delivered" | "Failed";
+type Status = "Ready for dispatch" | "Assigned" | "Picked up" | "In transit" | "Out for delivery" | "Delivered" | "Failed" | "Cancelled" | "Returned";
 type Event = { title: string; detail: string; time: string };
 type Shipment = {
   id: string; order: string; packageRef: string; customer: string; phone: string;
@@ -27,19 +27,19 @@ const partners = [
   { name:"Partner courier · manual", type:"Manual partner", coverage:"Abuja · sample coverage", state:"Manual workflow", capabilities:["Shipment reference","Manual tracking updates"], tone:"violet" },
   { name:"Sandbox courier", type:"Sandbox adapter", coverage:"Test environment only", state:"Sandbox only", capabilities:["Create shipment","Tracking simulation","Cancellation simulation"], tone:"cyan" },
 ];
-const statuses: Status[] = ["Ready for dispatch","Assigned","Picked up","In transit","Out for delivery","Delivered","Failed"];
+const statuses: Status[] = ["Ready for dispatch","Assigned","Picked up","In transit","Out for delivery","Delivered","Failed","Cancelled","Returned"];
 const statusTone: Record<Status,string> = {
   "Ready for dispatch":"bg-blue-500/10 text-blue-600", Assigned:"bg-indigo-500/10 text-indigo-600",
   "Picked up":"bg-violet-500/10 text-violet-600", "In transit":"bg-cyan-500/10 text-cyan-600",
   "Out for delivery":"bg-amber-500/10 text-amber-600", Delivered:"bg-emerald-500/10 text-emerald-600",
-  Failed:"bg-rose-500/10 text-rose-600",
+  Failed:"bg-rose-500/10 text-rose-600", Cancelled:"bg-muted text-muted-foreground", Returned:"bg-orange-500/10 text-orange-600",
 };
 
 function mapLiveDelivery(d:LiveDelivery):Shipment {
   const o=d.package.fulfillment.order;
   const v=o.shippingAddress;
   const address=typeof v==="string"?v:v&&typeof v==="object"?Object.values(v as Record<string,unknown>).filter(x=>typeof x==="string"||typeof x==="number").join(", "):"Address unavailable";
-  const labels:Record<string,Status>={PENDING:"Ready for dispatch",ASSIGNED:"Assigned",PICKED_UP:"Picked up",IN_TRANSIT:"In transit",OUT_FOR_DELIVERY:"Out for delivery",DELIVERED:"Delivered",FAILED:"Failed",CANCELLED:"Failed",RETURNED:"Failed"};
+  const labels:Record<string,Status>={PENDING:"Ready for dispatch",ASSIGNED:"Assigned",PICKED_UP:"Picked up",IN_TRANSIT:"In transit",OUT_FOR_DELIVERY:"Out for delivery",DELIVERED:"Delivered",FAILED:"Failed",CANCELLED:"Cancelled",RETURNED:"Returned"};
   return {id:d.id,order:o.orderNumber,packageRef:d.package.id,customer:o.customerName||o.customerEmail||"Customer",phone:o.customerPhone||"",address,area:address,tracking:d.package.trackingNumber||d.externalReference||"—",channel:d.channel==="EXTERNAL"?"External":"Internal",provider:d.provider||(d.channel==="INTERNAL"?"ClickClickBuy delivery":"External courier"),agent:d.assignedStaff?d.assignedStaff.firstName+" "+d.assignedStaff.lastName:"Unassigned",status:labels[d.status]||"Ready for dispatch",eta:"—",updated:"Live",attempts:d.attempts.length,timeline:d.attempts.map(a=>({title:a.status.replaceAll("_"," "),detail:a.notes||"Delivery attempt recorded",time:new Date(a.attemptedAt).toLocaleString()}))};
 }
 
@@ -180,7 +180,7 @@ export default function DispatchDeliveryPage() {
 
     {activeTab==="shipments"&&<section className="rounded-2xl bg-card p-4"><SectionHeading title="All shipments" description="Search and review every internal and external delivery"/><ShipmentTable availableAgents={["Unassigned",...liveAgents.filter(a=>a.status==="ACTIVE").map(a=>a.firstName+" "+a.lastName)]} rows={pageRows} allCount={visibleRows.length} query={query} onQuery={v=>{setQuery(v);setPage(1);}} statusFilter={statusFilter} onStatusFilter={v=>{setStatusFilter(v);setPage(1);}} onSelect={id=>{setDetailId(id);}} page={page} pageCount={pageCount} pageSize={pageSize} onPage={setPage} onPageSize={v=>{setPageSize(v);setPage(1);}}/></section>}
 
-    {detail&&<ShipmentDetail shipment={detail} onClose={()=>setDetailId(null)} onAssign={assignAgent} availableAgents={["Unassigned",...liveAgents.filter(a=>["ACTIVE","AVAILABLE"].includes(a.status)||a.firstName+" "+a.lastName===detail.agent).map(a=>a.firstName+" "+a.lastName)]} onEvent={addEvent} note={trackingNote} onNote={setTrackingNote} onAddNote={recordTrackingUpdate}/>}
+    {detail&&<ShipmentDetail shipment={detail} onClose={()=>setDetailId(null)} onAssign={assignAgent} availableAgents={["Unassigned",...liveAgents.filter(a=>["ACTIVE","AVAILABLE"].includes(a.status)||a.firstName+" "+a.lastName===detail.agent).map(a=>a.firstName+" "+a.lastName)]} onEvent={addEvent} note={trackingNote} onNote={setTrackingNote} onAddNote={recordTrackingUpdate} saving={saving}/>}
   </div>;
 }
 
@@ -195,16 +195,16 @@ function ShipmentTable({rows,onSelect,onAssign,availableAgents=["Unassigned"],al
   </div>;
 }
 
-function ShipmentDetail({shipment,onClose,onAssign,availableAgents,onEvent,note,onNote,onAddNote}:{
-  shipment:Shipment;onClose:()=>void;onAssign:(id:string,agent:string)=>void;availableAgents:string[];onEvent:(id:string,title:string,detail:string,status?:Status)=>void;note:string;onNote:(v:string)=>void;onAddNote:()=>void;
+function ShipmentDetail({shipment,onClose,onAssign,availableAgents,onEvent,note,onNote,onAddNote,saving}:{
+  shipment:Shipment;onClose:()=>void;onAssign:(id:string,agent:string)=>void;availableAgents:string[];onEvent:(id:string,title:string,detail:string,status?:Status)=>void;note:string;onNote:(v:string)=>void;onAddNote:()=>void;saving:boolean;
 }) {
   return <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div role="dialog" aria-modal="true" aria-labelledby="shipment-detail-title" className="my-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl">
     <div className="flex items-start justify-between"><div><p className="text-xs text-muted-foreground">Shipment details · {shipment.channel} delivery</p><h2 id="shipment-detail-title" className="mt-1 text-xl font-semibold">{shipment.order}</h2><p className="mt-1 text-sm text-muted-foreground">{shipment.packageRef} · {shipment.customer} · {shipment.phone}</p></div><button onClick={onClose} aria-label="Close details" className="rounded-lg p-2 hover:bg-muted"><X size={18}/></button></div>
     <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">Delivery address</p><p className="mt-1 text-sm">{shipment.address}</p></div><div className="rounded-xl bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">Tracking reference</p><p className="mt-1 break-all text-sm">{shipment.tracking}</p></div><div className="rounded-xl bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">Channel / provider</p><p className="mt-1 text-sm">{shipment.channel} · {shipment.provider}</p></div><div className="rounded-xl bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">Delivery assignment</p><p className="mt-1 text-sm">{shipment.agent}</p></div></div>
     {shipment.channel==="Internal"&&<div className="mt-4 rounded-xl bg-muted/30 p-3"><label className="mb-2 block text-[10px] text-muted-foreground">Assign internal delivery agent</label><Select value={shipment.agent} onValueChange={v=>onAssign(shipment.id,v)}><SelectTrigger className="h-9 text-xs"><SelectValue/></SelectTrigger><SelectContent>{availableAgents.map(a=><SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent></Select></div>}
     <div className="mt-5"><h3 className="text-sm font-semibold">Shipment event history</h3><div className="mt-3 space-y-3">{shipment.timeline.map((event,i)=><div key={i} className="flex gap-3"><span className="mt-1 h-2 w-2 rounded-full bg-cyan-500"/><div><p className="text-xs font-semibold">{event.title}</p><p className="mt-1 text-xs text-muted-foreground">{event.detail} · {event.time}</p></div></div>)}</div></div>
-    {shipment.channel==="External"&&<div className="mt-4 rounded-xl bg-muted/30 p-3"><label className="mb-2 block text-[10px] text-muted-foreground">Save courier tracking reference</label><div className="flex gap-2"><input value={note} onChange={e=>onNote(e.target.value)} placeholder="Enter courier tracking or booking reference" className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-xs"/><button onClick={onAddNote} disabled={!note.trim()} className="rounded-lg bg-[#0D62F1] px-3 text-xs font-medium text-white disabled:opacity-40">Add note</button></div></div>}
+    {!["Delivered","Failed","Cancelled","Returned"].includes(shipment.status)&&<div className="mt-4 rounded-xl bg-muted/30 p-3"><label className="mb-2 block text-[10px] text-muted-foreground">{shipment.channel==="Internal"?"Hand over to external courier · tracking reference":"Save courier tracking reference"}</label><div className="flex gap-2"><input value={note} onChange={e=>onNote(e.target.value)} placeholder="Enter courier tracking or booking reference" className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-xs"/><button onClick={onAddNote} disabled={!note.trim()||saving} className="rounded-lg bg-[#0D62F1] px-3 text-xs font-medium text-white disabled:opacity-40">{shipment.channel==="Internal"?"Save & hand over":"Save reference"}</button></div></div>}
     <p className="mt-5 rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground">Delivery records and status changes are persisted by the backend. GPS positions, ETA calculations and courier-provider automation require connected integrations.</p>
-    <div className="mt-4 flex flex-wrap justify-between gap-2"><div className="flex gap-2"><button onClick={()=>onEvent(shipment.id,"Marked picked up","Sample pickup confirmation","Picked up")} className="rounded-lg border border-border px-3 py-2 text-[10px]">Mark picked up</button><button onClick={()=>onEvent(shipment.id,"Marked in transit","Sample status update","In transit")} className="rounded-lg border border-border px-3 py-2 text-[10px]">Mark in transit</button></div><button onClick={onClose} className="rounded-lg bg-[#0D62F1] px-4 py-2 text-xs font-semibold text-white">Close</button></div>
+    <div className="mt-4 flex flex-wrap justify-between gap-2"><div className="flex flex-wrap gap-2">{shipment.channel==="Internal"&&shipment.status==="Assigned"&&<button disabled={saving} onClick={()=>onEvent(shipment.id,"Marked picked up","Package collected by delivery agent","Picked up")} className="rounded-lg border border-border px-3 py-2 text-[10px] disabled:opacity-40">Mark picked up</button>}{shipment.channel==="Internal"&&shipment.status==="Picked up"&&<button disabled={saving} onClick={()=>onEvent(shipment.id,"Marked in transit","Delivery agent started the route","In transit")} className="rounded-lg border border-border px-3 py-2 text-[10px] disabled:opacity-40">Mark in transit</button>}{shipment.channel==="Internal"&&shipment.status==="In transit"&&<button disabled={saving} onClick={()=>onEvent(shipment.id,"Out for delivery","Delivery is on its final route","Out for delivery")} className="rounded-lg border border-border px-3 py-2 text-[10px] disabled:opacity-40">Out for delivery</button>}{shipment.channel==="Internal"&&shipment.status==="Out for delivery"&&<button disabled={saving} onClick={()=>onEvent(shipment.id,"Delivered","Delivery completed","Delivered")} className="rounded-lg border border-border px-3 py-2 text-[10px] disabled:opacity-40">Mark delivered</button>}</div><button onClick={onClose} className="rounded-lg bg-[#0D62F1] px-4 py-2 text-xs font-semibold text-white">Close</button></div>
   </div></div>;
 }
