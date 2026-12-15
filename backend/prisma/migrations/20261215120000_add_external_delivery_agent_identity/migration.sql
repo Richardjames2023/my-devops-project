@@ -60,6 +60,8 @@ ALTER TABLE "delivery_agent_invitations" ADD CONSTRAINT "delivery_agent_invitati
 
 ALTER TABLE "delivery_agent_profiles"
   ADD COLUMN "deliveryAgentAccountId" UUID;
+ALTER TABLE "delivery_agent_profiles"
+  ALTER COLUMN "staffAccountId" DROP NOT NULL;
 ALTER TABLE "deliveries"
   ADD COLUMN "assignedDeliveryAgentAccountId" UUID;
 
