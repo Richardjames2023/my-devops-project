@@ -186,3 +186,17 @@ export const chatHandoffLimiter = rateLimit({
   legacyHeaders: false,
   message: rateLimitMessage("Too many human support requests. Please try again later."),
 });
+
+
+// Authenticated delivery-agent GPS ingestion; allow frequent live position updates.
+export const deliveryAgentLocationLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  keyGenerator: (req: Request) => {
+    const deliveryAgentId = (req as Request & { user?: { id: string } }).user?.id;
+    return deliveryAgentId ? `delivery-agent:${deliveryAgentId}` : ipKeyGenerator(req.ip ?? "");
+  },
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: rateLimitMessage("Too many GPS updates. Please try again shortly."),
+});
