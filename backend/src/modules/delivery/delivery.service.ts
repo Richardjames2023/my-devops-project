@@ -498,6 +498,7 @@ export async function updateDeliveryAgentProfile(
     emergencyContactName?: string | null;
     emergencyContactPhone?: string | null;
     emergencyContactRelationship?: string | null;
+    availabilityStatus?: "OFFLINE" | "AVAILABLE" | "ON_DELIVERY" | "UNAVAILABLE";
   },
 ) {
   await getDeliveryAgentProfile(staffAccountId);
