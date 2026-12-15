@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useStaffSession } from "@/lib/staff-session";
+import { useDeliveryAgentSession } from "@/lib/delivery-agent-session";
 import {
   ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2, BadgeCheck, Info, AlertTriangle,
   ChevronRight, ClipboardCheck, ClipboardList, Package, PackageCheck, Route,
@@ -43,7 +43,7 @@ type HistoryFilter = "all" | HistoryOutcome;
 type AgentProfile = {
   availabilityStatus: "OFFLINE" | "AVAILABLE" | "ON_DELIVERY" | "UNAVAILABLE";
   phone?: string | null;
-  staffAccount?: { firstName?: string | null; lastName?: string | null; email?: string | null };
+  deliveryAgentAccount?: { firstName?: string | null; lastName?: string | null; email?: string | null };
   hubAssignments?: Array<{ hub?: { name?: string; address?: string | null; city?: string | null; state?: string | null } }>;
   vehicles?: unknown[];
 };
@@ -128,7 +128,7 @@ export default function DeliveryAgentWorkspace() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [agentProfile, setAgentProfile] = useState<AgentProfile | null>(null);
   const [apiError, setApiError] = useState("");
-  const { request, staff } = useStaffSession();
+  const { request, account } = useDeliveryAgentSession();
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [deliveryStatus, setDeliveryStatus] = useState<DeliveryStatus>("accepted");
   const [proofSaved, setProofSaved] = useState(false);
@@ -146,7 +146,7 @@ export default function DeliveryAgentWorkspace() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [notice, setNotice] = useState("");
   const online = agentProfile?.availabilityStatus === "AVAILABLE" || agentProfile?.availabilityStatus === "ON_DELIVERY";
-  const agentName = [agentProfile?.staffAccount?.firstName ?? staff?.firstName, agentProfile?.staffAccount?.lastName ?? staff?.lastName].filter(Boolean).join(" ") || "Delivery agent";
+  const agentName = [agentProfile?.deliveryAgentAccount?.firstName ?? account?.firstName, agentProfile?.deliveryAgentAccount?.lastName ?? account?.lastName].filter(Boolean).join(" ") || "Delivery agent";
   const agentInitials = agentName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "DA";
   const assignedHub = agentProfile?.hubAssignments?.[0]?.hub;
   const hubName = assignedHub?.name || "No hub assigned";
@@ -661,7 +661,7 @@ export default function DeliveryAgentWorkspace() {
               <p className="text-center text-[9px] text-slate-400">ClickClickBuy delivery log · Assigned delivery records</p>
             </div>
           ) : (
-            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy agent details, assigned hub and vehicle records.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">{agentInitials}</div><div><p className="text-base font-bold">{agentName}</p><p className="mt-1 text-xs text-slate-500">Internal delivery agent</p></div></div><div className="mt-5 grid gap-x-6 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">{agentProfile?.phone || "Not provided"}</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">{hubName} · {hubAddress}</span></div></div></div><button onClick={updateAgentAvailability} className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button><div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">Vehicle records will appear here when the vehicle workspace is connected to the delivery APIs.</div></div>
+            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy agent details, assigned hub and vehicle records.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">{agentInitials}</div><div><p className="text-base font-bold">{agentName}</p><p className="mt-1 text-xs text-slate-500">Delivery partner</p></div></div><div className="mt-5 grid gap-x-6 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">{agentProfile?.phone || "Not provided"}</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">{hubName} · {hubAddress}</span></div></div></div><button onClick={updateAgentAvailability} className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button><div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">Vehicle records will appear here when the vehicle workspace is connected to the delivery APIs.</div></div>
           )}
             </>
           )}
