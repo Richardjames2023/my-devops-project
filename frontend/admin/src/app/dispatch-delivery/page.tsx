@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStaffSession } from "@/lib/staff-session";
 import {
   Activity, AlertTriangle, ArrowUpRight, Bike, Building2,
@@ -18,6 +18,7 @@ type Shipment = {
   agent: string; status: Status; eta: string; updated: string; attempts: number; timeline: Event[];
 };
 type Tab = "overview" | "internal" | "external" | "shipments";
+type LiveAgent = {id:string;firstName:string;lastName:string;email:string;status:string;_count:{assignedDeliveries:number}};
 type LiveDelivery = { id:string; status:string; channel:string; provider:string|null; externalReference:string|null; assignedStaffAccountId:string|null; assignedStaff:{id:string;firstName:string;lastName:string}|null; package:{id:string;trackingNumber:string|null;fulfillment:{order:{orderNumber:string;customerName:string|null;customerEmail:string|null;customerPhone:string|null;shippingAddress:unknown}}}; attempts:{id:string;status:string;attemptedAt:string;notes:string|null}[] };
 
 const seed: Shipment[] = [];
@@ -34,7 +35,6 @@ const statusTone: Record<Status,string> = {
   "Out for delivery":"bg-amber-500/10 text-amber-600", Delivered:"bg-emerald-500/10 text-emerald-600",
   Failed:"bg-rose-500/10 text-rose-600",
 };
-const agents = ["Unassigned"];
 
 function mapLiveDelivery(d:LiveDelivery):Shipment {
   const o=d.package.fulfillment.order;
@@ -53,11 +53,10 @@ function SectionHeading({ title, description, action }: { title:string; descript
 
 export default function DispatchDeliveryPage() {
   const { request, ready } = useStaffSession();
-  const [liveDeliveries,setLiveDeliveries] = useState<LiveDelivery[]>([]);
   const [liveLoading,setLiveLoading] = useState(true);
   const [liveError,setLiveError] = useState("");
   const [rows,setRows] = useState<Shipment[]>(seed);
-  const [liveAgents,setLiveAgents] = useState<any[]>([]);
+  const [liveAgents,setLiveAgents] = useState<LiveAgent[]>([]);
   const [saving,setSaving] = useState(false);
   const [activeTab,setActiveTab] = useState<Tab>("overview");
   const [query,setQuery] = useState("");
@@ -65,23 +64,20 @@ export default function DispatchDeliveryPage() {
   const [detailId,setDetailId] = useState<string|null>(null);
   const [page,setPage] = useState(1);
   const [pageSize,setPageSize] = useState("10");
-  const [bookingId,setBookingId] = useState("s1");
   const [actionFeedback,setActionFeedback] = useState("");
-  const [bookingPartner,setBookingPartner] = useState("Partner courier · manual");
   const [trackingNote,setTrackingNote] = useState("");
-  const [agentAvailability,setAgentAvailability] = useState<Record<string,string>>({});
-  const loadLive = async () => {
+  const loadLive = useCallback(async () => {
     setLiveLoading(true); setLiveError("");
     try {
       const pair=await Promise.all([request("/api/v1/deliveries/dispatch?page=1&pageSize=100"),request("/api/v1/deliveries/agents")]);
       const data=await Promise.all(pair.map(r=>r.json()));
       if(!pair[0].ok)throw new Error(data[0].message||"Unable to load deliveries");
       if(!pair[1].ok)throw new Error(data[1].message||"Unable to load delivery agents");
-      const items:LiveDelivery[]=data[0].items||[];setLiveDeliveries(items);setLiveAgents(data[1].agents||[]);setRows(items.map(mapLiveDelivery));
+      const items:LiveDelivery[]=data[0].items||[];setLiveAgents(data[1].agents||[]);setRows(items.map(mapLiveDelivery));
     } catch(e) {setLiveError(e instanceof Error?e.message:"Unable to load dispatch data");}
     finally {setLiveLoading(false);}
-  };
-  useEffect(()=>{if(ready)void loadLive();},[ready,request]);
+  },[request]);
+  useEffect(()=>{if(ready)void loadLive();},[ready,loadLive]);
   const detail = rows.find(r=>r.id===detailId) ?? null;
   const internalRows = rows.filter(r=>r.channel==="Internal");
   const externalRows = rows.filter(r=>r.channel==="External");
@@ -93,7 +89,6 @@ export default function DispatchDeliveryPage() {
   const pageCount = Math.max(1,Math.ceil(visibleRows.length/Number(pageSize)));
   const pageRows = visibleRows.slice((page-1)*Number(pageSize),page*Number(pageSize));
   const count = (status:Status)=>rows.filter(r=>r.status===status).length;
-  const update = (id:string, fn:(r:Shipment)=>Shipment)=>setRows(current=>current.map(r=>r.id===id?fn(r):r));
   const assignAgent = async (id:string,agent:string)=>{
     const staff=liveAgents.find(a=>a.firstName+" "+a.lastName===agent);
     if(!staff){setActionFeedback("Choose an active delivery agent.");return;}
@@ -178,11 +173,8 @@ export default function DispatchDeliveryPage() {
 
     {activeTab==="external"&&<>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[{label:"Courier partners",value:"2",sub:"Sample registry"},{label:"External shipments",value:String(externalRows.length),sub:"Across partner workflows"},{label:"In transit",value:String(externalRows.filter(r=>["In transit","Out for delivery"].includes(r.status)).length),sub:"Partner-reported status (sample)"},{label:"Exceptions",value:String(externalRows.filter(r=>r.status==="Failed").length),sub:"Requires follow-up"}].map(k=><div key={k.label} className="rounded-xl bg-card p-4"><p className="text-xs text-muted-foreground">{k.label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{k.value}</p><p className="mt-1 text-[10px] text-muted-foreground">{k.sub}</p></div>)}</div>
-      <section className="rounded-2xl bg-card p-4"><SectionHeading title="Courier partner registry" description="Provider profiles and declared capabilities · no live credentials or connections"/>
+      <section className="rounded-2xl bg-card p-4"><SectionHeading title="Courier partner registry" description="Courier providers are listed for reference; booking automation is not configured"/>
         <div className="mt-4 grid gap-3 lg:grid-cols-2">{partners.map(p=><div key={p.name} className="rounded-xl bg-muted/30 p-4"><div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><div className={`flex h-10 w-10 items-center justify-center rounded-xl ${p.tone==="violet"?"bg-violet-500/10 text-violet-600":"bg-cyan-500/10 text-cyan-600"}`}><Building2 size={18}/></div><div><p className="text-xs font-semibold">{p.name}</p><p className="mt-1 text-[10px] text-muted-foreground">{p.type}</p></div></div><span className="rounded-full bg-muted px-2 py-1 text-[10px]">{p.state}</span></div><p className="mt-4 text-[10px] text-muted-foreground"><MapPin size={11} className="mr-1 inline"/>{p.coverage}</p><div className="mt-3 flex flex-wrap gap-1.5">{p.capabilities.map(c=><span key={c} className="rounded-md bg-background px-2 py-1 text-[10px] text-muted-foreground">{c}</span>)}</div></div>)}</div>
-      </section>
-      <section className="rounded-2xl bg-card p-4"><SectionHeading title="Create sample courier booking" description="Demonstrates the handover workflow; does not contact a courier"/>
-        <div className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_auto]"><div><label className="mb-1.5 block text-[10px] text-muted-foreground">Shipment awaiting courier</label><Select value={bookingId} onValueChange={setBookingId}><SelectTrigger className="h-10 text-xs"><SelectValue/></SelectTrigger><SelectContent>{rows.filter(r=>r.channel==="Internal"&&["Ready for dispatch","Assigned"].includes(r.status)).map(r=><SelectItem key={r.id} value={r.id}>{r.order} · {r.area}</SelectItem>)}</SelectContent></Select></div><div><label className="mb-1.5 block text-[10px] text-muted-foreground">Courier partner</label><Select value={bookingPartner} onValueChange={setBookingPartner}><SelectTrigger className="h-10 text-xs"><SelectValue/></SelectTrigger><SelectContent>{partners.map(p=><SelectItem key={p.name} value={p.name}>{p.name}</SelectItem>)}</SelectContent></Select></div><button onClick={registerBooking} className="mt-auto inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-4 text-xs font-semibold text-white hover:bg-[#0b55d0]"><Plus size={14}/>Create sample booking</button></div><p className="mt-2 text-[10px] text-muted-foreground">Choose an internal shipment awaiting courier handover. This updates only the local preview; no real booking reference is generated.</p>
       </section>
       <section className="rounded-2xl bg-card p-4"><SectionHeading title="External shipment queue" description="Live partner shipment references, status and tracking history"/><ShipmentTable availableAgents={agents.filter(a=>a==="Unassigned"||(agentAvailability[a]??agentsSeed.find(item=>item.name===a)?.status)==="Available")} rows={pageRows} allCount={visibleRows.length} query={query} onQuery={v=>{setQuery(v);setPage(1);}} statusFilter={statusFilter} onStatusFilter={v=>{setStatusFilter(v);setPage(1);}} onSelect={id=>{setDetailId(id);}} page={page} pageCount={pageCount} pageSize={pageSize} onPage={setPage} onPageSize={v=>{setPageSize(v);setPage(1);}}/></section>
       <section className="rounded-2xl bg-card p-4"><SectionHeading title="Partner exceptions & reconciliation" description="Operational checks to resolve before considering an external shipment complete"/><div className="mt-4 grid gap-3 md:grid-cols-3">{[{icon:<Clock3 size={16}/>,title:"Stale tracking",detail:"Identify bookings with no recent courier update."},{icon:<AlertTriangle size={16}/>,title:"Delivery exceptions",detail:"Review failed, delayed or disputed partner events."},{icon:<ShieldCheck size={16}/>,title:"Status reconciliation",detail:"Compare partner events with our delivery record before closing."}].map(x=><div key={x.title} className="rounded-xl bg-muted/30 p-3"><div className="flex items-center gap-2 text-amber-600">{x.icon}<p className="text-xs font-semibold text-foreground">{x.title}</p></div><p className="mt-2 text-[10px] leading-5 text-muted-foreground">{x.detail}</p></div>)}</div></section>
