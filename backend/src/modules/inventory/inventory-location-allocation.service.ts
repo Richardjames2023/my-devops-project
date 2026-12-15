@@ -63,7 +63,7 @@ export async function allocateReservationLocations(
       ON wd."warehouseId"=w.id AND wd."zoneId"=${deliveryZoneId ?? null}::uuid AND wd."isActive"=true
     WHERE b."productVariantId"=${productVariantId}::uuid
       AND l.type='STORAGE' AND l."isActive"=true AND w."isActive"=true
-      AND (${allowedWarehouseIds ? Prisma.sql`w.id IN (${Prisma.join(allowedWarehouseIds)})` : Prisma.sql`TRUE`})
+      AND (${allowedWarehouseIds === undefined} OR w.id = ANY(${allowedWarehouseIds ?? []}::uuid[]))
       AND (${deliveryZoneId ?? null}::uuid IS NULL
         OR NOT EXISTS (SELECT 1 FROM warehouse_delivery_zones wz WHERE wz."zoneId"=${deliveryZoneId ?? null}::uuid AND wz."isActive"=true)
         OR wd.id IS NOT NULL)
