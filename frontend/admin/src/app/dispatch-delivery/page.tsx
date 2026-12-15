@@ -18,8 +18,8 @@ type Shipment = {
   agent: string; status: Status; eta: string; updated: string; attempts: number; timeline: Event[];
 };
 type Tab = "overview" | "internal" | "external" | "shipments";
-type LiveAgent = {id:string;firstName:string;lastName:string;email:string;status:string;_count:{assignedDeliveries:number}};
-type LiveDelivery = { id:string; status:string; channel:string; provider:string|null; externalReference:string|null; assignedStaffAccountId:string|null; assignedStaff:{id:string;firstName:string;lastName:string}|null; package:{id:string;trackingNumber:string|null;fulfillment:{order:{orderNumber:string;customerName:string|null;customerEmail:string|null;customerPhone:string|null;shippingAddress:unknown}}}; attempts:{id:string;status:string;attemptedAt:string;notes:string|null}[] };
+type LiveAgent = {id:string;firstName:string;lastName:string;email:string;status:string;_count:{deliveries:number}};
+type LiveDelivery = { id:string; status:string; channel:string; provider:string|null; externalReference:string|null; assignedDeliveryAgentAccountId:string|null; assignedDeliveryAgent:{id:string;firstName:string;lastName:string}|null; package:{id:string;trackingNumber:string|null;fulfillment:{order:{orderNumber:string;customerName:string|null;customerEmail:string|null;customerPhone:string|null;shippingAddress:unknown}}}; attempts:{id:string;status:string;attemptedAt:string;notes:string|null}[] };
 
 
 const statuses: Status[] = ["Ready for dispatch","Assigned","Picked up","In transit","Out for delivery","Delivered","Failed","Cancelled","Returned"];
@@ -35,7 +35,7 @@ function mapLiveDelivery(d:LiveDelivery):Shipment {
   const v=o.shippingAddress;
   const address=typeof v==="string"?v:v&&typeof v==="object"?Object.values(v as Record<string,unknown>).filter(x=>typeof x==="string"||typeof x==="number").join(", "):"Address unavailable";
   const labels:Record<string,Status>={PENDING:"Ready for dispatch",ASSIGNED:"Assigned",PICKED_UP:"Picked up",IN_TRANSIT:"In transit",OUT_FOR_DELIVERY:"Out for delivery",DELIVERED:"Delivered",FAILED:"Failed",CANCELLED:"Cancelled",RETURNED:"Returned"};
-  return {id:d.id,order:o.orderNumber,packageRef:d.package.id,customer:o.customerName||o.customerEmail||"Customer",phone:o.customerPhone||"",address,area:address,tracking:d.package.trackingNumber||d.externalReference||"—",channel:d.channel==="EXTERNAL"?"External":"Internal",provider:d.provider||(d.channel==="INTERNAL"?"ClickClickBuy delivery":"External courier"),agent:d.assignedStaff?d.assignedStaff.firstName+" "+d.assignedStaff.lastName:"Unassigned",status:labels[d.status]||"Ready for dispatch",eta:"—",updated:"Live",attempts:d.attempts.length,timeline:d.attempts.map(a=>({title:a.status.replaceAll("_"," "),detail:a.notes||"Delivery attempt recorded",time:new Date(a.attemptedAt).toLocaleString()}))};
+  return {id:d.id,order:o.orderNumber,packageRef:d.package.id,customer:o.customerName||o.customerEmail||"Customer",phone:o.customerPhone||"",address,area:address,tracking:d.package.trackingNumber||d.externalReference||"—",channel:d.channel==="EXTERNAL"?"External":"Internal",provider:d.provider||(d.channel==="INTERNAL"?"ClickClickBuy delivery":"External courier"),agent:d.assignedDeliveryAgent?d.assignedDeliveryAgent.firstName+" "+d.assignedDeliveryAgent.lastName:"Unassigned",status:labels[d.status]||"Ready for dispatch",eta:"—",updated:"Live",attempts:d.attempts.length,timeline:d.attempts.map(a=>({title:a.status.replaceAll("_"," "),detail:a.notes||"Delivery attempt recorded",time:new Date(a.attemptedAt).toLocaleString()}))};
 }
 
 function StatusPill({ status }: { status: Status }) {
@@ -87,7 +87,7 @@ export default function DispatchDeliveryPage() {
     const staff=liveAgents.find(a=>a.firstName+" "+a.lastName===agent);
     if(!staff){setActionFeedback("Choose an active delivery agent.");return;}
     setSaving(true);
-    try {const response=await request("/api/v1/deliveries/"+id+"/assignment",{method:"PATCH",body:JSON.stringify({staffAccountId:staff.id})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to assign agent");setActionFeedback("Delivery assigned to "+agent+".");await loadLive();}
+    try {const response=await request("/api/v1/deliveries/"+id+"/assignment",{method:"PATCH",body:JSON.stringify({deliveryAgentAccountId:staff.id})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to assign agent");setActionFeedback("Delivery assigned to "+agent+".");await loadLive();}
     catch(e){setActionFeedback(e instanceof Error?e.message:"Unable to assign agent");}finally{setSaving(false);}
   };
   const addEvent = async (id:string,_title:string,_detailText:string,status?:Status)=>{
