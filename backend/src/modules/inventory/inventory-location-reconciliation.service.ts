@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { createAuditLog } from "../../common/utils/audit-log";
@@ -29,7 +28,7 @@ export async function reconcileLegacyLocationAllocations(
   for (const orderId of orderIds) {
     try {
       const result = await prisma.$transaction(async (tx) => {
-        await tx.$queryRaw(Prisma.sql`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`);
+        await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
         const accessibleWarehouseIds = await getAccessibleWarehouseIds(tx, staffAccountId);
         if (accessibleWarehouseIds.length === 0) {
           throw new AppError("No active warehouses are accessible to this staff account", 403);
