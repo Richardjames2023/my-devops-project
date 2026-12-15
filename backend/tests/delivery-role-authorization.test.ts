@@ -128,4 +128,34 @@ describe("Delivery Agent route permissions", () => {
     expect(response.status).toBe(403);
     expect(mocks.createDelivery).not.toHaveBeenCalled();
   });
+
+  it("does not allow a legacy staff identity to use partner-only delivery routes", async () => {
+    const response = await request(app)
+      .get("/api/v1/deliveries/mine")
+      .set("Authorization", "Bearer " + makeToken("STAFF"));
+    expect(response.status).toBe(403);
+    expect(mocks.listAssignedDeliveries).not.toHaveBeenCalled();
+  });
+
+  it("does not allow a delivery partner to access staff profile endpoints", async () => {
+    const response = await request(app)
+      .get("/api/v1/staff-auth/me")
+      .set("Authorization", "Bearer " + makeToken("DELIVERY_AGENT"));
+    expect(response.status).toBe(403);
+  });
+
+  it("passes external account identity to delivery attempt ownership checks", async () => {
+    mocks.createDeliveryAttempt.mockResolvedValue({ attempt: { id: "attempt-id" } });
+    const response = await request(app)
+      .post(`/api/v1/deliveries/${deliveryId}/attempts`)
+      .set("Authorization", "Bearer " + makeToken("DELIVERY_AGENT"))
+      .send({ status: "CUSTOMER_UNAVAILABLE" });
+    expect(response.status).toBe(201);
+    expect(mocks.createDeliveryAttempt).toHaveBeenCalledWith(
+      deliveryId,
+      { status: "CUSTOMER_UNAVAILABLE" },
+      { deliveryAgentAccountId: staffId, canManageAllDeliveries: false },
+    );
+  });
+
 });
