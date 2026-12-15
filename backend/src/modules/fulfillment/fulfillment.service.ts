@@ -15,6 +15,11 @@ export async function listFulfillmentWorkQueue(staffAccountId: string, warehouse
       where: {
         status: "CONFIRMED",
         heldAt: null,
+        OR: [
+          { fulfillment: null },
+          { fulfillment: { packages: { none: {} } } },
+          { fulfillment: { packages: { some: { status: { in: ["PENDING", "PACKING", "PACKED"] } } } } },
+        ],
         inventoryReservations: {
           some: {
             status: "CONFIRMED",
