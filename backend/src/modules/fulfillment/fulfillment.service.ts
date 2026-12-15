@@ -349,6 +349,17 @@ export async function updatePackageStatus(
     if (status === "PACKING" && pkg.items.length === 0) {
       throw new AppError("An empty package cannot enter packing", 400);
     }
+    if (status === "PACKING") {
+      for (const item of pkg.items) {
+        const picked = await tx.packageItemPick.aggregate({
+          where: { packageItemId: item.id },
+          _sum: { quantity: true },
+        });
+        if ((picked._sum.quantity ?? 0) !== item.quantity) {
+          throw new AppError("Every package item must be fully picked before packing can begin", 409);
+        }
+      }
+    }
     if (status === "PACKED") {
       for (const item of pkg.items) {
         const picked = await tx.packageItemPick.aggregate({
