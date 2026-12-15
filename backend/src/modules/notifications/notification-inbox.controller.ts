@@ -1,6 +1,7 @@
 import type { Response } from "express";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../../common/middleware/authenticate";
+import type { NotificationRecipientType } from "@prisma/client";
 import {
   listNotifications,
   markAllNotificationsRead,
@@ -16,12 +17,17 @@ const notificationParamsSchema = z.object({
   notificationId: z.uuid("Invalid notification ID"),
 });
 
-function identityFromRequest(req: AuthenticatedRequest) {
-  if (!req.user) return null;
+function identityFromRequest(req: AuthenticatedRequest): {
+  recipientType: NotificationRecipientType;
+  recipientId: string;
+} | null {
+  if (!req.user || (req.user.identityType !== "CUSTOMER" && req.user.identityType !== "STAFF")) {
+    return null;
+  }
   return {
     recipientType: req.user.identityType,
     recipientId: req.user.id,
-  } as const;
+  };
 }
 
 export async function getInbox(req: AuthenticatedRequest, res: Response): Promise<void> {
