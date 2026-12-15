@@ -494,6 +494,7 @@ model StaffAccount {
   performedGoodsInspections                GoodsInspection[]                 @relation("GoodsInspectionInspector")
   performedPutawayMovements                 PutawayMovement[]                 @relation("PutawayMovementActor")
   deliveryAgentProfile                     DeliveryAgentProfile?
+  createdDeliveryAgentInvitations          DeliveryAgentInvitation[] @relation("DeliveryAgentInvitationCreator")
   managedAgentHubAssignments               DeliveryAgentHubAssignment[]     @relation("DeliveryAgentHubAssigner")
   reviewedAgentVehicles                     AgentVehicle[]                    @relation("AgentVehicleReviewer")
   agentVehicleReviews                       AgentVehicleReview[]
@@ -538,7 +539,8 @@ model DeliveryHub {
 
 model DeliveryAgentProfile {
   id                         String                       @id @default(uuid()) @db.Uuid
-  staffAccountId             String                       @unique @db.Uuid
+  staffAccountId             String?                      @unique @db.Uuid
+  deliveryAgentAccountId     String?                      @unique @db.Uuid
   agentCode                  String                       @unique @db.VarChar(40)
   phone                      String?                      @db.VarChar(30)
   photoUrl                   String?
@@ -546,7 +548,8 @@ model DeliveryAgentProfile {
   emergencyContactPhone      String?                      @db.VarChar(30)
   emergencyContactRelationship String?                     @db.VarChar(80)
   availabilityStatus         DeliveryAgentAvailability    @default(OFFLINE)
-  staffAccount               StaffAccount                 @relation(fields: [staffAccountId], references: [id], onDelete: Cascade)
+  staffAccount               StaffAccount?                @relation(fields: [staffAccountId], references: [id], onDelete: SetNull)
+  deliveryAgentAccount       DeliveryAgentAccount?        @relation(fields: [deliveryAgentAccountId], references: [id], onDelete: Cascade)
   hubAssignments             DeliveryAgentHubAssignment[]
   vehicles                   AgentVehicle[]
   shifts                     AgentShift[]
@@ -555,6 +558,63 @@ model DeliveryAgentProfile {
 
   @@index([availabilityStatus])
   @@map("delivery_agent_profiles")
+}
+
+model DeliveryAgentAccount {
+  id             String   @id @default(uuid()) @db.Uuid
+  email          String   @unique
+  firstName      String
+  lastName       String
+  phone          String?  @db.VarChar(30)
+  passwordHash   String?
+  status         String   @default("PENDING_SETUP") @db.VarChar(24)
+  emailVerifiedAt DateTime?
+  sessionVersion Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  profile        DeliveryAgentProfile?
+  refreshTokens  DeliveryAgentRefreshToken[]
+  deliveries     Delivery[] 
+
+  @@index([status])
+  @@map("delivery_agent_accounts")
+}
+
+model DeliveryAgentRefreshToken {
+  id                String               @id @default(uuid()) @db.Uuid
+  deliveryAgentAccountId String           @db.Uuid
+  familyId          String               @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenHash         String               @unique
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  createdAt         DateTime             @default(now())
+  account           DeliveryAgentAccount @relation(fields: [deliveryAgentAccountId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryAgentAccountId])
+  @@index([familyId, revokedAt])
+  @@index([expiresAt])
+  @@map("delivery_agent_refresh_tokens")
+}
+
+model DeliveryAgentInvitation {
+  id                      String        @id @default(uuid()) @db.Uuid
+  email                   String
+  firstName               String
+  lastName                String
+  tokenHash               String        @unique
+  status                  String        @default("PENDING") @db.VarChar(24)
+  expiresAt               DateTime
+  acceptedAt              DateTime?
+  revokedAt               DateTime?
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  createdByStaffAccountId String?       @db.Uuid
+  createdBy               StaffAccount? @relation("DeliveryAgentInvitationCreator", fields: [createdByStaffAccountId], references: [id], onDelete: SetNull)
+
+  @@index([email, status])
+  @@index([expiresAt, status])
+  @@index([createdByStaffAccountId])
+  @@map("delivery_agent_invitations")
 }
 
 model DeliveryAgentHubAssignment {
@@ -1812,8 +1872,10 @@ model Delivery {
   shippedAt              DateTime?
   deliveredAt            DateTime?
   assignedStaffAccountId String?                   @db.Uuid
+  assignedDeliveryAgentAccountId String?           @db.Uuid
   package                Package                   @relation(fields: [packageId], references: [id])
   assignedStaff          StaffAccount?             @relation("DeliveryAssignedStaff", fields: [assignedStaffAccountId], references: [id], onDelete: SetNull)
+  assignedDeliveryAgent  DeliveryAgentAccount?     @relation(fields: [assignedDeliveryAgentAccountId], references: [id], onDelete: SetNull)
   courierProvider        CourierProvider?          @relation(fields: [providerCode], references: [code], onDelete: SetNull)
   attempts               DeliveryAttempt[]
   trackingEvents         DeliveryTrackingEvent[]
@@ -1825,6 +1887,7 @@ model Delivery {
   @@index([provider])
   @@index([providerCode])
   @@index([assignedStaffAccountId])
+  @@index([assignedDeliveryAgentAccountId])
   @@map("deliveries")
 }
 
