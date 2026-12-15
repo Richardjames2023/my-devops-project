@@ -86,7 +86,7 @@ describe("Delivery Agent route permissions", () => {
     expect(mocks.listAssignedDeliveries).toHaveBeenCalledWith(staffId);
   });
 
-  it("allows an agent to update delivery status through the deliveries permission", async () => {
+  it("allows an external partner to update delivery status through its own identity", async () => {
     const response = await request(app)
       .patch(`/api/v1/deliveries/${deliveryId}/status`)
       .set("Authorization", "Bearer " + makeToken())

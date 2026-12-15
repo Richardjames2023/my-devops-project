@@ -344,7 +344,7 @@ describe("PostgreSQL hybrid delivery foundation", () => {
       expect(attempt.attempt.status).toBe("CUSTOMER_UNAVAILABLE");
     } finally {
       await prisma.notificationOutbox.deleteMany({
-        where: { aggregateId: fixture.deliveryId, eventType: "delivery.assigned" },
+        where: { aggregateId: fixture.deliveryId, eventType: { in: ["delivery.assigned", "delivery.progress"] } },
       });
       await pool.query(
         `UPDATE deliveries SET status = 'IN_TRANSIT', "assignedStaffAccountId" = NULL,
