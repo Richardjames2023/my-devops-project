@@ -302,6 +302,7 @@ export async function updateMyDeliveryAgentProfileController(
     emergencyContactName,
     emergencyContactPhone,
     emergencyContactRelationship,
+    availabilityStatus,
   } = parsed.data;
   const profile = await updateDeliveryAgentProfile(req.user.id, {
     ...(phone !== undefined ? { phone } : {}),
@@ -309,6 +310,7 @@ export async function updateMyDeliveryAgentProfileController(
     ...(emergencyContactName !== undefined ? { emergencyContactName } : {}),
     ...(emergencyContactPhone !== undefined ? { emergencyContactPhone } : {}),
     ...(emergencyContactRelationship !== undefined ? { emergencyContactRelationship } : {}),
+    ...(availabilityStatus !== undefined ? { availabilityStatus } : {}),
   });
   res.status(200).json({ message: "Delivery agent profile updated successfully", profile });
 }
