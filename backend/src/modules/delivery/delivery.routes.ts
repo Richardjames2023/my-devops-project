@@ -29,8 +29,7 @@ import {
 } from "./agent-vehicle-document.controller";
 import { uploadAgentVehicleDocument } from "./agent-vehicle-document.upload";
 import { authenticate } from "../../common/middleware/authenticate";
-import { requireStaff } from "../../common/middleware/authorize";
-import { authorize, requireCustomer } from "../../common/middleware/authorize";
+import { authorize, requireCustomer, requireStaff } from "../../common/middleware/authorize";
 import { guestOrderRetrievalLimiter } from "../../common/middleware/rate-limit.middleware";
 import {
   updateTracking,
@@ -85,11 +84,11 @@ router.patch(
 );
 
 // Delivery agents manage only their own registered vehicles.
-router.get("/agent-profile/me/vehicles", authenticate, listMyAgentVehiclesController);
-router.post("/agent-profile/me/vehicles", authenticate, createMyAgentVehicleController);
-router.patch("/agent-profile/me/vehicles/:vehicleId", authenticate, updateMyAgentVehicleController);
-router.post("/agent-profile/me/vehicles/:vehicleId/resubmit", authenticate, resubmitMyAgentVehicleController);
-router.delete("/agent-profile/me/vehicles/:vehicleId", authenticate, deactivateMyAgentVehicleController);
+router.get("/agent-profile/me/vehicles", authenticate, requireStaff, listMyAgentVehiclesController);
+router.post("/agent-profile/me/vehicles", authenticate, requireStaff, createMyAgentVehicleController);
+router.patch("/agent-profile/me/vehicles/:vehicleId", authenticate, requireStaff, updateMyAgentVehicleController);
+router.post("/agent-profile/me/vehicles/:vehicleId/resubmit", authenticate, requireStaff, resubmitMyAgentVehicleController);
+router.delete("/agent-profile/me/vehicles/:vehicleId", authenticate, requireStaff, deactivateMyAgentVehicleController);
 router.post(
   "/agent-profile/me/vehicles/:vehicleId/documents/:documentType",
   authenticate,
