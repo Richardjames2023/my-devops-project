@@ -716,7 +716,7 @@ export async function loginStaff(
   if (staff.status !== "ACTIVE") throw new AppError("Staff account is inactive", 403);
 
   const context = await staffAuthContext(staff.id);
-  const tokens = createStaffTokens(staff.id, staff.sessionVersion, context.roles, context.permissions);
+  if (context.roles.includes("DELIVERY_AGENT")) {\n    throw new AppError("Delivery partners must use the delivery partner sign-in", 403);\n  }\n  const tokens = createStaffTokens(staff.id, staff.sessionVersion, context.roles, context.permissions);
   await prisma.$transaction(async (tx) => {
     // Use the same account row lock as staff status/role mutations so login
     // cannot issue a fresh session while an account is being suspended.

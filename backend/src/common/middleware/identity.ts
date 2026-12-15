@@ -96,3 +96,41 @@ export async function requireStaff(
     next(error);
   }
 }
+
+
+export async function requireDeliveryAgent(
+  req: AuthenticatedRequest,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> {
+  if (!req.user) {
+    next(new AppError("Authentication required", 401));
+    return;
+  }
+  if (req.user.identityType !== "DELIVERY_AGENT") {
+    next(new AppError("A delivery partner account is required", 403));
+    return;
+  }
+
+  try {
+    const account = await prisma.deliveryAgentAccount.findUnique({
+      where: { id: req.user.id },
+      select: {
+        status: true,
+        sessionVersion: true,
+        emailVerifiedAt: true,
+        profile: { select: { id: true } },
+      },
+    });
+    if (!account || account.status !== "ACTIVE" || !account.emailVerifiedAt ||
+        account.sessionVersion !== (req.user.sessionVersion ?? 0) || !account.profile) {
+      next(new AppError("Delivery partner account is inactive or its session has expired", 401));
+      return;
+    }
+    req.user.roles = ["DELIVERY_AGENT"];
+    req.user.permissions = [];
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
