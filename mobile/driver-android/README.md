@@ -4,11 +4,13 @@ This is a thin Capacitor Android shell for the existing `/delivery-agent` worksp
 
 ## Current status
 
-- Android wrapper scaffold created.
+- Android wrapper scaffold created and committed to the active delivery-agent branch.
+- Authenticated backend GPS ingestion is available at `POST /api/v1/deliveries/:deliveryId/location`; it verifies the delivery-agent identity, delivery assignment, internal-delivery channel and active delivery status, validates coordinates/timestamps, and stores deduplicated `INTERNAL_AGENT` tracking events.
+- The existing web delivery-agent workspace now sends foreground browser geolocation updates while an assigned delivery is picked up or in transit. This is an initial integration only; it does not guarantee tracking while Android suspends the WebView.
 - Application ID: `com.clickclickbuy.driver` (provisional; confirm before the first distributed APK because changing it later changes the Android application identity).
 - The wrapper can load the deployed agent workspace through Capacitor's remote server URL.
 - No APK has been built or distributed yet.
-- Native background GPS and Google Navigation Connect are not enabled by this scaffold. They require the next implementation stages and real Google Cloud/app registration.
+- Native Android foreground-service GPS and Google turn-by-turn navigation are not enabled yet. They require the native Android project, location permissions, a persistent foreground notification, Google Cloud configuration and real-device validation.
 
 ## Configure the hosted agent workspace
 
@@ -28,7 +30,7 @@ The `www/index.html` file is a safe local fallback shown when no remote URL is c
 ## Implementation stages
 
 1. **Use the existing production-backed agent workspace.** Keep the existing delivery-agent login, assignments, profile, availability, delivery status and history backed by the authenticated delivery-agent APIs. Preserve the existing visual design and do not introduce a second driver UI.
-2. **Add the Android native bridge.** Implement permission-aware location tracking, lifecycle handling, secure delivery-agent session handoff, and an Android foreground location service with a persistent notification. A browser geolocation watch alone is not sufficient for dependable background tracking.
+2. **Add the Android native bridge.** Replace the foreground-only browser location source with permission-aware native location tracking, lifecycle handling, secure delivery-agent session handoff, and an Android foreground location service with a persistent notification. A browser geolocation watch alone is not sufficient for dependable background tracking.
 3. **Add Google navigation integration.** Verify Google Navigation SDK / Navigation Connect availability and requirements for the deployment region and chosen app distribution model. Configure the Google Cloud project, API restrictions, Android package identity, app verification and driver consent as required. Keep all service-account credentials on the backend.
 4. **Persist and display location.** Add an authenticated, delivery-agent-scoped location ingestion path with validation, rate limiting, deduplication, timestamps and retention controls. Reuse the existing delivery tracking event history where appropriate; never trust a delivery ID supplied by the client without checking that it is assigned to the authenticated delivery-agent account.
 5. **Build and test the private APK.** Test permission denial/revocation, app backgrounding, device reboot, network loss/recovery, token expiry, battery restrictions, trip completion and location freshness on real Android devices.
