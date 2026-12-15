@@ -126,6 +126,9 @@ async function getDelegableRoles(
     if (role.name === "CUSTOMER") {
       throw new AppError("Customer is not a staff role", 400);
     }
+    if (role.name === "DELIVERY_AGENT") {
+      throw new AppError("Delivery partners must be invited through delivery partner invitations", 400);
+    }
     if (role.name === "BUSINESS_OWNER" && !isBusinessOwner) {
       throw new AppError("Only a business owner can delegate the BUSINESS_OWNER role", 403);
     }
@@ -593,6 +596,9 @@ export async function acceptStaffInvitation(input: {
       throw new AppError("This staff invitation is invalid, expired, or already used", 400);
     }
     if (!invitation.roles.length) throw new AppError("This invitation has no assigned staff roles", 409);
+    if (invitation.roles.some(({ role }) => role.name === "DELIVERY_AGENT")) {
+      throw new AppError("Delivery partners must complete a delivery partner invitation", 409);
+    }
 
     const claimed = await tx.$queryRaw<Array<{ id: string }>>`
       UPDATE staff_invitations

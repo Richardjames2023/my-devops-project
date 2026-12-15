@@ -46,10 +46,11 @@ export async function createInvitation(req: AuthenticatedRequest, res: Response)
 export async function listInvitations(_req: AuthenticatedRequest, res: Response): Promise<void> {
   res.status(200).json({ invitations: await listDeliveryAgentInvitations() });
 }
-export async function revokeInvitation(req: Request, res: Response): Promise<void> {
+export async function revokeInvitation(req: AuthenticatedRequest, res: Response): Promise<void> {
   const parsed = z.object({ invitationId: z.uuid() }).safeParse(req.params);
   if (!parsed.success) { res.status(400).json({ message: "Invalid invitation ID" }); return; }
-  await revokeDeliveryAgentInvitation(parsed.data.invitationId);
+  if (!req.user) throw new AppError("Authentication required", 401);
+  await revokeDeliveryAgentInvitation(req.user.id, parsed.data.invitationId);
   res.status(200).json({ message: "Delivery partner invitation revoked" });
 }
 export async function exchangeInvitation(req: Request, res: Response): Promise<void> {

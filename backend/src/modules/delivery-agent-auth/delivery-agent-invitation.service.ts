@@ -4,6 +4,7 @@ import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { hashPassword } from "../../common/utils/password";
 import { hashRefreshToken } from "../../common/utils/refreshToken";
+import { createAuditLog } from "../../common/utils/audit-log";
 import { env } from "../../config/env";
 import { isValidStaffInvitationAcceptanceUrl } from "../../config/url-validation";
 import { encryptInvitationSecret, getInvitationEncryptionKeyring } from "../staff/staff-invitation-encryption";
@@ -93,6 +94,13 @@ export async function createDeliveryAgentInvitation(
     const delivery = await queueInvitationEmail(tx, {
       id: created.id, email, token, tokenHash: hashRefreshToken(token),
     });
+    await createAuditLog(tx, {
+      staffAccountId: actorId,
+      action: "DELIVERY_AGENT_INVITATION_CREATED",
+      entity: "DeliveryAgentInvitation",
+      entityId: created.id,
+      newValues: { email, expiresAt: created.expiresAt.toISOString() },
+    });
     return {
       invitation: {
         id: created.id, email: created.email, firstName: created.firstName, lastName: created.lastName,
@@ -115,7 +123,7 @@ export async function listDeliveryAgentInvitations() {
     orderBy: { createdAt: "desc" },
   });
 }
-export async function revokeDeliveryAgentInvitation(id: string) {
+export async function revokeDeliveryAgentInvitation(actorId: string, id: string) {
   await prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT id FROM delivery_agent_invitations WHERE id = ${id}::uuid FOR UPDATE
@@ -126,6 +134,12 @@ export async function revokeDeliveryAgentInvitation(id: string) {
     });
     if (!updated.count) throw new AppError("Only pending delivery partner invitations can be revoked", 409);
     await suppressInvitationEmail(tx, id);
+    await createAuditLog(tx, {
+      staffAccountId: actorId,
+      action: "DELIVERY_AGENT_INVITATION_REVOKED",
+      entity: "DeliveryAgentInvitation",
+      entityId: id,
+    });
   });
 }
 export async function exchangeDeliveryAgentInvitation(token: string) {
