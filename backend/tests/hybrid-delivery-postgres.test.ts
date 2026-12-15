@@ -23,7 +23,7 @@ const {
 const { processCourierWebhook } = await import("../src/modules/delivery/courier-webhook.service");
 const { getGuestOrderDeliveryTracking } = await import("../src/modules/delivery/delivery-tracking.service");
 const { hashGuestOrderAccessToken } = await import("../src/modules/orders/guest-order-access");
-const { assignDelivery, updateDeliveryStatus, createDeliveryAttempt } = await import("../src/modules/delivery/delivery.service");
+const { assignDelivery, updateDeliveryStatus, createDeliveryAttempt, listAssignedDeliveries } = await import("../src/modules/delivery/delivery.service");
 const { staffRecordTrackingEventSchema, agentLocationUpdateSchema } = await import("../src/modules/delivery/hybrid-delivery.validation");
 const {
   requestCourierShipment,
@@ -307,6 +307,52 @@ describe("PostgreSQL hybrid delivery foundation", () => {
       `UPDATE deliveries SET channel = 'INTERNAL', "providerCode" = NULL, status = 'IN_TRANSIT' WHERE id = $1`,
       [fixture.deliveryId],
     );
+  });
+
+
+  it("assigns internal deliveries to a separate delivery partner identity and enforces ownership", async () => {
+    const account = await prisma.deliveryAgentAccount.create({
+      data: {
+        email: `assignment-agent-${randomUUID()}@example.test`,
+        firstName: "Assigned",
+        lastName: "Partner",
+        status: "ACTIVE",
+        emailVerifiedAt: new Date(),
+        profile: { create: { agentCode: `ASG-${randomUUID().slice(0, 12)}` } },
+      },
+    });
+    try {
+      await pool.query(
+        `UPDATE deliveries SET channel = 'INTERNAL', status = 'PENDING',
+          "assignedStaffAccountId" = NULL, "assignedDeliveryAgentAccountId" = NULL WHERE id = $1`,
+        [fixture.deliveryId],
+      );
+      const assigned = await assignDelivery(fixture.deliveryId, account.id);
+      expect(assigned.assignedDeliveryAgentAccountId).toBe(account.id);
+      expect(assigned.assignedStaffAccountId).toBeNull();
+      expect((await listAssignedDeliveries(account.id)).map((item) => item.id)).toContain(fixture.deliveryId);
+      await expect(updateDeliveryStatus(fixture.deliveryId, "PICKED_UP", {
+        deliveryAgentAccountId: randomUUID(), canManageAllDeliveries: false,
+      })).rejects.toMatchObject({ statusCode: 404 });
+      const progressed = await updateDeliveryStatus(fixture.deliveryId, "PICKED_UP", {
+        deliveryAgentAccountId: account.id, canManageAllDeliveries: false,
+      });
+      expect(progressed.status).toBe("PICKED_UP");
+      const attempt = await createDeliveryAttempt(fixture.deliveryId, { status: "CUSTOMER_UNAVAILABLE" }, {
+        deliveryAgentAccountId: account.id, canManageAllDeliveries: false,
+      });
+      expect(attempt.attempt.status).toBe("CUSTOMER_UNAVAILABLE");
+    } finally {
+      await prisma.notificationOutbox.deleteMany({
+        where: { aggregateId: fixture.deliveryId, eventType: "delivery.assigned" },
+      });
+      await pool.query(
+        `UPDATE deliveries SET status = 'IN_TRANSIT', "assignedStaffAccountId" = NULL,
+          "assignedDeliveryAgentAccountId" = NULL WHERE id = $1`,
+        [fixture.deliveryId],
+      );
+      await prisma.deliveryAgentAccount.delete({ where: { id: account.id } });
+    }
   });
 
   it("prevents delivery partner assignment to an external delivery", async () => {
