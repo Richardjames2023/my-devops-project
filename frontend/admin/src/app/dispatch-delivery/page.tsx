@@ -20,21 +20,9 @@ type Shipment = {
 type Tab = "overview" | "internal" | "external" | "shipments";
 type LiveDelivery = { id:string; status:string; channel:string; package:{id:string;fulfillment:{order:{orderNumber:string;customerName:string|null;customerEmail:string|null}}} };
 
-const seed: Shipment[] = [
-  { id:"s1", order:"CCB-10479", packageRef:"PKG-10479-01", customer:"Zainab Bello", phone:"+234 706 111 9004", address:"18 Adetokunbo Ademola Crescent, Wuse 2, Abuja", area:"Wuse 2", tracking:"CCB-TRK-10479-01", channel:"Internal", provider:"ClickClickBuy delivery", agent:"Unassigned", status:"Ready for dispatch", eta:"Today · 12:00–15:00", updated:"Just packed", attempts:0, timeline:[{title:"Package packed",detail:"Packing checks completed",time:"07 Dec · 11:06"}] },
-  { id:"s2", order:"CCB-10476", packageRef:"PKG-10476-01", customer:"Tunde Adeyemi", phone:"+234 803 555 0142", address:"22 Usuma Street, Maitama, Abuja", area:"Maitama", tracking:"CCB-TRK-10476-01", channel:"Internal", provider:"ClickClickBuy delivery", agent:"Ada Okafor", status:"In transit", eta:"Today · 13:00–16:00", updated:"09:42", attempts:0, timeline:[{title:"Picked up",detail:"Collected by Ada Okafor",time:"08 Dec · 09:10"}] },
-  { id:"s3", order:"CCB-10470", packageRef:"PKG-10470-01", customer:"Chika Nwosu", phone:"+234 809 222 1188", address:"Plot 14, Gwarinpa Estate, Abuja", area:"Gwarinpa", tracking:"CCB-TRK-10470-01", channel:"External", provider:"Partner courier · manual", agent:"—", status:"Out for delivery", eta:"Today · 10:00–13:00", updated:"10:05 · partner update", attempts:0, timeline:[{title:"Out for delivery",detail:"Status received from partner (sample event)",time:"08 Dec · 10:05"}] },
-  { id:"s4", order:"CCB-10468", packageRef:"PKG-10468-01", customer:"Ifeoma Eze", phone:"+234 812 555 0091", address:"7 Aminu Kano Crescent, Wuse 2, Abuja", area:"Wuse 2", tracking:"CCB-TRK-10468-01", channel:"Internal", provider:"ClickClickBuy delivery", agent:"Fatima Bello", status:"Failed", eta:"Reschedule required", updated:"10:20", attempts:1, timeline:[{title:"Delivery failed",detail:"Customer unavailable",time:"08 Dec · 10:20"}] },
-  { id:"s5", order:"CCB-10465", packageRef:"PKG-10465-01", customer:"Emeka Obi", phone:"+234 803 400 5512", address:"No. 3, 1st Avenue, Gwarinpa, Abuja", area:"Gwarinpa", tracking:"CCB-TRK-10465-01", channel:"External", provider:"Partner courier · manual", agent:"—", status:"Delivered", eta:"Delivered · 07 Dec", updated:"Yesterday", attempts:1, timeline:[{title:"Delivered",detail:"Recipient confirmation · sample proof reference",time:"07 Dec · 15:42"}] },
-  { id:"s6", order:"CCB-10462", packageRef:"PKG-10462-01", customer:"Mariam Yusuf", phone:"+234 803 555 7721", address:"Aminu Kano Crescent, Abuja", area:"Wuse", tracking:"CCB-TRK-10462-01", channel:"External", provider:"Partner courier · manual", agent:"—", status:"Assigned", eta:"Tomorrow · 09:00–12:00", updated:"08:55 · booking pending", attempts:0, timeline:[{title:"Courier selected",detail:"External courier booking is illustrative only",time:"08 Dec · 08:55"}] },
-];
+const seed: Shipment[] = [];
 
-const agentsSeed = [
-  { name:"Ada Okafor", initials:"AO", area:"Maitama · Wuse", phone:"+234 803 100 2201", status:"On delivery", tasks:2, completed:8 },
-  { name:"Samuel Eze", initials:"SE", area:"Gwarinpa · Jabi", phone:"+234 806 220 1104", status:"Available", tasks:0, completed:6 },
-  { name:"Fatima Bello", initials:"FB", area:"Wuse 2 · Central", phone:"+234 809 330 4102", status:"On delivery", tasks:1, completed:11 },
-  { name:"Musa Ibrahim", initials:"MI", area:"Asokoro · Maitama", phone:"+234 701 440 5503", status:"Offline", tasks:0, completed:4 },
-];
+const agentsSeed: {name:string;initials:string;area:string;phone:string;status:string;tasks:number;completed:number}[] = [];
 const partners = [
   { name:"Partner courier · manual", type:"Manual partner", coverage:"Abuja · sample coverage", state:"Manual workflow", capabilities:["Shipment reference","Manual tracking updates"], tone:"violet" },
   { name:"Sandbox courier", type:"Sandbox adapter", coverage:"Test environment only", state:"Sandbox only", capabilities:["Create shipment","Tracking simulation","Cancellation simulation"], tone:"cyan" },
@@ -46,7 +34,7 @@ const statusTone: Record<Status,string> = {
   "Out for delivery":"bg-amber-500/10 text-amber-600", Delivered:"bg-emerald-500/10 text-emerald-600",
   Failed:"bg-rose-500/10 text-rose-600",
 };
-const agents = ["Unassigned", ...agentsSeed.map(a=>a.name)];
+const agents = ["Unassigned"];
 
 function StatusPill({ status }: { status: Status }) {
   return <span className={`inline-flex rounded-md px-2 py-1 text-[10px] font-medium ${statusTone[status]}`}>{status}</span>;
@@ -60,7 +48,9 @@ export default function DispatchDeliveryPage() {
   const [liveDeliveries,setLiveDeliveries] = useState<LiveDelivery[]>([]);
   const [liveLoading,setLiveLoading] = useState(true);
   const [liveError,setLiveError] = useState("");
-  const [rows,setRows] = useState(seed);
+  const [rows,setRows] = useState<Shipment[]>(seed);
+  const [liveAgents,setLiveAgents] = useState<any[]>([]);
+  const [saving,setSaving] = useState(false);
   const [activeTab,setActiveTab] = useState<Tab>("overview");
   const [query,setQuery] = useState("");
   const [statusFilter,setStatusFilter] = useState("All statuses");
@@ -132,14 +122,11 @@ export default function DispatchDeliveryPage() {
   return <div className="space-y-5 pb-10">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Truck size={14}/> Operations <span>/</span> Shipping & delivery</div><h1 className="text-2xl font-semibold tracking-tight">Logistics control tower</h1><p className="mt-1 text-sm text-muted-foreground">Manage ClickClickBuy delivery operations and external courier partners in one workspace.</p></div>
-      <span className="rounded-full bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-600">Preview mode · sample data</span>
+      <span className="rounded-full bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-600">Live operational data</span>
     </div>
 
-    <section className="rounded-2xl border border-[#0D62F1]/20 bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold">Live dispatch queue</h2><p className="mt-1 text-xs text-muted-foreground">Packages handed over from warehouse fulfilment appear here as persistent delivery records.</p></div><span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-600">Connected to backend</span></div>
-      {liveError&&<p className="mt-3 rounded-lg bg-rose-500/10 p-3 text-xs text-rose-600">{liveError}</p>}
-      {liveLoading?<p className="py-6 text-center text-xs text-muted-foreground">Loading live deliveries…</p>:liveDeliveries.length===0?<p className="py-6 text-center text-xs text-muted-foreground">No packages have been handed over to dispatch yet.</p>:<div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">{liveDeliveries.map(delivery=><div key={delivery.id} className="rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{delivery.package.fulfillment.order.orderNumber}</p><span className="rounded-md bg-muted px-2 py-1 text-[10px] font-medium">{delivery.status.replaceAll("_"," ")}</span></div><p className="mt-1 text-xs text-muted-foreground">{delivery.package.fulfillment.order.customerName||delivery.package.fulfillment.order.customerEmail||"Customer"}</p><p className="mt-1 text-[11px] text-muted-foreground">Package {delivery.package.id.slice(0,8)} · {delivery.channel}</p></div>)}</div>}
-    </section>
+    {liveError&&<p role="alert" className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-600">{liveError}</p>}
+    {liveLoading&&<p className="text-xs text-muted-foreground">Loading live delivery records…</p>}
     {actionFeedback&&<div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-[#0D62F1]/20 bg-[#0D62F1]/5 px-3 py-2 text-xs"><span>{actionFeedback}</span><button onClick={()=>setActionFeedback("")} aria-label="Dismiss message" className="text-muted-foreground hover:text-foreground"><X size={14}/></button></div>}
     <div className="flex gap-1 overflow-x-auto border-b border-border/70">
       {tabs.map(tab=><button key={tab.id} onClick={()=>openTab(tab.id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-xs font-medium transition ${activeTab===tab.id?"border-[#0D62F1] text-[#0D62F1]":"border-transparent text-muted-foreground hover:text-foreground"}`}>{tab.icon}{tab.label}{tab.count!==undefined&&<span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{tab.count}</span>}</button>)}
