@@ -19,6 +19,7 @@ type Shipment = {
 };
 type Tab = "overview" | "internal" | "external" | "shipments";
 type LiveAgent = {id:string;firstName:string;lastName:string;email:string;status:string;_count:{deliveries:number}};
+type AgentInvitation = {id:string;email:string;firstName:string;lastName:string;status:string;expiresAt:string};
 type LiveDelivery = { id:string; status:string; channel:string; provider:string|null; externalReference:string|null; assignedDeliveryAgentAccountId:string|null; assignedDeliveryAgent:{id:string;firstName:string;lastName:string}|null; package:{id:string;trackingNumber:string|null;fulfillment:{order:{orderNumber:string;customerName:string|null;customerEmail:string|null;customerPhone:string|null;shippingAddress:unknown}}}; attempts:{id:string;status:string;attemptedAt:string;notes:string|null}[] };
 
 
@@ -51,6 +52,11 @@ export default function DispatchDeliveryPage() {
   const [liveError,setLiveError] = useState("");
   const [rows,setRows] = useState<Shipment[]>([]);
   const [liveAgents,setLiveAgents] = useState<LiveAgent[]>([]);
+  const [invitations,setInvitations] = useState<AgentInvitation[]>([]);
+  const [inviteFirstName,setInviteFirstName] = useState("");
+  const [inviteLastName,setInviteLastName] = useState("");
+  const [inviteEmail,setInviteEmail] = useState("");
+  const [inviteBusy,setInviteBusy] = useState(false);
   const [saving,setSaving] = useState(false);
   const [activeTab,setActiveTab] = useState<Tab>("overview");
   const [query,setQuery] = useState("");
@@ -63,11 +69,12 @@ export default function DispatchDeliveryPage() {
   const loadLive = useCallback(async () => {
     setLiveLoading(true); setLiveError("");
     try {
-      const pair=await Promise.all([request("/api/v1/deliveries/dispatch?page=1&pageSize=100"),request("/api/v1/deliveries/agents")]);
+      const pair=await Promise.all([request("/api/v1/deliveries/dispatch?page=1&pageSize=100"),request("/api/v1/deliveries/agents"),request("/api/v1/deliveries/agents/invitations")]);
       const data=await Promise.all(pair.map(r=>r.json()));
       if(!pair[0].ok)throw new Error(data[0].message||"Unable to load deliveries");
       if(!pair[1].ok)throw new Error(data[1].message||"Unable to load delivery agents");
-      const items:LiveDelivery[]=data[0].items||[];setLiveAgents(data[1].agents||[]);setRows(items.map(mapLiveDelivery));
+      if(!pair[2].ok)throw new Error(data[2].message||"Unable to load delivery partner invitations");
+      const items:LiveDelivery[]=data[0].items||[];setLiveAgents(data[1].agents||[]);setInvitations(data[2].invitations||[]);setRows(items.map(mapLiveDelivery));
     } catch(e) {setLiveError(e instanceof Error?e.message:"Unable to load dispatch data");}
     finally {setLiveLoading(false);}
   },[request]);
@@ -90,6 +97,33 @@ export default function DispatchDeliveryPage() {
     try {const response=await request("/api/v1/deliveries/"+id+"/assignment",{method:"PATCH",body:JSON.stringify({deliveryAgentAccountId:staff.id})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to assign agent");setActionFeedback("Delivery assigned to "+agent+".");await loadLive();}
     catch(e){setActionFeedback(e instanceof Error?e.message:"Unable to assign agent");}finally{setSaving(false);}
   };
+
+  const sendAgentInvitation = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if(!inviteFirstName.trim()||!inviteLastName.trim()||!inviteEmail.trim())return;
+    setInviteBusy(true);
+    try {
+      const response=await request("/api/v1/deliveries/agents/invitations",{method:"POST",body:JSON.stringify({firstName:inviteFirstName,lastName:inviteLastName,email:inviteEmail})});
+      const payload=await response.json();
+      if(!response.ok)throw new Error(payload.message||"Unable to invite delivery partner");
+      setInviteFirstName("");setInviteLastName("");setInviteEmail("");
+      setActionFeedback("Invitation sent to "+inviteEmail+".");
+      await loadLive();
+    } catch(error) {setActionFeedback(error instanceof Error?error.message:"Unable to invite delivery partner");}
+    finally {setInviteBusy(false);}
+  };
+  const revokeAgentInvitation = async (id:string) => {
+    setSaving(true);
+    try {
+      const response=await request("/api/v1/deliveries/agents/invitations/"+id,{method:"DELETE"});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.message||"Unable to revoke invitation");
+      setActionFeedback("Delivery partner invitation revoked.");
+      await loadLive();
+    } catch(error) {setActionFeedback(error instanceof Error?error.message:"Unable to revoke invitation");}
+    finally {setSaving(false);}
+  };
+
   const addEvent = async (id:string,_title:string,_detailText:string,status?:Status)=>{
     if(!status)return;const map:Record<Status,string>={"Ready for dispatch":"PENDING",Assigned:"ASSIGNED","Picked up":"PICKED_UP","In transit":"IN_TRANSIT","Out for delivery":"OUT_FOR_DELIVERY",Delivered:"DELIVERED",Failed:"FAILED",Cancelled:"CANCELLED",Returned:"RETURNED"};setSaving(true);
     try{const response=await request("/api/v1/deliveries/"+id+"/status",{method:"PATCH",body:JSON.stringify({status:map[status]})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to update delivery");setActionFeedback("Delivery status updated.");await loadLive();}
@@ -140,13 +174,13 @@ export default function DispatchDeliveryPage() {
           </div>
         </section>
         <section className="rounded-2xl bg-card p-4"><SectionHeading title="Delivery capacity" description="Illustrative staffing and partner capacity"/><div className="mt-5 space-y-5">
-          <div><div className="flex justify-between text-xs"><span className="font-medium">Internal delivery</span><span className="text-muted-foreground">{liveAgents.length} registered agents</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-cyan-500" style={{width:(liveAgents.length?Math.min(100,liveAgents.filter(a=>a._count.assignedDeliveries>0).length/liveAgents.length*100):0)+"%"}}/></div><p className="mt-1 text-[10px] text-muted-foreground">{liveAgents.filter(a=>a._count.assignedDeliveries>0).length} with active assignments · {liveAgents.filter(a=>a._count.assignedDeliveries===0).length} without active assignments</p></div>
+          <div><div className="flex justify-between text-xs"><span className="font-medium">Internal delivery</span><span className="text-muted-foreground">{liveAgents.length} registered agents</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-cyan-500" style={{width:(liveAgents.length?Math.min(100,liveAgents.filter(a=>a._count.deliveries>0).length/liveAgents.length*100):0)+"%"}}/></div><p className="mt-1 text-[10px] text-muted-foreground">{liveAgents.filter(a=>a._count.assignedDeliveries>0).length} with active assignments · {liveAgents.filter(a=>a._count.assignedDeliveries===0).length} without active assignments</p></div>
           <div><div className="flex justify-between text-xs"><span className="font-medium">External couriers</span><span className="text-muted-foreground">2 sample partners</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full w-1/2 rounded-full bg-violet-500"/></div><p className="mt-1 text-[10px] text-muted-foreground">Partner capacity is not connected</p></div>
           <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs font-medium">Channel split</p><div className="mt-2 flex h-2 overflow-hidden rounded-full bg-muted"><div className="w-1/2 bg-cyan-500"/><div className="w-1/2 bg-violet-500"/></div><div className="mt-2 flex justify-between text-[10px] text-muted-foreground"><span>Internal {internalRows.length}</span><span>External {externalRows.length}</span></div></div>
         </div></section>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl bg-card p-4"><SectionHeading title="Internal delivery snapshot" description="Our own delivery staff and their workload" action={<button onClick={()=>openTab("internal")} className="text-xs font-medium text-[#0D62F1]">Open workspace <ArrowUpRight size={13} className="ml-1 inline"/></button>}/><div className="mt-4 grid grid-cols-2 gap-3">{[{label:"Agents",value:String(liveAgents.length)},{label:"Assigned tasks",value:String(internalRows.filter(r=>r.agent!=="Unassigned").length)},{label:"Unassigned",value:String(internalRows.filter(r=>r.agent==="Unassigned").length)},{label:"Completed",value:String(internalRows.filter(r=>r.status==="Delivered").length)}].map(x=><div key={x.label} className="rounded-xl bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">{x.label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{x.value}</p></div>)}</div></section>
+        <section className="rounded-2xl bg-card p-4"><SectionHeading title="Internal delivery snapshot" description="External delivery partners and their workload" action={<button onClick={()=>openTab("internal")} className="text-xs font-medium text-[#0D62F1]">Open workspace <ArrowUpRight size={13} className="ml-1 inline"/></button>}/><div className="mt-4 grid grid-cols-2 gap-3">{[{label:"Agents",value:String(liveAgents.length)},{label:"Assigned tasks",value:String(internalRows.filter(r=>r.agent!=="Unassigned").length)},{label:"Unassigned",value:String(internalRows.filter(r=>r.agent==="Unassigned").length)},{label:"Completed",value:String(internalRows.filter(r=>r.status==="Delivered").length)}].map(x=><div key={x.label} className="rounded-xl bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">{x.label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{x.value}</p></div>)}</div></section>
         <section className="rounded-2xl bg-card p-4"><SectionHeading title="External courier snapshot" description="Partner bookings and tracking exceptions" action={<button onClick={()=>openTab("external")} className="text-xs font-medium text-[#0D62F1]">Open workspace <ArrowUpRight size={13} className="ml-1 inline"/></button>}/><div className="mt-4 grid grid-cols-2 gap-3">{[{label:"Courier providers",value:String(new Set(externalRows.map(r=>r.provider).filter(Boolean)).size)},{label:"External shipments",value:String(externalRows.length)},{label:"Awaiting booking",value:String(externalRows.filter(r=>r.status==="Ready for dispatch").length)},{label:"Partner exceptions",value:String(externalRows.filter(r=>r.status==="Failed").length)}].map(x=><div key={x.label} className="rounded-xl bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">{x.label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{x.value}</p></div>)}</div></section>
       </div>
       <section className="rounded-2xl bg-card p-4"><SectionHeading title="Needs attention" description="Shipments waiting for action"/><div className="mt-3 grid gap-3 md:grid-cols-2">{rows.filter(r=>r.status==="Failed"||r.status==="Ready for dispatch").map(r=><button key={r.id} onClick={()=>{setDetailId(r.id);}} className="flex items-start gap-3 rounded-xl bg-muted/30 p-3 text-left hover:bg-muted/60"><span className={`mt-1 h-2 w-2 rounded-full ${r.status==="Failed"?"bg-rose-500":"bg-amber-500"}`}/><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{r.order} · {r.status}</span><span className="mt-1 block text-[10px] text-muted-foreground">{r.channel} · {r.status==="Failed"?r.timeline[0].detail:"Awaiting dispatch assignment"}</span></span><ArrowUpRight size={14} className="text-muted-foreground"/></button>)}</div></section>
@@ -157,7 +191,14 @@ export default function DispatchDeliveryPage() {
         {[{label:"Total agents",value:String(liveAgents.length),sub:"Registered delivery agents"},{label:"Available",value:String(liveAgents.filter(a=>["ACTIVE","AVAILABLE"].includes(a.status)).length),sub:"Ready for assignment"},{label:"Active tasks",value:String(internalRows.filter(r=>["Assigned","Picked up","In transit","Out for delivery"].includes(r.status)).length),sub:"Currently in progress"},{label:"Unassigned",value:String(internalRows.filter(r=>r.agent==="Unassigned").length),sub:"Awaiting an agent"}].map(k=><div key={k.label} className="rounded-xl bg-card p-4"><p className="text-xs text-muted-foreground">{k.label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{k.value}</p><p className="mt-1 text-[10px] text-muted-foreground">{k.sub}</p></div>)}
       </div>
       <section className="rounded-2xl bg-card p-4">
-        <SectionHeading title="Delivery staff roster" description="Registered delivery staff and their current assignment workload"/>
+        <SectionHeading title="Delivery partner roster" description="External delivery partners and their current assignment workload"/>
+        <form onSubmit={sendAgentInvitation} className="mt-4 grid gap-2 rounded-xl bg-muted/30 p-3 sm:grid-cols-4">
+          <input aria-label="Partner first name" required value={inviteFirstName} onChange={e=>setInviteFirstName(e.target.value)} placeholder="First name" className="h-9 rounded-md border border-border bg-background px-3 text-xs"/>
+          <input aria-label="Partner last name" required value={inviteLastName} onChange={e=>setInviteLastName(e.target.value)} placeholder="Last name" className="h-9 rounded-md border border-border bg-background px-3 text-xs"/>
+          <input aria-label="Partner email" required type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="Email address" className="h-9 rounded-md border border-border bg-background px-3 text-xs"/>
+          <button disabled={inviteBusy} className="h-9 rounded-md bg-[#0D62F1] px-3 text-xs font-medium text-white disabled:opacity-60">{inviteBusy?"Sending invitation…":"Invite delivery partner"}</button>
+        </form>
+        {invitations.length>0&&<div className="mt-4 overflow-x-auto rounded-xl border border-border/60"><table className="w-full min-w-[520px] text-left text-xs"><thead className="bg-muted/30 text-[10px] uppercase text-muted-foreground"><tr><th className="px-3 py-2">Invitee</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Expires</th><th className="px-3 py-2"></th></tr></thead><tbody className="divide-y divide-border/60">{invitations.map(invite=><tr key={invite.id}><td className="px-3 py-2"><p className="font-medium">{invite.firstName} {invite.lastName}</p><p className="text-[10px] text-muted-foreground">{invite.email}</p></td><td className="px-3 py-2">{invite.status}</td><td className="px-3 py-2">{new Date(invite.expiresAt).toLocaleString()}</td><td className="px-3 py-2 text-right">{invite.status==="PENDING"&&<button disabled={saving} onClick={()=>void revokeAgentInvitation(invite.id)} className="text-[10px] text-rose-600">Revoke</button>}</td></tr>)}</tbody></table></div>}
         <div className="mt-4 grid gap-3 md:grid-cols-2 2xl:grid-cols-4">{liveAgents.map(a=>{const state=a.status;return <div key={a.id} className="rounded-xl bg-muted/30 p-4"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-500/10 text-xs font-semibold text-cyan-700">{a.firstName[0]}{a.lastName[0]}</div><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{a.firstName} {a.lastName}</p><p className="text-[10px] text-muted-foreground">{a.email}</p></div><span className={`h-2 w-2 rounded-full ${["ACTIVE","AVAILABLE"].includes(state)?"bg-emerald-500":"bg-muted-foreground"}`}/></div><p className="mt-3 text-[10px] text-muted-foreground"><MapPin size={11} className="mr-1 inline"/>Registered delivery agent</p><div className="mt-3 flex justify-between text-[10px]"><span className="text-muted-foreground">Assigned deliveries <strong className="ml-1 text-foreground">{a._count.assignedDeliveries}</strong></span><span className="text-muted-foreground">Status <strong className="ml-1 text-foreground">{state}</strong></span></div></div>})}{liveAgents.length===0&&<p className="col-span-full py-8 text-center text-xs text-muted-foreground">No delivery agents are registered yet.</p>}</div>
       </section>
       <section className="rounded-2xl bg-card p-4"><SectionHeading title="Internal dispatch queue" description="Assign and manage ClickClickBuy delivery tasks"/><ShipmentTable availableAgents={["Unassigned",...liveAgents.filter(a=>["ACTIVE","AVAILABLE"].includes(a.status)).map(a=>a.firstName+" "+a.lastName)]} rows={pageRows} allCount={visibleRows.length} query={query} onQuery={v=>{setQuery(v);setPage(1);}} statusFilter={statusFilter} onStatusFilter={v=>{setStatusFilter(v);setPage(1);}} onSelect={id=>{setDetailId(id);}} onAssign={assignAgent} page={page} pageCount={pageCount} pageSize={pageSize} onPage={setPage} onPageSize={v=>{setPageSize(v);setPage(1);}}/></section>
