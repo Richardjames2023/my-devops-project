@@ -11,6 +11,7 @@ import {
 import {
   renderNotificationEmail,
   renderStaffInvitationEmail,
+  renderDeliveryAgentInvitationEmail,
 } from "./email/email-templates";
 import {
   decryptInvitationSecret,
@@ -296,7 +297,7 @@ async function renderStaffInvitationDelivery(
     throw new Error("Staff invitation acceptance URL is invalid");
   }
   url.hash = new URLSearchParams({ token }).toString();
-  return renderStaffInvitationEmail(invitation.email, url.toString());
+  return renderDeliveryAgentInvitationEmail(invitation.email, url.toString());
 }
 
 
