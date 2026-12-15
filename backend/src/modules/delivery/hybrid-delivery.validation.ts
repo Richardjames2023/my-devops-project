@@ -64,6 +64,16 @@ export const staffRecordTrackingEventSchema = recordTrackingEventSchema.extend({
   source: z.enum(["INTERNAL_AGENT", "STAFF"]),
 });
 
+export const agentLocationUpdateSchema = z.object({
+  deduplicationKey: z.string().trim().min(16).max(191),
+  occurredAt: z.iso.datetime({ offset: true }),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  accuracyMeters: z.number().nonnegative().max(10000).optional(),
+}).strict();
+
+export type AgentLocationUpdateInput = z.infer<typeof agentLocationUpdateSchema>;
+
 export const deliveryEventsParamsSchema = z.object({ deliveryId });
 
 export const courierShipmentParamsSchema = z.object({ deliveryId });
