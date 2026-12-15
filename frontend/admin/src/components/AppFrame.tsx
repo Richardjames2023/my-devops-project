@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 import { usePathname } from "next/navigation";
 import AppSidebar from "@/components/AppSidebar";
 import Navbar from "@/components/Navbar";
