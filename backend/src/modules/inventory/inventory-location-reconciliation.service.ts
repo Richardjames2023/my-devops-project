@@ -38,6 +38,7 @@ export async function reconcileLegacyLocationAllocations(
           where: { id: orderId },
           include: {
             items: { select: { productVariantId: true, quantity: true } },
+            fulfillment: { select: { packages: { select: { status: true } } } },
             inventoryReservations: {
               where: { status: "CONFIRMED" },
               include: {
@@ -51,6 +52,10 @@ export async function reconcileLegacyLocationAllocations(
         if (!order) throw new AppError("Order not found", 404);
         if (order.status !== "CONFIRMED" || order.heldAt) {
           throw new AppError("Only confirmed, non-held orders can be reconciled", 409);
+        }
+        const warehouseActivePackageStatuses = new Set(["PENDING", "PACKING", "PACKED"]);
+        if (order.fulfillment?.packages.length && !order.fulfillment.packages.some((pkg) => warehouseActivePackageStatuses.has(pkg.status))) {
+          throw new AppError("Completed or handed-over orders cannot be reconciled into active warehouse work", 409);
         }
         if (order.inventoryReservations.length === 0) {
           throw new AppError("Order has no confirmed inventory reservations", 409);
