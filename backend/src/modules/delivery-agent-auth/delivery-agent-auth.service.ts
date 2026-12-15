@@ -37,11 +37,13 @@ const safeAccountSelect = {
 
 export async function loginDeliveryAgent(input: { email: string; password: string }) {
   const email = input.email.trim().toLowerCase();
-  const account = await prisma.deliveryAgentAccount.findUnique({ where: { email } });
+  const account = await prisma.deliveryAgentAccount.findUnique({
+    where: { email }, select: { id: true, email: true, firstName: true, lastName: true, phone: true, passwordHash: true, status: true, emailVerifiedAt: true, sessionVersion: true, profile: { select: { id: true } } },
+  });
   if (!account?.passwordHash || !(await verifyPassword(input.password, account.passwordHash))) {
     throw new AppError("Invalid email or password", 401);
   }
-  if (account.status !== "ACTIVE" || !account.emailVerifiedAt) {
+  if (account.status !== "ACTIVE" || !account.emailVerifiedAt || !account.profile) {
     throw new AppError("Your delivery partner account is not active or verified", 403);
   }
   const session = tokens(account.id, account.sessionVersion);
