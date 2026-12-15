@@ -7,6 +7,7 @@ import {
   patchCourierProvider,
   getDeliveryTrackingEvents,
   postDeliveryTrackingEvent,
+  postMyDeliveryLocation,
   putCourierProviderCredentials,
   getCourierProviderCredentialsStatus,
   postCourierShipment,
@@ -23,6 +24,7 @@ router.post("/courier-providers", authenticate, authorize("deliveries.manage"), 
 router.patch("/courier-providers/:code", authenticate, authorize("deliveries.manage"), patchCourierProvider);
 router.get("/courier-providers/:code/credentials", authenticate, authorize("deliveries.read"), getCourierProviderCredentialsStatus);
 router.put("/courier-providers/:code/credentials", authenticate, authorize("deliveries.manage"), putCourierProviderCredentials);
+router.post("/mine/:deliveryId/location", authenticate, authorize("deliveries.manage"), postMyDeliveryLocation);
 router.get("/:deliveryId/tracking-events", authenticate, authorize("deliveries.read"), getDeliveryTrackingEvents);
 router.post("/:deliveryId/tracking-events", authenticate, authorize("deliveries.manage"), postDeliveryTrackingEvent);
 router.post("/:deliveryId/courier-shipments", authenticate, authorize("deliveries.manage"), postCourierShipment);
