@@ -55,6 +55,11 @@ export async function listFulfillmentWorkQueue(staffAccountId: string, warehouse
     where: {
       status: "CONFIRMED",
       heldAt: null,
+      OR: [
+        { fulfillment: null },
+        { fulfillment: { packages: { none: {} } } },
+        { fulfillment: { packages: { some: { status: { in: ["PENDING", "PACKING", "PACKED"] } } } } },
+      ],
       inventoryReservations: {
         some: {
           status: "CONFIRMED",
@@ -414,8 +419,8 @@ export async function pickPackageItem(
       where: { id: lockedItem.packageId },
       select: { status: true },
     });
-    if (!packageRecord || !["PENDING", "PACKING"].includes(packageRecord.status)) {
-      throw new AppError("Picking is only allowed before a package is packed", 409);
+    if (!packageRecord || packageRecord.status !== "PENDING") {
+      throw new AppError("Picking must be completed before packing begins", 409);
     }
     if (!["PROCESSING", "PARTIALLY_FULFILLED"].includes(lockedItem.package.fulfillment.status)) {
       throw new AppError("Picking is only available for active fulfillment", 409);
