@@ -330,8 +330,9 @@ async function renderDeliveryAgentInvitationDelivery(
       expected.length !== current.length || !timingSafeEqual(expected, current)) {
     throw new StaleStaffInvitationDeliveryError();
   }
-  if (!env.APP_BASE_URL) throw new Error("Application base URL is not configured");
-  const url = new URL("/delivery-agent/accept-invitation", env.APP_BASE_URL);
+  const configuredBase = env.STAFF_INVITATION_ACCEPTANCE_URL ?? env.APP_BASE_URL;
+  if (!configuredBase) throw new Error("Delivery partner invitation acceptance URL is not configured");
+  const url = new URL("/delivery-agent/accept-invitation", configuredBase);
   if (!isValidStaffInvitationAcceptanceUrl(url.toString(), env.NODE_ENV)) throw new Error("Delivery partner invitation URL is invalid");
   url.hash = new URLSearchParams({ token }).toString();
   return renderDeliveryAgentInvitationEmail(invitation.email, url.toString());

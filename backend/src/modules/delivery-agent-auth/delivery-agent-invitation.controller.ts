@@ -27,7 +27,8 @@ function noStore(res: Response) {
   res.setHeader("Referrer-Policy", "no-referrer");
 }
 function expectedOrigin(): string | null {
-  return env.APP_BASE_URL ? new URL(env.APP_BASE_URL).origin : null;
+  const configuredBase = env.STAFF_INVITATION_ACCEPTANCE_URL ?? env.APP_BASE_URL;
+  return configuredBase ? new URL(configuredBase).origin : null;
 }
 function originAllowed(req: Request): boolean {
   const origin = req.get("origin");
