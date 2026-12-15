@@ -59,6 +59,7 @@ export const dispatchQueueQuerySchema = z.object({
 
 
 export const updateDeliveryAgentProfileSchema = z.object({
+  availabilityStatus: z.enum(["OFFLINE", "AVAILABLE", "ON_DELIVERY", "UNAVAILABLE"]).optional(),
   phone: z.string().trim().min(7).max(30).nullable().optional(),
   photoUrl: z.url().nullable().optional(),
   emergencyContactName: z.string().trim().min(2).max(160).nullable().optional(),
