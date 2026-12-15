@@ -163,11 +163,11 @@ export async function uploadAgentVehicleDocumentForOwner(
 }
 
 export async function getAgentVehicleDocumentUrlForOwner(
-  staffAccountId: string,
+  deliveryAgentAccountId: string,
   vehicleId: string,
   type: AgentVehicleDocumentType,
 ) {
-  const vehicle = await getOwnedVehicle(staffAccountId, vehicleId);
+  const vehicle = await getOwnedVehicle(deliveryAgentAccountId, vehicleId);
   return createSignedDocumentUrl(getStoredPublicId(vehicle, type), vehicleId);
 }
 

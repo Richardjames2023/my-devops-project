@@ -580,7 +580,7 @@ export async function assignDeliveryAgentToHub(hubId: string, deliveryAgentAccou
     await tx.$queryRaw`SELECT id FROM delivery_agent_profiles WHERE id = ${profile.id}::uuid FOR UPDATE`;
     const current = await tx.deliveryAgentHubAssignment.findFirst({
       where: { deliveryAgentProfileId: profile.id, unassignedAt: null },
-      include: { hub: true, profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } } },
+      include: { hub: true, profile: { include: { deliveryAgentAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } } },
     });
     if (current?.deliveryHubId === hubId) return current;
     const now = new Date();

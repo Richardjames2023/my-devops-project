@@ -256,8 +256,8 @@ export async function createDeliveryAttemptController(
     paramsResult.data.deliveryId,
     bodyResult.data,
     {
-      staffAccountId: req.user.id,
-      canManageAllDeliveries: req.user.permissions.includes("orders.manage"),
+      deliveryAgentAccountId: req.user.id,
+      canManageAllDeliveries: req.user.identityType === "STAFF",
     },
   );
 
@@ -385,14 +385,14 @@ export async function unassignDeliveryAgentFromHubController(req: AuthenticatedR
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(params.error).fieldErrors });
     return;
   }
-  const assignment = await unassignDeliveryAgentFromHub(params.data.hubId, params.data.staffAccountId);
+  const assignment = await unassignDeliveryAgentFromHub(params.data.hubId, params.data.deliveryAgentAccountId);
   res.status(200).json({ message: "Delivery agent unassigned from hub successfully", assignment });
 }
 
 
 export async function listMyAgentVehiclesController(req: AuthenticatedRequest, res: Response): Promise<void> {
-  if (!req.user || req.user.identityType !== "STAFF") {
-    res.status(401).json({ message: "Staff authentication required" });
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
+    res.status(401).json({ message: "Delivery partner authentication required" });
     return;
   }
   const vehicles = await listMyAgentVehicles(req.user.id);
@@ -400,8 +400,8 @@ export async function listMyAgentVehiclesController(req: AuthenticatedRequest, r
 }
 
 export async function createMyAgentVehicleController(req: AuthenticatedRequest, res: Response): Promise<void> {
-  if (!req.user || req.user.identityType !== "STAFF") {
-    res.status(401).json({ message: "Staff authentication required" });
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
+    res.status(401).json({ message: "Delivery partner authentication required" });
     return;
   }
   const parsed = createAgentVehicleSchema.safeParse(req.body);
@@ -424,8 +424,8 @@ export async function createMyAgentVehicleController(req: AuthenticatedRequest, 
 }
 
 export async function updateMyAgentVehicleController(req: AuthenticatedRequest, res: Response): Promise<void> {
-  if (!req.user || req.user.identityType !== "STAFF") {
-    res.status(401).json({ message: "Staff authentication required" });
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
+    res.status(401).json({ message: "Delivery partner authentication required" });
     return;
   }
   const params = vehicleIdSchema.safeParse(req.params);
@@ -449,8 +449,8 @@ export async function updateMyAgentVehicleController(req: AuthenticatedRequest, 
 }
 
 export async function resubmitMyAgentVehicleController(req: AuthenticatedRequest, res: Response): Promise<void> {
-  if (!req.user || req.user.identityType !== "STAFF") {
-    res.status(401).json({ message: "Staff authentication required" });
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
+    res.status(401).json({ message: "Delivery partner authentication required" });
     return;
   }
   const params = vehicleIdSchema.safeParse(req.params);
@@ -463,8 +463,8 @@ export async function resubmitMyAgentVehicleController(req: AuthenticatedRequest
 }
 
 export async function deactivateMyAgentVehicleController(req: AuthenticatedRequest, res: Response): Promise<void> {
-  if (!req.user || req.user.identityType !== "STAFF") {
-    res.status(401).json({ message: "Staff authentication required" });
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
+    res.status(401).json({ message: "Delivery partner authentication required" });
     return;
   }
   const params = vehicleIdSchema.safeParse(req.params);
