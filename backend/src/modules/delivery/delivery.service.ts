@@ -501,7 +501,7 @@ export type UpdateDeliveryHubInput = Partial<CreateDeliveryHubInput> & { isActiv
 const deliveryHubInclude = {
   assignments: {
     where: { unassignedAt: null },
-    include: { profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } } } } },
+    include: { profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } }, deliveryAgentAccount: { select: { id: true, firstName: true, lastName: true, email: true, status: true } } } } },
     orderBy: { assignedAt: "desc" as const },
   },
 };
@@ -590,7 +590,7 @@ export async function assignDeliveryAgentToHub(hubId: string, deliveryAgentAccou
     });
     return tx.deliveryAgentHubAssignment.create({
       data: { deliveryAgentProfileId: profile.id, deliveryHubId: hubId, assignedByStaffAccountId },
-      include: { hub: true, profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } } },
+      include: { hub: true, profile: { include: { staffAccount: { select: { id: true, firstName: true, lastName: true, email: true } }, deliveryAgentAccount: { select: { id: true, firstName: true, lastName: true, email: true } } } } },
     });
   });
 }
