@@ -69,7 +69,7 @@ export default function DispatchDeliveryPage() {
   const loadLive = useCallback(async () => {
     setLiveLoading(true); setLiveError("");
     try {
-      const pair=await Promise.all([request("/api/v1/deliveries/dispatch?page=1&pageSize=100"),request("/api/v1/deliveries/agents"),request("/api/v1/deliveries/agents/invitations")]);
+      const pair=await Promise.all([request("/api/v1/deliveries/dispatch?page=1&pageSize=100"),request("/api/v1/deliveries/agents"),request("/api/v1/delivery-agent-auth/invitations")]);
       const data=await Promise.all(pair.map(r=>r.json()));
       if(!pair[0].ok)throw new Error(data[0].message||"Unable to load deliveries");
       if(!pair[1].ok)throw new Error(data[1].message||"Unable to load delivery agents");
@@ -103,7 +103,7 @@ export default function DispatchDeliveryPage() {
     if(!inviteFirstName.trim()||!inviteLastName.trim()||!inviteEmail.trim())return;
     setInviteBusy(true);
     try {
-      const response=await request("/api/v1/deliveries/agents/invitations",{method:"POST",body:JSON.stringify({firstName:inviteFirstName,lastName:inviteLastName,email:inviteEmail})});
+      const response=await request("/api/v1/delivery-agent-auth/invitations",{method:"POST",body:JSON.stringify({firstName:inviteFirstName,lastName:inviteLastName,email:inviteEmail})});
       const payload=await response.json();
       if(!response.ok)throw new Error(payload.message||"Unable to invite delivery partner");
       setInviteFirstName("");setInviteLastName("");setInviteEmail("");
@@ -115,7 +115,7 @@ export default function DispatchDeliveryPage() {
   const revokeAgentInvitation = async (id:string) => {
     setSaving(true);
     try {
-      const response=await request("/api/v1/deliveries/agents/invitations/"+id,{method:"DELETE"});
+      const response=await request("/api/v1/delivery-agent-auth/invitations/"+id,{method:"DELETE"});
       const payload=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(payload.message||"Unable to revoke invitation");
       setActionFeedback("Delivery partner invitation revoked.");

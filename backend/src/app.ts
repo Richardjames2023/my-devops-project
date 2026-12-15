@@ -119,7 +119,7 @@ app.use("/api/v1/staff/notifications/preferences", staffNotificationPreferenceRo
 app.use("/api/v1/staff/notifications/operations", notificationOperationsRoutes);
 app.use("/api/v1/staff-auth", staffAuthRoutes);
 app.use("/api/v1/delivery-agent-auth", deliveryAgentAuthRoutes);
-app.use("/api/v1/deliveries/agents", deliveryAgentInvitationRoutes);
+app.use("/api/v1/delivery-agent-auth", deliveryAgentInvitationRoutes);
 app.use("/api/v1/staff/orders", staffOrderRoutes);
 app.use("/api/v1/staff", staffRoutes);
 app.use("/api/v1/products", productRoutes);
