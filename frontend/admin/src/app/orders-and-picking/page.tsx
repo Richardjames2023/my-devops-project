@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Package, PackageCheck, RefreshCw, Search, Truck, WalletCards } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Package, RefreshCw, Search, Truck, WalletCards } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useStaffSession } from "@/lib/staff-session";
 
@@ -147,7 +147,6 @@ export default function OrdersAndPickingPage() {
   const pages = Math.max(1, Math.ceil(total / Number(limit)));
   const paidCount = orders.filter(order => paymentFor(order)?.status === "SUCCESS").length;
   const reviewCount = orders.filter(order => paymentFor(order)?.status === "SUCCESS" && !order.fulfillment).length;
-  const dispatchCount = orders.filter(order => deliveryLabel(order) === "Ready for dispatch").length;
   const exceptionCount = orders.filter(isException).length;
 
   return <main className="mx-auto w-full max-w-[1600px] space-y-5 pb-10 pt-5">
