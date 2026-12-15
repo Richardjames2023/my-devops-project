@@ -10,7 +10,48 @@ import type {
 
 export async function listFulfillmentWorkQueue(staffAccountId: string, warehouseId?: string) {
   const accessibleWarehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId, warehouseId);
-  const [orders, warehouses] = await Promise.all([
+  const [orders, warehouses, blockedOrders] = await Promise.all([
+    prisma.order.findMany({
+      where: {
+        status: "CONFIRMED",
+        heldAt: null,
+        inventoryReservations: {
+          some: {
+            status: "CONFIRMED",
+            locationAllocations: { none: {} },
+            inventory: {
+              productVariant: {
+                locationBalances: {
+                  some: {
+                    location: {
+                      warehouseId: { in: accessibleWarehouseIds },
+                      type: "STORAGE",
+                      isActive: true,
+                      warehouse: { isActive: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+      take: 100,
+      select: {
+        id: true,
+        orderNumber: true,
+        customerName: true,
+        customerEmail: true,
+        createdAt: true,
+        items: { select: { id: true, productName: true, variantName: true, sku: true, quantity: true, productVariantId: true } },
+        inventoryReservations: {
+          where: { status: "CONFIRMED", locationAllocations: { none: {} } },
+          select: { id: true, quantity: true, inventory: { select: { productVariant: { select: { sku: true, name: true } } } } },
+        },
+      },
+    }),
+    prisma.order.findMany({
     prisma.order.findMany({
     where: {
       status: "CONFIRMED",
@@ -95,7 +136,7 @@ export async function listFulfillmentWorkQueue(staffAccountId: string, warehouse
       orderBy: { name: "asc" },
     }),
   ]);
-  return { orders, warehouses };
+  return { orders, warehouses, blockedOrders };
 }
 
 export async function listReadyOrders() {
