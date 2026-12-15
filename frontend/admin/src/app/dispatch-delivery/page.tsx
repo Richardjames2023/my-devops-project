@@ -91,7 +91,7 @@ export default function DispatchDeliveryPage() {
     catch(e){setActionFeedback(e instanceof Error?e.message:"Unable to assign agent");}finally{setSaving(false);}
   };
   const addEvent = async (id:string,_title:string,_detailText:string,status?:Status)=>{
-    if(!status)return;const map:Record<Status,string>={"Ready for dispatch":"PENDING",Assigned:"ASSIGNED","Picked up":"PICKED_UP","In transit":"IN_TRANSIT","Out for delivery":"OUT_FOR_DELIVERY",Delivered:"DELIVERED",Failed:"FAILED"};setSaving(true);
+    if(!status)return;const map:Record<Status,string>={"Ready for dispatch":"PENDING",Assigned:"ASSIGNED","Picked up":"PICKED_UP","In transit":"IN_TRANSIT","Out for delivery":"OUT_FOR_DELIVERY",Delivered:"DELIVERED",Failed:"FAILED",Cancelled:"CANCELLED",Returned:"RETURNED"};setSaving(true);
     try{const response=await request("/api/v1/deliveries/"+id+"/status",{method:"PATCH",body:JSON.stringify({status:map[status]})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to update delivery");setActionFeedback("Delivery status updated.");await loadLive();}
     catch(e){setActionFeedback(e instanceof Error?e.message:"Unable to update delivery");}finally{setSaving(false);}
   };
