@@ -82,6 +82,7 @@ export async function requireStaff(
       },
     });
     if (!staff || staff.status !== "ACTIVE" ||
+        staff.roles.some(({ role }) => role.name === "DELIVERY_AGENT") ||
         staff.sessionVersion !== (req.user.sessionVersion ?? 0)) {
       next(new AppError("Staff account is inactive or its session has expired", 401));
       return;
