@@ -6,6 +6,7 @@ import {
   createCourierProviderSchema,
   updateCourierProviderSchema,
   staffRecordTrackingEventSchema,
+  agentLocationUpdateSchema,
   deliveryEventsParamsSchema,
   courierProviderCredentialsSchema,
   courierShipmentParamsSchema,
@@ -19,6 +20,7 @@ import {
   updateCourierProvider,
   listDeliveryTrackingEvents,
   recordDeliveryTrackingEvent,
+  recordAssignedAgentLocation,
   saveCourierProviderCredentials,
   getCourierProviderCredentialStatus,
 } from "./hybrid-delivery.service";
@@ -67,6 +69,29 @@ export async function patchCourierProvider(req: AuthenticatedRequest, res: Respo
   }
   const provider = await updateCourierProvider(params.data.code, body.data);
   res.status(200).json({ message: "Courier provider updated successfully", provider });
+}
+
+export async function postMyDeliveryLocation(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    throw new AppError("Staff authentication required", 401);
+  }
+  const params = deliveryEventsParamsSchema.safeParse(req.params);
+  const body = agentLocationUpdateSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({
+      message: "Validation failed",
+      errors: {
+        ...(!params.success ? { deliveryId: ["Invalid delivery ID"] } : {}),
+        ...(body.success ? {} : z.flattenError(body.error).fieldErrors),
+      },
+    });
+    return;
+  }
+  const result = await recordAssignedAgentLocation(params.data.deliveryId, req.user.id, body.data);
+  res.status(result.duplicate ? 200 : 201).json({
+    message: result.duplicate ? "Location update already recorded" : "Location update recorded successfully",
+    ...result,
+  });
 }
 
 export async function getDeliveryTrackingEvents(req: AuthenticatedRequest, res: Response): Promise<void> {
