@@ -18,7 +18,7 @@ type Shipment = {
   agent: string; status: Status; eta: string; updated: string; attempts: number; timeline: Event[];
 };
 type Tab = "overview" | "internal" | "external" | "shipments";
-type LiveDelivery = { id:string; status:string; channel:string; package:{id:string;fulfillment:{order:{orderNumber:string;customerName:string|null;customerEmail:string|null}}} };
+type LiveDelivery = { id:string; status:string; channel:string; provider:string|null; externalReference:string|null; assignedStaffAccountId:string|null; assignedStaff:{id:string;firstName:string;lastName:string}|null; package:{id:string;trackingNumber:string|null;fulfillment:{order:{orderNumber:string;customerName:string|null;customerEmail:string|null;customerPhone:string|null;shippingAddress:unknown}}}; attempts:{id:string;status:string;attemptedAt:string;notes:string|null}[] };
 
 const seed: Shipment[] = [];
 
@@ -35,6 +35,14 @@ const statusTone: Record<Status,string> = {
   Failed:"bg-rose-500/10 text-rose-600",
 };
 const agents = ["Unassigned"];
+
+function mapLiveDelivery(d:LiveDelivery):Shipment {
+  const o=d.package.fulfillment.order;
+  const v=o.shippingAddress;
+  const address=typeof v==="string"?v:v&&typeof v==="object"?Object.values(v as Record<string,unknown>).filter(x=>typeof x==="string"||typeof x==="number").join(", "):"Address unavailable";
+  const labels:Record<string,Status>={PENDING:"Ready for dispatch",ASSIGNED:"Assigned",PICKED_UP:"Picked up",IN_TRANSIT:"In transit",OUT_FOR_DELIVERY:"Out for delivery",DELIVERED:"Delivered",FAILED:"Failed",CANCELLED:"Failed",RETURNED:"Failed"};
+  return {id:d.id,order:o.orderNumber,packageRef:d.package.id,customer:o.customerName||o.customerEmail||"Customer",phone:o.customerPhone||"",address,area:address,tracking:d.package.trackingNumber||d.externalReference||"—",channel:d.channel==="EXTERNAL"?"External":"Internal",provider:d.provider||(d.channel==="INTERNAL"?"ClickClickBuy delivery":"External courier"),agent:d.assignedStaff?d.assignedStaff.firstName+" "+d.assignedStaff.lastName:"Unassigned",status:labels[d.status]||"Ready for dispatch",eta:"—",updated:"Live",attempts:d.attempts.length,timeline:d.attempts.map(a=>({title:a.status.replaceAll("_"," "),detail:a.notes||"Delivery attempt recorded",time:new Date(a.attemptedAt).toLocaleString()}))};
+}
 
 function StatusPill({ status }: { status: Status }) {
   return <span className={`inline-flex rounded-md px-2 py-1 text-[10px] font-medium ${statusTone[status]}`}>{status}</span>;
@@ -62,16 +70,18 @@ export default function DispatchDeliveryPage() {
   const [bookingPartner,setBookingPartner] = useState("Partner courier · manual");
   const [trackingNote,setTrackingNote] = useState("");
   const [agentAvailability,setAgentAvailability] = useState<Record<string,string>>({});
-  useEffect(() => {
-    if (!ready) return;
-    let active = true;
-    setLiveLoading(true);
-    request("/api/v1/deliveries/dispatch?page=1&pageSize=50")
-      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.message || "Unable to load live dispatch queue"); if (active) setLiveDeliveries(payload.items ?? []); })
-      .catch(error => { if (active) setLiveError(error instanceof Error ? error.message : "Unable to load live dispatch queue"); })
-      .finally(() => { if (active) setLiveLoading(false); });
-    return () => { active = false; };
-  }, [ready, request]);
+  const loadLive = async () => {
+    setLiveLoading(true); setLiveError("");
+    try {
+      const pair=await Promise.all([request("/api/v1/deliveries/dispatch?page=1&pageSize=100"),request("/api/v1/deliveries/agents")]);
+      const data=await Promise.all(pair.map(r=>r.json()));
+      if(!pair[0].ok)throw new Error(data[0].message||"Unable to load deliveries");
+      if(!pair[1].ok)throw new Error(data[1].message||"Unable to load delivery agents");
+      const items:LiveDelivery[]=data[0].items||[];setLiveDeliveries(items);setLiveAgents(data[1].agents||[]);setRows(items.map(mapLiveDelivery));
+    } catch(e) {setLiveError(e instanceof Error?e.message:"Unable to load dispatch data");}
+    finally {setLiveLoading(false);}
+  };
+  useEffect(()=>{if(ready)void loadLive();},[ready,request]);
   const detail = rows.find(r=>r.id===detailId) ?? null;
   const internalRows = rows.filter(r=>r.channel==="Internal");
   const externalRows = rows.filter(r=>r.channel==="External");
