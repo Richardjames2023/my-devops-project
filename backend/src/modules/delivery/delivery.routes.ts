@@ -31,7 +31,8 @@ import { uploadAgentVehicleDocument } from "./agent-vehicle-document.upload";
 import { authenticate } from "../../common/middleware/authenticate";
 import { authorize, requireCustomer } from "../../common/middleware/authorize";
 import { requireDeliveryAgent, requireDeliveryAgentOrDeliveryManager } from "../../common/middleware/identity";
-import { guestOrderRetrievalLimiter } from "../../common/middleware/rate-limit.middleware";
+import { guestOrderRetrievalLimiter, deliveryAgentLocationLimiter } from "../../common/middleware/rate-limit.middleware";
+import { recordMyDeliveryLocationController } from "./agent-location.controller";
 import {
   updateTracking,
   getCustomerTracking,
@@ -135,6 +136,14 @@ router.patch(
   authenticate,
   authorize("orders.manage"),
   assignDeliveryController,
+);
+
+router.post(
+  "/:deliveryId/location",
+  authenticate,
+  requireDeliveryAgent,
+  deliveryAgentLocationLimiter,
+  recordMyDeliveryLocationController,
 );
 
 router.patch(
