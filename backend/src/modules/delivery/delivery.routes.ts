@@ -29,6 +29,7 @@ import {
 } from "./agent-vehicle-document.controller";
 import { uploadAgentVehicleDocument } from "./agent-vehicle-document.upload";
 import { authenticate } from "../../common/middleware/authenticate";
+import { requireStaff } from "../../common/middleware/authorize";
 import { authorize, requireCustomer } from "../../common/middleware/authorize";
 import { guestOrderRetrievalLimiter } from "../../common/middleware/rate-limit.middleware";
 import {
@@ -72,12 +73,14 @@ router.delete("/hubs/:hubId/agents/:staffAccountId", authenticate, authorize("or
 router.get(
   "/agent-profile/me",
   authenticate,
+  requireStaff,
   getMyDeliveryAgentProfileController,
 );
 
 router.patch(
   "/agent-profile/me",
   authenticate,
+  requireStaff,
   updateMyDeliveryAgentProfileController,
 );
 
@@ -90,12 +93,14 @@ router.delete("/agent-profile/me/vehicles/:vehicleId", authenticate, deactivateM
 router.post(
   "/agent-profile/me/vehicles/:vehicleId/documents/:documentType",
   authenticate,
+  requireStaff,
   uploadAgentVehicleDocument,
   uploadMyAgentVehicleDocumentController,
 );
 router.get(
   "/agent-profile/me/vehicles/:vehicleId/documents/:documentType",
   authenticate,
+  requireStaff,
   getMyAgentVehicleDocumentController,
 );
 
@@ -114,6 +119,7 @@ router.get(
 router.get(
   "/mine",
   authenticate,
+  requireStaff,
   authorize("deliveries.read"),
   listAssignedDeliveriesController,
 );
