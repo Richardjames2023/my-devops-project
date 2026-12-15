@@ -94,34 +94,25 @@ export default function DispatchDeliveryPage() {
   const pageRows = visibleRows.slice((page-1)*Number(pageSize),page*Number(pageSize));
   const count = (status:Status)=>rows.filter(r=>r.status===status).length;
   const update = (id:string, fn:(r:Shipment)=>Shipment)=>setRows(current=>current.map(r=>r.id===id?fn(r):r));
-  const assignAgent = (id:string,agent:string)=>{
-    const shipment=rows.find(r=>r.id===id);
-    if(!shipment)return;
-    if(agent!=="Unassigned"&&agent!==shipment.agent&&(agentAvailability[agent]??agentsSeed.find(a=>a.name===agent)?.status)!=="Available"){
-      setActionFeedback(`${agent} is not currently available. Choose an available agent.`);
-      return;
-    }
-    update(id,r=>({...r,agent,status:r.status==="Ready for dispatch"&&agent!=="Unassigned"?"Assigned":r.status,timeline:[{title:agent==="Unassigned"?"Agent unassigned":"Internal agent assigned",detail:agent,time:"Just now"},...r.timeline]}));
-    setActionFeedback(agent==="Unassigned"?`${shipment.order} is now unassigned.`:`${shipment.order} assigned to ${agent}.`);
+  const assignAgent = async (id:string,agent:string)=>{
+    const staff=liveAgents.find(a=>a.firstName+" "+a.lastName===agent);
+    if(!staff){setActionFeedback("Choose an active delivery agent.");return;}
+    setSaving(true);
+    try {const response=await request("/api/v1/deliveries/"+id+"/assignment",{method:"PATCH",body:JSON.stringify({staffAccountId:staff.id})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to assign agent");setActionFeedback("Delivery assigned to "+agent+".");await loadLive();}
+    catch(e){setActionFeedback(e instanceof Error?e.message:"Unable to assign agent");}finally{setSaving(false);}
   };
-  const addEvent = (id:string,title:string,detailText:string,status?:Status)=>update(id,r=>({...r,status:status??r.status,updated:"Just now",timeline:[{title,detail:detailText,time:"Just now"},...r.timeline]}));
+  const addEvent = async (id:string,title:string,detailText:string,status?:Status)=>{
+    if(!status)return;const map:Record<Status,string>={"Ready for dispatch":"PENDING",Assigned:"ASSIGNED","Picked up":"PICKED_UP","In transit":"IN_TRANSIT","Out for delivery":"OUT_FOR_DELIVERY",Delivered:"DELIVERED",Failed:"FAILED"};setSaving(true);
+    try{const response=await request("/api/v1/deliveries/"+id+"/status",{method:"PATCH",body:JSON.stringify({status:map[status]})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to update delivery");setActionFeedback("Delivery status updated.");await loadLive();}
+    catch(e){setActionFeedback(e instanceof Error?e.message:"Unable to update delivery");}finally{setSaving(false);}
+  };
   const openTab = (tab:Tab)=>{setActiveTab(tab);setPage(1);setStatusFilter("All statuses");setQuery("");};
-  const recordTrackingUpdate = ()=>{
-    if(!detailId||!trackingNote.trim())return;
-    addEvent(detailId,"Manual tracking note",trackingNote.trim());
-    setTrackingNote("");
+  const recordTrackingUpdate = async ()=>{
+    const shipment=rows.find(r=>r.id===detailId);if(!shipment||!trackingNote.trim())return;setSaving(true);
+    try{const response=await request("/api/v1/deliveries/"+shipment.id+"/tracking",{method:"PATCH",body:JSON.stringify({trackingNumber:shipment.tracking!=="—"?shipment.tracking:trackingNote.trim(),provider:shipment.provider,channel:"EXTERNAL",externalReference:trackingNote.trim()})});const payload=await response.json();if(!response.ok)throw new Error(payload.message||"Unable to save tracking");setTrackingNote("");setActionFeedback("Courier tracking details saved.");await loadLive();}
+    catch(e){setActionFeedback(e instanceof Error?e.message:"Unable to save tracking");}finally{setSaving(false);}
   };
-  const registerBooking = ()=>{
-    const shipment=rows.find(r=>r.id===bookingId);
-    if(!shipment||shipment.channel!=="Internal"||!["Ready for dispatch","Assigned"].includes(shipment.status)){
-      setActionFeedback("Choose an internal shipment that is ready for an external courier handover.");
-      return;
-    }
-    update(shipment.id,r=>({...r,channel:"External",provider:bookingPartner,agent:"—",status:"Assigned",updated:"Booking reference pending",timeline:[{title:"Sample courier booking created",detail:`${bookingPartner} · booking is simulated and no provider was contacted`,time:"Just now"},...r.timeline]}));
-    setActiveTab("external");
-    setPage(1);
-    setActionFeedback(`Sample booking created for ${shipment.order}. No live courier was contacted.`);
-  };
+  const registerBooking = ()=>setActionFeedback("Courier bookings must be created through a configured courier integration. You can save an existing courier reference from shipment details.");
   const tabs: {id:Tab;label:string;icon:React.ReactNode;count?:number}[]=[
     {id:"overview",label:"Overview",icon:<Activity size={15}/>},
     {id:"internal",label:"Internal delivery",icon:<Bike size={15}/>,count:internalRows.length},
