@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import VehicleManagementPreview from "@/components/delivery-agent/VehicleManagementPreview";
+import { useStaffSession } from "@/lib/staff-session";
 import {
   ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2, BadgeCheck, Info, AlertTriangle,
   ChevronRight, ClipboardCheck, ClipboardList, Package, PackageCheck, Route,
@@ -12,6 +12,13 @@ import {
 type AgentTab = "home" | "tasks" | "history" | "profile";
 type AssignmentStatus = "offered" | "accepted" | "declined";
 type DeliveryStatus = "accepted" | "picked-up" | "on-the-way" | "arrived" | "delivered";
+
+type ApiAttempt = {
+  id: string;
+  status: string;
+  attemptedAt: string;
+  notes?: string | null;
+};
 
 type Job = {
   id: string;
@@ -25,22 +32,85 @@ type Job = {
   window: string;
   distance: string;
   status: AssignmentStatus;
+  backendStatus: string;
+  updatedAt: string;
+  packageStatus: string;
+  attempts: ApiAttempt[];
 };
-
-const initialJobs: Job[] = [
-  { id: "job-10479", order: "CCB-10479", customer: "Zainab Bello", phone: "+234 706 111 9004", address: "18 Adetokunbo Ademola Crescent", area: "Wuse 2, Abuja", items: "2 items · 1 package", amount: "₦84,500", window: "12:00 – 15:00", distance: "3.2 km", status: "offered" },
-  { id: "job-10483", order: "CCB-10483", customer: "Tunde Adeyemi", phone: "+234 803 555 0142", address: "22 Usuma Street", area: "Maitama, Abuja", items: "4 items · 1 package", amount: "₦126,000", window: "13:00 – 16:00", distance: "5.8 km", status: "offered" },
-];
 
 type HistoryOutcome = "delivered" | "unsuccessful" | "returned";
 type HistoryFilter = "all" | HistoryOutcome;
-const history: { order:string; customer:string; area:string; date:string; outcome:HistoryOutcome; reason:string; attempts:string; note:string; packageStatus:string }[] = [
-{order:"CCB-10465",customer:"Emeka Obi",area:"Gwarinpa, Abuja",date:"Yesterday · 15:42",outcome:"delivered",reason:"Received by customer",attempts:"1 attempt",note:"Recipient confirmed the order. Proof of delivery captured.",packageStatus:"Completed"},
-{order:"CCB-10451",customer:"Mariam Yusuf",area:"Wuse, Abuja",date:"Yesterday · 12:18",outcome:"unsuccessful",reason:"Customer unavailable",attempts:"1st attempt",note:"Recipient did not answer calls at the delivery address. Dispatch follow-up required.",packageStatus:"With delivery agent"},
-{order:"CCB-10432",customer:"Ifeoma Eze",area:"Jabi, Abuja",date:"07 Dec · 16:05",outcome:"delivered",reason:"Received by customer",attempts:"2 attempts",note:"Successfully handed over after the recipient confirmed availability.",packageStatus:"Completed"},
-{order:"CCB-10418",customer:"Chinedu Okoro",area:"Utako, Abuja",date:"07 Dec · 13:26",outcome:"unsuccessful",reason:"Incorrect delivery address",attempts:"1st attempt",note:"Address details could not be verified. Dispatch needs to confirm the correct location.",packageStatus:"With delivery agent"},
-{order:"CCB-10402",customer:"Aisha Sule",area:"Maitama, Abuja",date:"06 Dec · 17:10",outcome:"returned",reason:"Returned to fulfilment hub",attempts:"2 attempts",note:"Customer could not be reached after the second attempt. Package handed back to the hub.",packageStatus:"Returned to hub"},
-];
+type AgentProfile = {
+  availabilityStatus: "OFFLINE" | "AVAILABLE" | "ON_DELIVERY" | "UNAVAILABLE";
+  phone?: string | null;
+  staffAccount?: { firstName?: string | null; lastName?: string | null; email?: string | null };
+  hubAssignments?: Array<{ hub?: { name?: string; address?: string | null; city?: string | null; state?: string | null } }>;
+  vehicles?: unknown[];
+};
+
+type ApiDelivery = {
+  id: string;
+  status: string;
+  updatedAt: string;
+  deliveredAt?: string | null;
+  package?: {
+    trackingNumber?: string | null;
+    status?: string;
+    items?: Array<{ quantity: number; orderItem?: { productName?: string; variantName?: string } }>;
+    fulfillment?: { order?: {
+      orderNumber?: string;
+      customerName?: string | null;
+      customerPhone?: string | null;
+      totalAmount?: string | number | null;
+      currency?: string | null;
+      shippingAddress?: unknown;
+    } };
+  };
+  attempts?: ApiAttempt[];
+};
+
+const activeBackendStatuses = ["ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"];
+const terminalBackendStatuses = ["DELIVERED", "FAILED", "CANCELLED", "RETURNED"];
+
+function addressParts(value: unknown): { address: string; area: string } {
+  if (typeof value === "string") return { address: value, area: "" };
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { address: "Address not provided", area: "" };
+  const item = value as Record<string, unknown>;
+  const read = (...keys: string[]) => keys.map((key) => item[key]).find((entry) => typeof entry === "string" && entry.trim()) as string | undefined;
+  const address = [read("addressLine1", "street", "line1", "address"), read("addressLine2", "line2"), read("landmark")].filter(Boolean).join(", ") || "Address not provided";
+  const area = [read("area", "neighborhood", "city", "town"), read("state"), read("country")].filter(Boolean).join(", ");
+  return { address, area };
+}
+
+function mapDeliveryToJob(delivery: ApiDelivery): Job {
+  const order = delivery.package?.fulfillment?.order;
+  const destination = addressParts(order?.shippingAddress);
+  const items = delivery.package?.items ?? [];
+  const itemSummary = items.map((item) => `${item.quantity} × ${item.orderItem?.productName || item.orderItem?.variantName || "Item"}`).join(" · ");
+  const amount = Number(order?.totalAmount);
+  const currency = order?.currency || "NGN";
+  const formattedAmount = Number.isFinite(amount)
+    ? new Intl.NumberFormat("en-NG", { style: "currency", currency }).format(amount)
+    : "—";
+  const backendStatus = delivery.status;
+  return {
+    id: delivery.id,
+    order: order?.orderNumber || delivery.package?.trackingNumber || delivery.id,
+    customer: order?.customerName || "Customer",
+    phone: order?.customerPhone || "",
+    address: destination.address,
+    area: destination.area,
+    items: itemSummary || "Package details unavailable",
+    amount: formattedAmount,
+    window: "Not specified",
+    distance: "Not calculated",
+    status: activeBackendStatuses.includes(backendStatus) ? "accepted" : "declined",
+    backendStatus,
+    updatedAt: delivery.deliveredAt || delivery.updatedAt,
+    packageStatus: delivery.package?.status || "—",
+    attempts: delivery.attempts ?? [],
+  };
+}
 
 const stages: { id: DeliveryStatus; label: string; helper: string }[] = [
   { id: "accepted", label: "Assignment accepted", helper: "You have confirmed this delivery." },
@@ -55,7 +125,10 @@ export default function DeliveryAgentWorkspace() {
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("all");
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
-  const [jobs, setJobs] = useState(initialJobs);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [agentProfile, setAgentProfile] = useState<AgentProfile | null>(null);
+  const [apiError, setApiError] = useState("");
+  const { request, staff } = useStaffSession();
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [deliveryStatus, setDeliveryStatus] = useState<DeliveryStatus>("accepted");
   const [proofSaved, setProofSaved] = useState(false);
@@ -72,7 +145,12 @@ export default function DeliveryAgentWorkspace() {
   const [deliveryNote, setDeliveryNote] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
   const [notice, setNotice] = useState("");
-  const [online, setOnline] = useState(true);
+  const online = agentProfile?.availabilityStatus === "AVAILABLE" || agentProfile?.availabilityStatus === "ON_DELIVERY";
+  const agentName = [agentProfile?.staffAccount?.firstName ?? staff?.firstName, agentProfile?.staffAccount?.lastName ?? staff?.lastName].filter(Boolean).join(" ") || "Delivery agent";
+  const agentInitials = agentName.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "DA";
+  const assignedHub = agentProfile?.hubAssignments?.[0]?.hub;
+  const hubName = assignedHub?.name || "No hub assigned";
+  const hubAddress = [assignedHub?.address, assignedHub?.city, assignedHub?.state].filter(Boolean).join(", ") || "Hub address not available";
 
   const activeJob = jobs.find((job) => job.id === activeJobId) ?? null;
 
@@ -85,9 +163,36 @@ export default function DeliveryAgentWorkspace() {
   };
 
   useEffect(() => {
-    const ready = window.setTimeout(() => setWorkspaceLoading(false), 550);
-    return () => window.clearTimeout(ready);
-  }, []);
+    let active = true;
+    const loadWorkspace = async () => {
+      setWorkspaceLoading(true);
+      setApiError("");
+      try {
+        const [deliveriesResponse, profileResponse] = await Promise.all([
+          request("/api/v1/deliveries/mine"),
+          request("/api/v1/deliveries/agent-profile/me"),
+        ]);
+        const deliveriesPayload = await deliveriesResponse.json().catch(() => ({})) as { deliveries?: ApiDelivery[]; message?: string };
+        if (!deliveriesResponse.ok) throw new Error(deliveriesPayload.message || "Unable to load your assigned deliveries.");
+        const mapped = (deliveriesPayload.deliveries ?? []).map(mapDeliveryToJob);
+        if (!active) return;
+        setJobs(mapped);
+        if (profileResponse.ok) {
+          const profilePayload = await profileResponse.json().catch(() => ({})) as { profile?: AgentProfile };
+          if (active) setAgentProfile(profilePayload.profile ?? null);
+        } else {
+          const profilePayload = await profileResponse.json().catch(() => ({})) as { message?: string };
+          if (active) setApiError(profilePayload.message || "Your delivery-agent profile could not be loaded.");
+        }
+      } catch (error) {
+        if (active) setApiError(error instanceof Error ? error.message : "Unable to load delivery operations.");
+      } finally {
+        if (active) setWorkspaceLoading(false);
+      }
+    };
+    void loadWorkspace();
+    return () => { active = false; };
+  }, [request]);
 
   useEffect(() => {
     if (!notice) return;
@@ -99,8 +204,20 @@ export default function DeliveryAgentWorkspace() {
   useEffect(() => () => {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
-  const offered = jobs.filter((job) => job.status === "offered");
+  // The backend currently assigns deliveries directly; it has no separate offer/acceptance resource.
+  const offered: Job[] = [];
   const accepted = jobs.filter((job) => job.status === "accepted");
+  const history = jobs.filter((job) => terminalBackendStatuses.includes(job.backendStatus)).map((job) => {
+    const outcome: HistoryOutcome = job.backendStatus === "DELIVERED" ? "delivered" : job.backendStatus === "RETURNED" ? "returned" : "unsuccessful";
+    const latestAttempt = job.attempts[0];
+    const reason = latestAttempt?.status?.replaceAll("_", " ").toLowerCase() || job.backendStatus.replaceAll("_", " ").toLowerCase();
+    return {
+      order: job.order, customer: job.customer, area: job.area || job.address,
+      date: new Date(latestAttempt?.attemptedAt || job.updatedAt).toLocaleString(),
+      outcome, reason, attempts: `${job.attempts.length || 0} attempt${job.attempts.length === 1 ? "" : "s"}`,
+      note: latestAttempt?.notes || "No delivery-attempt note recorded.", packageStatus: job.packageStatus,
+    };
+  });
   const routeAssignmentCount = offered.length + accepted.length;
   const acceptedShare = routeAssignmentCount ? Math.round((accepted.length / routeAssignmentCount) * 100) : 0;
   const currentStage = stages.findIndex((stage) => stage.id === deliveryStatus);
@@ -109,14 +226,33 @@ export default function DeliveryAgentWorkspace() {
     return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   }, []);
 
+  const updateAgentAvailability = async () => {
+    const nextStatus = online ? "OFFLINE" : "AVAILABLE";
+    try {
+      const response = await request("/api/v1/deliveries/agent-profile/me", {
+        method: "PATCH",
+        body: JSON.stringify({ availabilityStatus: nextStatus }),
+      });
+      const payload = await response.json().catch(() => ({})) as { profile?: AgentProfile; message?: string };
+      if (!response.ok || !payload.profile) throw new Error(payload.message || "Unable to update availability.");
+      setAgentProfile(payload.profile);
+      setNotice(nextStatus === "AVAILABLE" ? "You are now available for delivery assignments." : "Your availability is now offline.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to update availability.");
+    }
+  };
+
   const updateJob = (id: string, status: AssignmentStatus) => {
     setJobs((current) => current.map((job) => job.id === id ? { ...job, status } : job));
-    setNotice(status === "accepted" ? "Assignment accepted. It's now in your active deliveries." : "Assignment declined. Dispatch will be notified.");
   };
 
   const openJob = (job: Job) => {
     setActiveJobId(job.id);
-    setDeliveryStatus("accepted");
+    const stageByStatus: Record<string, DeliveryStatus> = {
+      ASSIGNED: "accepted", PICKED_UP: "picked-up", IN_TRANSIT: "on-the-way",
+      OUT_FOR_DELIVERY: "arrived", DELIVERED: "delivered",
+    };
+    setDeliveryStatus(stageByStatus[job.backendStatus] || "accepted");
     setProofSaved(false);
     setPhotoPreview(null);
     setHasSignature(false);
@@ -124,10 +260,31 @@ export default function DeliveryAgentWorkspace() {
     setDeliveryNote("");
   };
 
-  const advanceStage = () => {
+  const advanceStage = async () => {
     const next = stages[Math.min(currentStage + 1, stages.length - 1)].id;
-    setDeliveryStatus(next);
-    if (next === "delivered") setNotice("Complete the delivery confirmation below to close this assignment.");
+    if (!activeJob) return;
+    if (next === "delivered") {
+      setDeliveryStatus(next);
+      setNotice("Complete the delivery confirmation below to mark this delivery as delivered.");
+      return;
+    }
+    const statusByStage: Partial<Record<DeliveryStatus, string>> = {
+      "picked-up": "PICKED_UP", "on-the-way": "IN_TRANSIT", arrived: "OUT_FOR_DELIVERY",
+    };
+    const backendStatus = statusByStage[next];
+    if (!backendStatus) return;
+    try {
+      const response = await request(`/api/v1/deliveries/${activeJob.id}/status`, {
+        method: "PATCH", body: JSON.stringify({ status: backendStatus }),
+      });
+      const payload = await response.json().catch(() => ({})) as { message?: string };
+      if (!response.ok) throw new Error(payload.message || "Unable to update delivery status.");
+      setJobs((current) => current.map((job) => job.id === activeJob.id ? { ...job, backendStatus, updatedAt: new Date().toISOString() } : job));
+      setDeliveryStatus(next);
+      setNotice("Delivery progress saved.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to update delivery status.");
+    }
   };
 
   const startCamera = async () => {
@@ -233,21 +390,33 @@ export default function DeliveryAgentWorkspace() {
     setHasSignature(false);
   };
 
-  const finishDelivery = () => {
+  const finishDelivery = async () => {
+    if (!activeJob) return;
     if (!recipient.trim()) {
-      setNotice("Enter the recipient's name before saving proof.");
+      setNotice("Enter the recipient's name before completing delivery.");
       return;
     }
     if (!photoPreview) {
-      setNotice("Add a delivery photo before saving proof.");
+      setNotice("Add a delivery photo before completing delivery.");
       return;
     }
     if (!hasSignature) {
-      setNotice("Capture the recipient signature before saving proof.");
+      setNotice("Capture the recipient signature before completing delivery.");
       return;
     }
-    setProofSaved(true);
-    setNotice("Photo and signature captured. This confirmation has not been submitted.");
+    try {
+      const response = await request(`/api/v1/deliveries/${activeJob.id}/status`, {
+        method: "PATCH", body: JSON.stringify({ status: "DELIVERED" }),
+      });
+      const payload = await response.json().catch(() => ({})) as { message?: string };
+      if (!response.ok) throw new Error(payload.message || "Unable to complete this delivery.");
+      setJobs((current) => current.map((job) => job.id === activeJob.id ? { ...job, backendStatus: "DELIVERED", status: "declined", updatedAt: new Date().toISOString() } : job));
+      setProofSaved(true);
+      setDeliveryStatus("delivered");
+      setNotice("Delivery marked as delivered. Photo and signature were captured on this device but are not yet uploaded to the delivery record.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to complete this delivery.");
+    }
   };
 
   const navItems: { id: AgentTab; label: string; icon: React.ReactNode }[] = [
@@ -259,6 +428,7 @@ export default function DeliveryAgentWorkspace() {
 
   return (
     <div id="delivery-agent-app" className="delivery-agent-workspace min-h-screen bg-[#f5f7fb] text-slate-900">
+      {apiError && <div role="alert" className="mx-auto mt-3 max-w-6xl px-4 sm:px-6"><div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">{apiError}</div></div>
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -268,7 +438,7 @@ export default function DeliveryAgentWorkspace() {
           <div className="flex items-center gap-2">
             <span className={`hidden rounded-full px-3 py-1.5 text-[11px] font-semibold sm:inline-flex ${online ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}><span className={`mr-1.5 mt-1 h-1.5 w-1.5 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />{online ? "Online" : "Offline"}</span>
             <button type="button" aria-label="Open notifications" aria-expanded={showNotifications} onClick={() => setShowNotifications((value) => !value)} className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"><Bell size={19} /><span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" /></button>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e7efff] text-xs font-bold text-[#0d62f1]">AO</div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e7efff] text-xs font-bold text-[#0d62f1]">{agentInitials}</div>
           </div>
         </div>
         {showNotifications && (
@@ -305,7 +475,7 @@ export default function DeliveryAgentWorkspace() {
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-3 pb-20 pt-4 sm:gap-6 sm:px-6 sm:pt-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:pb-10">
         <aside className="hidden lg:block">
           <div className="sticky top-24">
-            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"><div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e7efff] text-sm font-bold text-[#0d62f1]">AO</div><div className="min-w-0"><p className="truncate text-sm font-semibold">Ada Okafor</p><p className="text-[11px] text-slate-500">Delivery agent</p></div></div><button onClick={() => setOnline((value) => !value)} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${online ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />{online ? "You&apos;re online" : "You're offline"}</button></div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"><div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e7efff] text-sm font-bold text-[#0d62f1]">AO</div><div className="min-w-0"><p className="truncate text-sm font-semibold">{agentName}</p><p className="text-[11px] text-slate-500">Delivery agent</p></div></div><button onClick={updateAgentAvailability} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${online ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />{online ? "You&apos;re online" : "You're offline"}</button></div>
             <nav aria-label="Agent workspace sections" className="mt-5 space-y-1">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} aria-current={tab === item.id ? "page" : undefined} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${tab === item.id ? "bg-[#eaf1ff] text-[#0d62f1]" : "text-slate-500 hover:bg-white hover:text-slate-900"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="ml-auto rounded-full bg-blue-100 px-2 py-0.5 text-[10px] text-blue-700">{offered.length + accepted.length}</span>}</button>)}</nav>
             <section aria-label="Shift overview" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_-20px_rgba(15,23,42,.28)]">
               <div className="flex items-center justify-between"><h2 className="text-xs font-bold text-slate-900">Shift overview</h2><span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[9px] font-semibold ${online ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}><span className={`h-1.5 w-1.5 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`}/>{online ? "On duty" : "Offline"}</span></div>
@@ -344,25 +514,11 @@ export default function DeliveryAgentWorkspace() {
               <button onClick={() => setActiveJobId(null)} className="flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={15} /> Back to my tasks</button>
               <section className="agent-map-enter relative isolate overflow-hidden rounded-[26px] bg-[#e8f0ec] shadow-[0_14px_34px_-22px_rgba(15,23,42,.45)] ring-1 ring-slate-200/70">
                 <div className="absolute inset-0">
-                  <svg viewBox="0 0 900 520" preserveAspectRatio="xMidYMid slice" className="h-full min-h-[310px] w-full" role="img" aria-label="Schematic route map showing the pickup hub and customer destination">
-                    <rect width="900" height="520" fill="#eaf1ed"/>
-                    <path d="M-30 90 L220 160 L420 80 L650 150 L930 55 M-40 340 L180 270 L390 350 L610 270 L930 360 M100 -30 L180 540 M370 -20 L320 540 M690 -30 L760 550" stroke="#d5e3dc" strokeWidth="34" fill="none"/>
-                    <path d="M-30 90 L220 160 L420 80 L650 150 L930 55 M-40 340 L180 270 L390 350 L610 270 L930 360 M100 -30 L180 540 M370 -20 L320 540 M690 -30 L760 550" stroke="#fff" strokeWidth="23" fill="none"/>
-                    <path d="M-20 205 C140 175 190 220 300 190 S510 190 600 220 S780 220 930 180 M-20 440 C150 400 260 420 390 450 S650 420 930 465" stroke="#d0dfe7" strokeWidth="13" fill="none"/>
-                    <path d="M-20 205 C140 175 190 220 300 190 S510 190 600 220 S780 220 930 180 M-20 440 C150 400 260 420 390 450 S650 420 930 465" stroke="#fff" strokeWidth="8" fill="none"/>
-                    <g fill="#b9cfc4" opacity=".8"><rect x="38" y="30" width="90" height="48" rx="8"/><rect x="240" y="30" width="72" height="42" rx="8"/><rect x="500" y="35" width="110" height="56" rx="8"/><rect x="785" y="95" width="75" height="48" rx="8"/><rect x="40" y="385" width="100" height="60" rx="8"/><rect x="445" y="390" width="90" height="55" rx="8"/><rect x="730" y="390" width="110" height="60" rx="8"/></g>
-                    <g fill="#8eaa9b" fontSize="15" fontWeight="600" opacity=".9"><text x="55" y="115">WUSE 2</text><text x="420" y="34">MAITAMA</text><text x="700" y="310">CITY CENTRE</text><text x="85" y="485">ABUJA</text></g>
-                    <path d="M250 340 C300 300 315 270 370 260 S470 285 515 235 S620 190 680 145" fill="none" stroke="#fff" strokeWidth="17" strokeLinecap="round"/>
-                    <path d="M250 340 C300 300 315 270 370 260 S470 285 515 235 S620 190 680 145" fill="none" stroke="#1767f5" strokeWidth="9" strokeLinecap="round" strokeDasharray="1 0"/>
-                    <path d="M250 340 C300 300 315 270 370 260 S470 285 515 235 S620 190 680 145" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeDasharray="7 12" opacity=".8"/>
-                    <g transform="translate(250 340)"><circle r="25" fill="#1767f5" opacity=".14"/><circle r="13" fill="#1767f5" stroke="#fff" strokeWidth="5"/><circle r="4" fill="#fff"/></g>
-                    <g transform="translate(680 145)"><path d="M0 -22 C-14 -22 -23 -12 -23 1 C-23 18 0 38 0 38 S23 18 23 1 C23 -12 14 -22 0 -22Z" fill="#69359a" stroke="#fff" strokeWidth="4"/><circle cy="0" r="7" fill="#fff"/></g>
-                    <g transform="translate(370 260)"><circle r="16" fill="#fff" opacity=".95"/><circle r="9" fill="#f59e0b"/></g>
-                  </svg>
+                  <svg viewBox="0 0 900 520" preserveAspectRatio="xMidYMid slice" className="h-full min-h-[310px] w-full" role="img" aria-label="Map preview will be available when live GPS is connected"><rect width="900" height="520" fill="#eaf1ed"/><path d="M-30 90 L220 160 L420 80 L650 150 L930 55 M-40 340 L180 270 L390 350 L610 270 L930 360 M100 -30 L180 540 M370 -20 L320 540 M690 -30 L760 550" stroke="#d5e3dc" strokeWidth="34" fill="none"/><path d="M-30 90 L220 160 L420 80 L650 150 L930 55 M-40 340 L180 270 L390 350 L610 270 L930 360 M100 -30 L180 540 M370 -20 L320 540 M690 -30 L760 550" stroke="#fff" strokeWidth="23" fill="none"/><text x="450" y="255" textAnchor="middle" fill="#64748b" fontSize="22" fontWeight="600">Live map will appear when GPS is enabled</text></svg>
                 </div>
                 <div className="relative flex min-h-[310px] flex-col justify-between p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-2"><span className="inline-flex items-center gap-2 rounded-full bg-white/95 px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm"><span className="h-2 w-2 animate-pulse rounded-full bg-amber-500"/> ROUTE OVERVIEW</span><button onClick={() => setNotice("Live GPS and map recentering will be enabled when location services are connected.")} aria-label="Recenter map" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#1767f5] shadow-md transition-transform hover:scale-105 active:scale-95"><Navigation size={17}/></button></div>
-                  <div className="flex items-end justify-between gap-3"><div className="rounded-2xl bg-white/95 p-3 shadow-lg backdrop-blur"><p className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Route distance</p><p className="mt-1 text-lg font-bold text-slate-900">{activeJob.distance}</p><p className="mt-0.5 text-[10px] text-slate-500">Schematic route · live location unavailable</p></div><div className="rounded-xl bg-white/95 px-3 py-2.5 text-[10px] font-semibold text-slate-700 shadow-md"><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-[#1767f5]"/> You <span className="mx-2 text-slate-300">·</span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-[#69359a]"/> Drop-off</div></div>
+                  <div className="flex items-end justify-between gap-3"><div className="rounded-2xl bg-white/95 p-3 shadow-lg backdrop-blur"><p className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Route distance</p><p className="mt-1 text-lg font-bold text-slate-900">{activeJob.distance}</p><p className="mt-0.5 text-[10px] text-slate-500">Map preview will be enabled with live GPS</p></div><div className="rounded-xl bg-white/95 px-3 py-2.5 text-[10px] font-semibold text-slate-700 shadow-md"><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-[#1767f5]"/> You <span className="mx-2 text-slate-300">·</span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-[#69359a]"/> Drop-off</div></div>
                 </div>
               </section>
               <section className="grid grid-cols-2 gap-2.5">
@@ -391,18 +547,18 @@ export default function DeliveryAgentWorkspace() {
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/70 bg-white/20 text-sm font-bold shadow-inner">AO</div>
-                    <div><p className="text-[11px] font-medium text-blue-100">{greeting},</p><h1 className="mt-0.5 text-xl font-bold tracking-tight sm:text-2xl">Ada Okafor</h1><p className="mt-0.5 text-[11px] text-blue-100">Your ClickClickBuy delivery operations</p></div>
+                    <div><p className="text-[11px] font-medium text-blue-100">{greeting},</p><h1 className="mt-0.5 text-xl font-bold tracking-tight sm:text-2xl">{agentName}</h1><p className="mt-0.5 text-[11px] text-blue-100">Your ClickClickBuy delivery operations</p></div>
                   </div>
                   <button onClick={() => setOnline((value) => !value)} className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-[10px] font-semibold shadow-sm transition-all duration-300 active:scale-95 ${online ? "border-white/30 bg-white text-emerald-700" : "border-white/30 bg-[#123d88]/40 text-white"}`}><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500 animate-pulse" : "bg-white/60"}`} />{online ? "You're online" : "Go online"}</button>
                 </div>
                 <div className="relative mt-4 grid grid-cols-[1fr_auto] items-center gap-3 sm:mt-6 sm:items-end sm:gap-4">
-                  <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-blue-100">Today&apos;s route</p><p className="mt-1 text-3xl font-bold tracking-tight">{routeAssignmentCount} <span className="text-base font-medium text-blue-100">assignments</span></p><p className="mt-1 text-[11px] text-blue-100">Monitor accepted deliveries and outstanding offers.</p></div>
+                  <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-blue-100">Today&apos;s route</p><p className="mt-1 text-3xl font-bold tracking-tight">{routeAssignmentCount} <span className="text-base font-medium text-blue-100">assignments</span></p><p className="mt-1 text-[11px] text-blue-100">Monitor your assigned deliveries and their progress.</p></div>
                   <div className="flex h-[64px] w-[64px] items-center justify-center rounded-full border-[5px] sm:h-[88px] sm:w-[88px] sm:border-[7px] border-white/25 bg-white/10">
                     <div className="text-center"><p className="text-xl font-bold">{acceptedShare}%</p><p className="text-[8px] font-semibold uppercase tracking-wider text-blue-100">Accepted</p></div>
                   </div>
                 </div>
                 <div className="relative mt-4 h-1.5 overflow-hidden sm:mt-5 sm:h-2 rounded-full bg-[#0d4dbb]/40"><div className="h-full rounded-full bg-white shadow-[0_0_12px_rgba(255,255,255,.65)] transition-all duration-700" style={{ width: `${acceptedShare}%` }} /></div>
-                <div className="relative mt-3 flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-blue-100 sm:mt-4 sm:gap-2"><span className="inline-flex items-center gap-1.5"><Package size={13}/> {offered.length} offers awaiting response</span><span className="inline-flex items-center gap-1.5"><MapPin size={13}/> Wuse · Maitama · Abuja</span></div>
+                <div className="relative mt-3 flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-blue-100 sm:mt-4 sm:gap-2"><span className="inline-flex items-center gap-1.5"><Package size={13}/> {offered.length} offers awaiting response</span><span className="inline-flex items-center gap-1.5"><MapPin size={13}/> {hubName}</span></div>
               </section>
 
               <section aria-label="Today's delivery summary" className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -463,7 +619,7 @@ export default function DeliveryAgentWorkspace() {
 
               <section>
                 <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-sm font-bold text-slate-900">Accepted deliveries</h2><p className="mt-1 text-[11px] text-slate-500">Open a delivery to view details and update progress.</p></div><span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-[#1767f5]">{accepted.length} active</span></div>
-                {accepted.length ? <div className="space-y-2.5">{accepted.map((job,index) => <button key={job.id} onClick={() => openJob(job)} style={{animationDelay:`${index*70}ms`}} className="agent-card-enter group flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left shadow-[0_5px_20px_-16px_rgba(15,23,42,.3)] ring-1 ring-slate-100 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#eaf1ff] text-[#1767f5]"><PackageSearch size={20} strokeWidth={2}/></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold text-slate-900">{job.order}</p><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700">Accepted</span></div><p className="mt-1 truncate text-[11px] text-slate-500">{job.customer} · {job.area}</p><p className="mt-1 text-[10px] font-medium text-slate-400">{job.window}</p></div><ChevronRight size={18} className="shrink-0 text-slate-300 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#1767f5]"/></button>)}</div> : <div className="rounded-2xl bg-white p-4 text-xs text-slate-500 shadow-sm ring-1 ring-slate-100">You haven&apos;t accepted any deliveries yet. Accepted jobs will appear here.</div>}
+                {accepted.length ? <div className="space-y-2.5">{accepted.map((job,index) => <button key={job.id} onClick={() => openJob(job)} style={{animationDelay:`${index*70}ms`}} className="agent-card-enter group flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left shadow-[0_5px_20px_-16px_rgba(15,23,42,.3)] ring-1 ring-slate-100 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#eaf1ff] text-[#1767f5]"><PackageSearch size={20} strokeWidth={2}/></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold text-slate-900">{job.order}</p><span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700">{job.backendStatus.replaceAll("_", " ")}</span></div><p className="mt-1 truncate text-[11px] text-slate-500">{job.customer} · {job.area}</p><p className="mt-1 text-[10px] font-medium text-slate-400">{job.window}</p></div><ChevronRight size={18} className="shrink-0 text-slate-300 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#1767f5]"/></button>)}</div> : <div className="rounded-2xl bg-white p-4 text-xs text-slate-500 shadow-sm ring-1 ring-slate-100">You haven&apos;t accepted any deliveries yet. Accepted jobs will appear here.</div>}
               </section>
             </div>
           ) : tab === "history" ? (
@@ -498,10 +654,10 @@ export default function DeliveryAgentWorkspace() {
                 })}
                 {history.filter(item=>historyFilter==="all"||item.outcome===historyFilter).length===0&&<div className="rounded-2xl bg-white p-8 text-center ring-1 ring-slate-100"><ClipboardList className="mx-auto text-slate-300"/><p className="mt-2 text-sm font-semibold text-slate-800">No records in this category</p><p className="mt-1 text-xs text-slate-500">Try another history filter.</p></div>}
               </section>
-              <p className="text-center text-[9px] text-slate-400">ClickClickBuy delivery log · Demonstration records</p>
+              <p className="text-center text-[9px] text-slate-400">ClickClickBuy delivery log · Assigned delivery records</p>
             </div>
           ) : (
-            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy agent details, assigned hub and vehicle records.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">AO</div><div><p className="text-base font-bold">Ada Okafor</p><p className="mt-1 text-xs text-slate-500">Internal delivery agent · Abuja</p></div></div><div className="mt-5 grid gap-x-6 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">+234 803 100 2201</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">Wuse, Abuja</span></div></div></div><button onClick={() => setOnline((value) => !value)} className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button><VehicleManagementPreview /></div>
+            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy agent details, assigned hub and vehicle records.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">AO</div><div><p className="text-base font-bold">{agentName}</p><p className="mt-1 text-xs text-slate-500">Internal delivery agent · Abuja</p></div></div><div className="mt-5 grid gap-x-6 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">{agentProfile?.phone || "Not provided"}</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">{hubAddress}</span></div></div></div><button onClick={() => setOnline((value) => !value)} className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button><div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">Vehicle records will appear here when the vehicle workspace is connected to the delivery APIs.</div></div>
           )}
             </>
           )}
@@ -529,7 +685,7 @@ export default function DeliveryAgentWorkspace() {
         );
       })()}
       {cameraOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Take delivery photo"><div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl"><div className="flex items-center justify-between px-4 py-3"><div><p className="text-sm font-bold text-slate-900">Take delivery photo</p><p className="text-[10px] text-slate-500">Position the package clearly in the frame.</p></div><button onClick={stopCamera} aria-label="Close camera" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600"><X size={18}/></button></div><div className="relative aspect-[4/3] bg-black"><video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover"/><div className="pointer-events-none absolute inset-5 rounded-2xl border border-white/50"/></div><div className="flex items-center justify-center gap-3 p-4"><button onClick={stopCamera} className="rounded-xl border border-slate-200 px-5 py-3 text-xs font-semibold text-slate-600">Cancel</button><button onClick={capturePhoto} className="flex items-center gap-2 rounded-xl bg-[#1767f5] px-6 py-3 text-xs font-bold text-white shadow-lg transition-transform active:scale-95"><Camera size={16}/> Capture photo</button></div></div></div>}
-      <div className="mx-auto hidden max-w-6xl px-6 pb-5 text-center text-[10px] text-slate-400 lg:block">Demonstration workspace · Dispatch services are not connected</div>
+      <div className="mx-auto hidden max-w-6xl px-6 pb-5 text-center text-[10px] text-slate-400 lg:block">Connected to ClickClickBuy delivery operations</div>
     </div>
   );
 }
