@@ -3,7 +3,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDeliveryAgentSession } from "@/lib/delivery-agent-session";
-import Link from "next/link";
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, ShieldCheck, ShoppingBag } from "lucide-react";
 import { z } from "zod";
 

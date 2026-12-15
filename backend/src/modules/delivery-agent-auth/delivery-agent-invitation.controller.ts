@@ -61,7 +61,8 @@ export async function exchangeInvitation(req: Request, res: Response): Promise<v
   const result = await exchangeDeliveryAgentInvitation(parsed.data.token);
   res.cookie(cookieName, parsed.data.token, {
     httpOnly: true, secure: env.NODE_ENV === "production" || env.COOKIE_SAME_SITE === "none",
-    sameSite: env.COOKIE_SAME_SITE, path: cookiePath, expires: result.expiresAt,
+    sameSite: env.COOKIE_SAME_SITE, path: cookiePath,
+    maxAge: env.STAFF_INVITATION_ACCEPTANCE_SESSION_TTL_MINUTES * 60 * 1000,
   });
   res.status(200).json({ message: "Invitation verified. Complete account setup to continue.", ...result });
 }
