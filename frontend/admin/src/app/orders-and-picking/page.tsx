@@ -18,7 +18,7 @@ type Order = {
   fulfillment: { id: string; status: string; packages: PackageRecord[] } | null;
 };
 type OrderDetail = Order & { auditLogs?: Array<{ id: string; action: string; newValues?: unknown; createdAt: string; user?: { firstName: string; lastName: string } | null; staffAccount?: { firstName: string; lastName: string } | null }> };
-type Queue = "all" | "review" | "picking" | "packing" | "dispatch" | "delivery" | "exceptions";
+type Queue = "all" | "review" | "exceptions";
 const money = (amount: string | number, currency = "NGN") => new Intl.NumberFormat("en-NG", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(amount));
 const dateLabel = (value: string) => new Date(value).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const addressLabel = (value: unknown) => {
@@ -49,9 +49,7 @@ const deliveryLabel = (order: Order) => {
 const isException = (order: Order) => order.status === "CANCELLED" || paymentFor(order)?.status !== "SUCCESS" || deliveryLabel(order) === "Failed";
 const queues: { key: Queue; label: string; icon: typeof Package }[] = [
   { key: "all", label: "All orders", icon: Package }, { key: "review", label: "Paid to review", icon: WalletCards },
-  { key: "picking", label: "Picking", icon: Package }, { key: "packing", label: "Packing", icon: PackageCheck },
-  { key: "dispatch", label: "Ready for dispatch", icon: Truck }, { key: "delivery", label: "In delivery", icon: Truck },
-  { key: "exceptions", label: "Exceptions", icon: AlertCircle },
+  { key: "exceptions", label: "Order exceptions", icon: AlertCircle },
 ];
 
 export default function OrdersAndPickingPage() {
@@ -120,13 +118,11 @@ export default function OrdersAndPickingPage() {
   }, [request, ready, selectedId]);
 
   const filtered = useMemo(() => orders.filter(order => {
-    const fulfillment = fulfillmentLabel(order), delivery = deliveryLabel(order);
+    const delivery = deliveryLabel(order);
     const workspaceMatch = workspace === "completed" ? order.status === "COMPLETED" || delivery === "Delivered"
       : workspace === "cancelled" ? order.status === "CANCELLED"
       : order.status !== "CANCELLED" && order.status !== "COMPLETED" && delivery !== "Delivered";
     const queueMatch = queue === "all" || (queue === "review" && paymentFor(order)?.status === "SUCCESS" && !order.fulfillment)
-      || (queue === "picking" && fulfillment === "Picking") || (queue === "packing" && fulfillment === "Packing")
-      || (queue === "dispatch" && delivery === "Ready for dispatch") || (queue === "delivery" && delivery === "In delivery")
       || (queue === "exceptions" && isException(order));
     return workspaceMatch && (workspace !== "active" || queueMatch);
   }), [orders, workspace, queue]);
@@ -156,14 +152,14 @@ export default function OrdersAndPickingPage() {
 
   return <main className="mx-auto w-full max-w-[1600px] space-y-5 pb-10 pt-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground"><Package size={14}/> Operations <span>›</span><span className="text-foreground">Orders and picking</span></div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Orders and picking</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Monitor customer orders and hand eligible work to warehouse fulfillment.</p></div>
+      <div><div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground"><Package size={14}/> Operations <span>›</span><span className="text-foreground">Orders</span></div>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Orders</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Manage customer orders, payment review and order-level exceptions.</p></div>
       <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm disabled:opacity-50"><RefreshCw size={15}/>Refresh</button>
     </div>
     {error && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {[{label:"Paid orders · loaded page",value:paidCount,icon:WalletCards},{label:"Awaiting fulfillment · loaded page",value:reviewCount,icon:Clock3},{label:"Ready for dispatch · loaded page",value:dispatchCount,icon:PackageCheck},{label:"Exceptions · loaded page",value:exceptionCount,icon:AlertCircle}].map(stat=><div key={stat.label} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground"><stat.icon size={18}/></div><div><p className="text-xs text-muted-foreground">{stat.label}</p><p className="mt-0.5 text-xl font-semibold tabular-nums">{stat.value}</p></div></div>)}
+      {[{label:"Paid orders · loaded page",value:paidCount,icon:WalletCards},{label:"Awaiting warehouse handoff · loaded page",value:reviewCount,icon:Clock3},{label:"In delivery · loaded page",value:orders.filter(order=>deliveryLabel(order)==="In delivery").length,icon:Truck},{label:"Order exceptions · loaded page",value:exceptionCount,icon:AlertCircle}].map(stat=><div key={stat.label} className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground"><stat.icon size={18}/></div><div><p className="text-xs text-muted-foreground">{stat.label}</p><p className="mt-0.5 text-xl font-semibold tabular-nums">{stat.value}</p></div></div>)}
     </div>
     <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-3">
       {(["active","completed","cancelled"] as const).map(value=><button key={value} type="button" onClick={()=>{setWorkspace(value);setPage(1);setQueue("all");}} className={"rounded-lg px-3 py-2 text-xs font-medium capitalize "+(workspace===value?"bg-[#0D62F1] text-white":"bg-muted text-muted-foreground")}>{value==="active"?"Active orders":value==="completed"?"Completed history":"Cancelled orders"}</button>)}
@@ -186,7 +182,7 @@ export default function OrdersAndPickingPage() {
       </section>
       <section className="min-w-0 space-y-4">
         {!selected?<div className="rounded-2xl bg-card p-10 text-center text-sm text-muted-foreground">Select an order to view its details.</div>:<><div className="rounded-2xl bg-card p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[11px] text-muted-foreground">Selected order</p><h2 className="mt-1 text-lg font-semibold">{selected.orderNumber}</h2><p className="mt-1 text-xs text-muted-foreground">Placed {dateLabel(selected.createdAt)}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold">{selected.status.replaceAll("_"," ")}</span></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[11px] text-muted-foreground">Selected order</p><h2 className="mt-1 text-lg font-semibold">{selected.orderNumber}</h2><p className="mt-1 text-xs text-muted-foreground">Placed {dateLabel(selected.createdAt)}</p></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold">{selected.status.replaceAll("_"," ")}</span>{selected.status==="CONFIRMED"&&paymentFor(selected)?.status==="SUCCESS"&&<Link href="/warehouse-fulfillment" className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0D62F1] px-3 text-xs font-semibold text-white">Open Warehouse Fulfilment <ArrowRight size={14}/></Link>}</div></div>
           <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-muted/50 p-3"><div><p className="text-[10px] text-muted-foreground">Payment</p><p className="mt-1 text-xs font-semibold">{paymentFor(selected)?.status?.replaceAll("_"," ")??"Not recorded"}</p></div><div><p className="text-[10px] text-muted-foreground">Fulfillment</p><p className="mt-1 text-xs font-semibold">{fulfillmentLabel(selected)}</p></div><div><p className="text-[10px] text-muted-foreground">Delivery</p><p className="mt-1 text-xs font-semibold">{deliveryLabel(selected)}</p></div><div><p className="text-[10px] text-muted-foreground">Order total</p><p className="mt-1 text-xs font-semibold">{money(selected.totalAmount,selected.currency)}</p></div></div>
           <div className="mt-4 rounded-xl bg-muted/40 p-3"><h3 className="text-xs font-semibold">Payment verification</h3>{paymentFor(selected)?<div className="mt-3 grid grid-cols-2 gap-3"><div><p className="text-[10px] text-muted-foreground">Provider</p><p className="mt-1 text-xs font-medium">{paymentFor(selected)?.provider}</p></div><div><p className="text-[10px] text-muted-foreground">Amount</p><p className="mt-1 text-xs font-medium">{money(paymentFor(selected)!.amount,paymentFor(selected)!.currency)}</p></div><div><p className="text-[10px] text-muted-foreground">Payment status</p><p className="mt-1 text-xs font-medium">{paymentFor(selected)?.status}</p></div><div><p className="text-[10px] text-muted-foreground">Confirmed at</p><p className="mt-1 text-xs font-medium">{paymentFor(selected)?.paidAt?dateLabel(paymentFor(selected)!.paidAt!):"Not confirmed"}</p></div></div>:<p className="mt-2 text-xs text-muted-foreground">No payment record is attached to this order.</p>}</div>
           <div className="mt-5"><h3 className="text-xs font-semibold">Customer and delivery</h3><p className="mt-2 text-sm font-medium">{selected.customerName||"Customer"}</p><p className="mt-1 text-xs text-muted-foreground">{selected.customerEmail||"No email"} · {selected.customerPhone||"No phone"}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{addressLabel(selected.shippingAddress)}</p></div>
