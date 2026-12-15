@@ -145,6 +145,7 @@ export default function DeliveryAgentWorkspace() {
   const [deliveryNote, setDeliveryNote] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
   const [notice, setNotice] = useState("");
+  const [gpsTrackingState, setGpsTrackingState] = useState<"inactive" | "starting" | "active" | "denied" | "unavailable" | "error">("inactive");
   const online = agentProfile?.availabilityStatus === "AVAILABLE" || agentProfile?.availabilityStatus === "ON_DELIVERY";
   const agentName = [agentProfile?.deliveryAgentAccount?.firstName ?? account?.firstName, agentProfile?.deliveryAgentAccount?.lastName ?? account?.lastName].filter(Boolean).join(" ") || "Delivery agent";
   const agentInitials = agentName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "DA";
@@ -153,6 +154,7 @@ export default function DeliveryAgentWorkspace() {
   const hubAddress = [assignedHub?.address, assignedHub?.city, assignedHub?.state].filter(Boolean).join(", ") || "Hub address not available";
 
   const activeJob = jobs.find((job) => job.id === activeJobId) ?? null;
+  const gpsDeliveryId = jobs.find((job) => ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(job.backendStatus))?.id ?? null;
 
   const stopCamera = () => {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -204,6 +206,59 @@ export default function DeliveryAgentWorkspace() {
   useEffect(() => () => {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
+
+  useEffect(() => {
+    if (!gpsDeliveryId) {
+      setGpsTrackingState("inactive");
+      return;
+    }
+    if (!navigator.geolocation) {
+      setGpsTrackingState("unavailable");
+      return;
+    }
+
+    let mounted = true;
+    let lastSentAt = 0;
+    setGpsTrackingState("starting");
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        if (!mounted) return;
+        setGpsTrackingState("active");
+        const now = Date.now();
+        if (now - lastSentAt < 10000) return;
+        lastSentAt = now;
+        void request(`/api/v1/deliveries/${gpsDeliveryId}/location`, {
+          method: "POST",
+          body: JSON.stringify({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracyM: position.coords.accuracy,
+            heading: position.coords.heading,
+            speedMps: position.coords.speed,
+            recordedAt: new Date(position.timestamp).toISOString(),
+          }),
+        }).then(async (response) => {
+          if (!response.ok && mounted) {
+            const payload = await response.json().catch(() => ({})) as { message?: string };
+            if (response.status !== 429) setGpsTrackingState("error");
+            if (response.status !== 429) setNotice(payload.message || "GPS location could not be saved.");
+          }
+        }).catch(() => {
+          if (mounted) setGpsTrackingState("error");
+        });
+      },
+      (error) => {
+        if (!mounted) return;
+        setGpsTrackingState(error.code === error.PERMISSION_DENIED ? "denied" : "error");
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+    );
+
+    return () => {
+      mounted = false;
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [gpsDeliveryId, request]);
   // The backend currently assigns deliveries directly; it has no separate offer/acceptance resource.
   const offered: Job[] = [];
   const accepted = jobs.filter((job) => job.status === "accepted");
@@ -441,6 +496,7 @@ export default function DeliveryAgentWorkspace() {
           </div>
           <div className="flex items-center gap-2">
             <span className={`hidden rounded-full px-3 py-1.5 text-[11px] font-semibold sm:inline-flex ${online ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}><span className={`mr-1.5 mt-1 h-1.5 w-1.5 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />{online ? "Online" : "Offline"}</span>
+            {gpsTrackingState !== "inactive" && <span role="status" className={`hidden rounded-full px-2.5 py-1.5 text-[10px] font-semibold sm:inline-flex ${gpsTrackingState === "active" ? "bg-emerald-50 text-emerald-700" : gpsTrackingState === "starting" ? "bg-amber-50 text-700" : "bg-rose-50 text-rose-700"}`}>{gpsTrackingState === "active" ? "GPS active" : gpsTrackingState === "starting" ? "GPS starting" : gpsTrackingState === "denied" ? "GPS permission denied" : gpsTrackingState === "unavailable" ? "GPS unavailable" : "GPS issue"}</span>}
             <button type="button" aria-label="Open notifications" aria-expanded={showNotifications} onClick={() => setShowNotifications((value) => !value)} className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"><Bell size={19} /><span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" /></button>
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e7efff] text-xs font-bold text-[#0d62f1]">{agentInitials}</div>
           </div>
