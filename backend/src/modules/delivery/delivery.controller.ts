@@ -45,7 +45,7 @@ const hubIdSchema = z.object({ hubId: z.uuid("Invalid delivery hub ID") });
 const vehicleIdSchema = z.object({ vehicleId: z.uuid("Invalid vehicle ID") });
 const hubAgentParamsSchema = z.object({
   hubId: z.uuid("Invalid delivery hub ID"),
-  staffAccountId: z.uuid("Invalid staff account ID"),
+  deliveryAgentAccountId: z.uuid("Invalid delivery partner account ID"),
 });
 
 export async function listDispatchDeliveriesController(
