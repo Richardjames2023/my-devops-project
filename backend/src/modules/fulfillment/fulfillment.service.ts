@@ -10,7 +10,7 @@ import type {
 
 export async function listFulfillmentWorkQueue(staffAccountId: string, warehouseId?: string) {
   const accessibleWarehouseIds = await getAccessibleWarehouseIds(prisma, staffAccountId, warehouseId);
-  const [orders, warehouses, blockedOrders] = await Promise.all([
+  const [blockedOrders, orders, warehouses] = await Promise.all([
     prisma.order.findMany({
       where: {
         status: "CONFIRMED",
