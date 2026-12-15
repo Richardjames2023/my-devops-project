@@ -297,7 +297,7 @@ async function renderStaffInvitationDelivery(
     throw new Error("Staff invitation acceptance URL is invalid");
   }
   url.hash = new URLSearchParams({ token }).toString();
-  return renderDeliveryAgentInvitationEmail(invitation.email, url.toString());
+  return renderStaffInvitationEmail(invitation.email, url.toString());
 }
 
 
@@ -334,7 +334,7 @@ async function renderDeliveryAgentInvitationDelivery(
   const url = new URL("/delivery-agent/accept-invitation", env.APP_BASE_URL);
   if (!isValidStaffInvitationAcceptanceUrl(url.toString(), env.NODE_ENV)) throw new Error("Delivery partner invitation URL is invalid");
   url.hash = new URLSearchParams({ token }).toString();
-  return renderStaffInvitationEmail(invitation.email, url.toString());
+  return renderDeliveryAgentInvitationEmail(invitation.email, url.toString());
 }
 
 async function sendDeliveryAgentInvitationDelivery(
