@@ -405,15 +405,19 @@ export default function DeliveryAgentWorkspace() {
       return;
     }
     try {
-      const response = await request(`/api/v1/deliveries/${activeJob.id}/status`, {
-        method: "PATCH", body: JSON.stringify({ status: "DELIVERED" }),
+      const notes = [
+        `Recipient: ${recipient.trim()}`,
+        deliveryNote.trim() ? `Delivery note: ${deliveryNote.trim()}` : "",
+      ].filter(Boolean).join("\\n");
+      const response = await request(`/api/v1/deliveries/${activeJob.id}/attempts`, {
+        method: "POST", body: JSON.stringify({ status: "SUCCESSFUL", notes }),
       });
       const payload = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) throw new Error(payload.message || "Unable to complete this delivery.");
       setJobs((current) => current.map((job) => job.id === activeJob.id ? { ...job, backendStatus: "DELIVERED", status: "declined", updatedAt: new Date().toISOString() } : job));
       setProofSaved(true);
       setDeliveryStatus("delivered");
-      setNotice("Delivery marked as delivered. Photo and signature were captured on this device but are not yet uploaded to the delivery record.");
+      setNotice("Delivery completed and recipient details saved. The photo and signature are still local to this device; evidence upload is not yet supported.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to complete this delivery.");
     }
@@ -657,7 +661,7 @@ export default function DeliveryAgentWorkspace() {
               <p className="text-center text-[9px] text-slate-400">ClickClickBuy delivery log · Assigned delivery records</p>
             </div>
           ) : (
-            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy agent details, assigned hub and vehicle records.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">{agentInitials}</div><div><p className="text-base font-bold">{agentName}</p><p className="mt-1 text-xs text-slate-500">Internal delivery agent</p></div></div><div className="mt-5 grid gap-x-6 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">{agentProfile?.phone || "Not provided"}</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">{hubAddress}</span></div></div></div><button onClick={updateAgentAvailability} className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button><div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">Vehicle records will appear here when the vehicle workspace is connected to the delivery APIs.</div></div>
+            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy agent details, assigned hub and vehicle records.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">{agentInitials}</div><div><p className="text-base font-bold">{agentName}</p><p className="mt-1 text-xs text-slate-500">Internal delivery agent</p></div></div><div className="mt-5 grid gap-x-6 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">{agentProfile?.phone || "Not provided"}</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">{hubName} · {hubAddress}</span></div></div></div><button onClick={updateAgentAvailability} className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button><div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">Vehicle records will appear here when the vehicle workspace is connected to the delivery APIs.</div></div>
           )}
             </>
           )}
