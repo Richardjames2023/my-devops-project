@@ -35,15 +35,6 @@ async function expiry(tx: Prisma.TransactionClient): Promise<Date> {
   if (!row?.expiresAt) throw new Error("Could not calculate delivery partner invitation expiry");
   return row.expiresAt;
 }
-function acceptanceUrl(token: string): string {
-  if (!env.APP_BASE_URL) throw new AppError("Application base URL is not configured", 503);
-  const url = new URL("/delivery-agent/accept-invitation", env.APP_BASE_URL);
-  if (!isValidStaffInvitationAcceptanceUrl(url.toString(), env.NODE_ENV)) {
-    throw new AppError("Delivery partner invitation URL is invalid", 503);
-  }
-  url.hash = new URLSearchParams({ token }).toString();
-  return url.toString();
-}
 async function queueInvitationEmail(
   tx: Prisma.TransactionClient,
   invitation: { id: string; email: string; token: string; tokenHash: string },
