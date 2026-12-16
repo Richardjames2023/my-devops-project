@@ -10,7 +10,10 @@ This is a thin Capacitor Android shell for the existing `/delivery-agent` worksp
 - Application ID: `com.clickclickbuy.driver` (provisional; confirm before the first distributed APK because changing it later changes the Android application identity).
 - The wrapper can load the deployed agent workspace through Capacitor's remote server URL.
 - No APK has been built or distributed yet.
-- Native Android foreground-service GPS and Google turn-by-turn navigation are not enabled yet. They require the native Android project, location permissions, a persistent foreground notification, Google Cloud configuration and real-device validation.
+- Native Android foreground GPS tracking is now implemented in the wrapper: a Capacitor bridge starts a location foreground service, Google Play Services Fused Location Provider supplies fixes, a persistent notification makes sharing visible, and an opaque delivery-scoped tracking credential is stored using Android encrypted preferences.
+- Native location uploads use only the `X-Delivery-Tracking-Token` header over HTTPS; the general delivery-agent access JWT is not copied into native storage. The backend validates assignment and revocation for every upload.
+- The existing web workspace uses native background tracking on Android and retains browser geolocation as the desktop/web fallback.
+- Google turn-by-turn navigation is not enabled yet. Real-device validation is still required for background location permission behavior, notification permission, OEM battery restrictions, process restarts, network recovery, token expiry and delivery completion.
 
 ## Configure the hosted agent workspace
 
@@ -34,6 +37,25 @@ The `www/index.html` file is a safe local fallback shown when no remote URL is c
 3. **Add Google navigation integration.** Verify Google Navigation SDK / Navigation Connect availability and requirements for the deployment region and chosen app distribution model. Configure the Google Cloud project, API restrictions, Android package identity, app verification and driver consent as required. Keep all service-account credentials on the backend.
 4. **Persist and display location.** Add an authenticated, delivery-agent-scoped location ingestion path with validation, rate limiting, deduplication, timestamps and retention controls. Reuse the existing delivery tracking event history where appropriate; never trust a delivery ID supplied by the client without checking that it is assigned to the authenticated delivery-agent account.
 5. **Build and test the private APK.** Test permission denial/revocation, app backgrounding, device reboot, network loss/recovery, token expiry, battery restrictions, trip completion and location freshness on real Android devices.
+
+## Build the Android pilot
+
+After pulling the latest branch, install the frontend and wrapper dependencies, then build the native debug APK:
+
+```sh
+cd frontend/admin
+pnpm install
+
+cd ../../mobile/driver-android
+npm install
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+Set `NEXT_PUBLIC_API_BASE_URL` to the public HTTPS backend origin when building the hosted admin workspace. The wrapper's remote workspace must also be HTTPS. The app requests foreground location permission when a delivery is actively tracked; the driver must keep the visible tracking notification enabled. Validate background permission and battery-optimization behavior on the actual Android device before relying on continuous location reporting.
 
 ## Important security and deployment requirements
 
