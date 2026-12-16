@@ -11,6 +11,7 @@ export async function recordAgentDeliveryLocation(
   deliveryId: string,
   deliveryAgentAccountId: string,
   input: AgentLocationUpdateInput,
+  trackingSessionId?: string,
 ) {
   const occurredAt = new Date(input.recordedAt);
   const now = Date.now();
@@ -47,6 +48,22 @@ export async function recordAgentDeliveryLocation(
       throw new AppError("GPS tracking is only accepted during an active delivery", 409);
     }
 
+    if (trackingSessionId) {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM delivery_agent_tracking_sessions WHERE id = ${trackingSessionId}::uuid FOR UPDATE`);
+      const trackingSession = await tx.deliveryAgentTrackingSession.findUnique({
+        where: { id: trackingSessionId },
+        select: { deliveryAgentAccountId: true, deliveryId: true, sessionVersion: true, expiresAt: true, revokedAt: true,
+          account: { select: { status: true, emailVerifiedAt: true, sessionVersion: true, profile: { select: { id: true } } } },
+        },
+      });
+      if (!trackingSession || trackingSession.revokedAt || trackingSession.expiresAt <= new Date() ||
+          trackingSession.deliveryId !== deliveryId || trackingSession.deliveryAgentAccountId !== deliveryAgentAccountId ||
+          trackingSession.account.status !== "ACTIVE" || !trackingSession.account.emailVerifiedAt ||
+          !trackingSession.account.profile || trackingSession.account.sessionVersion !== trackingSession.sessionVersion) {
+        throw new AppError("Delivery tracking session is no longer valid", 401);
+      }
+    }
+
     const digest = createHash("sha256")
       .update([
         deliveryId,
@@ -80,6 +97,10 @@ export async function recordAgentDeliveryLocation(
       }],
       skipDuplicates: true,
     });
+
+    if (trackingSessionId) {
+      await tx.deliveryAgentTrackingSession.update({ where: { id: trackingSessionId }, data: { lastUsedAt: new Date() } });
+    }
 
     const event = await tx.deliveryTrackingEvent.findUnique({
       where: { deduplicationKey },
