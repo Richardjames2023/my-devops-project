@@ -61,9 +61,27 @@ public class DeliveryLocationService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null || ACTION_STOP.equals(intent.getAction())) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             stopTracking();
             return START_NOT_STICKY;
+        }
+        if (intent == null) {
+            try {
+                SharedPreferences prefs = securePreferences();
+                deliveryId = prefs.getString("deliveryId", null);
+                apiBaseUrl = prefs.getString("apiBaseUrl", null);
+                if (deliveryId == null || apiBaseUrl == null || prefs.getString("token", null) == null) {
+                    stopSelf();
+                    return START_NOT_STICKY;
+                }
+                startForeground(NOTIFICATION_ID, buildNotification());
+                beginLocationUpdates();
+                return START_STICKY;
+            } catch (Exception error) {
+                Log.e(TAG, "Unable to restore protected tracking session", error);
+                stopSelf();
+                return START_NOT_STICKY;
+            }
         }
         if (ACTION_START.equals(intent.getAction())) {
             String id = intent.getStringExtra(EXTRA_DELIVERY_ID);
