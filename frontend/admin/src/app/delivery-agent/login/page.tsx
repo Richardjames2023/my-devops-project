@@ -90,14 +90,6 @@ export default function DeliveryAgentLoginPage() {
       style={{
         position: "relative",
         isolation: "isolate",
-        display: "grid",
-        minHeight: "100dvh",
-        gridTemplateColumns: "560px 450px",
-        columnGap: "52px",
-        justifyContent: "center",
-        alignItems: "center",
-        overflow: "hidden",
-        padding: "48px 32px 64px",
         color: "#fff",
         background: "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)",
       }}
