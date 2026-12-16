@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createDeliveryTrackingSession, revokeDeliveryTrackingSession, revokeAllDeliveryTrackingSessions, authenticateDeliveryTrackingToken } from "../src/modules/delivery-agent-auth/delivery-tracking-session.service";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -525,6 +526,91 @@ describe("PostgreSQL hybrid delivery foundation", () => {
       rawStatus: "driver_assigned",
       occurredAt: new Date().toISOString(),
     })).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("creates, validates, expires, and revokes scoped GPS tracking sessions", async () => {
+    const account = await prisma.deliveryAgentAccount.create({
+      data: {
+        email: `tracking-session-${randomUUID()}@example.test`,
+        firstName: "Tracking",
+        lastName: "Agent",
+        status: "ACTIVE",
+        emailVerifiedAt: new Date(),
+        profile: { create: { agentCode: `TRK-${randomUUID().slice(0, 12)}` } },
+      },
+    });
+    const otherAccount = await prisma.deliveryAgentAccount.create({
+      data: {
+        email: `other-tracking-session-${randomUUID()}@example.test`,
+        firstName: "Other",
+        lastName: "Agent",
+        status: "ACTIVE",
+        emailVerifiedAt: new Date(),
+        profile: { create: { agentCode: `OTR-${randomUUID().slice(0, 12)}` } },
+      },
+    });
+
+    try {
+      await pool.query(
+        `UPDATE deliveries SET channel = 'INTERNAL', status = 'IN_TRANSIT',
+          "assignedStaffAccountId" = NULL, "assignedDeliveryAgentAccountId" = $2 WHERE id = $1`,
+        [fixture.deliveryId, account.id],
+      );
+
+      const issued = await createDeliveryTrackingSession(account.id, fixture.deliveryId);
+      expect(issued.token).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+      expect(issued.deliveryId).toBe(fixture.deliveryId);
+      expect(issued.expiresAt.getTime()).toBeGreaterThan(Date.now());
+      const persisted = await prisma.deliveryAgentTrackingSession.findUniqueOrThrow({
+        where: { id: issued.id },
+      });
+      expect(persisted.tokenHash).not.toBe(issued.token);
+      expect(persisted.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+
+      await expect(authenticateDeliveryTrackingToken(issued.token, fixture.deliveryId))
+        .resolves.toMatchObject({ id: issued.id, accountId: account.id });
+      await expect(authenticateDeliveryTrackingToken(issued.token, fixture.secondDeliveryId))
+        .rejects.toMatchObject({ statusCode: 401 });
+      await expect(createDeliveryTrackingSession(otherAccount.id, fixture.deliveryId))
+        .rejects.toMatchObject({ statusCode: 404 });
+
+      await revokeDeliveryTrackingSession(account.id, issued.id);
+      await expect(authenticateDeliveryTrackingToken(issued.token, fixture.deliveryId))
+        .rejects.toMatchObject({ statusCode: 401 });
+      // Revoking the same owned session is intentionally idempotent.
+      await expect(revokeDeliveryTrackingSession(account.id, issued.id)).resolves.toBeUndefined();
+      await expect(revokeDeliveryTrackingSession(otherAccount.id, issued.id))
+        .rejects.toMatchObject({ statusCode: 404 });
+
+      const expired = await createDeliveryTrackingSession(account.id, fixture.deliveryId);
+      await prisma.deliveryAgentTrackingSession.update({
+        where: { id: expired.id },
+        data: { expiresAt: new Date(Date.now() - 1_000) },
+      });
+      await expect(authenticateDeliveryTrackingToken(expired.token, fixture.deliveryId))
+        .rejects.toMatchObject({ statusCode: 401 });
+
+      const revokedByAccount = await createDeliveryTrackingSession(account.id, fixture.deliveryId);
+      await revokeAllDeliveryTrackingSessions(account.id);
+      await expect(authenticateDeliveryTrackingToken(revokedByAccount.token, fixture.deliveryId))
+        .rejects.toMatchObject({ statusCode: 401 });
+
+      const reassigned = await createDeliveryTrackingSession(account.id, fixture.deliveryId);
+      await pool.query(
+        `UPDATE deliveries SET "assignedDeliveryAgentAccountId" = $2 WHERE id = $1`,
+        [fixture.deliveryId, otherAccount.id],
+      );
+      await expect(authenticateDeliveryTrackingToken(reassigned.token, fixture.deliveryId))
+        .rejects.toMatchObject({ statusCode: 401 });
+    } finally {
+      await pool.query(
+        `UPDATE deliveries SET "assignedDeliveryAgentAccountId" = NULL WHERE id = $1`,
+        [fixture.deliveryId],
+      );
+      await prisma.deliveryAgentAccount.deleteMany({
+        where: { id: { in: [account.id, otherAccount.id] } },
+      });
+    }
   });
 
   it("includes tracking event history in guest order tracking only with valid guest access", async () => {
