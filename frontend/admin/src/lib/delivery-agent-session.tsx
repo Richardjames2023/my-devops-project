@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { stopNativeDeliveryTracking } from "@/lib/delivery-tracking-native";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000").replace(/[/]$/, "");
 export type DeliveryAgentAccount = {
@@ -83,8 +84,10 @@ export function DeliveryAgentSessionProvider({ children }: { children: React.Rea
     await loadProfile(payload.accessToken);
   }, [acceptToken, loadProfile]);
   const signOut = useCallback(async () => {
-    try { await rawRequest("/api/v1/delivery-agent-auth/logout", { method: "POST" }); }
-    finally {
+    try {
+      await stopNativeDeliveryTracking();
+      await rawRequest("/api/v1/delivery-agent-auth/logout", { method: "POST" });
+    } finally {
       accessToken = null; setCurrentToken(null); setAccount(null);
       router.replace("/delivery-agent/login");
     }
