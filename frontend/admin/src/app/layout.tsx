@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
+export const viewport: Viewport = {\n  width: "device-width",\n  initialScale: 1,\n};\n\nexport const metadata: Metadata = {
   title: {
     default: "ClickClickBuy Admin",
     template: "%s | ClickClickBuy Admin",
