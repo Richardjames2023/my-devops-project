@@ -15,7 +15,12 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const viewport: Viewport = {\n  width: "device-width",\n  initialScale: 1,\n};\n\nexport const metadata: Metadata = {
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
+export const metadata: Metadata = {
   title: {
     default: "ClickClickBuy Admin",
     template: "%s | ClickClickBuy Admin",
