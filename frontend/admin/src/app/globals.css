@@ -1242,3 +1242,57 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   line-height: 20px !important;
   overflow-y: auto;
 }
+
+
+/* Delivery-agent login: enforce a true single-column phone layout. */
+@media (max-width: 760px) {
+  html,
+  body {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  main.staff-auth-shell {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
+    justify-items: stretch !important;
+    align-content: start !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 100svh !important;
+    box-sizing: border-box !important;
+    column-gap: 0 !important;
+    row-gap: 22px !important;
+    padding: 28px 16px calc(28px + env(safe-area-inset-bottom)) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel,
+  main.staff-auth-shell > .staff-auth-form-panel {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-brand-panel {
+    align-items: center !important;
+    padding: 0 !important;
+    text-align: center !important;
+  }
+
+  main.staff-auth-shell > .staff-auth-form-panel {
+    justify-content: center !important;
+  }
+
+  main.staff-auth-shell .staff-auth-form-panel .staff-auth-card {
+    width: 100% !important;
+    max-width: 450px !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    padding: 26px 22px !important;
+  }
+}
