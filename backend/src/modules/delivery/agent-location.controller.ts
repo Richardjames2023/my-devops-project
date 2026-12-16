@@ -29,10 +29,12 @@ export async function recordMyDeliveryLocationController(
     throw new AppError("Delivery partner authentication required", 401);
   }
 
+  const trackingSessionId = (req as AuthenticatedRequest & { deliveryTrackingSessionId?: string }).deliveryTrackingSessionId;
   const result = await recordAgentDeliveryLocation(
     deliveryId.data,
     req.user.id,
     body.data,
+    trackingSessionId,
   );
 
   res.status(201).json({
