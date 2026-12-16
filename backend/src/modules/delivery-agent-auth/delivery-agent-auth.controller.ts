@@ -5,6 +5,7 @@ import {
   loginDeliveryAgent, refreshDeliveryAgentAccessToken, revokeDeliveryAgentRefreshToken,
   getDeliveryAgentAuthProfile,
 } from "./delivery-agent-auth.service";
+import { createDeliveryTrackingSession, revokeDeliveryTrackingSession } from "./delivery-tracking-session.service";
 import {
   DELIVERY_AGENT_REFRESH_COOKIE, setDeliveryAgentRefreshCookie, clearDeliveryAgentRefreshCookie,
 } from "./delivery-agent-auth-cookie";
@@ -59,4 +60,31 @@ export async function me(req: AuthenticatedRequest, res: Response): Promise<void
   if (!req.user) { res.status(401).json({ message: "Authentication required" }); return; }
   const account = await getDeliveryAgentAuthProfile(req.user.id);
   res.status(200).json({ message: "Delivery partner profile retrieved successfully", account });
+}
+
+const trackingSessionSchema = z.object({ deliveryId: z.uuid() });
+export async function createTrackingSession(req: AuthenticatedRequest, res: Response): Promise<void> {
+  noStore(res);
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
+    res.status(401).json({ message: "Delivery partner authentication required" });
+    return;
+  }
+  const parsed = trackingSessionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
+    return;
+  }
+  const session = await createDeliveryTrackingSession(req.user.id, parsed.data.deliveryId);
+  res.status(201).json({ session });
+}
+export async function deleteTrackingSession(req: AuthenticatedRequest, res: Response): Promise<void> {
+  noStore(res);
+  if (!req.user || req.user.identityType !== "DELIVERY_AGENT") {
+    res.status(401).json({ message: "Delivery partner authentication required" });
+    return;
+  }
+  const parsed = z.uuid().safeParse(req.params.sessionId);
+  if (!parsed.success) { res.status(400).json({ message: "Invalid tracking session ID" }); return; }
+  await revokeDeliveryTrackingSession(req.user.id, parsed.data);
+  res.status(204).send();
 }
