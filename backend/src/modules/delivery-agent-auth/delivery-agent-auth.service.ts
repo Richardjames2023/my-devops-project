@@ -130,6 +130,10 @@ export async function revokeDeliveryAgentRefreshToken(refreshToken: string): Pro
       where: { deliveryAgentAccountId: stored.deliveryAgentAccountId, familyId: stored.familyId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    await tx.deliveryAgentTrackingSession.updateMany({
+      where: { deliveryAgentAccountId: stored.deliveryAgentAccountId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
   });
 }
 
