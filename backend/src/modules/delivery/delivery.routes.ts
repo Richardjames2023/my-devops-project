@@ -33,6 +33,7 @@ import { authorize, requireCustomer } from "../../common/middleware/authorize";
 import { requireDeliveryAgent, requireDeliveryAgentOrDeliveryManager } from "../../common/middleware/identity";
 import { guestOrderRetrievalLimiter, deliveryAgentLocationLimiter } from "../../common/middleware/rate-limit.middleware";
 import { recordMyDeliveryLocationController } from "./agent-location.controller";
+import { requireDeliveryTrackingToken } from "./agent-location-tracking.middleware";
 import {
   updateTracking,
   getCustomerTracking,
@@ -140,8 +141,16 @@ router.patch(
 
 router.post(
   "/:deliveryId/location",
-  authenticate,
-  requireDeliveryAgent,
+  (req, res, next) => {
+    if (req.headers["x-delivery-tracking-token"] !== undefined) {
+      return requireDeliveryTrackingToken(req as never, res, next);
+    }
+    return authenticate(req as never, res, next);
+  },
+  (req, res, next) => {
+    if (req.headers["x-delivery-tracking-token"] !== undefined) return next();
+    return requireDeliveryAgent(req as never, res, next);
+  },
   deliveryAgentLocationLimiter,
   recordMyDeliveryLocationController,
 );
