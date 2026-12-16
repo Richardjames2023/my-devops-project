@@ -241,7 +241,12 @@ export default function DeliveryAgentWorkspace() {
             return;
           }
           await startNativeDeliveryTracking(gpsDeliveryId, payload.session.token);
-          if (mounted) setGpsTrackingState("active");
+          if (mounted) {
+            setGpsTrackingState("active");
+          } else {
+            await stopNativeDeliveryTracking();
+            await request(`/api/v1/delivery-agent-auth/tracking-sessions/${trackingSessionId}`, { method: "DELETE" });
+          }
         } catch (error) {
           if (mounted) {
             setGpsTrackingState("error");
