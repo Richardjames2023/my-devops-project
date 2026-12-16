@@ -259,7 +259,7 @@ export function DeliveryAgentSessionProvider({
           await refresh();
 
           // Do not reuse an aborted signal from the first request.
-          const { signal: _signal, ...retryInit } = init;
+          const retryInit: RequestInit = { ...init, signal: undefined };
 
           response = await rawRequest(
             path,
