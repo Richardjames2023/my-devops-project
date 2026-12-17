@@ -129,8 +129,18 @@
   * {
     @apply border-border outline-ring/50;
   }
+
+  html {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+  }
+
   body {
     @apply bg-background text-foreground;
+    width: 100%;
+    min-height: 100svh;
+    margin: 0;
   }
 }
 
@@ -1253,6 +1263,16 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
     overflow-x: hidden;
   }
 
+  html {
+    min-height: 100%;
+    margin: 0;
+  }
+
+  body {
+    min-height: 100svh;
+    margin: 0;
+  }
+
   main.staff-auth-shell {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
@@ -1262,6 +1282,7 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
     width: 100% !important;
     min-width: 0 !important;
     min-height: 100svh !important;
+    height: auto !important;
     box-sizing: border-box !important;
     column-gap: 0 !important;
     row-gap: 22px !important;
