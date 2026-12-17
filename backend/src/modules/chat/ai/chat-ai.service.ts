@@ -8,6 +8,7 @@ import {
   Prisma,
 } from "@prisma/client";
 import { env } from "../../../config/env";
+import { logger } from "../../../config/logger";
 import prisma from "../../../infrastructure/prisma/client";
 import type { ChatOwner } from "../chat.types";
 import { createChatAiProvider } from "./chat-ai.provider.factory";
@@ -20,6 +21,7 @@ import type {
   ChatAiTokenUsage,
 } from "./chat-ai.types";
 import { emitChatConversationStatus, emitChatMessage } from "../chat-realtime.events";
+import { getChatAttachmentObject } from "../chat-attachment-storage";
 
 const LEASE_MS = 30_000;
 const MAX_ATTEMPTS = 3;
@@ -416,6 +418,7 @@ async function persistGeneratedReply(input: {
   providerName: string;
   handoffRecommended: boolean;
   handoffReason: string | null;
+  resolutionLikely: boolean;
 }): Promise<ChatAiAutomationResult> {
   type PersistedEvents = {
     result: ChatAiAutomationResult;
@@ -568,11 +571,21 @@ async function persistGeneratedReply(input: {
             provider: input.providerName,
             handoffRecommended: input.handoffRecommended,
             handoffReason: input.handoffReason,
+            resolutionLikely: input.resolutionLikely,
           },
         },
       },
       select: botMessageSelect,
     });
+
+    // Offer a single resolution check after the first successful AI reply.
+    // It is persisted so reloads and retries cannot repeatedly prompt customers.
+    if (input.resolutionLikely && !input.handoffRecommended) {
+      await tx.chatConversation.updateMany({
+        where: { id: input.conversationId, followUpPromptedAt: null },
+        data: { followUpPromptedAt: botMessage.createdAt },
+      });
+    }
 
     let lastMessageAt = botMessage.createdAt;
 
@@ -741,6 +754,14 @@ export async function generateChatAiReply(
     select: {
       id: true,
       content: true,
+      attachments: {
+        select: {
+          originalName: true,
+          mimeType: true,
+          storageKey: true,
+          sizeBytes: true,
+        },
+      },
     },
   });
 
@@ -803,6 +824,10 @@ export async function generateChatAiReply(
     );
   }
 
+  let failureStage = "provider_initialization";
+  let providerName: string = env.CHAT_AI_PROVIDER;
+  let modelName = env.CHAT_AI_PROVIDER === "groq" ? env.GROQ_MODEL : env.GEMINI_MODEL;
+
   try {
     const provider = createChatAiProvider();
 
@@ -816,24 +841,70 @@ export async function generateChatAiReply(
       return { status: "NOT_CONFIGURED" };
     }
 
+    providerName = provider.name;
+    modelName = provider.model;
+    failureStage = "conversation_history";
+
     const history = await getConversationHistory(
       input.conversationId,
       input.customerMessageId,
     );
 
+    if (customerMessage.attachments.length > 0 && provider.name !== "gemini") {
+      await markGenerationFailed(
+        input.customerMessageId,
+        leaseToken,
+        "ATTACHMENT_ANALYSIS_UNSUPPORTED_BY_PROVIDER",
+      );
+      return { status: "UNAVAILABLE" };
+    }
+
+    // Gemini inline data has a request-size ceiling. Keep aggregate attachment
+    // payloads below it; larger valid customer uploads are routed to an agent.
+    const totalAttachmentBytes = customerMessage.attachments.reduce(
+      (total, attachment) => total + attachment.sizeBytes,
+      0,
+    );
+    if (totalAttachmentBytes > 18 * 1024 * 1024) {
+      await markGenerationFailed(
+        input.customerMessageId,
+        leaseToken,
+        "ATTACHMENT_ANALYSIS_PAYLOAD_TOO_LARGE",
+      );
+      return { status: "UNAVAILABLE" };
+    }
+
+    failureStage = "attachment_retrieval";
+    const attachments = await Promise.all(customerMessage.attachments.map(async (attachment) => {
+      const stored = await getChatAttachmentObject(attachment.storageKey);
+      if (stored.contentType !== attachment.mimeType) {
+        throw new Error("Stored chat attachment content type does not match its metadata");
+      }
+      return {
+        name: attachment.originalName,
+        mimeType: attachment.mimeType as "image/jpeg" | "image/png" | "image/webp" | "application/pdf",
+        data: stored.body.toString("base64"),
+      };
+    }));
+
     /*
-     * Gemini runs outside database transactions.
+     * Gemini runs outside database transactions. Attachment bytes are
+     * fetched from private storage only after conversation ownership and
+     * customer-message membership have been verified.
      */
     const providerStartedAt = Date.now();
     let generated: ChatAiGenerateResult;
 
+    failureStage = "gemini_generation";
     try {
       generated = await provider.generateReply({
         message: customerMessage.content,
         history,
         knowledgeContext: knowledgeBase.content,
+        ...(attachments.length > 0 ? { attachments } : {}),
       });
     } catch (error) {
+      failureStage = "failed_generation_usage_recording";
       await recordChatAiUsage({
         generationId: claim.id,
         attemptNumber: claim.attemptCount,
@@ -845,9 +916,11 @@ export async function generateChatAiReply(
           : { inputTokens: null, outputTokens: null, totalTokens: null },
         durationMs: Date.now() - providerStartedAt,
       });
+      failureStage = "gemini_generation";
       throw error;
     }
 
+    failureStage = "successful_generation_usage_recording";
     await recordChatAiUsage({
       generationId: claim.id,
       attemptNumber: claim.attemptCount,
@@ -865,6 +938,7 @@ export async function generateChatAiReply(
      * this worker has lost its generation lease.
      */
     let result: ChatAiAutomationResult;
+    failureStage = "reply_persistence";
     try {
       result = await persistGeneratedReply({
         conversationId: input.conversationId,
@@ -874,6 +948,7 @@ export async function generateChatAiReply(
         providerName: provider.name,
         handoffRecommended: generated.handoff.recommended,
         handoffReason: generated.handoff.reason,
+        resolutionLikely: generated.resolutionLikely === true,
       });
     } catch (error) {
       try {
@@ -908,7 +983,21 @@ export async function generateChatAiReply(
     }
 
     return result;
-  } catch {
+  } catch (error) {
+    logger.error(
+      "Chat AI generation attempt failed",
+      error,
+      {
+        conversationId: input.conversationId,
+        customerMessageId: input.customerMessageId,
+        generationId: claim.id,
+        attemptNumber: claim.attemptCount,
+        failureStage,
+        provider: providerName,
+        model: modelName,
+      },
+    );
+
     /*
      * Only the current lease holder can mark this generation failed.
      * A stale worker cannot overwrite a newer worker's state.

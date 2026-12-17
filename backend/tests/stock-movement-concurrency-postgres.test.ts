@@ -101,14 +101,37 @@ describe("PostgreSQL stock movement concurrency", () => {
     await pool.end();
   });
 
-  it("does not allow concurrent deductions to oversell inventory", async () => {
+  it("rejects sale, receipt, return and adjustment movements outside their dedicated workflows", async () => {
+    const fixture = await createFixture(5);
+    try {
+      for (const type of ["SOLD", "RECEIVED", "RETURNED", "ADJUSTMENT"] as const) {
+        await expect(createStockMovement({ inventoryId: fixture.inventoryId, type, quantity: 1, reason: "Must use the owning workflow" })).rejects.toMatchObject({ statusCode: 400 });
+      }
+      const inventory = await pool.query("SELECT quantity FROM inventory WHERE id = $1", [fixture.inventoryId]);
+      expect(inventory.rows[0].quantity).toBe(5);
+      const movements = await pool.query("SELECT id FROM stock_movements WHERE \"inventoryId\" = $1", [fixture.inventoryId]);
+      expect(movements.rows).toHaveLength(0);
+    } finally { await cleanupFixture(fixture); }
+  });
+
+  it("does not allow write-offs to consume reserved or quarantined stock", async () => {
+    const fixture = await createFixture(5);
+    try {
+      await pool.query("UPDATE inventory SET \"reservedQuantity\" = 2, \"quarantineQuantity\" = 1 WHERE id = $1", [fixture.inventoryId]);
+      await expect(createStockMovement({ inventoryId: fixture.inventoryId, type: "DAMAGED", quantity: 3, reason: "Attempt to write off unavailable stock" })).rejects.toMatchObject({ statusCode: 409 });
+      const inventory = await pool.query("SELECT quantity, \"reservedQuantity\", \"quarantineQuantity\" FROM inventory WHERE id = $1", [fixture.inventoryId]);
+      expect(inventory.rows[0]).toEqual({ quantity: 5, reservedQuantity: 2, quarantineQuantity: 1 });
+    } finally { await cleanupFixture(fixture); }
+  });
+
+  it("does not allow concurrent write-offs to oversell available inventory", async () => {
     const fixture = await createFixture(5);
 
     try {
       const results = await Promise.allSettled([
         createStockMovement({
           inventoryId: fixture.inventoryId,
-          type: "SOLD",
+          type: "DAMAGED",
           quantity: 4,
           reason: "Concurrent stock deduction test",
         }),
@@ -134,7 +157,7 @@ describe("PostgreSQL stock movement concurrency", () => {
         [fixture.inventoryId],
       );
       expect(movements.rows).toHaveLength(1);
-      expect(movements.rows[0].type).toBe("SOLD");
+      expect(movements.rows[0].type).toBe("DAMAGED");
       expect(movements.rows[0].quantity).toBe(4);
     } finally {
       await cleanupFixture(fixture);

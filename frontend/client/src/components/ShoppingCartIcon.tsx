@@ -2,10 +2,12 @@
 
 import useCartStore from "@/stores/cartStore";
 import { ShoppingBag } from "lucide-react";
+import { useEffect } from "react";
 import Link from "next/link";
 
 const ShoppingCartIcon = () => {
-  const { cart, hasHydrated } = useCartStore();
+  const { cart, hasHydrated, loadCart } = useCartStore();
+  useEffect(() => { void loadCart(); }, [loadCart]);
   const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
 
   return (

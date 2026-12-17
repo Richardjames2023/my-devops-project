@@ -56,6 +56,25 @@ describe("notification event policy", () => {
     });
   });
 
+  it("keeps customer return lifecycle updates in-app only", () => {
+    for (const eventType of ["return.reviewed", "return.inspection_completed"]) {
+      expect(getNotificationEventPolicy(eventType)).toEqual({
+        category: "RETURN", inAppMandatory: false, emailMode: "DISABLED",
+      });
+    }
+  });
+
+  it("keeps customer refund outcomes in-app only while intervention remains mandatory", () => {
+    for (const eventType of ["refund.succeeded", "refund.failed"]) {
+      expect(getNotificationEventPolicy(eventType)).toEqual({
+        category: "REFUND", inAppMandatory: false, emailMode: "DISABLED",
+      });
+    }
+    expect(getNotificationEventPolicy("refund.needs_attention")).toEqual({
+      category: "REFUND", inAppMandatory: true, emailMode: "MANDATORY",
+    });
+  });
+
   it("requires mandatory in-app delivery without email for customer-support handoffs", () => {
     expect(getNotificationEventPolicy("chat.handoff_requested")).toEqual({
       category: "STAFF", inAppMandatory: true, emailMode: "DISABLED",

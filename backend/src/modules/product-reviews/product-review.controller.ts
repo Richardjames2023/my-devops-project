@@ -14,6 +14,7 @@ import {
   createProductReview,
   getProductReviewEligibility,
   listApprovedProductReviews,
+  listOwnProductReviews,
   listPendingProductReviews,
   moderateProductReview,
   updateOwnProductReview,
@@ -24,6 +25,15 @@ function sendValidationError(res: Response, error: z.ZodError): void {
     message: "Validation failed",
     errors: z.flattenError(error).fieldErrors,
   });
+}
+
+
+export async function listMine(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!req.user) throw new AppError("Authentication required", 401);
+  const query = productReviewListQuerySchema.safeParse(req.query);
+  if (!query.success) return sendValidationError(res, query.error);
+  const result = await listOwnProductReviews(req.user.id, query.data);
+  res.status(200).json({ message: "Your product reviews retrieved successfully", ...result });
 }
 
 export async function listForProduct(req: AuthenticatedRequest, res: Response): Promise<void> {

@@ -21,6 +21,7 @@ import { GeminiChatAiProvider } from "../src/modules/chat/ai/gemini-chat-ai.prov
 
 const validResponse = {
   reply: "I can help you with that.",
+  resolutionLikely: false,
   handoff: {
     recommended: false,
     reason: null,
@@ -73,6 +74,39 @@ describe("GeminiChatAiProvider", () => {
     expect(request.contents).toContain("Recent answer");
     expect(request.contents).not.toContain("Old message");
     expect(request.contents).not.toContain("Old response");
+  });
+
+
+  it("sends image and PDF attachment bytes as Gemini inline data", async () => {
+    mocks.generateContent.mockResolvedValue({
+      text: JSON.stringify(validResponse),
+      usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 8, totalTokenCount: 28 },
+    });
+
+    const provider = new GeminiChatAiProvider("test-api-key", "gemini-3.8-flash");
+
+    await provider.generateReply({
+      message: "Please explain what these files show.",
+      knowledgeContext: "Approved support information.",
+      history: [],
+      attachments: [
+        { name: "damage.webp", mimeType: "image/webp", data: "aW1hZ2UtYnl0ZXM=" },
+        { name: "receipt.pdf", mimeType: "application/pdf", data: "cGRmLWJ5dGVz" },
+      ],
+    });
+
+    const request = mocks.generateContent.mock.calls[0]?.[0];
+    expect(request.contents).toHaveLength(1);
+    expect(request.contents[0].parts).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        inlineData: { mimeType: "image/webp", data: "aW1hZ2UtYnl0ZXM=" },
+      }),
+      expect.objectContaining({
+        inlineData: { mimeType: "application/pdf", data: "cGRmLWJ5dGVz" },
+      }),
+      expect.objectContaining({ text: expect.stringContaining("damage.webp") }),
+      expect.objectContaining({ text: expect.stringContaining("receipt.pdf") }),
+    ]));
   });
 
   it("uses the configured output-token limit", async () => {

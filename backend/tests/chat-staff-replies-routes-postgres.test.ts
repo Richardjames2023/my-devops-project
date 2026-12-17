@@ -20,7 +20,7 @@ const [
   { default: app },
   { generateAccessToken },
   { createConversation, requestHumanHandoff },
-  { claimStaffChatConversation },
+  { claimStaffChatConversation, updateChatAgentPresence },
   { disconnectDatabase },
 ] = await Promise.all([
   import("../src/app"),
@@ -134,6 +134,7 @@ describe("Staff chat reply and closure HTTP routes (PostgreSQL)", () => {
     conversationId = conversation.id;
     conversationIds.push(conversation.id);
     await requestHumanHandoff({ type: "CUSTOMER", id: customer.id }, conversation.id);
+    await updateChatAgentPresence(assignedAgent.id, "AVAILABLE");
     await claimStaffChatConversation(conversation.id, assignedAgent.id);
   });
 

@@ -52,6 +52,7 @@ function makeToken(identityType: "STAFF" | "CUSTOMER" = "STAFF") {
 function staffRecord(roleName: string, permissionNames: string[]) {
   return {
     status: "ACTIVE",
+    sessionVersion: 0,
     roles: [{
       role: {
         name: roleName,

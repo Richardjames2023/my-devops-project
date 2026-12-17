@@ -9,12 +9,14 @@ import {
   finalizeOrderInventory,
   InventoryReconciliationRequiredError,
 } from "../inventory/inventory-finalization.service";
+import { allocateReservationLocations } from "../inventory/inventory-location-allocation.service";
 import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { hashGuestOrderAccessToken } from "../orders/guest-order-access";
 import type { CreatePaymentInput } from "./payment.validation";
 import { publishNotificationEvent } from "../notifications/notification-outbox.publisher";
+import { env } from "../../config/env";
 
 const MAX_TRANSACTION_RETRIES = 3;
 const RETRY_DELAY_MS = 100;
@@ -92,6 +94,7 @@ async function createPaymentWithAccess(
       include: {
         items: true,
         user: { select: { email: true } },
+        promotionRedemptions: true,
       },
     });
 
@@ -182,6 +185,35 @@ async function createPaymentWithAccess(
       });
     }
 
+    if (order.promotionRedemptions.length) {
+      const activePromotionRedemptions = order.promotionRedemptions.filter(
+        redemption => redemption.status === "RESERVED",
+      );
+      if (activePromotionRedemptions.length !== order.promotionRedemptions.length) {
+        throw new AppError(
+          "A promotion reservation for this order is no longer valid. Please create a new order and apply the promotion again.",
+          409,
+        );
+      }
+      const expiredPromotionRedemptions = await tx.$queryRaw<Array<{ id: string }>>`
+        UPDATE promotion_redemptions
+        SET status = 'RELEASED', "releasedAt" = CURRENT_TIMESTAMP,
+            "expiresAt" = NULL, "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "orderId" = ${order.id}::uuid
+          AND status = 'RESERVED'
+          AND "expiresAt" IS NOT NULL
+          AND "expiresAt" <= CURRENT_TIMESTAMP
+        RETURNING id
+      `;
+      if (expiredPromotionRedemptions.length) {
+        return { outcome: "PROMOTION_EXPIRED" as const };
+      }
+      await tx.promotionRedemption.updateMany({
+        where: { orderId: order.id, status: "RESERVED" },
+        data: { expiresAt: null },
+      });
+    }
+
     if (order.currency !== "NGN") {
       throw new AppError(
         "This Paystack integration currently supports NGN only",
@@ -256,6 +288,7 @@ async function createPaymentWithAccess(
         );
       }
 
+      let reservationId: string;
       if (existingReservation) {
         const reopenedReservation = await tx.inventoryReservation.updateMany({
           where: {
@@ -274,8 +307,9 @@ async function createPaymentWithAccess(
         if (reopenedReservation.count !== 1) {
           throw new AppError("Unable to reopen the inventory reservation", 409);
         }
+        reservationId = existingReservation.id;
       } else {
-        await tx.inventoryReservation.create({
+        const reservation = await tx.inventoryReservation.create({
           data: {
             orderId: order.id,
             inventoryId: inventory.id,
@@ -284,7 +318,16 @@ async function createPaymentWithAccess(
             expiresAt,
           },
         });
+        reservationId = reservation.id;
       }
+
+      await allocateReservationLocations(
+        tx,
+        reservationId,
+        item.productVariantId,
+        item.quantity,
+        order.deliveryZoneId,
+      );
     }
 
     const payment = await tx.payment.create({
@@ -311,6 +354,12 @@ async function createPaymentWithAccess(
       409,
     );
   }
+  if (paymentContext.outcome === "PROMOTION_EXPIRED") {
+    throw new AppError(
+      "A promotion reservation for this order has expired. Please create a new order and apply the promotion again.",
+      409,
+    );
+  }
 
   // Phase 2: Contact Paystack outside the database transaction.
   // Paystack expects the amount in the smallest currency unit:
@@ -326,8 +375,10 @@ async function createPaymentWithAccess(
       amountKobo,
       currency: paymentContext.payment.currency,
       reference: paymentContext.payment.reference,
-      ...(process.env.PAYSTACK_CALLBACK_URL
-        ? { callbackUrl: process.env.PAYSTACK_CALLBACK_URL }
+      ...((env.PAYSTACK_CALLBACK_URL ?? (env.APP_BASE_URL
+        ? `${env.APP_BASE_URL.replace(/\/+$/, "")}/payment/callback`
+        : undefined))
+        ? { callbackUrl: env.PAYSTACK_CALLBACK_URL ?? `${env.APP_BASE_URL!.replace(/\/+$/, "")}/payment/callback` }
         : {}),
     });
   } catch (error) {
@@ -515,6 +566,14 @@ async function createPaymentWithAccess(
 
             await tx.$executeRaw`
               UPDATE coupon_redemptions
+              SET
+                "expiresAt" = CURRENT_TIMESTAMP + (${STALE_PENDING_PAYMENT_GRACE_PERIOD_MS} * INTERVAL '1 millisecond'),
+                "updatedAt" = CURRENT_TIMESTAMP
+              WHERE "orderId" = ${currentPayment.orderId}::uuid
+                AND status = 'RESERVED'
+            `;
+            await tx.$executeRaw`
+              UPDATE promotion_redemptions
               SET
                 "expiresAt" = CURRENT_TIMESTAMP + (${STALE_PENDING_PAYMENT_GRACE_PERIOD_MS} * INTERVAL '1 millisecond'),
                 "updatedAt" = CURRENT_TIMESTAMP
@@ -896,6 +955,16 @@ async function markPaymentSuccessfulWithAccess(
             WHERE "orderId" = ${currentPayment.orderId}::uuid
               AND status = 'RESERVED'
           `;
+          await tx.$executeRaw`
+            UPDATE promotion_redemptions
+            SET
+              status = 'REDEEMED',
+              "redeemedAt" = CURRENT_TIMESTAMP,
+              "expiresAt" = NULL,
+              "updatedAt" = CURRENT_TIMESTAMP
+            WHERE "orderId" = ${currentPayment.orderId}::uuid
+              AND status = 'RESERVED'
+          `;
 
           await publishNotificationEvent(tx, {
             eventType: "payment.succeeded",
@@ -1069,6 +1138,16 @@ async function markPaymentSuccessfulWithAccess(
           // inventory needs separate manual reconciliation.
           await tx.$executeRaw`
             UPDATE coupon_redemptions
+            SET
+              status = 'REDEEMED',
+              "redeemedAt" = CURRENT_TIMESTAMP,
+              "expiresAt" = NULL,
+              "updatedAt" = CURRENT_TIMESTAMP
+            WHERE "orderId" = ${currentPayment.orderId}::uuid
+              AND status = 'RESERVED'
+          `;
+          await tx.$executeRaw`
+            UPDATE promotion_redemptions
             SET
               status = 'REDEEMED',
               "redeemedAt" = CURRENT_TIMESTAMP,
@@ -1314,6 +1393,14 @@ export async function reconcileUnknownPayment(paymentId: string) {
 
           await tx.$executeRaw`
             UPDATE coupon_redemptions
+            SET
+              "expiresAt" = CURRENT_TIMESTAMP + (${STALE_PENDING_PAYMENT_GRACE_PERIOD_MS} * INTERVAL '1 millisecond'),
+              "updatedAt" = CURRENT_TIMESTAMP
+            WHERE "orderId" = ${currentPayment.orderId}::uuid
+              AND status = 'RESERVED'
+          `;
+          await tx.$executeRaw`
+            UPDATE promotion_redemptions
             SET
               "expiresAt" = CURRENT_TIMESTAMP + (${STALE_PENDING_PAYMENT_GRACE_PERIOD_MS} * INTERVAL '1 millisecond'),
               "updatedAt" = CURRENT_TIMESTAMP

@@ -21,6 +21,7 @@ const [
     claimStaffChatConversation,
     closeStaffChatConversation,
     sendStaffChatMessage,
+    updateChatAgentPresence,
   },
   { default: prisma, disconnectDatabase },
 ] = await Promise.all([
@@ -72,6 +73,7 @@ describe("Staff chat replies and closure (PostgreSQL)", () => {
 
     assignedAgentId = await createAgent("Assigned");
     otherAgentId = await createAgent("Other");
+    await updateChatAgentPresence(assignedAgentId, "AVAILABLE");
 
     const owner = await createCustomer();
     const active = await createConversation(owner);

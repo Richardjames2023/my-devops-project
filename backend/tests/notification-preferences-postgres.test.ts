@@ -217,6 +217,6 @@ describe("PostgreSQL notification preference APIs", () => {
     await request(app)
       .get("/api/v1/staff/notifications/preferences")
       .set("Authorization", `Bearer ${suspendedStaff.token}`)
-      .expect(403);
+      .expect(401);
   });
 });

@@ -1,0 +1,75 @@
+name: Courier delivery backend validation
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "backend/**"
+      - "docs/courier-provider-integration.md"
+      - ".github/workflows/courier-delivery-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  courier-backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shop_db_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shop_db_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shop_db_test?schema=public
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shop_db_test?schema=public
+      CORS_ORIGIN: http://localhost:3000
+      JWT_ACCESS_SECRET: test-jwt-secret-that-is-at-least-32-characters
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install backend dependencies
+        run: npm install
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
+      - name: Apply migrations to isolated test database
+        run: npx prisma migrate deploy
+
+      - name: Build backend
+        run: npm run build
+
+      - name: Run courier adapter, credential encryption, and PostgreSQL delivery tests
+        run: >-
+          npx vitest run
+          tests/courier-adapter.test.ts
+          tests/courier-credential-encryption.test.ts
+          tests/hybrid-delivery-postgres.test.ts
+          --pool=forks
+          --maxWorkers=1
