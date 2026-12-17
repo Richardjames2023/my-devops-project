@@ -139,6 +139,7 @@
   body {
     @apply bg-background text-foreground;
     width: 100%;
+    min-height: 100vh;
     min-height: 100svh;
     margin: 0;
   }
@@ -1269,6 +1270,7 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   }
 
   body {
+    min-height: 100vh;
     min-height: 100svh;
     margin: 0;
   }
@@ -1281,6 +1283,7 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
     align-content: start !important;
     width: 100% !important;
     min-width: 0 !important;
+    min-height: 100vh !important;
     min-height: 100svh !important;
     height: auto !important;
     box-sizing: border-box !important;
