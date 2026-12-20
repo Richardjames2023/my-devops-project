@@ -653,7 +653,13 @@ export default function DeliveryAgentWorkspace() {
             </div>
           ) : tab === "home" ? (
             <div className="agent-screen-enter space-y-5 pb-2">
-              <section className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#1767f5] via-[#347cf7] to-[#6aa8ff] p-4 text-white sm:rounded-[28px] sm:p-7 shadow-[0_18px_45px_-24px_rgba(29,100,230,.65)] sm:p-7">
+              <section
+                  className="relative overflow-hidden rounded-[24px] p-4 text-white sm:rounded-[28px] sm:p-7 shadow-[0_18px_45px_-24px_rgba(29,100,230,.65)]"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(to bottom right, #1767f5, #347cf7, #6aa8ff)",
+                  }}
+                >
                 <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full border-[28px] border-white/10" />
                 <div className="pointer-events-none absolute -bottom-24 right-24 h-52 w-52 rounded-full border-[24px] border-white/10" />
                 <div className="relative flex items-start justify-between gap-3">
