@@ -15,9 +15,9 @@ export function isNativeDeliveryAgentApp(): boolean {
 }
 
 export async function startNativeDeliveryTracking(deliveryId: string, token: string): Promise<void> {
-  const apiBaseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/$/, "");
+  const apiBaseUrl = (process.env.NEXT_PUBLIC_DELIVERY_TRACKING_API_URL || "").trim().replace(/\/$/, "");
   if (!apiBaseUrl.startsWith("https://")) {
-    throw new Error("Native background tracking requires a configured HTTPS API URL.");
+    throw new Error("Native background tracking requires NEXT_PUBLIC_DELIVERY_TRACKING_API_URL to be configured with an HTTPS URL.");
   }
   await NativeDeliveryTracking.start({ deliveryId, token, apiBaseUrl });
 }
