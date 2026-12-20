@@ -778,7 +778,7 @@
   isolation: isolate;
   display: grid;
   min-height: 100dvh;
-  grid-template-columns: minmax(0, 360px) minmax(0, 322px);
+  grid-template-columns: minmax(0, 360px) minmax(0, 450px);
   justify-content: center;
   column-gap: 64px;
   align-items: center;
@@ -893,7 +893,7 @@
   align-items: center;
 }
 .staff-auth-form-panel .staff-auth-card {
-  width: min(100%, 322px);
+  width: min(100%, 450px);
   padding: 27px 24px;
   border: 1px solid rgba(255,255,255,.72);
   border-radius: 9px;
