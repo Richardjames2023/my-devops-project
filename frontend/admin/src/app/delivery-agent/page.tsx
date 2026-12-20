@@ -662,15 +662,19 @@ export default function DeliveryAgentWorkspace() {
                 >
                 <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full border-[28px] border-white/10" />
                 <div className="pointer-events-none absolute -bottom-24 right-24 h-52 w-52 rounded-full border-[24px] border-white/10" />
-                <div className="relative flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/70 bg-white/20 text-sm font-bold shadow-inner">{agentInitials}</div>
-                    <div><p className="text-[11px] font-medium text-blue-100">{greeting},</p><h1 className="mt-0.5 text-xl font-bold tracking-tight sm:text-2xl">{agentName}</h1><p className="mt-0.5 text-[11px] text-blue-100">Your ClickClickBuy delivery operations</p></div>
+                <div className="relative flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-white/70 bg-white/20 text-sm font-bold shadow-inner">{agentInitials}</div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold leading-5 text-white/90">{greeting},</p>
+                      <h1 className="mt-0.5 break-words text-xl font-bold leading-tight tracking-tight sm:text-2xl">{agentName}</h1>
+                      <p className="mt-1 text-xs leading-5 text-white/90">Your ClickClickBuy delivery operations</p>
+                    </div>
                   </div>
-                  <button onClick={updateAgentAvailability} className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-[10px] font-semibold shadow-sm transition-all duration-300 active:scale-95 ${online ? "border-white/30 bg-white text-emerald-700" : "border-white/30 bg-[#123d88]/40 text-white"}`}><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500 animate-pulse" : "bg-white/60"}`} />{online ? "You're online" : "Go online"}</button>
+                  <button onClick={updateAgentAvailability} className={`inline-flex w-fit shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-[11px] font-semibold shadow-sm transition-all duration-300 active:scale-95 ${online ? "border-white/30 bg-white text-emerald-700" : "border-white/30 bg-[#123d88]/40 text-white"}`}><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500 animate-pulse" : "bg-white/60"}`} />{online ? "You're online" : "Go online"}</button>
                 </div>
                 <div className="relative mt-4 grid grid-cols-[1fr_auto] items-center gap-3 sm:mt-6 sm:items-end sm:gap-4">
-                  <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-blue-100">Today&apos;s route</p><p className="mt-1 text-3xl font-bold tracking-tight">{routeAssignmentCount} <span className="text-base font-medium text-blue-100">assignments</span></p><p className="mt-1 text-[11px] text-blue-100">Monitor your assigned deliveries and their progress.</p></div>
+                  <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-blue-100">Today&apos;s route</p><p className="mt-1 text-3xl font-bold tracking-tight">{routeAssignmentCount} <span className="text-base font-medium text-blue-100">assignments</span></p><p className="mt-1 max-w-[260px] text-xs leading-5 text-white/90">Monitor your assigned deliveries and track their progress.</p></div>
                   <div className="flex h-[64px] w-[64px] items-center justify-center rounded-full border-[5px] sm:h-[88px] sm:w-[88px] sm:border-[7px] border-white/25 bg-white/10">
                     <div className="text-center"><p className="text-xl font-bold">{acceptedShare}%</p><p className="text-[8px] font-semibold uppercase tracking-wider text-blue-100">Accepted</p></div>
                   </div>
@@ -782,7 +786,7 @@ export default function DeliveryAgentWorkspace() {
         </main>
       </div>
 
-      <nav aria-label="Primary agent navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden"><div className="mx-auto flex max-w-lg items-center justify-around">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} aria-current={tab === item.id ? "page" : undefined} className={`flex min-w-[64px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold ${tab === item.id ? "text-[#0d62f1]" : "text-slate-400"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="absolute ml-7 -mt-1 rounded-full bg-rose-500 px-1.5 text-[9px] text-white">{offered.length + accepted.length}</span>}</button>)}</div></nav>
+      <nav aria-label="Primary agent navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden"><div className="mx-auto flex max-w-lg items-center justify-around">{navItems.map((item) => <button key={item.id} onClick={() => { setTab(item.id); setActiveJobId(null); }} aria-current={tab === item.id ? "page" : undefined} className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[9px] font-semibold leading-tight sm:text-[10px] ${tab === item.id ? "text-[#0d62f1]" : "text-slate-400"}`}>{item.icon}{item.label}{item.id === "tasks" && <span className="absolute ml-7 -mt-1 rounded-full bg-rose-500 px-1.5 text-[9px] text-white">{offered.length + accepted.length}</span>}</button>)}</div></nav>
       {notice && (() => {
         const isError = /unable|could not|denied|no camera|please choose|enter the recipient|add a delivery photo|capture the recipient/i.test(notice);
         const isSuccess = /accepted|captured|saved/i.test(notice);
