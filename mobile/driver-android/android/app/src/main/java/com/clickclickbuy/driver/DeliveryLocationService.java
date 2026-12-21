@@ -10,6 +10,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.Looper;
@@ -25,6 +27,8 @@ import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
 import org.json.JSONObject;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -57,6 +61,8 @@ public class DeliveryLocationService extends Service {
 
     private FusedLocationProviderClient locationClient;
     private LocationCallback locationCallback;
+    private LocationManager systemLocationManager;
+    private LocationListener systemLocationListener;
     private ExecutorService networkExecutor;
     private String deliveryId;
     private String apiBaseUrl;
@@ -66,8 +72,8 @@ public class DeliveryLocationService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
-        locationClient = LocationServices.getFusedLocationProviderClient(this);
         networkExecutor = Executors.newSingleThreadExecutor();
+        systemLocationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         createNotificationChannel();
     }
 
@@ -128,40 +134,140 @@ public class DeliveryLocationService extends Service {
         starting = true;
         lastStartError = null;
 
-        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
-            ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        boolean hasFine = ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean hasCoarse = ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        if (!hasFine && !hasCoarse) {
             failStartup("Location permission has not been granted.");
             return;
         }
 
-        LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L)
-            .setMinUpdateIntervalMillis(5_000L)
-            .setMaxUpdateDelayMillis(15_000L)
-            .build();
+        int googleAvailability = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this);
+        if (googleAvailability != ConnectionResult.SUCCESS) {
+            Log.w(TAG, "Google Play Services location is unavailable (status " + googleAvailability + "); using Android location providers.");
+            startSystemLocationUpdates(hasFine, hasCoarse);
+            return;
+        }
 
-        locationCallback = new LocationCallback() {
-            @Override public void onLocationResult(LocationResult result) {
-                if (result == null || result.getLastLocation() == null) {
-                    Log.w(TAG, "Location callback returned no location.");
-                    return;
+        try {
+            locationClient = LocationServices.getFusedLocationProviderClient(this);
+            LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L)
+                .setMinUpdateIntervalMillis(5_000L)
+                .setMaxUpdateDelayMillis(15_000L)
+                .build();
+
+            locationCallback = new LocationCallback() {
+                @Override public void onLocationResult(LocationResult result) {
+                    if (result == null || result.getLastLocation() == null) {
+                        Log.w(TAG, "Fused location callback returned no location.");
+                        return;
+                    }
+
+                    Location location = result.getLastLocation();
+                    Log.i(TAG, "GPS fix received from Google Fused Location. Accuracy: " + location.getAccuracy() + "m");
+                    sendLocation(location);
                 }
+            };
 
-                Location location = result.getLastLocation();
-                Log.i(TAG, "GPS fix received. Accuracy: " + location.getAccuracy() + "m");
+            locationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+                .addOnSuccessListener(unused -> {
+                    starting = false;
+                    running = true;
+                    Log.i(TAG, "Google Fused Location updates registered; waiting for first fix.");
+                })
+                .addOnFailureListener(error -> {
+                    Log.e(TAG, "Google Fused Location subscription failed; falling back to Android LocationManager.", error);
+                    removeFusedLocationUpdates();
+                    startSystemLocationUpdates(hasFine, hasCoarse);
+                });
+        } catch (Exception error) {
+            Log.e(TAG, "Google Fused Location could not be initialized; falling back to Android LocationManager.", error);
+            removeFusedLocationUpdates();
+            startSystemLocationUpdates(hasFine, hasCoarse);
+        }
+    }
+
+    private void startSystemLocationUpdates(boolean hasFine, boolean hasCoarse) {
+        if (systemLocationManager == null) {
+            failStartup("Android location service is unavailable on this device.");
+            return;
+        }
+
+        String provider = null;
+        try {
+            if (hasFine && systemLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                provider = LocationManager.GPS_PROVIDER;
+            } else if ((hasFine || hasCoarse) && systemLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                provider = LocationManager.NETWORK_PROVIDER;
+            }
+        } catch (Exception error) {
+            Log.w(TAG, "Unable to inspect Android location providers.", error);
+        }
+
+        if (provider == null) {
+            failStartup("No enabled Android location provider is available. Turn on device location and try again.");
+            return;
+        }
+
+        systemLocationListener = new LocationListener() {
+            @Override public void onLocationChanged(Location location) {
+                if (location == null) return;
+                Log.i(TAG, "Location fix received from Android " + providerName(provider) +
+                    ". Accuracy: " + location.getAccuracy() + "m");
                 sendLocation(location);
+            }
+
+            @Override public void onProviderEnabled(String enabledProvider) {
+                Log.i(TAG, "Android location provider enabled: " + enabledProvider);
+            }
+
+            @Override public void onProviderDisabled(String disabledProvider) {
+                Log.w(TAG, "Android location provider disabled: " + disabledProvider);
+            }
+
+            @Override public void onStatusChanged(String changedProvider, int status, android.os.Bundle extras) {
+                // Deprecated on newer Android versions; retained for API 23 compatibility.
             }
         };
 
-        locationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
-            .addOnSuccessListener(unused -> {
-                starting = false;
-                running = true;
-                Log.i(TAG, "GPS location updates successfully registered; waiting for first fix.");
-            })
-            .addOnFailureListener(error -> {
-                Log.e(TAG, "GPS location subscription failed.", error);
-                failStartup(error.getMessage());
-            });
+        try {
+            systemLocationManager.requestLocationUpdates(provider, 10_000L, 0f, systemLocationListener, Looper.getMainLooper());
+            starting = false;
+            running = true;
+            Log.i(TAG, "Android LocationManager updates registered using " + provider + "; waiting for first fix.");
+        } catch (SecurityException error) {
+            failStartup("Android location permission was not granted: " + error.getMessage());
+        } catch (IllegalArgumentException error) {
+            failStartup("Android location provider is unavailable: " + error.getMessage());
+        } catch (Exception error) {
+            failStartup("Unable to register Android location updates: " + error.getMessage());
+        }
+    }
+
+    private String providerName(String provider) {
+        return LocationManager.GPS_PROVIDER.equals(provider) ? "GPS_PROVIDER" : "NETWORK_PROVIDER";
+    }
+
+    private void removeFusedLocationUpdates() {
+        if (locationClient != null && locationCallback != null) {
+            try {
+                locationClient.removeLocationUpdates(locationCallback);
+            } catch (Exception error) {
+                Log.w(TAG, "Unable to remove Google Fused Location updates.", error);
+            }
+        }
+        locationCallback = null;
+        locationClient = null;
+    }
+
+    private void removeSystemLocationUpdates() {
+        if (systemLocationManager != null && systemLocationListener != null) {
+            try {
+                systemLocationManager.removeUpdates(systemLocationListener);
+            } catch (Exception error) {
+                Log.w(TAG, "Unable to remove Android LocationManager updates.", error);
+            }
+        }
+        systemLocationListener = null;
     }
 
     private void failStartup(String message) {
@@ -228,8 +334,8 @@ public class DeliveryLocationService extends Service {
     private void stopTracking() {
         starting = false;
         running = false;
-        if (locationClient != null && locationCallback != null) locationClient.removeLocationUpdates(locationCallback);
-        locationCallback = null;
+        removeFusedLocationUpdates();
+        removeSystemLocationUpdates();
         clearCredentials();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE);
         else stopForeground(true);
@@ -279,7 +385,8 @@ public class DeliveryLocationService extends Service {
     @Override public void onDestroy() {
         starting = false;
         running = false;
-        if (locationClient != null && locationCallback != null) locationClient.removeLocationUpdates(locationCallback);
+        removeFusedLocationUpdates();
+        removeSystemLocationUpdates();
         if (networkExecutor != null) networkExecutor.shutdownNow();
         super.onDestroy();
     }
