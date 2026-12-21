@@ -218,6 +218,9 @@ export default function DeliveryAgentWorkspace() {
   }, []);
 
   useEffect(() => {
+    // Do not stop a persisted Android tracking service while assignments load.
+    if (workspaceLoading) return;
+
     if (isNativeDeliveryAgentApp()) {
       let mounted = true;
 
@@ -391,7 +394,7 @@ export default function DeliveryAgentWorkspace() {
       mounted = false;
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     };
-  }, [gpsDeliveryId, request]);
+  }, [gpsDeliveryId, request, workspaceLoading]);
   // The backend currently assigns deliveries directly; it has no separate offer/acceptance resource.
   const offered: Job[] = [];
   const accepted = jobs.filter((job) => job.status === "accepted");
