@@ -43,6 +43,17 @@ public class DeliveryLocationService extends Service {
     private static final int NOTIFICATION_ID = 4107;
     private static final String PREFS = "delivery_tracking_secure";
     private static volatile boolean running = false;
+    private static volatile boolean starting = false;
+    private static volatile String lastStartError = null;
+
+    public static boolean isStarting() { return starting; }
+    public static String getLastStartError() { return lastStartError; }
+
+    public static void prepareForStart() {
+        running = false;
+        starting = true;
+        lastStartError = null;
+    }
 
     private FusedLocationProviderClient locationClient;
     private LocationCallback locationCallback;
@@ -88,6 +99,9 @@ public class DeliveryLocationService extends Service {
             String token = intent.getStringExtra(EXTRA_TOKEN);
             String base = intent.getStringExtra(EXTRA_API_BASE_URL);
             if (id == null || token == null || base == null || !base.startsWith("https://")) {
+                lastStartError = "A valid delivery, tracking credential, and HTTPS API URL are required.";
+                starting = false;
+                running = false;
                 stopSelf();
                 return START_NOT_STICKY;
             }
@@ -97,6 +111,9 @@ public class DeliveryLocationService extends Service {
                 persistCredentials(id, token, apiBaseUrl);
             } catch (Exception error) {
                 Log.e(TAG, "Unable to protect tracking credentials", error);
+                lastStartError = "Unable to protect tracking credentials: " + error.getMessage();
+                starting = false;
+                running = false;
                 stopSelf();
                 return START_NOT_STICKY;
             }
@@ -107,27 +124,54 @@ public class DeliveryLocationService extends Service {
     }
 
     private void beginLocationUpdates() {
+        running = false;
+        starting = true;
+        lastStartError = null;
+
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            stopTracking();
+            failStartup("Location permission has not been granted.");
             return;
         }
+
         LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L)
             .setMinUpdateIntervalMillis(5_000L)
             .setMaxUpdateDelayMillis(15_000L)
             .build();
+
         locationCallback = new LocationCallback() {
             @Override public void onLocationResult(LocationResult result) {
-                if (result == null || result.getLastLocation() == null) return;
-                sendLocation(result.getLastLocation());
+                if (result == null || result.getLastLocation() == null) {
+                    Log.w(TAG, "Location callback returned no location.");
+                    return;
+                }
+
+                Location location = result.getLastLocation();
+                Log.i(TAG, "GPS fix received. Accuracy: " + location.getAccuracy() + "m");
+                sendLocation(location);
             }
         };
+
         locationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+            .addOnSuccessListener(unused -> {
+                starting = false;
+                running = true;
+                Log.i(TAG, "GPS location updates successfully registered; waiting for first fix.");
+            })
             .addOnFailureListener(error -> {
-                Log.e(TAG, "Location updates could not start", error);
-                stopTracking();
+                Log.e(TAG, "GPS location subscription failed.", error);
+                failStartup(error.getMessage());
             });
-        running = true;
+    }
+
+    private void failStartup(String message) {
+        lastStartError = message != null && !message.trim().isEmpty()
+            ? message
+            : "Unable to start GPS location updates.";
+        starting = false;
+        running = false;
+        Log.e(TAG, "GPS startup failed: " + lastStartError);
+        stopTracking();
     }
 
     private void sendLocation(Location location) {
@@ -163,6 +207,9 @@ public class DeliveryLocationService extends Service {
                 byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
                 try (OutputStream output = connection.getOutputStream()) { output.write(payload); }
                 int status = connection.getResponseCode();
+                if (status >= 200 && status < 300) {
+                    Log.i(TAG, "GPS location successfully uploaded. HTTP " + status);
+                }
                 if (status == 401 || status == 404 || status == 409) {
                     Log.w(TAG, "Tracking credential or delivery is no longer valid; stopping location service (" + status + ")");
                     stopTracking();
@@ -179,6 +226,7 @@ public class DeliveryLocationService extends Service {
     }
 
     private void stopTracking() {
+        starting = false;
         running = false;
         if (locationClient != null && locationCallback != null) locationClient.removeLocationUpdates(locationCallback);
         locationCallback = null;
@@ -229,6 +277,7 @@ public class DeliveryLocationService extends Service {
     }
 
     @Override public void onDestroy() {
+        starting = false;
         running = false;
         if (locationClient != null && locationCallback != null) locationClient.removeLocationUpdates(locationCallback);
         if (networkExecutor != null) networkExecutor.shutdownNow();
