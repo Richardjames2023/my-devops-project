@@ -208,10 +208,11 @@ public class DeliveryLocationService extends Service {
             return;
         }
 
+        final String selectedProvider = provider;
         systemLocationListener = new LocationListener() {
             @Override public void onLocationChanged(Location location) {
                 if (location == null) return;
-                Log.i(TAG, "Location fix received from Android " + providerName(provider) +
+                Log.i(TAG, "Location fix received from Android " + providerName(selectedProvider) +
                     ". Accuracy: " + location.getAccuracy() + "m");
                 sendLocation(location);
             }
