@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 type DeliveryTrackingPlugin = {
-  start(options: { deliveryId: string; token: string; apiBaseUrl: string }): Promise<{ started: boolean }>;
+  start(options: { deliveryId: string; token: string; apiBaseUrl: string }): Promise<{ started: boolean; locationUpdatesRegistered?: boolean }>;
   stop(): Promise<{ stopped: boolean }>;
   isRunning(): Promise<{ running: boolean }>;
 };
@@ -19,7 +19,10 @@ export async function startNativeDeliveryTracking(deliveryId: string, token: str
   if (!apiBaseUrl.startsWith("https://")) {
     throw new Error("Native background tracking requires NEXT_PUBLIC_DELIVERY_TRACKING_API_URL to be configured with an HTTPS URL.");
   }
-  await NativeDeliveryTracking.start({ deliveryId, token, apiBaseUrl });
+  const result = await NativeDeliveryTracking.start({ deliveryId, token, apiBaseUrl });
+  if (!result.started || result.locationUpdatesRegistered !== true) {
+    throw new Error("Android did not confirm that GPS location updates were registered.");
+  }
 }
 
 export async function stopNativeDeliveryTracking(): Promise<void> {
