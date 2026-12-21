@@ -4,6 +4,8 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -60,13 +62,40 @@ public class DeliveryTrackingPlugin extends Plugin {
         intent.putExtra(DeliveryLocationService.EXTRA_TOKEN, token);
         intent.putExtra(DeliveryLocationService.EXTRA_API_BASE_URL, apiBaseUrl);
         try {
+            DeliveryLocationService.prepareForStart();
             ContextCompat.startForegroundService(getContext(), intent);
-            JSObject result = new JSObject();
-            result.put("started", true);
-            call.resolve(result);
+            waitForLocationSubscription(call, 0);
         } catch (Exception error) {
             call.reject("Unable to start background delivery tracking.", error);
         }
+    }
+
+    private void waitForLocationSubscription(PluginCall call, int attempt) {
+        if (call.isReleased()) return;
+
+        if (DeliveryLocationService.isRunning()) {
+            JSObject result = new JSObject();
+            result.put("started", true);
+            result.put("locationUpdatesRegistered", true);
+            call.resolve(result);
+            return;
+        }
+
+        String startError = DeliveryLocationService.getLastStartError();
+        if (startError != null && !startError.isEmpty()) {
+            call.reject("GPS tracking could not start: " + startError);
+            return;
+        }
+
+        if (!DeliveryLocationService.isStarting() || attempt >= 100) {
+            call.reject("GPS tracking service did not confirm location updates within 10 seconds.");
+            return;
+        }
+
+        new Handler(Looper.getMainLooper()).postDelayed(
+            () -> waitForLocationSubscription(call, attempt + 1),
+            100
+        );
     }
 
     @PluginMethod
