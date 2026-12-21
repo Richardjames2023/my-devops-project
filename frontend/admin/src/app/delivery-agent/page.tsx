@@ -73,6 +73,15 @@ type ApiDelivery = {
 const activeBackendStatuses = ["ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"];
 const terminalBackendStatuses = ["DELIVERED", "FAILED", "CANCELLED", "RETURNED"];
 
+type NativeTrackingLifecycle = {
+  deliveryId: string;
+  sessionId: string | null;
+  promise: Promise<void>;
+};
+
+// Keep native tracking independent of React's effect cleanup lifecycle.
+let nativeTrackingLifecycle: NativeTrackingLifecycle | null = null;
+
 function addressParts(value: unknown): { address: string; area: string } {
   if (typeof value === "string") return { address: value, area: "" };
   if (!value || typeof value !== "object" || Array.isArray(value)) return { address: "Address not provided", area: "" };
@@ -209,106 +218,178 @@ export default function DeliveryAgentWorkspace() {
   }, []);
 
   useEffect(() => {
+    if (isNativeDeliveryAgentApp()) {
+      let mounted = true;
+
+      if (!gpsDeliveryId) {
+        const previous = nativeTrackingLifecycle;
+        nativeTrackingLifecycle = null;
+        setGpsTrackingState("inactive");
+
+        if (previous) {
+          void (async () => {
+            await previous.promise.catch(() => undefined);
+            await stopNativeDeliveryTracking();
+            if (previous.sessionId) {
+              await request(
+                `/api/v1/delivery-agent-auth/tracking-sessions/${previous.sessionId}`,
+                { method: "DELETE" },
+              ).catch(() => undefined);
+            }
+          })();
+        } else {
+          void stopNativeDeliveryTracking();
+        }
+
+        return () => {
+          mounted = false;
+        };
+      }
+
+      const existing = nativeTrackingLifecycle;
+      if (existing?.deliveryId === gpsDeliveryId) {
+        setGpsTrackingState("starting");
+        void existing.promise.then(() => {
+          if (mounted) setGpsTrackingState("active");
+        }).catch((error) => {
+          if (mounted) {
+            setGpsTrackingState("error");
+            setNotice(error instanceof Error ? error.message : "Background GPS tracking could not start.");
+          }
+        });
+        return () => {
+          mounted = false;
+        };
+      }
+
+      const lifecycle: NativeTrackingLifecycle = {
+        deliveryId: gpsDeliveryId,
+        sessionId: null,
+        promise: Promise.resolve(),
+      };
+      nativeTrackingLifecycle = lifecycle;
+      setGpsTrackingState("starting");
+
+      lifecycle.promise = (async () => {
+        if (existing) {
+          await existing.promise.catch(() => undefined);
+          if (nativeTrackingLifecycle !== lifecycle) return;
+          await stopNativeDeliveryTracking();
+          if (existing.sessionId) {
+            await request(
+              `/api/v1/delivery-agent-auth/tracking-sessions/${existing.sessionId}`,
+              { method: "DELETE" },
+            );
+          }
+        }
+
+        const response = await request("/api/v1/delivery-agent-auth/tracking-sessions", {
+          method: "POST",
+          body: JSON.stringify({ deliveryId: gpsDeliveryId }),
+        });
+        const payload = await response.json().catch(() => ({})) as {
+          session?: { id: string; token: string };
+          message?: string;
+        };
+
+        if (!response.ok || !payload.session?.id || !payload.session.token) {
+          throw new Error(payload.message || "Unable to start secure background tracking.");
+        }
+
+        lifecycle.sessionId = payload.session.id;
+
+        if (nativeTrackingLifecycle !== lifecycle) {
+          await request(
+            `/api/v1/delivery-agent-auth/tracking-sessions/${lifecycle.sessionId}`,
+            { method: "DELETE" },
+          );
+          return;
+        }
+
+        await startNativeDeliveryTracking(gpsDeliveryId, payload.session.token);
+      })();
+
+      void lifecycle.promise.then(() => {
+        if (mounted && nativeTrackingLifecycle === lifecycle) {
+          setGpsTrackingState("active");
+        }
+      }).catch(async (error) => {
+        if (nativeTrackingLifecycle === lifecycle) {
+          nativeTrackingLifecycle = null;
+          if (lifecycle.sessionId) {
+            await request(
+              `/api/v1/delivery-agent-auth/tracking-sessions/${lifecycle.sessionId}`,
+              { method: "DELETE" },
+            ).catch(() => undefined);
+          }
+          await stopNativeDeliveryTracking().catch(() => undefined);
+        }
+        if (mounted) {
+          setGpsTrackingState("error");
+          setNotice(error instanceof Error ? error.message : "Background GPS tracking could not start.");
+        }
+      });
+
+      // Android continues tracking when React checks or remounts this effect.
+      return () => {
+        mounted = false;
+      };
+    }
+
     if (!gpsDeliveryId) {
-      if (isNativeDeliveryAgentApp()) void stopNativeDeliveryTracking();
       setGpsTrackingState("inactive");
       return;
     }
 
     let mounted = true;
-    let trackingSessionId: string | null = null;
     let watchId: number | null = null;
     let lastSentAt = 0;
     setGpsTrackingState("starting");
 
-    const startTracking = async () => {
-      if (isNativeDeliveryAgentApp()) {
-        try {
-          const response = await request("/api/v1/delivery-agent-auth/tracking-sessions", {
-            method: "POST",
-            body: JSON.stringify({ deliveryId: gpsDeliveryId }),
-          });
-          const payload = await response.json().catch(() => ({})) as {
-            session?: { id: string; token: string };
-            message?: string;
-          };
-          if (!response.ok || !payload.session?.id || !payload.session.token) {
-            throw new Error(payload.message || "Unable to start secure background tracking.");
-          }
-          trackingSessionId = payload.session.id;
-          if (!mounted) {
-            await request(`/api/v1/delivery-agent-auth/tracking-sessions/${trackingSessionId}`, { method: "DELETE" });
-            return;
-          }
-          await startNativeDeliveryTracking(gpsDeliveryId, payload.session.token);
-          if (mounted) {
-            setGpsTrackingState("active");
-          } else {
-            await stopNativeDeliveryTracking();
-            await request(`/api/v1/delivery-agent-auth/tracking-sessions/${trackingSessionId}`, { method: "DELETE" });
-          }
-        } catch (error) {
-          if (mounted) {
-            setGpsTrackingState("error");
-            setNotice(error instanceof Error ? error.message : "Background GPS tracking could not start.");
-          }
-          if (trackingSessionId) {
-            void request(`/api/v1/delivery-agent-auth/tracking-sessions/${trackingSessionId}`, { method: "DELETE" });
-          }
-          void stopNativeDeliveryTracking();
-        }
-        return;
-      }
+    if (!navigator.geolocation) {
+      setGpsTrackingState("unavailable");
+      return () => {
+        mounted = false;
+      };
+    }
 
-      if (!navigator.geolocation) {
-        setGpsTrackingState("unavailable");
-        return;
-      }
-      watchId = navigator.geolocation.watchPosition(
-        (position) => {
-          if (!mounted) return;
-          setGpsTrackingState("active");
-          const now = Date.now();
-          if (now - lastSentAt < 10000) return;
-          lastSentAt = now;
-          void request(`/api/v1/deliveries/${gpsDeliveryId}/location`, {
-            method: "POST",
-            body: JSON.stringify({
-              latitude: position.coords.latitude,
-              longitude: position.coords.longitude,
-              accuracyM: position.coords.accuracy,
-              heading: position.coords.heading,
-              speedMps: position.coords.speed,
-              recordedAt: new Date(position.timestamp).toISOString(),
-            }),
-          }).then(async (response) => {
-            if (!response.ok && mounted) {
-              const payload = await response.json().catch(() => ({})) as { message?: string };
-              if (response.status !== 429) setGpsTrackingState("error");
-              if (response.status !== 429) setNotice(payload.message || "GPS location could not be saved.");
-            }
-          }).catch(() => {
-            if (mounted) setGpsTrackingState("error");
-          });
-        },
-        (error) => {
-          if (!mounted) return;
-          setGpsTrackingState(error.code === error.PERMISSION_DENIED ? "denied" : "error");
-        },
-        { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
-      );
-    };
+    watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        if (!mounted) return;
+        setGpsTrackingState("active");
+        const now = Date.now();
+        if (now - lastSentAt < 10000) return;
+        lastSentAt = now;
+        void request(`/api/v1/deliveries/${gpsDeliveryId}/location`, {
+          method: "POST",
+          body: JSON.stringify({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracyM: position.coords.accuracy,
+            heading: position.coords.heading,
+            speedMps: position.coords.speed,
+            recordedAt: new Date(position.timestamp).toISOString(),
+          }),
+        }).then(async (response) => {
+          if (!response.ok && mounted) {
+            const payload = await response.json().catch(() => ({})) as { message?: string };
+            if (response.status !== 429) setGpsTrackingState("error");
+            if (response.status !== 429) setNotice(payload.message || "GPS location could not be saved.");
+          }
+        }).catch(() => {
+          if (mounted) setGpsTrackingState("error");
+        });
+      },
+      (error) => {
+        if (!mounted) return;
+        setGpsTrackingState(error.code === error.PERMISSION_DENIED ? "denied" : "error");
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+    );
 
-    void startTracking();
     return () => {
       mounted = false;
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-      if (isNativeDeliveryAgentApp()) {
-        void stopNativeDeliveryTracking();
-        if (trackingSessionId) {
-          void request(`/api/v1/delivery-agent-auth/tracking-sessions/${trackingSessionId}`, { method: "DELETE" });
-        }
-      }
     };
   }, [gpsDeliveryId, request]);
   // The backend currently assigns deliveries directly; it has no separate offer/acceptance resource.
