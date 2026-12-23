@@ -26,6 +26,22 @@ const money = (value: string | number, currency = "NGN") => new Intl.NumberForma
 const dateTime = (value: string) => new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const readable = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/\\b\\w/g, (letter) => letter.toUpperCase());
 
+function locationText(value: unknown): string | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const location = value as Record<string, unknown>;
+  const parts = [location.name, location.address, location.city, location.state]
+    .filter((part): part is string => typeof part === "string" && part.trim().length > 0);
+  const latitude = typeof location.latitude === "number" ? location.latitude : Number(location.latitude);
+  const longitude = typeof location.longitude === "number" ? location.longitude : Number(location.longitude);
+  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+    const accuracy = typeof location.accuracyM === "number" && Number.isFinite(location.accuracyM)
+      ? ` (±${Math.round(location.accuracyM)} m accuracy)`
+      : "";
+    parts.push(`GPS: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}${accuracy}`);
+  }
+  return parts.length ? parts.join(", ") : null;
+}
+
 function guestCredential(orderNumber: string) {
   const raw = window.sessionStorage.getItem("ccb_checkout_confirmation");
   if (!raw) return null;
@@ -80,6 +96,32 @@ export default function TrackOrderPage() {
 
   useEffect(() => { if (orderNumber !== null) void findOrder(); }, [findOrder, orderNumber]);
 
+  useEffect(() => {
+    if (!guestOrder?.id) return;
+    const credentials = guestCredential(guestOrder.orderNumber);
+    if (!credentials?.guestAccessToken) return;
+    let active = true;
+    const refreshTracking = async () => {
+      try {
+        const response = await apiRequest<{ tracking: Tracking }>(
+          `/deliveries/guest/orders/${encodeURIComponent(guestOrder.id)}/tracking`,
+          {
+            headers: { "x-guest-order-token": credentials.guestAccessToken },
+            credentials: "include",
+          },
+        );
+        if (active) setTracking(response.tracking);
+      } catch {
+        // Keep the last successful tracking information visible if refresh is interrupted.
+      }
+    };
+    const interval = window.setInterval(() => { void refreshTracking(); }, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [guestOrder?.id, guestOrder?.orderNumber]);
+
   const timeline = useMemo<TimelineItem[]>(() => {
     if (!tracking) return [];
     const items: TimelineItem[] = [{ id: "placed", label: "Order placed", at: tracking.createdAt, detail: tracking.orderNumber }];
@@ -96,7 +138,7 @@ export default function TrackOrderPage() {
       if (delivery.shippedAt) items.push({ id: "shipped-" + pkg.id, label: "Package dispatched", at: delivery.shippedAt, detail: pkg.trackingNumber ? "Tracking number: " + pkg.trackingNumber : "Your package left the warehouse." });
       for (const event of delivery.trackingEvents ?? []) {
         if (event.normalizedStatus === "DELIVERED" && delivery.deliveredAt) continue;
-        items.push({ id: "event-" + event.id, label: readable(event.normalizedStatus ?? event.rawStatus), at: event.occurredAt, detail: event.source === "COURIER_API" ? "Courier tracking update" : readable(event.source) });
+        items.push({ id: "event-" + event.id, label: readable(event.normalizedStatus ?? event.rawStatus), at: event.occurredAt, detail: [event.source === "COURIER_API" ? "Courier tracking update" : readable(event.source), locationText(event.location)].filter(Boolean).join(" · ") });
       }
       for (const [index, attempt] of (delivery.attempts ?? []).entries()) items.push({ id: "attempt-" + pkg.id + "-" + index, label: "Delivery attempt: " + readable(attempt.status), at: attempt.attemptedAt, detail: attempt.notes ?? "A delivery attempt was recorded." });
       if (delivery.deliveredAt) items.push({ id: "delivered-" + pkg.id, label: "Package delivered", at: delivery.deliveredAt, detail: "This package was marked as delivered." });
