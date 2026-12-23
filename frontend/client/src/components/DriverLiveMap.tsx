@@ -70,7 +70,7 @@ export default function DriverLiveMap({ latitude, longitude, occurredAt, accurac
       <Script
         src={`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&v=weekly`}
         strategy="afterInteractive"
-        onLoad={() => setMapReady(false)}
+        onLoad={() => setMapReady(true)}
       />
       <div ref={mapElement} aria-label="Live delivery driver map" style={{ width: "100%", height: 280, borderRadius: 10, overflow: "hidden", background: "#eef2f6" }} />
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, marginTop: 8, fontSize: 12, color: stale ? "#9a5b08" : "#176b45" }}>
