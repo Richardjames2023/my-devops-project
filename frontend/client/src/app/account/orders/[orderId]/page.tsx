@@ -436,15 +436,7 @@ export default function CustomerOrderDetailsPage() {
                         <div><strong style={{ color: "#142b49" }}>Package {trackingNumber ? "· " + trackingNumber : ""}</strong><p style={{ margin: "5px 0 0", fontSize: 13, color: "#667085" }}>Package: {readable(livePackage?.status ?? pkg.status)}{delivery ? " · Delivery: " + readable(delivery.status) : ""}</p></div>
                         {trackingUrl ? <a href={trackingUrl} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#17365d", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>Courier tracking <ExternalLink size={14} /></a> : null}
                       </div>
-                      {latestGps && hasGpsCoordinates ? <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 14, padding: 13, background: "#eef8f2", border: "1px solid #d7eee0", borderRadius: 10 }}>
-                        <div>
-                          <strong style={{ display: "block", color: "#176b45", fontSize: 13 }}>Latest driver location</strong>
-                          <span style={{ display: "block", color: "#475467", fontSize: 12, marginTop: 4 }}>{latitude.toFixed(5)}, {longitude.toFixed(5)}{typeof gpsLocation?.accuracyM === "number" ? ` · ±${Math.round(gpsLocation.accuracyM)} m accuracy` : ""}</span>
-                          <span style={{ display: "block", color: "#667085", fontSize: 11, marginTop: 3 }}>Updated {dateTime(latestGps.occurredAt)}</span>
-                        </div>
-                        <a href={`https://www.google.com/maps?q=${latitude},${longitude}`} target="_blank" rel="noopener noreferrer" style={{ color: "#176b45", fontSize: 12, fontWeight: 700, textDecoration: "none" }}>View map <ExternalLink size={13} /></a>
-                      </div> : null}
-                      {latestGps && hasGpsCoordinates ? <DriverLiveMap latitude={latitude} longitude={longitude} occurredAt={latestGps.occurredAt} accuracyM={typeof gpsLocation?.accuracyM === "number" ? gpsLocation.accuracyM : undefined} /> : null}
+                                            {latestGps && hasGpsCoordinates ? <DriverLiveMap latitude={latitude} longitude={longitude} occurredAt={latestGps.occurredAt} accuracyM={typeof gpsLocation?.accuracyM === "number" ? gpsLocation.accuracyM : undefined} /> : null}
                       {delivery?.provider || shipment?.providerCode ? <p style={{ color: "#667085", fontSize: 13, margin: "10px 0 0" }}>Courier: {delivery?.provider ?? shipment?.providerCode}</p> : null}
                       {delivery?.externalReference ? <p style={{ color: "#667085", fontSize: 13, margin: "5px 0 0" }}>Shipment reference: {delivery.externalReference} · {delivery.externalReferenceSource === "COURIER" ? "Courier supplied" : "Manually recorded"}</p> : null}
                       {trackingNumber ? <p style={{ color: "#667085", fontSize: 12, margin: "5px 0 0" }}>Tracking number source: {(shipment?.trackingNumberSource ?? livePackage?.trackingNumberSource ?? "MANUAL") === "COURIER" ? "Courier supplied" : "Manually recorded"}</p> : null}
