@@ -137,7 +137,7 @@ export default function TrackOrderPage() {
       if (!delivery) continue;
       if (delivery.shippedAt) items.push({ id: "shipped-" + pkg.id, label: "Package dispatched", at: delivery.shippedAt, detail: pkg.trackingNumber ? "Tracking number: " + pkg.trackingNumber : "Your package left the warehouse." });
       for (const event of delivery.trackingEvents ?? []) {
-        if (event.normalizedStatus === "DELIVERED" && delivery.deliveredAt) continue;
+        if (event.rawStatus === "LOCATION_UPDATE" || (event.normalizedStatus === "DELIVERED" && delivery.deliveredAt)) continue;
         items.push({ id: "event-" + event.id, label: readable(event.normalizedStatus ?? event.rawStatus), at: event.occurredAt, detail: [event.source === "COURIER_API" ? "Courier tracking update" : readable(event.source), locationText(event.location)].filter(Boolean).join(" · ") });
       }
       for (const [index, attempt] of (delivery.attempts ?? []).entries()) items.push({ id: "attempt-" + pkg.id + "-" + index, label: "Delivery attempt: " + readable(attempt.status), at: attempt.attemptedAt, detail: attempt.notes ?? "A delivery attempt was recorded." });
@@ -154,6 +154,21 @@ export default function TrackOrderPage() {
     return items.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
   }, [tracking]);
 
+  const latestGps = useMemo(() => {
+    const events = (tracking?.fulfillment?.packages ?? []).flatMap((pkg) =>
+      (pkg.delivery?.trackingEvents ?? [])
+        .filter((event) => event.rawStatus === "LOCATION_UPDATE" && locationText(event.location))
+        .map((event) => ({ ...event, packageId: pkg.id })),
+    );
+    return events.sort((left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime())[0] ?? null;
+  }, [tracking]);
+  const gpsLocation = latestGps?.location && typeof latestGps.location === "object"
+    ? latestGps.location as Record<string, unknown>
+    : null;
+  const gpsLatitude = typeof gpsLocation?.latitude === "number" ? gpsLocation.latitude : Number(gpsLocation?.latitude);
+  const gpsLongitude = typeof gpsLocation?.longitude === "number" ? gpsLocation.longitude : Number(gpsLocation?.longitude);
+  const hasGpsCoordinates = Number.isFinite(gpsLatitude) && Number.isFinite(gpsLongitude);
+
   return (
     <main style={{ minHeight: "55vh", background: "#f8f9fb", padding: "40px 20px 64px" }}>
       <section style={{ maxWidth: 760, margin: "0 auto", padding: 28, background: "#fff", border: "1px solid #e7eaf0", borderRadius: 16 }}>
@@ -169,6 +184,14 @@ export default function TrackOrderPage() {
           </div>
           <div style={{ marginTop: 18, padding: 16, background: "#f8f9fb", borderRadius: 12 }}><span style={{ color: "#667085", fontSize: 13 }}>Order total</span><strong style={{ display: "block", color: "#142b49", fontSize: 22, marginTop: 4 }}>{money(guestOrder.totalAmount, guestOrder.currency)}</strong></div>
           {guestOrder.items?.length ? <div style={{ marginTop: 22 }}><h2 style={{ color: "#142b49", fontSize: 17 }}>Items ordered</h2>{guestOrder.items.map(item => <div key={item.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 0", borderBottom: "1px solid #edf0f4" }}><span style={{ color: "#344054" }}>{item.productName} × {item.quantity}</span><strong style={{ color: "#142b49" }}>{money(item.totalPrice, guestOrder.currency)}</strong></div>)}</div> : null}
+          {latestGps && hasGpsCoordinates ? <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 22, padding: 14, background: "#eef8f2", border: "1px solid #d7eee0", borderRadius: 12 }}>
+            <div>
+              <strong style={{ display: "block", color: "#176b45", fontSize: 13 }}>Latest driver location</strong>
+              <span style={{ display: "block", color: "#475467", fontSize: 12, marginTop: 4 }}>{gpsLatitude.toFixed(5)}, {gpsLongitude.toFixed(5)}{typeof gpsLocation?.accuracyM === "number" ? ` · ±${Math.round(gpsLocation.accuracyM)} m accuracy` : ""}</span>
+              <span style={{ display: "block", color: "#667085", fontSize: 11, marginTop: 3 }}>Updated {dateTime(latestGps.occurredAt)}</span>
+            </div>
+            <a href={`https://www.google.com/maps?q=${gpsLatitude},${gpsLongitude}`} target="_blank" rel="noopener noreferrer" style={{ color: "#176b45", fontSize: 12, fontWeight: 700, textDecoration: "none" }}>View map</a>
+          </div> : null}
           <div style={{ marginTop: 28 }}><h2 style={{ display: "flex", alignItems: "center", gap: 9, color: "#142b49", fontSize: 18 }}><Truck size={19}/> Order timeline</h2>
             {timeline.length ? <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>{timeline.map((item, index) => <li key={item.id} style={{ display: "grid", gridTemplateColumns: "24px 1fr", gap: 12, paddingBottom: 20 }}><span style={{ display: "flex", justifyContent: "center", color: index === timeline.length - 1 ? "#f07824" : "#087f5b" }}>{index === timeline.length - 1 ? <Clock3 size={19}/> : <CheckCircle2 size={19}/>}</span><div><strong style={{ color: "#142b49" }}>{item.label}</strong><p style={{ color: "#667085", fontSize: 13, margin: "4px 0" }}>{dateTime(item.at)}</p><p style={{ color: "#667085", fontSize: 13, margin: 0 }}>{item.detail}</p></div></li>)}</ol> : <p style={{ color: "#667085" }}>No tracking events have been recorded yet.</p>}
           </div>
