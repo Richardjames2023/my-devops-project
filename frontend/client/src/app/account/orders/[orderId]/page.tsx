@@ -135,6 +135,14 @@ function locationText(value: unknown): string | null {
   const location = value as Record<string, unknown>;
   const parts = [location.name, location.address, location.city, location.state]
     .filter((part): part is string => typeof part === "string" && part.trim().length > 0);
+  const latitude = typeof location.latitude === "number" ? location.latitude : Number(location.latitude);
+  const longitude = typeof location.longitude === "number" ? location.longitude : Number(location.longitude);
+  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+    const accuracy = typeof location.accuracyM === "number" && Number.isFinite(location.accuracyM)
+      ? ` (±${Math.round(location.accuracyM)} m accuracy)`
+      : "";
+    parts.push(`GPS: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}${accuracy}`);
+  }
   return parts.length ? parts.join(", ") : null;
 }
 
@@ -186,6 +194,30 @@ export default function CustomerOrderDetailsPage() {
     // The order ID is the only value that should trigger a new lookup.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
+
+  useEffect(() => {
+    if (!order?.id) return;
+    let active = true;
+    const refreshTracking = async () => {
+      try {
+        const response = await apiRequest<TrackingResponse>(
+          `/deliveries/orders/${encodeURIComponent(order.id)}/tracking`,
+          { authenticated: true },
+        );
+        if (active) {
+          setTracking(response.tracking);
+          setTrackingError("");
+        }
+      } catch {
+        // Keep the last successful location visible if a background refresh fails.
+      }
+    };
+    const interval = window.setInterval(() => { void refreshTracking(); }, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [order?.id]);
 
   const statusColor = order?.status === "CONFIRMED" || order?.status === "COMPLETED"
     ? "#087f5b"
