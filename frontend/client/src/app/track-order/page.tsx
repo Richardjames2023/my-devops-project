@@ -104,13 +104,14 @@ export default function TrackOrderPage() {
     if (!guestOrder?.id) return;
     const credentials = guestCredential(guestOrder.orderNumber);
     if (!credentials?.guestAccessToken) return;
+    const guestAccessToken = credentials.guestAccessToken;
     let active = true;
     const refreshTracking = async () => {
       try {
         const response = await apiRequest<{ tracking: Tracking }>(
           `/deliveries/guest/orders/${encodeURIComponent(guestOrder.id)}/tracking`,
           {
-            headers: { "x-guest-order-token": credentials.guestAccessToken },
+            headers: { "x-guest-order-token": guestAccessToken },
             credentials: "include",
           },
         );
