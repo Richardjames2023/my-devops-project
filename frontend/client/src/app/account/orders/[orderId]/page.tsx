@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Package, Truck, CreditCard, MapPin, RefreshCw, ExternalLink, Clock3, CheckCircle2, Headphones } from "lucide-react";
 import { apiRequest, restoreAuthSession } from "@/lib/api/client";
+import DriverLiveMap from "@/components/DriverLiveMap";
 
 type OrderItem = {
   id: string;
@@ -443,6 +444,7 @@ export default function CustomerOrderDetailsPage() {
                         </div>
                         <a href={`https://www.google.com/maps?q=${latitude},${longitude}`} target="_blank" rel="noopener noreferrer" style={{ color: "#176b45", fontSize: 12, fontWeight: 700, textDecoration: "none" }}>View map <ExternalLink size={13} /></a>
                       </div> : null}
+                      {latestGps && hasGpsCoordinates ? <DriverLiveMap latitude={latitude} longitude={longitude} occurredAt={latestGps.occurredAt} accuracyM={typeof gpsLocation?.accuracyM === "number" ? gpsLocation.accuracyM : undefined} /> : null}
                       {delivery?.provider || shipment?.providerCode ? <p style={{ color: "#667085", fontSize: 13, margin: "10px 0 0" }}>Courier: {delivery?.provider ?? shipment?.providerCode}</p> : null}
                       {delivery?.externalReference ? <p style={{ color: "#667085", fontSize: 13, margin: "5px 0 0" }}>Shipment reference: {delivery.externalReference} · {delivery.externalReferenceSource === "COURIER" ? "Courier supplied" : "Manually recorded"}</p> : null}
                       {trackingNumber ? <p style={{ color: "#667085", fontSize: 12, margin: "5px 0 0" }}>Tracking number source: {(shipment?.trackingNumberSource ?? livePackage?.trackingNumberSource ?? "MANUAL") === "COURIER" ? "Courier supplied" : "Manually recorded"}</p> : null}
