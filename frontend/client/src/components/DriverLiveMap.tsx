@@ -10,20 +10,6 @@ type DriverLiveMapProps = {
   accuracyM?: number;
 };
 
-type GoogleMapsApi = {
-  Map: new (element: HTMLElement, options: Record<string, unknown>) => {
-    setCenter: (center: { lat: number; lng: number }) => void;
-  };
-  Marker: new (options: Record<string, unknown>) => {
-    setPosition: (position: { lat: number; lng: number }) => void;
-  };
-};
-
-declare global {
-  interface Window {
-    google?: { maps?: GoogleMapsApi };
-  }
-}
 
 const STALE_AFTER_MS = 60_000;
 const OFFLINE_AFTER_MS = 5 * 60_000;
