@@ -121,6 +121,32 @@ const dateTime = (value: string) =>
   new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const readable = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 
+
+function customerFulfillmentStatus(
+  fulfillment: OrderRecord["fulfillment"],
+  liveFulfillment: DeliveryTracking["fulfillment"],
+): string {
+  if (!fulfillment) return "Awaiting fulfilment";
+  if (fulfillment.status === "FULFILLED") return "Delivered";
+
+  const packages = liveFulfillment?.packages.length
+    ? liveFulfillment.packages
+    : fulfillment.packages;
+
+  const deliveredCount = packages.filter((pkg) =>
+    pkg.status === "DELIVERED" || pkg.delivery?.status === "DELIVERED",
+  ).length;
+  if (deliveredCount > 0) return "Partially Delivered";
+
+  const inTransit = packages.some((pkg) =>
+    ["HANDED_TO_COURIER", "IN_TRANSIT"].includes(pkg.status) ||
+    ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(pkg.delivery?.status ?? ""),
+  );
+  if (inTransit) return "In Transit";
+
+  return readable(fulfillment.status);
+}
+
 function safeTrackingUrl(value: string | null): string | null {
   if (!value) return null;
   try {
@@ -398,7 +424,7 @@ export default function CustomerOrderDetailsPage() {
             <section style={{ background: "#fff", border: "1px solid #e7eaf0", borderRadius: 16, padding: 24 }}>
               <h2 style={{ display: "flex", alignItems: "center", gap: 10, color: "#142b49", fontSize: 18, margin: "0 0 14px" }}><Truck size={19} /> Fulfilment and delivery</h2>
               {order.fulfillment ? <div style={{ color: "#475467" }}>
-                <p style={{ marginTop: 0 }}>Fulfilment status: <strong>{readable(order.fulfillment.status)}</strong></p>
+                <p style={{ marginTop: 0 }}>Fulfilment status: <strong>{customerFulfillmentStatus(order.fulfillment, tracking?.fulfillment ?? null)}</strong></p>
                 {order.fulfillment.packages.length ? order.fulfillment.packages.map((pkg) => {
                   const livePackage = tracking?.fulfillment?.packages.find((candidate) => candidate.id === pkg.id);
                   const delivery = livePackage?.delivery;
