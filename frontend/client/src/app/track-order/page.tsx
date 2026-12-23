@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock3, Headphones, Package, RefreshCw, Truck } from "lucide-react";
 import { apiRequest, restoreAuthSession } from "@/lib/api/client";
+import DriverLiveMap from "@/components/DriverLiveMap";
 
 type OrderSummary = { id: string; orderNumber: string };
 type OrdersResponse = { orders: OrderSummary[] };
@@ -192,6 +193,7 @@ export default function TrackOrderPage() {
             </div>
             <a href={`https://www.google.com/maps?q=${gpsLatitude},${gpsLongitude}`} target="_blank" rel="noopener noreferrer" style={{ color: "#176b45", fontSize: 12, fontWeight: 700, textDecoration: "none" }}>View map</a>
           </div> : null}
+          {latestGps && hasGpsCoordinates ? <DriverLiveMap latitude={gpsLatitude} longitude={gpsLongitude} occurredAt={latestGps.occurredAt} accuracyM={typeof gpsLocation?.accuracyM === "number" ? gpsLocation.accuracyM : undefined} /> : null}
           <div style={{ marginTop: 28 }}><h2 style={{ display: "flex", alignItems: "center", gap: 9, color: "#142b49", fontSize: 18 }}><Truck size={19}/> Order timeline</h2>
             {timeline.length ? <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>{timeline.map((item, index) => <li key={item.id} style={{ display: "grid", gridTemplateColumns: "24px 1fr", gap: 12, paddingBottom: 20 }}><span style={{ display: "flex", justifyContent: "center", color: index === timeline.length - 1 ? "#f07824" : "#087f5b" }}>{index === timeline.length - 1 ? <Clock3 size={19}/> : <CheckCircle2 size={19}/>}</span><div><strong style={{ color: "#142b49" }}>{item.label}</strong><p style={{ color: "#667085", fontSize: 13, margin: "4px 0" }}>{dateTime(item.at)}</p><p style={{ color: "#667085", fontSize: 13, margin: 0 }}>{item.detail}</p></div></li>)}</ol> : <p style={{ color: "#667085" }}>No tracking events have been recorded yet.</p>}
           </div>
