@@ -1,9 +1,9 @@
 "use client";
 
-import { Headphones, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Package, Truck, CreditCard, MapPin, RefreshCw, ExternalLink, Clock3, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Package, Truck, CreditCard, MapPin, RefreshCw, ExternalLink, Clock3, CheckCircle2, Headphones } from "lucide-react";
 import { apiRequest, restoreAuthSession } from "@/lib/api/client";
 
 type OrderItem = {
