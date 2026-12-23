@@ -19,6 +19,14 @@ declare global {
           }) => void;
         };
       };
+      maps?: {
+        Map: new (element: HTMLElement, options: Record<string, unknown>) => {
+          setCenter: (center: { lat: number; lng: number }) => void;
+        };
+        Marker: new (options: Record<string, unknown>) => {
+          setPosition: (position: { lat: number; lng: number }) => void;
+        };
+      };
     };
     FB?: {
       init: (options: { appId: string; cookie: boolean; xfbml: boolean; version: string }) => void;
