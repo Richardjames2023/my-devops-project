@@ -99,7 +99,7 @@ export default function DriverLiveMap({ latitude, longitude, occurredAt, accurac
           {!mapFailed ? (
             <div ref={mapElement} aria-label="Live delivery driver map" style={{ width: "100%", height: 280, borderRadius: 9, overflow: "hidden", background: "#e8edf2" }} />
           ) : (
-            <p role="status" style={{ color: "#8a5a13", fontSize: 12, margin: "8px 0" }}>The embedded map is temporarily unavailable. Your driver's coordinates are still available.</p>
+            <p role="status" style={{ color: "#8a5a13", fontSize: 12, margin: "8px 0" }}>The embedded map is temporarily unavailable. Your driver&apos;s coordinates are still available.</p>
           )}
         </>
       ) : (
