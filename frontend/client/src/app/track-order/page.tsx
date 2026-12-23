@@ -72,6 +72,9 @@ export default function TrackOrderPage() {
     try {
       const guest = guestCredential(orderNumber);
       if (guest) {
+        if (!guest.orderId || !guest.guestAccessToken) {
+          throw new Error("The saved guest tracking details are incomplete. Please use the tracking link from your order confirmation.");
+        }
         const headers = { "x-guest-order-token": guest.guestAccessToken };
         const [orderResponse, trackingResponse] = await Promise.all([
           apiRequest<{ order: GuestOrder }>(`/orders/guest/${encodeURIComponent(guest.orderId)}`, { headers, credentials: "include" }),
