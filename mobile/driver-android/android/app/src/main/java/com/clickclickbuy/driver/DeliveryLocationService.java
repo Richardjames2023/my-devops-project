@@ -100,6 +100,9 @@ public class DeliveryLocationService extends Service {
         }
         if (intent != null && ACTION_UPDATE_NOTIFICATION.equals(intent.getAction())) {
             String updateId = intent.getStringExtra(EXTRA_NOTIFICATION_UPDATE_ID);
+            String requestedStatus = intent.getStringExtra(EXTRA_DELIVERY_STATUS);
+            Log.i(TAG, "Android service received notification update action. Running=" + running +
+                ", deliveryLoaded=" + (deliveryId != null) + ", status=" + requestedStatus + ".");
             if (!running || deliveryId == null || updateId == null || updateId.trim().isEmpty()) {
                 Log.w(TAG, "Ignored notification update because no active tracking session is running.");
                 return START_NOT_STICKY;
