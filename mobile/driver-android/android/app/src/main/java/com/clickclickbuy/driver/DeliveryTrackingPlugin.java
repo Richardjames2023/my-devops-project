@@ -105,16 +105,42 @@ public class DeliveryTrackingPlugin extends Plugin {
 
     @PluginMethod
     public void updateNotification(PluginCall call) {
+        if (!DeliveryLocationService.isRunning()) {
+            call.reject("There is no active GPS tracking session to update.");
+            return;
+        }
         String orderReference = call.getString("orderReference", "Active delivery");
         String deliveryStatus = call.getString("deliveryStatus", "ASSIGNED");
+        String updateId = java.util.UUID.randomUUID().toString();
         Intent intent = new Intent(getContext(), DeliveryLocationService.class);
         intent.setAction(DeliveryLocationService.ACTION_UPDATE_NOTIFICATION);
         intent.putExtra(DeliveryLocationService.EXTRA_ORDER_REFERENCE, orderReference);
         intent.putExtra(DeliveryLocationService.EXTRA_DELIVERY_STATUS, deliveryStatus);
-        getContext().startService(intent);
-        JSObject result = new JSObject();
-        result.put("updated", true);
-        call.resolve(result);
+        intent.putExtra(DeliveryLocationService.EXTRA_NOTIFICATION_UPDATE_ID, updateId);
+        try {
+            getContext().startService(intent);
+            waitForNotificationUpdate(call, updateId, 0);
+        } catch (Exception error) {
+            call.reject("Unable to dispatch the delivery notification update.", error);
+        }
+    }
+
+    private void waitForNotificationUpdate(PluginCall call, String updateId, int attempt) {
+        if (call.isReleased()) return;
+        if (updateId.equals(DeliveryLocationService.getLastAppliedNotificationUpdateId())) {
+            JSObject result = new JSObject();
+            result.put("updated", true);
+            call.resolve(result);
+            return;
+        }
+        if (!DeliveryLocationService.isRunning() || attempt >= 30) {
+            call.reject("Android did not confirm that the delivery notification was updated.");
+            return;
+        }
+        new Handler(Looper.getMainLooper()).postDelayed(
+            () -> waitForNotificationUpdate(call, updateId, attempt + 1),
+            100
+        );
     }
 
     @PluginMethod
