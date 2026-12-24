@@ -396,12 +396,12 @@ public class DeliveryLocationService extends Service {
                             (status == 201 ? " (accepted or safely deduplicated)" : ""));
                         continue;
                     }
-                    if (status == 401 || status == 404 || status == 409) {
+                    if (LocationUploadPolicy.shouldStopTracking(status)) {
                         Log.w(TAG, "Tracking credential or delivery is no longer valid; stopping location service (" + status + ")");
                         stopTracking();
                         return;
                     }
-                    if (status == 408 || status == 429 || status >= 500) {
+                    if (LocationUploadPolicy.shouldRetryHttpStatus(status)) {
                         scheduleHeadRetry(item, queue, prefs, "HTTP " + status);
                         return;
                     }
