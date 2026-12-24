@@ -27,6 +27,8 @@ public class DeliveryTrackingPlugin extends Plugin {
         String deliveryId = call.getString("deliveryId");
         String token = call.getString("token");
         String apiBaseUrl = call.getString("apiBaseUrl");
+        String orderReference = call.getString("orderReference", "Active delivery");
+        String deliveryStatus = call.getString("deliveryStatus", "ASSIGNED");
         if (deliveryId == null || token == null || apiBaseUrl == null ||
             !deliveryId.matches("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$") ||
             !apiBaseUrl.startsWith("https://")) {
@@ -37,7 +39,7 @@ public class DeliveryTrackingPlugin extends Plugin {
             requestPermissionForAlias("location", call, "locationPermissionResult");
             return;
         }
-        startService(call, deliveryId, token, apiBaseUrl);
+        startService(call, deliveryId, token, apiBaseUrl, orderReference, deliveryStatus);
     }
 
     @PermissionCallback
@@ -46,10 +48,11 @@ public class DeliveryTrackingPlugin extends Plugin {
             call.reject("Location permission is required to track an active delivery.");
             return;
         }
-        startService(call, call.getString("deliveryId"), call.getString("token"), call.getString("apiBaseUrl"));
+        startService(call, call.getString("deliveryId"), call.getString("token"), call.getString("apiBaseUrl"),
+            call.getString("orderReference", "Active delivery"), call.getString("deliveryStatus", "ASSIGNED"));
     }
 
-    private void startService(PluginCall call, String deliveryId, String token, String apiBaseUrl) {
+    private void startService(PluginCall call, String deliveryId, String token, String apiBaseUrl, String orderReference, String deliveryStatus) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
             ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -61,6 +64,8 @@ public class DeliveryTrackingPlugin extends Plugin {
         intent.putExtra(DeliveryLocationService.EXTRA_DELIVERY_ID, deliveryId);
         intent.putExtra(DeliveryLocationService.EXTRA_TOKEN, token);
         intent.putExtra(DeliveryLocationService.EXTRA_API_BASE_URL, apiBaseUrl);
+        intent.putExtra(DeliveryLocationService.EXTRA_ORDER_REFERENCE, orderReference);
+        intent.putExtra(DeliveryLocationService.EXTRA_DELIVERY_STATUS, deliveryStatus);
         try {
             DeliveryLocationService.prepareForStart();
             ContextCompat.startForegroundService(getContext(), intent);
@@ -96,6 +101,20 @@ public class DeliveryTrackingPlugin extends Plugin {
             () -> waitForLocationSubscription(call, attempt + 1),
             100
         );
+    }
+
+    @PluginMethod
+    public void updateNotification(PluginCall call) {
+        String orderReference = call.getString("orderReference", "Active delivery");
+        String deliveryStatus = call.getString("deliveryStatus", "ASSIGNED");
+        Intent intent = new Intent(getContext(), DeliveryLocationService.class);
+        intent.setAction(DeliveryLocationService.ACTION_UPDATE_NOTIFICATION);
+        intent.putExtra(DeliveryLocationService.EXTRA_ORDER_REFERENCE, orderReference);
+        intent.putExtra(DeliveryLocationService.EXTRA_DELIVERY_STATUS, deliveryStatus);
+        getContext().startService(intent);
+        JSObject result = new JSObject();
+        result.put("updated", true);
+        call.resolve(result);
     }
 
     @PluginMethod
