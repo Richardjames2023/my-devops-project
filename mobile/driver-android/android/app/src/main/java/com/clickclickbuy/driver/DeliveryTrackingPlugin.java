@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -22,6 +23,7 @@ import com.getcapacitor.annotation.PermissionCallback;
     }
 )
 public class DeliveryTrackingPlugin extends Plugin {
+    private static final String TAG = "CCBDeliveryTracking";
     @PluginMethod
     public void start(PluginCall call) {
         String deliveryId = call.getString("deliveryId");
@@ -105,12 +107,15 @@ public class DeliveryTrackingPlugin extends Plugin {
 
     @PluginMethod
     public void updateNotification(PluginCall call) {
+        String orderReference = call.getString("orderReference", "Active delivery");
+        String deliveryStatus = call.getString("deliveryStatus", "ASSIGNED");
+        Log.i(TAG, "Notification update requested by JavaScript. Running=" +
+            DeliveryLocationService.isRunning() + ", status=" + deliveryStatus + ".");
         if (!DeliveryLocationService.isRunning()) {
+            Log.w(TAG, "Rejected notification update because the GPS service is not running.");
             call.reject("There is no active GPS tracking session to update.");
             return;
         }
-        String orderReference = call.getString("orderReference", "Active delivery");
-        String deliveryStatus = call.getString("deliveryStatus", "ASSIGNED");
         String updateId = java.util.UUID.randomUUID().toString();
         Intent intent = new Intent(getContext(), DeliveryLocationService.class);
         intent.setAction(DeliveryLocationService.ACTION_UPDATE_NOTIFICATION);
@@ -119,8 +124,10 @@ public class DeliveryTrackingPlugin extends Plugin {
         intent.putExtra(DeliveryLocationService.EXTRA_NOTIFICATION_UPDATE_ID, updateId);
         try {
             getContext().startService(intent);
+            Log.i(TAG, "Dispatched notification update to Android service. Status=" + deliveryStatus + ".");
             waitForNotificationUpdate(call, updateId, 0);
         } catch (Exception error) {
+            Log.e(TAG, "Unable to dispatch the delivery notification update.", error);
             call.reject("Unable to dispatch the delivery notification update.", error);
         }
     }
@@ -134,6 +141,8 @@ public class DeliveryTrackingPlugin extends Plugin {
             return;
         }
         if (!DeliveryLocationService.isRunning() || attempt >= 30) {
+            Log.e(TAG, "Notification update was not confirmed after " + attempt +
+                " checks. Running=" + DeliveryLocationService.isRunning() + ".");
             call.reject("Android did not confirm that the delivery notification was updated.");
             return;
         }
