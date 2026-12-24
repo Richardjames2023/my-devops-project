@@ -126,6 +126,19 @@ public class DeliveryLocationService extends Service {
                 stopSelf();
                 return START_NOT_STICKY;
             }
+            // Promote immediately after startForegroundService(); do not perform
+            // encrypted-storage work before entering foreground mode.
+            try {
+                startForeground(NOTIFICATION_ID, buildNotification());
+            } catch (Exception error) {
+                Log.e(TAG, "Unable to promote delivery tracking to a foreground service.", error);
+                lastStartError = "Unable to start foreground location tracking: " + error.getMessage();
+                starting = false;
+                running = false;
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+
             deliveryId = id;
             apiBaseUrl = base.replaceAll("/+$", "");
             try {
@@ -135,10 +148,10 @@ public class DeliveryLocationService extends Service {
                 lastStartError = "Unable to protect tracking credentials: " + error.getMessage();
                 starting = false;
                 running = false;
+                stopForeground(STOP_FOREGROUND_REMOVE);
                 stopSelf();
                 return START_NOT_STICKY;
             }
-            startForeground(NOTIFICATION_ID, buildNotification());
             beginLocationUpdates();
             networkExecutor.execute(this::drainPendingLocations);
             // Ask Android to redeliver the original ACTION_START after process death.
