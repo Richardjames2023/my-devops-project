@@ -47,7 +47,7 @@ public class DeliveryLocationService extends Service {
     public static final String EXTRA_DELIVERY_ID = "deliveryId";
     public static final String EXTRA_TOKEN = "trackingToken";
     public static final String EXTRA_API_BASE_URL = "apiBaseUrl";
-    private static final String CHANNEL_ID = "delivery_location_tracking";
+    private static final String CHANNEL_ID = "delivery_location_tracking_public_v2";
     private static final int NOTIFICATION_ID = 4107;
     private static final String PREFS = "delivery_tracking_secure";
     private static volatile boolean running = false;
@@ -533,6 +533,7 @@ public class DeliveryLocationService extends Service {
             .setContentText("Your location is being shared for the active delivery.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(pending)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build();
@@ -542,6 +543,7 @@ public class DeliveryLocationService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Delivery location", NotificationManager.IMPORTANCE_LOW);
             channel.setDescription("Visible while location is shared for an active delivery.");
+            channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             NotificationManager manager = getSystemService(NotificationManager.class);
             manager.createNotificationChannel(channel);
         }
