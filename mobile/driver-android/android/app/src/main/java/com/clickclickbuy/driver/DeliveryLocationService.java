@@ -32,6 +32,8 @@ import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GoogleApiAvailability;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -410,7 +412,9 @@ public class DeliveryLocationService extends Service {
                         continue;
                     }
                     if (LocationUploadPolicy.shouldStopTracking(status)) {
-                        Log.w(TAG, "Tracking credential or delivery is no longer valid; stopping location service (" + status + ")");
+                        String errorBody = readErrorBody(connection, token);
+                        Log.w(TAG, "Tracking credential or delivery was rejected; stopping location service. HTTP " +
+                            status + ", host=" + connection.getURL().getHost() + ", response=" + errorBody);
                         stopTracking();
                         return;
                     }
@@ -432,6 +436,37 @@ public class DeliveryLocationService extends Service {
         } catch (Exception error) {
             Log.e(TAG, "Unable to drain persisted GPS upload queue.", error);
             scheduleQueueRetry(LocationUploadPolicy.INITIAL_RETRY_MS);
+        }
+    }
+
+    /** Reads a bounded error response for diagnostics without ever logging the tracking token. */
+    private String readErrorBody(HttpURLConnection connection, String token) {
+        InputStream stream = null;
+        try {
+            stream = connection.getErrorStream();
+            if (stream == null) return "<empty error body>";
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[512];
+            int total = 0;
+            int count;
+            while (total < 2048 && (count = stream.read(buffer, 0, Math.min(buffer.length, 2048 - total))) != -1) {
+                output.write(buffer, 0, count);
+                total += count;
+            }
+
+            String body = new String(output.toByteArray(), StandardCharsets.UTF_8)
+                .replace(token, "[REDACTED]")
+                .replaceAll("[\\r\\n\\t]+", " ")
+                .trim();
+            if (total >= 2048) body += " [truncated]";
+            return body.isEmpty() ? "<empty error body>" : body;
+        } catch (Exception error) {
+            return "<unable to read error body: " + error.getClass().getSimpleName() + ">";
+        } finally {
+            if (stream != null) {
+                try { stream.close(); } catch (Exception ignored) {}
+            }
         }
     }
 
