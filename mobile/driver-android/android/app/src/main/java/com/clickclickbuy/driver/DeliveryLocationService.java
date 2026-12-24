@@ -50,15 +50,18 @@ public class DeliveryLocationService extends Service {
     public static final String EXTRA_API_BASE_URL = "apiBaseUrl";
     public static final String EXTRA_ORDER_REFERENCE = "orderReference";
     public static final String EXTRA_DELIVERY_STATUS = "deliveryStatus";
+    public static final String EXTRA_NOTIFICATION_UPDATE_ID = "notificationUpdateId";
     private static final String CHANNEL_ID = "delivery_location_tracking_public_v2";
     private static final int NOTIFICATION_ID = 4107;
     private static final String PREFS = "delivery_tracking_secure";
     private static volatile boolean running = false;
     private static volatile boolean starting = false;
     private static volatile String lastStartError = null;
+    private static volatile String lastAppliedNotificationUpdateId = null;
 
     public static boolean isStarting() { return starting; }
     public static String getLastStartError() { return lastStartError; }
+    public static String getLastAppliedNotificationUpdateId() { return lastAppliedNotificationUpdateId; }
 
     public static void prepareForStart() {
         running = false;
@@ -96,15 +99,26 @@ public class DeliveryLocationService extends Service {
             return START_NOT_STICKY;
         }
         if (intent != null && ACTION_UPDATE_NOTIFICATION.equals(intent.getAction())) {
-            orderReference = safeNotificationText(intent.getStringExtra(EXTRA_ORDER_REFERENCE), "Active delivery", 48);
-            deliveryStatus = safeNotificationText(intent.getStringExtra(EXTRA_DELIVERY_STATUS), "ASSIGNED", 32);
+            String updateId = intent.getStringExtra(EXTRA_NOTIFICATION_UPDATE_ID);
+            if (!running || deliveryId == null || updateId == null || updateId.trim().isEmpty()) {
+                Log.w(TAG, "Ignored notification update because no active tracking session is running.");
+                return START_NOT_STICKY;
+            }
+            String nextOrderReference = safeNotificationText(intent.getStringExtra(EXTRA_ORDER_REFERENCE), "Active delivery", 48);
+            String nextDeliveryStatus = safeNotificationText(intent.getStringExtra(EXTRA_DELIVERY_STATUS), "ASSIGNED", 32);
             try {
-                securePreferences().edit()
-                    .putString("orderReference", orderReference)
-                    .putString("deliveryStatus", deliveryStatus)
-                    .apply();
                 NotificationManager manager = getSystemService(NotificationManager.class);
-                manager.notify(NOTIFICATION_ID, buildNotification());
+                if (manager == null) throw new IllegalStateException("Notification manager is unavailable.");
+                manager.notify(NOTIFICATION_ID, buildNotification(nextOrderReference, nextDeliveryStatus));
+                securePreferences().edit()
+                    .putString("orderReference", nextOrderReference)
+                    .putString("deliveryStatus", nextDeliveryStatus)
+                    .apply();
+                orderReference = nextOrderReference;
+                deliveryStatus = nextDeliveryStatus;
+                lastAppliedNotificationUpdateId = updateId;
+                Log.i(TAG, "Updated foreground notification for active delivery " + deliveryId +
+                    " with status " + deliveryStatus + ".");
             } catch (Exception error) {
                 Log.e(TAG, "Unable to update delivery tracking notification.", error);
             }
@@ -552,13 +566,17 @@ public class DeliveryLocationService extends Service {
     }
 
     private Notification buildNotification() {
+        return buildNotification(orderReference, deliveryStatus);
+    }
+
+    private Notification buildNotification(String reference, String status) {
         Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
         PendingIntent pending = launch == null ? null : PendingIntent.getActivity(
             this, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.clickclickbuy.driver.R.mipmap.ic_launcher)
-            .setContentTitle("ClickClickBuy · Order " + orderReference)
-            .setContentText(statusLabel(deliveryStatus) + " · Live location sharing is active.")
+            .setContentTitle("ClickClickBuy · Order " + reference)
+            .setContentText(statusLabel(status) + " · Live location sharing is active.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
