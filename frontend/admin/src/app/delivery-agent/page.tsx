@@ -398,7 +398,7 @@ export default function DeliveryAgentWorkspace() {
       mounted = false;
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     };
-  }, [gpsDeliveryId, request, workspaceLoading]);
+  }, [gpsDeliveryId, gpsDeliveryJob?.order, gpsDeliveryJob?.backendStatus, request, workspaceLoading]);
   // The backend currently assigns deliveries directly; it has no separate offer/acceptance resource.
   const offered: Job[] = [];
   const accepted = jobs.filter((job) => job.status === "accepted");
