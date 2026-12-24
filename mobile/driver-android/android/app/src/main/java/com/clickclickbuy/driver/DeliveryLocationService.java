@@ -44,9 +44,12 @@ import java.util.concurrent.Executors;
 public class DeliveryLocationService extends Service {
     public static final String ACTION_START = "com.clickclickbuy.driver.TRACKING_START";
     public static final String ACTION_STOP = "com.clickclickbuy.driver.TRACKING_STOP";
+    public static final String ACTION_UPDATE_NOTIFICATION = "com.clickclickbuy.driver.TRACKING_UPDATE_NOTIFICATION";
     public static final String EXTRA_DELIVERY_ID = "deliveryId";
     public static final String EXTRA_TOKEN = "trackingToken";
     public static final String EXTRA_API_BASE_URL = "apiBaseUrl";
+    public static final String EXTRA_ORDER_REFERENCE = "orderReference";
+    public static final String EXTRA_DELIVERY_STATUS = "deliveryStatus";
     private static final String CHANNEL_ID = "delivery_location_tracking_public_v2";
     private static final int NOTIFICATION_ID = 4107;
     private static final String PREFS = "delivery_tracking_secure";
@@ -74,6 +77,8 @@ public class DeliveryLocationService extends Service {
     private static final int MAX_PENDING_LOCATIONS = 30;
     private String deliveryId;
     private String apiBaseUrl;
+    private String orderReference = "Active delivery";
+    private String deliveryStatus = "ASSIGNED";
     private static final String TAG = "CCBDeliveryTracking";
 
     public static boolean isRunning() { return running; }
@@ -90,6 +95,21 @@ public class DeliveryLocationService extends Service {
             stopTracking();
             return START_NOT_STICKY;
         }
+        if (intent != null && ACTION_UPDATE_NOTIFICATION.equals(intent.getAction())) {
+            orderReference = safeNotificationText(intent.getStringExtra(EXTRA_ORDER_REFERENCE), "Active delivery", 48);
+            deliveryStatus = safeNotificationText(intent.getStringExtra(EXTRA_DELIVERY_STATUS), "ASSIGNED", 32);
+            try {
+                securePreferences().edit()
+                    .putString("orderReference", orderReference)
+                    .putString("deliveryStatus", deliveryStatus)
+                    .apply();
+                NotificationManager manager = getSystemService(NotificationManager.class);
+                manager.notify(NOTIFICATION_ID, buildNotification());
+            } catch (Exception error) {
+                Log.e(TAG, "Unable to update delivery tracking notification.", error);
+            }
+            return START_NOT_STICKY;
+        }
         if (intent == null) {
             Log.w(TAG, "Android is recreating the tracking service without the original start intent.");
             try {
@@ -100,6 +120,8 @@ public class DeliveryLocationService extends Service {
                 SharedPreferences prefs = securePreferences();
                 deliveryId = prefs.getString("deliveryId", null);
                 apiBaseUrl = prefs.getString("apiBaseUrl", null);
+                orderReference = safeNotificationText(prefs.getString("orderReference", "Active delivery"), "Active delivery", 48);
+                deliveryStatus = safeNotificationText(prefs.getString("deliveryStatus", "ASSIGNED"), "ASSIGNED", 32);
                 if (deliveryId == null || apiBaseUrl == null || prefs.getString("token", null) == null) {
                     Log.w(TAG, "No persisted tracking session exists; the recreated service will stop.");
                     stopForeground(STOP_FOREGROUND_REMOVE);
@@ -121,6 +143,8 @@ public class DeliveryLocationService extends Service {
             String id = intent.getStringExtra(EXTRA_DELIVERY_ID);
             String token = intent.getStringExtra(EXTRA_TOKEN);
             String base = intent.getStringExtra(EXTRA_API_BASE_URL);
+            orderReference = safeNotificationText(intent.getStringExtra(EXTRA_ORDER_REFERENCE), "Active delivery", 48);
+            deliveryStatus = safeNotificationText(intent.getStringExtra(EXTRA_DELIVERY_STATUS), "ASSIGNED", 32);
             if (id == null || token == null || base == null || !base.startsWith("https://")) {
                 lastStartError = "A valid delivery, tracking credential, and HTTPS API URL are required.";
                 starting = false;
@@ -154,6 +178,8 @@ public class DeliveryLocationService extends Service {
                 stopSelf();
                 return START_NOT_STICKY;
             }
+            NotificationManager notificationManager = getSystemService(NotificationManager.class);
+            notificationManager.notify(NOTIFICATION_ID, buildNotification());
             beginLocationUpdates();
             networkExecutor.execute(this::drainPendingLocations);
             // Ask Android to redeliver the original ACTION_START after process death.
@@ -529,14 +555,32 @@ public class DeliveryLocationService extends Service {
             this, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.clickclickbuy.driver.R.mipmap.ic_launcher)
-            .setContentTitle("ClickClickBuy delivery tracking")
-            .setContentText("Your location is being shared for the active delivery.")
+            .setContentTitle("ClickClickBuy · Order " + orderReference)
+            .setContentText(statusLabel(deliveryStatus) + " · Live location sharing is active.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(pending)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build();
+    }
+
+    private String safeNotificationText(String value, String fallback, int maxLength) {
+        if (value == null) return fallback;
+        String cleaned = value.replaceAll("[\\r\\n\\t\\p{Cntrl}]", " ").replaceAll("\\s+", " ").trim();
+        if (cleaned.isEmpty()) return fallback;
+        return cleaned.length() > maxLength ? cleaned.substring(0, maxLength).trim() : cleaned;
+    }
+
+    private String statusLabel(String status) {
+        if (status == null) return "Delivery in progress";
+        switch (status.toUpperCase(java.util.Locale.US)) {
+            case "ASSIGNED": return "Assignment accepted";
+            case "PICKED_UP": return "Package picked up";
+            case "IN_TRANSIT": return "On the way";
+            case "OUT_FOR_DELIVERY": return "Arrived at destination";
+            default: return "Delivery in progress";
+        }
     }
 
     private void createNotificationChannel() {
@@ -562,7 +606,9 @@ public class DeliveryLocationService extends Service {
         SharedPreferences.Editor editor = prefs.edit()
             .putString("deliveryId", id)
             .putString("token", token)
-            .putString("apiBaseUrl", base);
+            .putString("apiBaseUrl", base)
+            .putString("orderReference", orderReference)
+            .putString("deliveryStatus", deliveryStatus);
         if (previousDeliveryId != null && !previousDeliveryId.equals(id)) {
             editor.remove(PENDING_LOCATIONS_KEY);
             Log.i(TAG, "Cleared pending GPS locations because tracking switched to a different delivery.");
