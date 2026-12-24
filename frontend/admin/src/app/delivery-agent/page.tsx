@@ -259,12 +259,20 @@ export default function DeliveryAgentWorkspace() {
       const existing = nativeTrackingLifecycle;
       if (existing?.deliveryId === gpsDeliveryId) {
         setGpsTrackingState("starting");
-        void existing.promise.then(() => {
-          if (mounted) setGpsTrackingState("active");
+        void existing.promise.then(async () => {
+          if (!mounted || nativeTrackingLifecycle !== existing) return;
+          await updateNativeDeliveryTrackingNotification({
+            orderReference: gpsDeliveryJob?.order || gpsDeliveryId,
+            deliveryStatus: gpsDeliveryJob?.backendStatus || "ASSIGNED",
+          });
+          if (mounted && nativeTrackingLifecycle === existing) {
+            setGpsTrackingState("active");
+          }
         }).catch((error) => {
           if (mounted) {
-            setGpsTrackingState("error");
-            setNotice(error instanceof Error ? error.message : "Background GPS tracking could not start.");
+            setNotice(error instanceof Error
+              ? `Android notification could not be refreshed: ${error.message}`
+              : "Android notification could not be refreshed.");
           }
         });
         return () => {
@@ -481,12 +489,6 @@ export default function DeliveryAgentWorkspace() {
       const payload = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) throw new Error(payload.message || "Unable to update delivery status.");
       setJobs((current) => current.map((job) => job.id === activeJob.id ? { ...job, backendStatus, updatedAt: new Date().toISOString() } : job));
-      if (activeJob.id === gpsDeliveryId) {
-        void updateNativeDeliveryTrackingNotification({
-          orderReference: activeJob.order,
-          deliveryStatus: backendStatus,
-        }).catch((error) => console.warn("Unable to refresh the Android delivery notification.", error));
-      }
       setDeliveryStatus(next);
       setNotice("Delivery progress saved.");
     } catch (error) {
