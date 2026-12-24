@@ -83,19 +83,27 @@ public class DeliveryLocationService extends Service {
             return START_NOT_STICKY;
         }
         if (intent == null) {
+            Log.w(TAG, "Android is recreating the tracking service without the original start intent.");
             try {
+                // Promote immediately: a recreated location service must re-enter foreground
+                // mode before doing encrypted-storage or location-provider work.
+                startForeground(NOTIFICATION_ID, buildNotification());
+
                 SharedPreferences prefs = securePreferences();
                 deliveryId = prefs.getString("deliveryId", null);
                 apiBaseUrl = prefs.getString("apiBaseUrl", null);
                 if (deliveryId == null || apiBaseUrl == null || prefs.getString("token", null) == null) {
+                    Log.w(TAG, "No persisted tracking session exists; the recreated service will stop.");
+                    stopForeground(STOP_FOREGROUND_REMOVE);
                     stopSelf();
                     return START_NOT_STICKY;
                 }
-                startForeground(NOTIFICATION_ID, buildNotification());
+                Log.i(TAG, "Restored persisted tracking session after service recreation.");
                 beginLocationUpdates();
-                return START_STICKY;
+                return START_REDELIVER_INTENT;
             } catch (Exception error) {
                 Log.e(TAG, "Unable to restore protected tracking session", error);
+                stopForeground(STOP_FOREGROUND_REMOVE);
                 stopSelf();
                 return START_NOT_STICKY;
             }
@@ -125,8 +133,12 @@ public class DeliveryLocationService extends Service {
             }
             startForeground(NOTIFICATION_ID, buildNotification());
             beginLocationUpdates();
+            // Ask Android to redeliver the original ACTION_START after process death.
+            // The credentials are also persisted encrypted, so null-intent recovery remains supported.
+            return START_REDELIVER_INTENT;
         }
-        return START_STICKY;
+        Log.w(TAG, "Ignoring unexpected service start action: " + intent.getAction());
+        return START_NOT_STICKY;
     }
 
     private void beginLocationUpdates() {
