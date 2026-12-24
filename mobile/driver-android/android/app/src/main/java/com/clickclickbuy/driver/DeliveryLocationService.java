@@ -13,6 +13,7 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.util.Log;
@@ -29,6 +30,7 @@ import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
 import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GoogleApiAvailability;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -64,6 +66,10 @@ public class DeliveryLocationService extends Service {
     private LocationManager systemLocationManager;
     private LocationListener systemLocationListener;
     private ExecutorService networkExecutor;
+    private final Handler retryHandler = new Handler(Looper.getMainLooper());
+    private volatile boolean retryScheduled = false;
+    private static final String PENDING_LOCATIONS_KEY = "pendingLocations";
+    private static final int MAX_PENDING_LOCATIONS = 30;
     private String deliveryId;
     private String apiBaseUrl;
     private static final String TAG = "CCBDeliveryTracking";
@@ -100,6 +106,7 @@ public class DeliveryLocationService extends Service {
                 }
                 Log.i(TAG, "Restored persisted tracking session after service recreation.");
                 beginLocationUpdates();
+                networkExecutor.execute(this::drainPendingLocations);
                 return START_REDELIVER_INTENT;
             } catch (Exception error) {
                 Log.e(TAG, "Unable to restore protected tracking session", error);
@@ -133,6 +140,7 @@ public class DeliveryLocationService extends Service {
             }
             startForeground(NOTIFICATION_ID, buildNotification());
             beginLocationUpdates();
+            networkExecutor.execute(this::drainPendingLocations);
             // Ask Android to redeliver the original ACTION_START after process death.
             // The credentials are also persisted encrypted, so null-intent recovery remains supported.
             return START_REDELIVER_INTENT;
@@ -295,53 +303,165 @@ public class DeliveryLocationService extends Service {
 
     private void sendLocation(Location location) {
         if (networkExecutor == null || networkExecutor.isShutdown()) return;
-        networkExecutor.execute(() -> {
-            HttpURLConnection connection = null;
-            try {
-                SharedPreferences prefs = securePreferences();
-                String token = prefs.getString("token", null);
-                String storedDelivery = prefs.getString("deliveryId", null);
-                String base = prefs.getString("apiBaseUrl", null);
-                if (token == null || storedDelivery == null || base == null || !storedDelivery.equals(deliveryId)) {
-                    stopTracking();
+        try {
+            JSONObject body = new JSONObject();
+            body.put("latitude", location.getLatitude());
+            body.put("longitude", location.getLongitude());
+            body.put("accuracyM", (double) location.getAccuracy());
+            body.put("heading", location.hasBearing() ? (double) location.getBearing() : JSONObject.NULL);
+            body.put("speedMps", location.hasSpeed() ? (double) location.getSpeed() : JSONObject.NULL);
+            body.put("recordedAt", new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", java.util.Locale.US)
+                .format(new java.util.Date(location.getTime())));
+            JSONObject queued = new JSONObject();
+            queued.put("payload", body);
+            queued.put("recordedAtMs", location.getTime());
+            queued.put("attempts", 0);
+            queued.put("nextAttemptAtMs", 0);
+            networkExecutor.execute(() -> {
+                try {
+                    SharedPreferences prefs = securePreferences();
+                    String storedDelivery = prefs.getString("deliveryId", null);
+                    if (storedDelivery == null || !storedDelivery.equals(deliveryId) ||
+                        prefs.getString("token", null) == null || prefs.getString("apiBaseUrl", null) == null) {
+                        stopTracking();
+                        return;
+                    }
+                    JSONArray queue = readPendingQueue(prefs);
+                    if (queue.length() >= MAX_PENDING_LOCATIONS) {
+                        queue.remove(0);
+                        Log.w(TAG, "GPS upload queue is full; discarded its oldest location to retain recent fixes.");
+                    }
+                    queue.put(queued);
+                    savePendingQueue(prefs, queue);
+                    drainPendingLocations();
+                } catch (Exception error) {
+                    Log.e(TAG, "Unable to persist pending GPS location.", error);
+                }
+            });
+        } catch (Exception error) {
+            Log.e(TAG, "Unable to prepare GPS location payload.", error);
+        }
+    }
+
+    /** All queue access and network requests run on the single-threaded network executor. */
+    private void drainPendingLocations() {
+        if (networkExecutor == null || networkExecutor.isShutdown()) return;
+        try {
+            SharedPreferences prefs = securePreferences();
+            String token = prefs.getString("token", null);
+            String storedDelivery = prefs.getString("deliveryId", null);
+            String base = prefs.getString("apiBaseUrl", null);
+            if (token == null || storedDelivery == null || base == null || !storedDelivery.equals(deliveryId)) {
+                stopTracking();
+                return;
+            }
+
+            JSONArray queue = readPendingQueue(prefs);
+            while (queue.length() > 0) {
+                JSONObject item = queue.getJSONObject(0);
+                long recordedAtMs = item.optLong("recordedAtMs", 0);
+                if (recordedAtMs <= 0 || LocationUploadPolicy.isExpired(recordedAtMs, System.currentTimeMillis())) {
+                    queue.remove(0);
+                    savePendingQueue(prefs, queue);
+                    Log.w(TAG, "Discarded an expired GPS location from the upload queue.");
+                    continue;
+                }
+
+                long nextAttemptAtMs = item.optLong("nextAttemptAtMs", 0);
+                long waitMs = nextAttemptAtMs - System.currentTimeMillis();
+                if (waitMs > 0) {
+                    scheduleQueueRetry(waitMs);
                     return;
                 }
-                URL url = new URL(base + "/api/v1/deliveries/" + deliveryId + "/location");
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setRequestMethod("POST");
-                connection.setConnectTimeout(12_000);
-                connection.setReadTimeout(12_000);
-                connection.setDoOutput(true);
-                connection.setRequestProperty("Content-Type", "application/json");
-                connection.setRequestProperty("Accept", "application/json");
-                connection.setRequestProperty("X-Delivery-Tracking-Token", token);
-                JSONObject body = new JSONObject();
-                body.put("latitude", location.getLatitude());
-                body.put("longitude", location.getLongitude());
-                body.put("accuracyM", (double) location.getAccuracy());
-                body.put("heading", location.hasBearing() ? (double) location.getBearing() : JSONObject.NULL);
-                body.put("speedMps", location.hasSpeed() ? (double) location.getSpeed() : JSONObject.NULL);
-                body.put("recordedAt", new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", java.util.Locale.US)
-                    .format(new java.util.Date(location.getTime())));
-                byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
-                try (OutputStream output = connection.getOutputStream()) { output.write(payload); }
-                int status = connection.getResponseCode();
-                if (status >= 200 && status < 300) {
-                    Log.i(TAG, "GPS location successfully uploaded. HTTP " + status);
+
+                HttpURLConnection connection = null;
+                try {
+                    URL url = new URL(base + "/api/v1/deliveries/" + deliveryId + "/location");
+                    connection = (HttpURLConnection) url.openConnection();
+                    connection.setRequestMethod("POST");
+                    connection.setConnectTimeout(12_000);
+                    connection.setReadTimeout(12_000);
+                    connection.setDoOutput(true);
+                    connection.setRequestProperty("Content-Type", "application/json");
+                    connection.setRequestProperty("Accept", "application/json");
+                    connection.setRequestProperty("X-Delivery-Tracking-Token", token);
+                    byte[] payload = item.getJSONObject("payload").toString().getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream output = connection.getOutputStream()) { output.write(payload); }
+
+                    int status = connection.getResponseCode();
+                    if (status >= 200 && status < 300) {
+                        queue.remove(0);
+                        savePendingQueue(prefs, queue);
+                        Log.i(TAG, "GPS location successfully uploaded. HTTP " + status +
+                            (status == 201 ? " (accepted or safely deduplicated)" : ""));
+                        continue;
+                    }
+                    if (status == 401 || status == 404 || status == 409) {
+                        Log.w(TAG, "Tracking credential or delivery is no longer valid; stopping location service (" + status + ")");
+                        stopTracking();
+                        return;
+                    }
+                    if (status == 408 || status == 429 || status >= 500) {
+                        scheduleHeadRetry(item, queue, prefs, "HTTP " + status);
+                        return;
+                    }
+
+                    queue.remove(0);
+                    savePendingQueue(prefs, queue);
+                    Log.w(TAG, "Discarded GPS location rejected with non-retryable HTTP " + status + ".");
+                } catch (Exception error) {
+                    scheduleHeadRetry(item, queue, prefs, error.getClass().getSimpleName() + ": " + error.getMessage());
+                    return;
+                } finally {
+                    if (connection != null) connection.disconnect();
                 }
-                if (status == 401 || status == 404 || status == 409) {
-                    Log.w(TAG, "Tracking credential or delivery is no longer valid; stopping location service (" + status + ")");
-                    stopTracking();
-                } else if (status < 200 || status >= 300) {
-                    Log.w(TAG, "Location update was not accepted (" + status + ")");
-                }
-            } catch (Exception error) {
-                // Temporary network failures are retried on the next location fix.
-                Log.w(TAG, "Unable to upload location; will retry on next fix", error);
-            } finally {
-                if (connection != null) connection.disconnect();
             }
-        });
+        } catch (Exception error) {
+            Log.e(TAG, "Unable to drain persisted GPS upload queue.", error);
+            scheduleQueueRetry(LocationUploadPolicy.INITIAL_RETRY_MS);
+        }
+    }
+
+    private JSONArray readPendingQueue(SharedPreferences prefs) {
+        String stored = prefs.getString(PENDING_LOCATIONS_KEY, "[]");
+        try {
+            return new JSONArray(stored);
+        } catch (Exception error) {
+            Log.e(TAG, "Pending GPS upload queue was unreadable; resetting it.", error);
+            prefs.edit().remove(PENDING_LOCATIONS_KEY).apply();
+            return new JSONArray();
+        }
+    }
+
+    private void savePendingQueue(SharedPreferences prefs, JSONArray queue) {
+        prefs.edit().putString(PENDING_LOCATIONS_KEY, queue.toString()).apply();
+    }
+
+    private void scheduleHeadRetry(JSONObject item, JSONArray queue, SharedPreferences prefs, String reason) {
+        try {
+            int attempts = item.optInt("attempts", 0) + 1;
+            long delayMs = LocationUploadPolicy.retryDelayMs(attempts);
+            item.put("attempts", attempts);
+            item.put("nextAttemptAtMs", System.currentTimeMillis() + delayMs);
+            queue.put(0, item);
+            savePendingQueue(prefs, queue);
+            Log.w(TAG, "GPS upload failed (" + reason + "); retry " + attempts + " scheduled in " + delayMs + "ms.");
+            scheduleQueueRetry(delayMs);
+        } catch (Exception error) {
+            Log.e(TAG, "Unable to schedule GPS upload retry.", error);
+            scheduleQueueRetry(LocationUploadPolicy.INITIAL_RETRY_MS);
+        }
+    }
+
+    private void scheduleQueueRetry(long delayMs) {
+        if (retryScheduled || retryHandler == null) return;
+        retryScheduled = true;
+        retryHandler.postDelayed(() -> {
+            retryScheduled = false;
+            if (networkExecutor != null && !networkExecutor.isShutdown()) {
+                networkExecutor.execute(this::drainPendingLocations);
+            }
+        }, Math.max(1L, delayMs));
     }
 
     private void stopTracking() {
@@ -387,7 +507,17 @@ public class DeliveryLocationService extends Service {
     }
 
     private void persistCredentials(String id, String token, String base) throws Exception {
-        securePreferences().edit().putString("deliveryId", id).putString("token", token).putString("apiBaseUrl", base).apply();
+        SharedPreferences prefs = securePreferences();
+        String previousDeliveryId = prefs.getString("deliveryId", null);
+        SharedPreferences.Editor editor = prefs.edit()
+            .putString("deliveryId", id)
+            .putString("token", token)
+            .putString("apiBaseUrl", base);
+        if (previousDeliveryId != null && !previousDeliveryId.equals(id)) {
+            editor.remove(PENDING_LOCATIONS_KEY);
+            Log.i(TAG, "Cleared pending GPS locations because tracking switched to a different delivery.");
+        }
+        editor.apply();
     }
 
     private void clearCredentials() {
@@ -400,6 +530,8 @@ public class DeliveryLocationService extends Service {
         running = false;
         removeFusedLocationUpdates();
         removeSystemLocationUpdates();
+        retryHandler.removeCallbacksAndMessages(null);
+        retryScheduled = false;
         if (networkExecutor != null) networkExecutor.shutdownNow();
         super.onDestroy();
     }
