@@ -10,6 +10,23 @@ public class LocationUploadPolicyTest {
         assertTrue(LocationUploadPolicy.isExpired(now - LocationUploadPolicy.MAX_AGE_MS - 1, now));
     }
 
+    @Test public void stopsTrackingForInvalidCredentialOrDeliveryResponses() {
+        assertTrue(LocationUploadPolicy.shouldStopTracking(401));
+        assertTrue(LocationUploadPolicy.shouldStopTracking(404));
+        assertTrue(LocationUploadPolicy.shouldStopTracking(409));
+        assertFalse(LocationUploadPolicy.shouldStopTracking(429));
+        assertFalse(LocationUploadPolicy.shouldStopTracking(500));
+    }
+
+    @Test public void retriesTransientHttpResponsesOnly() {
+        assertTrue(LocationUploadPolicy.shouldRetryHttpStatus(408));
+        assertTrue(LocationUploadPolicy.shouldRetryHttpStatus(429));
+        assertTrue(LocationUploadPolicy.shouldRetryHttpStatus(500));
+        assertTrue(LocationUploadPolicy.shouldRetryHttpStatus(503));
+        assertFalse(LocationUploadPolicy.shouldRetryHttpStatus(400));
+        assertFalse(LocationUploadPolicy.shouldRetryHttpStatus(401));
+    }
+
     @Test public void retryDelayUsesBoundedExponentialBackoff() {
         assertEquals(5_000L, LocationUploadPolicy.retryDelayMs(1));
         assertEquals(10_000L, LocationUploadPolicy.retryDelayMs(2));
