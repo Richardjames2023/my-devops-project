@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDeliveryAgentSession } from "@/lib/delivery-agent-session";
-import { isNativeDeliveryAgentApp, startNativeDeliveryTracking, stopNativeDeliveryTracking } from "@/lib/delivery-tracking-native";
+import { isNativeDeliveryAgentApp, startNativeDeliveryTracking, updateNativeDeliveryTrackingNotification, stopNativeDeliveryTracking } from "@/lib/delivery-tracking-native";
 import {
   ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2, BadgeCheck, Info, AlertTriangle,
   ChevronRight, ClipboardCheck, ClipboardList, Package, PackageCheck, Route,
@@ -164,7 +164,8 @@ export default function DeliveryAgentWorkspace() {
   const hubAddress = [assignedHub?.address, assignedHub?.city, assignedHub?.state].filter(Boolean).join(", ") || "Hub address not available";
 
   const activeJob = jobs.find((job) => job.id === activeJobId) ?? null;
-  const gpsDeliveryId = jobs.find((job) => ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(job.backendStatus))?.id ?? null;
+  const gpsDeliveryJob = jobs.find((job) => ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(job.backendStatus)) ?? null;
+  const gpsDeliveryId = gpsDeliveryJob?.id ?? null;
 
   const stopCamera = () => {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -309,7 +310,10 @@ export default function DeliveryAgentWorkspace() {
           return;
         }
 
-        await startNativeDeliveryTracking(gpsDeliveryId, payload.session.token);
+        await startNativeDeliveryTracking(gpsDeliveryId, payload.session.token, {
+          orderReference: gpsDeliveryJob?.order || gpsDeliveryId,
+          deliveryStatus: gpsDeliveryJob?.backendStatus || "ASSIGNED",
+        });
       })();
 
       void lifecycle.promise.then(() => {
@@ -471,6 +475,12 @@ export default function DeliveryAgentWorkspace() {
       const payload = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) throw new Error(payload.message || "Unable to update delivery status.");
       setJobs((current) => current.map((job) => job.id === activeJob.id ? { ...job, backendStatus, updatedAt: new Date().toISOString() } : job));
+      if (activeJob.id === gpsDeliveryId) {
+        void updateNativeDeliveryTrackingNotification({
+          orderReference: activeJob.order,
+          deliveryStatus: backendStatus,
+        }).catch((error) => console.warn("Unable to refresh the Android delivery notification.", error));
+      }
       setDeliveryStatus(next);
       setNotice("Delivery progress saved.");
     } catch (error) {
