@@ -164,7 +164,13 @@ export default function DeliveryAgentWorkspace() {
   const hubAddress = [assignedHub?.address, assignedHub?.city, assignedHub?.state].filter(Boolean).join(", ") || "Hub address not available";
 
   const activeJob = jobs.find((job) => job.id === activeJobId) ?? null;
-  const gpsDeliveryJob = jobs.find((job) => ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(job.backendStatus)) ?? null;
+  // Keep native GPS tracking aligned with the delivery currently being worked on.
+  // When no delivery is open, retain a deterministic fallback to an in-progress job.
+  const gpsDeliveryJob = (
+    activeJob && ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(activeJob.backendStatus)
+      ? activeJob
+      : jobs.find((job) => ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(job.backendStatus))
+  ) ?? null;
   const gpsDeliveryId = gpsDeliveryJob?.id ?? null;
 
   const stopCamera = () => {
