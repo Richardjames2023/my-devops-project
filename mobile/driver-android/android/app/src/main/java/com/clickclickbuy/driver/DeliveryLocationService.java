@@ -129,6 +129,8 @@ public class DeliveryLocationService extends Service {
                     return START_NOT_STICKY;
                 }
                 Log.i(TAG, "Restored persisted tracking session after service recreation.");
+                NotificationManager notificationManager = getSystemService(NotificationManager.class);
+                notificationManager.notify(NOTIFICATION_ID, buildNotification());
                 beginLocationUpdates();
                 networkExecutor.execute(this::drainPendingLocations);
                 return START_REDELIVER_INTENT;
