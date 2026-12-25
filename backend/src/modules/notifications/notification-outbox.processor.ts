@@ -599,60 +599,48 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
     const delivery = await tx.delivery.findUnique({
       where: { id: deliveryId },
       include: {
-        package: {
-          include: {
-            fulfillment: {
-              include: {
-                order: { include: { user: { select: { id: true, email: true } } } },
-              },
-            },
-          },
-        },
+        assignedDeliveryAgent: { select: { id: true, email: true } },
+        package: { include: { fulfillment: { include: { order: { include: { user: { select: { id: true, email: true } } } } } } },
       },
     });
     if (!delivery) throw new Error("Delivery not found for progress notification: " + deliveryId);
     const order = delivery.package.fulfillment.order;
-    // Guest customers have no persistent inbox identity; their secure tracking
-    // page remains the source of progress updates. Do not email routine events.
-    if (!order.user) return [];
     const messages: Record<string, { title: string; body: string }> = {
-      PICKED_UP: {
-        title: "Your order has been picked up",
-        body: "Your order " + order.orderNumber + " has been picked up by the delivery team.",
-      },
-      IN_TRANSIT: {
-        title: "Your order is on the way",
-        body: "Your order " + order.orderNumber + " is now in transit.",
-      },
-      OUT_FOR_DELIVERY: {
-        title: "Your order is out for delivery",
-        body: "Your order " + order.orderNumber + " is out for delivery.",
-      },
+      PICKED_UP: { title: "Package picked up", body: "The package for order " + order.orderNumber + " has been picked up." },
+      IN_TRANSIT: { title: "Delivery in transit", body: "The delivery for order " + order.orderNumber + " is now in transit." },
+      OUT_FOR_DELIVERY: { title: "Arrived at destination", body: "The delivery for order " + order.orderNumber + " is out for delivery at the destination." },
     };
     const message = messages[status];
-    if (!message) {
-      throw new Error("Delivery progress notification has no message for status: " + status);
+    if (!message) throw new Error("Delivery progress notification has no message for status: " + status);
+    const drafts: Draft[] = [];
+    if (order.user) {
+      const title = status === "PICKED_UP" ? "Your order has been picked up"
+        : status === "IN_TRANSIT" ? "Your order is on the way" : "Your order is out for delivery";
+      const body = status === "PICKED_UP"
+        ? "Your order " + order.orderNumber + " has been picked up by the delivery team."
+        : status === "IN_TRANSIT" ? "Your order " + order.orderNumber + " is now in transit."
+        : "Your order " + order.orderNumber + " is out for delivery.";
+      const actionUrl = "/account/orders/" + order.id;
+      drafts.push({
+        recipientType: "CUSTOMER", customerUserId: order.user.id, staffAccountId: null,
+        recipientEmail: order.user.email, category: policy.category, title, body, actionUrl,
+        metadata: { deliveryId: delivery.id, packageId: delivery.packageId, orderId: order.id, orderNumber: order.orderNumber, status },
+        templateKey: "customer.delivery-progress", templateData: { orderNumber: order.orderNumber, status, actionUrl },
+      });
     }
-    const actionUrl = "/account/orders/" + order.id;
-    return [{
-      recipientType: "CUSTOMER",
-      customerUserId: order.user.id,
-      staffAccountId: null,
-      recipientEmail: order.user.email,
-      category: policy.category,
-      title: message.title,
-      body: message.body,
-      actionUrl,
-      metadata: {
-        deliveryId: delivery.id,
-        packageId: delivery.packageId,
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        status,
-      },
-      templateKey: "customer.delivery-progress",
-      templateData: { orderNumber: order.orderNumber, status, actionUrl },
-    }];
+    if (delivery.assignedDeliveryAgent) {
+      drafts.push({
+        recipientType: "DELIVERY_AGENT", customerUserId: null, staffAccountId: null,
+        deliveryAgentAccountId: delivery.assignedDeliveryAgent.id,
+        recipientEmail: delivery.assignedDeliveryAgent.email, category: policy.category,
+        title: message.title, body: message.body,
+        actionUrl: "/delivery-agent?deliveryId=" + delivery.id,
+        metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, status },
+        templateKey: "delivery-agent.delivery-progress",
+        templateData: { orderNumber: order.orderNumber, status, actionUrl: "/delivery-agent?deliveryId=" + delivery.id },
+      });
+    }
+    return drafts;
   }
 
   if (event.eventType === "delivery.exception") {
