@@ -167,9 +167,9 @@ export default function DeliveryAgentWorkspace() {
   // Keep native GPS tracking aligned with the delivery currently being worked on.
   // When no delivery is open, retain a deterministic fallback to an in-progress job.
   const gpsDeliveryJob = (
-    activeJob && ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(activeJob.backendStatus)
+    activeJob && activeBackendStatuses.includes(activeJob.backendStatus)
       ? activeJob
-      : jobs.find((job) => ["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(job.backendStatus))
+      : jobs.find((job) => activeBackendStatuses.includes(job.backendStatus))
   ) ?? null;
   const gpsDeliveryId = gpsDeliveryJob?.id ?? null;
 
