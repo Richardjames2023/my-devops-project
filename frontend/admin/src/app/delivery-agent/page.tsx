@@ -412,7 +412,7 @@ export default function DeliveryAgentWorkspace() {
       mounted = false;
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     };
-  }, [gpsDeliveryId, gpsDeliveryJob?.order, gpsDeliveryJob?.backendStatus, request, workspaceLoading]);
+  }, [activeJobId, gpsDeliveryId, gpsDeliveryJob?.order, gpsDeliveryJob?.backendStatus, request, workspaceLoading]);
   // The backend currently assigns deliveries directly; it has no separate offer/acceptance resource.
   const offered: Job[] = [];
   const accepted = jobs.filter((job) => job.status === "accepted");
@@ -455,18 +455,46 @@ export default function DeliveryAgentWorkspace() {
     setJobs((current) => current.map((job) => job.id === id ? { ...job, status } : job));
   };
 
-  const openJob = (job: Job) => {
-    setActiveJobId(job.id);
-    const stageByStatus: Record<string, DeliveryStatus> = {
-      ASSIGNED: "accepted", PICKED_UP: "picked-up", IN_TRANSIT: "on-the-way",
-      OUT_FOR_DELIVERY: "arrived", DELIVERED: "delivered",
-    };
-    setDeliveryStatus(stageByStatus[job.backendStatus] || "accepted");
-    setProofSaved(false);
-    setPhotoPreview(null);
-    setHasSignature(false);
-    setRecipient(job.customer);
-    setDeliveryNote("");
+  const openJob = async (job: Job) => {
+    // Read the current backend state before opening the job. The list can be
+    // older than the delivery status already persisted by the operations API.
+    try {
+      const response = await request("/api/v1/deliveries/mine");
+      const payload = await response.json().catch(() => ({})) as {
+        deliveries?: ApiDelivery[];
+        message?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.message || "Unable to refresh this delivery.");
+      }
+
+      const latestDelivery = (payload.deliveries ?? []).find(
+        (delivery) => delivery.id === job.id,
+      );
+      if (!latestDelivery) {
+        throw new Error("This delivery is no longer assigned to your account. Refresh your task list.");
+      }
+
+      const latestJob = mapDeliveryToJob(latestDelivery);
+      setJobs((current) => current.map((item) => item.id === latestJob.id ? latestJob : item));
+      setActiveJobId(latestJob.id);
+
+      const stageByStatus: Record<string, DeliveryStatus> = {
+        ASSIGNED: "accepted", PICKED_UP: "picked-up", IN_TRANSIT: "on-the-way",
+        OUT_FOR_DELIVERY: "arrived", DELIVERED: "delivered",
+      };
+      setDeliveryStatus(stageByStatus[latestJob.backendStatus] || "accepted");
+      setProofSaved(false);
+      setPhotoPreview(null);
+      setHasSignature(false);
+      setRecipient(latestJob.customer);
+      setDeliveryNote("");
+      setNotice("");
+    } catch (error) {
+      setNotice(error instanceof Error
+        ? `Could not refresh this delivery: ${error.message}`
+        : "Could not refresh this delivery. Please try again.");
+    }
   };
 
   const advanceStage = async () => {
