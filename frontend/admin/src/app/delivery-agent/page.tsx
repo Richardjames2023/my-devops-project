@@ -39,6 +39,15 @@ type Job = {
   attempts: ApiAttempt[];
 };
 
+type AgentNotification = {
+  id: string;
+  category: string;
+  title: string;
+  body: string;
+  actionUrl: string | null;
+  readAt: string | null;
+  createdAt: string;
+};
 type HistoryOutcome = "delivered" | "unsuccessful" | "returned";
 type HistoryFilter = "all" | HistoryOutcome;
 type AgentProfile = {
@@ -154,6 +163,10 @@ export default function DeliveryAgentWorkspace() {
   const [recipient, setRecipient] = useState("");
   const [deliveryNote, setDeliveryNote] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState<AgentNotification[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState("");
   const [notice, setNotice] = useState("");
   const [gpsTrackingState, setGpsTrackingState] = useState<"inactive" | "starting" | "active" | "denied" | "unavailable" | "error">("inactive");
   const online = agentProfile?.availabilityStatus === "AVAILABLE" || agentProfile?.availabilityStatus === "ON_DELIVERY";
@@ -180,6 +193,32 @@ export default function DeliveryAgentWorkspace() {
     setCameraOpen(false);
     setCameraBusy(false);
   };
+
+  const refreshNotifications = async () => {
+    setNotificationsLoading(true);
+    try {
+      const response = await request("/api/v1/delivery-agent-auth/notifications?page=1&pageSize=30");
+      const payload = await response.json().catch(() => ({})) as {
+        notifications?: AgentNotification[];
+        unreadCount?: number;
+        message?: string;
+      };
+      if (!response.ok) throw new Error(payload.message || "Unable to load notifications.");
+      setNotifications(payload.notifications ?? []);
+      setUnreadNotificationCount(payload.unreadCount ?? 0);
+      setNotificationsError("");
+    } catch (error) {
+      setNotificationsError(error instanceof Error ? error.message : "Unable to load notifications.");
+    } finally {
+      setNotificationsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshNotifications();
+    const interval = window.setInterval(() => { void refreshNotifications(); }, 30000);
+    return () => window.clearInterval(interval);
+  }, [request]);
 
   useEffect(() => {
     let active = true;
@@ -698,7 +737,7 @@ export default function DeliveryAgentWorkspace() {
           <div className="flex items-center gap-2">
             <span className={`hidden rounded-full px-3 py-1.5 text-[11px] font-semibold sm:inline-flex ${online ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}><span className={`mr-1.5 mt-1 h-1.5 w-1.5 rounded-full ${online ? "bg-emerald-500" : "bg-slate-400"}`} />{online ? "Online" : "Offline"}</span>
             {gpsTrackingState !== "inactive" && <span role="status" className={`hidden rounded-full px-2.5 py-1.5 text-[10px] font-semibold sm:inline-flex ${gpsTrackingState === "active" ? "bg-emerald-50 text-emerald-700" : gpsTrackingState === "starting" ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-700"}`}>{gpsTrackingState === "active" ? "GPS active" : gpsTrackingState === "starting" ? "GPS starting" : gpsTrackingState === "denied" ? "GPS permission denied" : gpsTrackingState === "unavailable" ? "GPS unavailable" : "GPS issue"}</span>}
-            <button type="button" aria-label="Open notifications" aria-expanded={showNotifications} onClick={() => setShowNotifications((value) => !value)} className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"><Bell size={19} /><span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" /></button>
+            <button type="button" aria-label={`Open notifications${unreadNotificationCount ? `, ${unreadNotificationCount} unread` : ""}`} aria-expanded={showNotifications} onClick={() => { const next = !showNotifications; setShowNotifications(next); if (next) void refreshNotifications(); }} className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"><Bell size={19} />{unreadNotificationCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-white">{unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}</span>}</button>
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e7efff] text-xs font-bold text-[#0d62f1]">{agentInitials}</div>
           </div>
         </div>
@@ -708,24 +747,41 @@ export default function DeliveryAgentWorkspace() {
               <div><p className="text-sm font-bold text-slate-900">Notifications</p><p className="mt-0.5 text-[10px] text-slate-500">Updates for your delivery shift</p></div>
               <button onClick={() => setShowNotifications(false)} aria-label="Close notifications" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100"><X size={16}/></button>
             </div>
-            <div className="p-3">
-              {offered.length > 0 ? (
-                <div className="rounded-xl border border-[#f9d8c2] bg-[#fff8f2] p-3.5">
-                  <div className="flex items-start gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ffeadb] text-[#d95b12]"><PackageCheck size={18}/></span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-slate-900">New delivery requests</p><span className="rounded-full bg-[#ffe5d2] px-2 py-0.5 text-[9px] font-bold text-[#a9470b]">{offered.length} new</span></div>
-                      <p className="mt-1 text-[11px] leading-5 text-slate-600">You have {offered.length} assignment {offered.length === 1 ? "offer" : "offers"} waiting for your response.</p>
-                      <button onClick={() => { setTab("tasks"); setActiveJobId(null); setShowNotifications(false); }} className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0d62f1]">Review requests <ArrowRight size={13}/></button>
+            <div className="max-h-[min(60vh,440px)] overflow-y-auto p-2.5">
+              <div className="mb-2 flex items-center justify-between px-1">
+                <p className="text-[10px] font-semibold text-slate-500">{unreadNotificationCount} unread</p>
+                {unreadNotificationCount > 0 && <button onClick={async () => {
+                  const response = await request("/api/v1/delivery-agent-auth/notifications/read-all", { method: "PATCH" });
+                  if (response.ok) { setNotifications((items) => items.map((item) => ({ ...item, readAt: new Date().toISOString() }))); setUnreadNotificationCount(0); }
+                }} className="text-[10px] font-bold text-[#1767f5] hover:underline">Mark all read</button>}
+              </div>
+              {notificationsLoading && notifications.length === 0 ? (
+                <p className="px-4 py-7 text-center text-xs text-slate-500">Loading notifications…</p>
+              ) : notificationsError ? (
+                <div className="rounded-xl bg-rose-50 px-4 py-5 text-center"><p className="text-xs text-rose-700">{notificationsError}</p><button onClick={() => void refreshNotifications()} className="mt-2 text-[10px] font-bold text-rose-700">Try again</button></div>
+              ) : notifications.length ? (
+                <div className="space-y-1">
+                  {notifications.map((item) => <button key={item.id} onClick={async () => {
+                    if (!item.readAt) {
+                      const response = await request(`/api/v1/delivery-agent-auth/notifications/${item.id}/read`, { method: "PATCH" });
+                      if (response.ok) {
+                        setNotifications((items) => items.map((entry) => entry.id === item.id ? { ...entry, readAt: new Date().toISOString() } : entry));
+                        setUnreadNotificationCount((count) => Math.max(0, count - 1));
+                      }
+                    }
+                    setShowNotifications(false);
+                    if (item.actionUrl?.startsWith("/delivery-agent")) {
+                      const deliveryId = (item as AgentNotification & { metadata?: { deliveryId?: string } }).metadata?.deliveryId;
+                      if (deliveryId) { setTab("tasks"); setActiveJobId(deliveryId); }
+                    }
+                  }} className={`w-full rounded-xl px-3 py-3 text-left transition hover:bg-slate-50 ${item.readAt ? "bg-white" : "bg-blue-50/70"}`}>
+                    <div className="flex items-start gap-2.5"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.readAt ? "bg-slate-200" : "bg-[#1767f5]"}`} />
+                      <span className="min-w-0 flex-1"><span className="block text-[11px] font-bold text-slate-900">{item.title}</span><span className="mt-1 block text-[10px] leading-4 text-slate-600">{item.body}</span><span className="mt-1.5 block text-[9px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</span></span>
                     </div>
-                  </div>
+                  </button>)}
                 </div>
               ) : (
-                <div className="rounded-xl bg-slate-50 px-4 py-6 text-center">
-                  <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm"><Bell size={18}/></span>
-                  <p className="mt-2 text-xs font-semibold text-slate-800">You&apos;re all caught up</p>
-                  <p className="mt-1 text-[10px] text-slate-500">New delivery updates will appear here.</p>
-                </div>
+                <div className="rounded-xl bg-slate-50 px-4 py-7 text-center"><span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm"><Bell size={18}/></span><p className="mt-2 text-xs font-semibold text-slate-800">You&apos;re all caught up</p><p className="mt-1 text-[10px] text-slate-500">Assignment and delivery-status updates will appear here.</p></div>
               )}
             </div>
             <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-2.5"><p className="text-[9px] text-slate-400">Delivery operations updates</p></div>
