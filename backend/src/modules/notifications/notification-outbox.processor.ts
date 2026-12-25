@@ -888,35 +888,66 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
     const delivery = await tx.delivery.findUnique({
       where: { id: deliveryId },
       include: {
-        package: {
-          include: {
-            fulfillment: {
-              include: {
-                order: {
-                  include: {
-                    user: { select: { id: true, email: true } },
-                  },
-                },
-              },
-            },
-          },
-        },
+        assignedDeliveryAgent: { select: { id: true, email: true } },
+        package: { include: { fulfillment: { include: { order: { include: { user: { select: { id: true, email: true } } } } } } },
       },
     });
     if (!delivery) throw new Error("Delivery not found for notification event: " + deliveryId);
     const order = delivery.package.fulfillment.order;
+    const drafts: Draft[] = [];
     const user = order.user;
     const recipientEmail = user?.email ?? order.customerEmail;
-    if (!recipientEmail) return [];
-    const title = "Your order has been delivered";
-    const body = "Your order " + order.orderNumber + " has been delivered successfully.";
-    const actionUrl = user ? "/account/orders/" + order.id : "/orders/guest";
+    if (recipientEmail) {
+      const title = "Your order has been delivered";
+      const body = "Your order " + order.orderNumber + " has been delivered successfully.";
+      const actionUrl = user ? "/account/orders/" + order.id : "/orders/guest";
+      drafts.push({
+        recipientType: "CUSTOMER", customerUserId: user?.id ?? null, staffAccountId: null,
+        recipientEmail, category: policy.category, title, body, actionUrl,
+        metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
+        templateKey: "customer.delivery-delivered",
+        templateData: { title, body, actionUrl, deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
+      });
+    }
+    if (delivery.assignedDeliveryAgent) {
+      drafts.push({
+        recipientType: "DELIVERY_AGENT", customerUserId: null, staffAccountId: null,
+        deliveryAgentAccountId: delivery.assignedDeliveryAgent.id,
+        recipientEmail: delivery.assignedDeliveryAgent.email, category: policy.category,
+        title: "Delivery completed",
+        body: "Order " + order.orderNumber + " has been marked as delivered successfully.",
+        actionUrl: "/delivery-agent",
+        metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, status: "DELIVERED" },
+        templateKey: "delivery-agent.delivery-completed",
+        templateData: { orderNumber: order.orderNumber, actionUrl: "/delivery-agent" },
+      });
+    }
+    return drafts;
+  }
+
+  if (event.eventType === "delivery.cancelled") {
+    const deliveryId = payloadString(event.payload, "deliveryId") ?? event.aggregateId;
+    const agentId = payloadString(event.payload, "assignedDeliveryAgentAccountId");
+    if (!agentId) return [];
+    const [delivery, agent] = await Promise.all([
+      tx.delivery.findUnique({
+        where: { id: deliveryId },
+        include: { package: { include: { fulfillment: { include: { order: { select: { id: true, orderNumber: true } } } } } } },
+      }),
+      tx.deliveryAgentAccount.findUnique({ where: { id: agentId }, select: { id: true, email: true, status: true } }),
+    ]);
+    if (!delivery) throw new Error("Delivery not found for cancellation notification: " + deliveryId);
+    if (!agent || agent.status !== "ACTIVE") return [];
+    const order = delivery.package.fulfillment.order;
     return [{
-      recipientType: "CUSTOMER", customerUserId: user?.id ?? null, staffAccountId: null,
-      recipientEmail, category: policy.category, title, body, actionUrl,
-      metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
-      templateKey: "customer.delivery-delivered",
-      templateData: { title, body, actionUrl, deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
+      recipientType: "DELIVERY_AGENT", customerUserId: null, staffAccountId: null,
+      deliveryAgentAccountId: agent.id, recipientEmail: agent.email,
+      category: policy.category, title: "Delivery cancelled",
+      body: "The delivery for order " + order.orderNumber + " has been cancelled.",
+      actionUrl: "/delivery-agent",
+      metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, status: "CANCELLED" },
+      templateKey: "delivery-agent.delivery-cancelled",
+      templateData: { orderNumber: order.orderNumber, actionUrl: "/delivery-agent" },
     }];
   }
 
