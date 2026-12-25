@@ -600,7 +600,21 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
       where: { id: deliveryId },
       include: {
         assignedDeliveryAgent: { select: { id: true, email: true } },
-        package: { include: { fulfillment: { include: { order: { include: { user: { select: { id: true, email: true } } } } } } },
+        package: {
+          include: {
+            fulfillment: {
+              include: {
+                order: {
+                  include: {
+                    user: {
+                      select: { id: true, email: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
     if (!delivery) throw new Error("Delivery not found for progress notification: " + deliveryId);
@@ -889,7 +903,21 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
       where: { id: deliveryId },
       include: {
         assignedDeliveryAgent: { select: { id: true, email: true } },
-        package: { include: { fulfillment: { include: { order: { include: { user: { select: { id: true, email: true } } } } } } },
+        package: {
+          include: {
+            fulfillment: {
+              include: {
+                order: {
+                  include: {
+                    user: {
+                      select: { id: true, email: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
     if (!delivery) throw new Error("Delivery not found for notification event: " + deliveryId);
