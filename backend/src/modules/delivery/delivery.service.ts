@@ -322,6 +322,21 @@ export async function updateDeliveryStatus(
       },
     });
 
+    if (status === "CANCELLED" && delivery.assignedDeliveryAgentAccountId) {
+      await publishNotificationEvent(tx, {
+        eventType: "delivery.cancelled",
+        aggregateType: "DELIVERY",
+        aggregateId: delivery.id,
+        deduplicationKey: randomUUID(),
+        payload: {
+          deliveryId: delivery.id,
+          assignedDeliveryAgentAccountId: delivery.assignedDeliveryAgentAccountId,
+          previousStatus: delivery.status,
+          status,
+        },
+      });
+    }
+
     if (status === "FAILED") {
       await publishNotificationEvent(tx, {
         eventType: "delivery.exception",
