@@ -14,6 +14,14 @@ describe("notification event policy", () => {
     });
   });
 
+  it("keeps delivery-agent assignment and cancellation notifications in-app only", () => {
+    for (const eventType of ["delivery.assigned", "delivery.cancelled"]) {
+      expect(getNotificationEventPolicy(eventType)).toEqual({
+        category: "DELIVERY", inAppMandatory: true, emailMode: "DISABLED",
+      });
+    }
+  });
+
   it("uses the delivery category for delivered orders", () => {
     expect(getNotificationEventPolicy("delivery.delivered")).toEqual({
       category: "DELIVERY", inAppMandatory: false, emailMode: "DISABLED",
