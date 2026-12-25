@@ -38,6 +38,7 @@ import warrantyClaimRoutes from "./modules/warranty-claims/warranty-claim.routes
 import productReviewRoutes from "./modules/product-reviews/product-review.routes";
 import notificationInboxRoutes from "./modules/notifications/notification-inbox.routes";
 import staffNotificationInboxRoutes from "./modules/notifications/staff-notification-inbox.routes";
+import deliveryAgentNotificationInboxRoutes from "./modules/notifications/delivery-agent-notification-inbox.routes";
 import notificationPreferenceRoutes from "./modules/notifications/notification-preferences.routes";
 import staffNotificationPreferenceRoutes from "./modules/notifications/staff-notification-preferences.routes";
 import notificationOperationsRoutes from "./modules/notifications/notification-operations.routes";
@@ -114,6 +115,7 @@ app.use("/api/v1/promotions/banners", promotionBannerRoutes);
 app.use("/api/v1/promotions", promotionRoutes);
 app.use("/api/v1/notifications", notificationInboxRoutes);
 app.use("/api/v1/staff/notifications", staffNotificationInboxRoutes);
+app.use("/api/v1/delivery-agent-auth/notifications", deliveryAgentNotificationInboxRoutes);
 app.use("/api/v1/notifications/preferences", notificationPreferenceRoutes);
 app.use("/api/v1/staff/notifications/preferences", staffNotificationPreferenceRoutes);
 app.use("/api/v1/staff/notifications/operations", notificationOperationsRoutes);
