@@ -573,6 +573,7 @@ model DeliveryAgentAccount {
   refreshTokens    DeliveryAgentRefreshToken[]
   deliveries       Delivery[]
   trackingSessions DeliveryAgentTrackingSession[]
+  notifications     Notification[]
 
   @@index([status])
   @@map("delivery_agent_accounts")
@@ -2249,6 +2250,7 @@ model Notification {
   recipientType  NotificationRecipientType
   customerUserId String?                    @db.Uuid
   staffAccountId String?                    @db.Uuid
+  deliveryAgentAccountId String?             @db.Uuid
   category       NotificationCategory
   title          String
   body           String
@@ -2259,12 +2261,15 @@ model Notification {
   outboxEvent    NotificationOutbox         @relation(fields: [outboxEventId], references: [id], onDelete: Restrict)
   customerUser   User?                      @relation(fields: [customerUserId], references: [id], onDelete: Cascade)
   staffAccount   StaffAccount?              @relation(fields: [staffAccountId], references: [id], onDelete: Cascade)
+  deliveryAgentAccount DeliveryAgentAccount? @relation(fields: [deliveryAgentAccountId], references: [id], onDelete: Cascade)
   emailDelivery  NotificationEmailDelivery?
 
   @@index([customerUserId, createdAt])
   @@index([customerUserId, readAt, createdAt])
   @@index([staffAccountId, createdAt])
   @@index([staffAccountId, readAt, createdAt])
+  @@index([deliveryAgentAccountId, createdAt])
+  @@index([deliveryAgentAccountId, readAt, createdAt])
   @@index([outboxEventId])
   @@index([category, createdAt])
   @@map("notifications")
@@ -2547,6 +2552,7 @@ enum PromotionBannerStatus {
 enum NotificationRecipientType {
   CUSTOMER
   STAFF
+  DELIVERY_AGENT
 }
 
 enum NotificationCategory {
