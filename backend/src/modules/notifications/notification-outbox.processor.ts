@@ -17,9 +17,10 @@ type OutboxEvent = {
 };
 
 type Draft = {
-  recipientType: "CUSTOMER" | "STAFF";
+  recipientType: "CUSTOMER" | "STAFF" | "DELIVERY_AGENT";
   customerUserId: string | null;
   staffAccountId: string | null;
+  deliveryAgentAccountId: string | null;
   recipientEmail: string;
   category: NotificationCategory;
   title: string;
@@ -43,6 +44,7 @@ export function getNotificationEventPolicy(eventType: string): Policy {
     case "payment.reconciliation_required":
       return { category: "PAYMENT", inAppMandatory: true, emailMode: "MANDATORY" };
     case "delivery.assigned":
+    case "delivery.cancelled":
       return { category: "DELIVERY", inAppMandatory: true, emailMode: "DISABLED" };
     case "delivery.delivered":
     case "delivery.progress":
@@ -542,45 +544,50 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
 
   if (event.eventType === "delivery.assigned") {
     const deliveryId = payloadString(event.payload, "deliveryId") ?? event.aggregateId;
-    const assignedStaffAccountId = payloadString(event.payload, "assignedStaffAccountId");
-    if (!assignedStaffAccountId) {
-      throw new Error("Delivery assignment notification is missing assignedStaffAccountId");
-    }
+    const assignedAgentId = payloadString(event.payload, "assignedDeliveryAgentAccountId");
+    const previousAgentId = payloadString(event.payload, "previousDeliveryAgentAccountId");
+    if (!assignedAgentId) throw new Error("Delivery assignment notification is missing assignedDeliveryAgentAccountId");
 
     const delivery = await tx.delivery.findUnique({
       where: { id: deliveryId },
       include: {
-        assignedStaff: { select: { id: true, email: true, firstName: true, lastName: true } },
-        package: {
-          include: {
-            fulfillment: {
-              include: {
-                order: { select: { id: true, orderNumber: true } },
-              },
-            },
-          },
-        },
+        assignedDeliveryAgent: { select: { id: true, email: true, firstName: true, lastName: true } },
+        package: { include: { fulfillment: { include: { order: { select: { id: true, orderNumber: true } } } } } },
       },
     });
     if (!delivery) throw new Error("Delivery not found for assignment notification: " + deliveryId);
-    if (!delivery.assignedStaff || delivery.assignedStaff.id !== assignedStaffAccountId) {
-      // A later reassignment may supersede an event before it is processed.
-      // Do not alert the previous agent about a task they no longer own.
-      return [];
-    }
+    if (!delivery.assignedDeliveryAgent || delivery.assignedDeliveryAgent.id !== assignedAgentId) return [];
 
     const order = delivery.package.fulfillment.order;
-    const agentName = [delivery.assignedStaff.firstName, delivery.assignedStaff.lastName].filter(Boolean).join(" ");
-    const title = "New delivery assigned";
-    const body = "Order " + order.orderNumber + " has been assigned to you.";
-    const actionUrl = "/dispatch-delivery";
-    return [{
-      recipientType: "STAFF", customerUserId: null, staffAccountId: delivery.assignedStaff.id,
-      recipientEmail: delivery.assignedStaff.email, category: policy.category, title, body, actionUrl,
+    const drafts: Draft[] = [{
+      recipientType: "DELIVERY_AGENT", customerUserId: null, staffAccountId: null,
+      deliveryAgentAccountId: assignedAgentId, recipientEmail: delivery.assignedDeliveryAgent.email,
+      category: policy.category, title: "New delivery assigned",
+      body: "Order " + order.orderNumber + " has been assigned to you.",
+      actionUrl: "/delivery-agent?deliveryId=" + delivery.id,
       metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
-      templateKey: "staff.delivery-assigned",
-      templateData: { title, body, actionUrl, deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, agentName },
+      templateKey: "delivery-agent.delivery-assigned",
+      templateData: { orderNumber: order.orderNumber, actionUrl: "/delivery-agent?deliveryId=" + delivery.id },
     }];
+
+    if (previousAgentId && previousAgentId !== assignedAgentId) {
+      const previousAgent = await tx.deliveryAgentAccount.findUnique({
+        where: { id: previousAgentId }, select: { id: true, email: true, status: true },
+      });
+      if (previousAgent?.status === "ACTIVE") {
+        drafts.push({
+          recipientType: "DELIVERY_AGENT", customerUserId: null, staffAccountId: null,
+          deliveryAgentAccountId: previousAgent.id, recipientEmail: previousAgent.email,
+          category: policy.category, title: "Delivery reassigned",
+          body: "Order " + order.orderNumber + " has been reassigned to another delivery partner.",
+          actionUrl: "/delivery-agent",
+          metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, reassigned: true },
+          templateKey: "delivery-agent.delivery-reassigned",
+          templateData: { orderNumber: order.orderNumber, actionUrl: "/delivery-agent" },
+        });
+      }
+    }
+    return drafts;
   }
 
   if (event.eventType === "delivery.progress") {
@@ -931,6 +938,7 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
 function identity(draft: Draft): string {
   if (draft.customerUserId) return "CUSTOMER:" + draft.customerUserId;
   if (draft.staffAccountId) return "STAFF:" + draft.staffAccountId;
+  if (draft.deliveryAgentAccountId) return "DELIVERY_AGENT:" + draft.deliveryAgentAccountId;
   return "GUEST:" + draft.recipientEmail;
 }
 
@@ -957,11 +965,13 @@ async function fanOut(event: OutboxEvent, workerId: string): Promise<void> {
       const preferenceMap = new Map(preferences.map((preference) => [
         preference.recipientType === "CUSTOMER"
           ? "CUSTOMER:" + preference.customerUserId
-          : "STAFF:" + preference.staffAccountId,
+          : preference.recipientType === "STAFF"
+            ? "STAFF:" + preference.staffAccountId
+            : "DELIVERY_AGENT:" + preference.deliveryAgentAccountId,
         preference,
       ]));
       const inAppDrafts = drafts.filter((draft) => {
-        if (!draft.customerUserId && !draft.staffAccountId) return false;
+        if (!draft.customerUserId && !draft.staffAccountId && !draft.deliveryAgentAccountId) return false;
         const preference = preferenceMap.get(identity(draft));
         return policy.inAppMandatory || preference?.inAppEnabled !== false;
       });
@@ -972,6 +982,7 @@ async function fanOut(event: OutboxEvent, workerId: string): Promise<void> {
           data: inAppDrafts.map((draft) => ({
             outboxEventId: event.id, recipientType: draft.recipientType,
             customerUserId: draft.customerUserId, staffAccountId: draft.staffAccountId,
+            deliveryAgentAccountId: draft.deliveryAgentAccountId,
             category: draft.category, title: draft.title, body: draft.body,
             actionUrl: draft.actionUrl, metadata: draft.metadata,
           })),
@@ -980,20 +991,24 @@ async function fanOut(event: OutboxEvent, workerId: string): Promise<void> {
 
         const inAppCustomerIds = inAppDrafts.flatMap((draft) => draft.customerUserId ? [draft.customerUserId] : []);
         const inAppStaffIds = inAppDrafts.flatMap((draft) => draft.staffAccountId ? [draft.staffAccountId] : []);
+        const inAppAgentIds = inAppDrafts.flatMap((draft) => draft.deliveryAgentAccountId ? [draft.deliveryAgentAccountId] : []);
         const notificationRows = await tx.notification.findMany({
           where: {
             outboxEventId: event.id,
             OR: [
               ...(inAppCustomerIds.length ? [{ recipientType: "CUSTOMER" as const, customerUserId: { in: inAppCustomerIds } }] : []),
               ...(inAppStaffIds.length ? [{ recipientType: "STAFF" as const, staffAccountId: { in: inAppStaffIds } }] : []),
+              ...(inAppAgentIds.length ? [{ recipientType: "DELIVERY_AGENT" as const, deliveryAgentAccountId: { in: inAppAgentIds } }] : []),
             ],
           },
-          select: { id: true, customerUserId: true, staffAccountId: true },
+          select: { id: true, customerUserId: true, staffAccountId: true, deliveryAgentAccountId: true },
         });
         for (const notification of notificationRows) {
           const key = notification.customerUserId
             ? "CUSTOMER:" + notification.customerUserId
-            : "STAFF:" + notification.staffAccountId;
+            : notification.staffAccountId
+              ? "STAFF:" + notification.staffAccountId
+              : "DELIVERY_AGENT:" + notification.deliveryAgentAccountId;
           notificationByIdentity.set(key, { id: notification.id });
         }
       }
