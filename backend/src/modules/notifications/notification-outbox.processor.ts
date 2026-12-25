@@ -20,7 +20,7 @@ type Draft = {
   recipientType: "CUSTOMER" | "STAFF" | "DELIVERY_AGENT";
   customerUserId: string | null;
   staffAccountId: string | null;
-  deliveryAgentAccountId: string | null;
+  deliveryAgentAccountId?: string | null;
   recipientEmail: string;
   category: NotificationCategory;
   title: string;
@@ -967,7 +967,7 @@ async function fanOut(event: OutboxEvent, workerId: string): Promise<void> {
           ? "CUSTOMER:" + preference.customerUserId
           : preference.recipientType === "STAFF"
             ? "STAFF:" + preference.staffAccountId
-            : "DELIVERY_AGENT:" + preference.deliveryAgentAccountId,
+            : "STAFF:" + preference.staffAccountId,
         preference,
       ]));
       const inAppDrafts = drafts.filter((draft) => {
