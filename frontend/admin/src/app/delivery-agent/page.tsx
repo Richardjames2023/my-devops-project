@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDeliveryAgentSession } from "@/lib/delivery-agent-session";
 import { isNativeDeliveryAgentApp, startNativeDeliveryTracking, updateNativeDeliveryTrackingNotification, stopNativeDeliveryTracking } from "@/lib/delivery-tracking-native";
 import {
@@ -45,6 +45,7 @@ type AgentNotification = {
   title: string;
   body: string;
   actionUrl: string | null;
+  metadata?: { deliveryId?: string } | null;
   readAt: string | null;
   createdAt: string;
 };
@@ -194,7 +195,7 @@ export default function DeliveryAgentWorkspace() {
     setCameraBusy(false);
   };
 
-  const refreshNotifications = async () => {
+  const refreshNotifications = useCallback(async () => {
     setNotificationsLoading(true);
     try {
       const response = await request("/api/v1/delivery-agent-auth/notifications?page=1&pageSize=30");
@@ -212,13 +213,13 @@ export default function DeliveryAgentWorkspace() {
     } finally {
       setNotificationsLoading(false);
     }
-  };
+  }, [request]);
 
   useEffect(() => {
     void refreshNotifications();
     const interval = window.setInterval(() => { void refreshNotifications(); }, 30000);
     return () => window.clearInterval(interval);
-  }, [request]);
+  }, [refreshNotifications]);
 
   useEffect(() => {
     let active = true;
@@ -771,7 +772,7 @@ export default function DeliveryAgentWorkspace() {
                     }
                     setShowNotifications(false);
                     if (item.actionUrl?.startsWith("/delivery-agent")) {
-                      const deliveryId = (item as AgentNotification & { metadata?: { deliveryId?: string } }).metadata?.deliveryId;
+                      const deliveryId = item.metadata?.deliveryId;
                       if (deliveryId) { setTab("tasks"); setActiveJobId(deliveryId); }
                     }
                   }} className={`w-full rounded-xl px-3 py-3 text-left transition hover:bg-slate-50 ${item.readAt ? "bg-white" : "bg-blue-50/70"}`}>
