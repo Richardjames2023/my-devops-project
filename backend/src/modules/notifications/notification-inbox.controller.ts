@@ -21,7 +21,7 @@ function identityFromRequest(req: AuthenticatedRequest): {
   recipientType: NotificationRecipientType;
   recipientId: string;
 } | null {
-  if (!req.user || (req.user.identityType !== "CUSTOMER" && req.user.identityType !== "STAFF")) {
+  if (!req.user || (req.user.identityType !== "CUSTOMER" && req.user.identityType !== "STAFF" && req.user.identityType !== "DELIVERY_AGENT")) {
     return null;
   }
   return {
