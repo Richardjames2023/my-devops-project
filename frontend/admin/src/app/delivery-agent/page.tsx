@@ -489,8 +489,27 @@ export default function DeliveryAgentWorkspace() {
       const payload = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) throw new Error(payload.message || "Unable to update delivery status.");
       setJobs((current) => current.map((job) => job.id === activeJob.id ? { ...job, backendStatus, updatedAt: new Date().toISOString() } : job));
+
+      // Push the confirmed backend status directly to Android instead of relying
+      // only on the tracking effect to notice the React state change.
+      if (isNativeDeliveryAgentApp() && nativeTrackingLifecycle?.deliveryId === activeJob.id) {
+        try {
+          await nativeTrackingLifecycle.promise;
+          await updateNativeDeliveryTrackingNotification({
+            orderReference: activeJob.order || activeJob.id,
+            deliveryStatus: backendStatus,
+          });
+        } catch (notificationError) {
+          setNotice(notificationError instanceof Error
+            ? `Delivery progress was saved, but the phone notification could not be updated: ${notificationError.message}`
+            : "Delivery progress was saved, but the phone notification could not be updated.");
+          setDeliveryStatus(next);
+          return;
+        }
+      }
+
       setDeliveryStatus(next);
-      setNotice("Delivery progress saved.");
+      setNotice("Delivery progress saved and phone notification updated.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to update delivery status.");
     }
