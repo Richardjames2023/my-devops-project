@@ -7,6 +7,7 @@ export type NotificationEventType =
   | "delivery.progress"
   | "delivery.assigned"
   | "delivery.exception"
+  | "delivery.cancelled"
   | "staff.security_event"
   | "order.created"
   | "return.requested"
