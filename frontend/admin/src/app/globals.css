@@ -1349,3 +1349,14 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
     display: none;
   }
 }
+
+
+/* Delivery-agent desktop toast placement */
+@media (min-width: 640px) {
+  .agent-notice-toast {
+    right: 24px !important;
+    left: auto !important;
+    bottom: 24px !important;
+    width: min(400px, calc(100vw - 48px)) !important;
+  }
+}
