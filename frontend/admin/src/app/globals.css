@@ -1320,3 +1320,32 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
     padding: 26px 22px !important;
   }
 }
+
+
+/* Delivery-agent desktop/mobile workspace navigation */
+.agent-workspace-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.agent-desktop-sidebar {
+  display: none;
+}
+
+.agent-mobile-bottom-nav {
+  display: flex;
+}
+
+@media (min-width: 1024px) {
+  .agent-workspace-layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+    padding-bottom: 2.5rem;
+  }
+
+  .agent-desktop-sidebar {
+    display: block;
+  }
+
+  .agent-mobile-bottom-nav {
+    display: none;
+  }
+}
