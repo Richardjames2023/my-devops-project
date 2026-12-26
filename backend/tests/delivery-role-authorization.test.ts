@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 
 const mocks = vi.hoisted(() => ({
   findStaff: vi.fn(),
+  findAgent: vi.fn(),
   assignDelivery: vi.fn(),
   listAssignedDeliveries: vi.fn(),
   updateDeliveryStatus: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../src/infrastructure/prisma/client", () => ({
   default: {
     staffAccount: { findUnique: mocks.findStaff },
+    deliveryAgentAccount: { findUnique: mocks.findAgent },
   },
 }));
 
@@ -37,9 +39,9 @@ import { JWT_ACCESS_SECRET } from "../src/config/auth";
 const staffId = "c3a8d2e1-3f4b-4a5c-9d6e-7f8a9b0c1d2e";
 const deliveryId = "e5c0f4a3-5b6d-6c7e-9f8a-0b1c2d3e4f5a";
 
-function makeToken() {
+function makeToken(identityType: "STAFF" | "DELIVERY_AGENT" = "DELIVERY_AGENT") {
   return jwt.sign(
-    { identityType: "STAFF", roles: [], permissions: [] },
+    { identityType, roles: identityType === "DELIVERY_AGENT" ? ["DELIVERY_AGENT"] : [], permissions: [] },
     JWT_ACCESS_SECRET,
     { subject: staffId, expiresIn: "5m" },
   );
@@ -48,6 +50,7 @@ function makeToken() {
 function staffRecord(roleName: string, permissionNames: string[]) {
   return {
     status: "ACTIVE",
+    sessionVersion: 0,
     roles: [{
       role: {
         name: roleName,
@@ -62,6 +65,7 @@ function staffRecord(roleName: string, permissionNames: string[]) {
 describe("Delivery Agent route permissions", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.findAgent.mockResolvedValue({ status: "ACTIVE", sessionVersion: 0, emailVerifiedAt: new Date(), profile: { id: "profile-id" } });
     mocks.findStaff.mockResolvedValue(
       staffRecord("DELIVERY_AGENT", ["deliveries.read", "deliveries.manage"]),
     );
@@ -82,7 +86,7 @@ describe("Delivery Agent route permissions", () => {
     expect(mocks.listAssignedDeliveries).toHaveBeenCalledWith(staffId);
   });
 
-  it("allows an agent to update delivery status through the deliveries permission", async () => {
+  it("allows an external partner to update delivery status through its own identity", async () => {
     const response = await request(app)
       .patch(`/api/v1/deliveries/${deliveryId}/status`)
       .set("Authorization", "Bearer " + makeToken())
@@ -93,7 +97,7 @@ describe("Delivery Agent route permissions", () => {
       deliveryId,
       "PICKED_UP",
       {
-        staffAccountId: staffId,
+        deliveryAgentAccountId: staffId,
         canManageAllDeliveries: false,
       },
     );
@@ -124,4 +128,34 @@ describe("Delivery Agent route permissions", () => {
     expect(response.status).toBe(403);
     expect(mocks.createDelivery).not.toHaveBeenCalled();
   });
+
+  it("does not allow a legacy staff identity to use partner-only delivery routes", async () => {
+    const response = await request(app)
+      .get("/api/v1/deliveries/mine")
+      .set("Authorization", "Bearer " + makeToken("STAFF"));
+    expect(response.status).toBe(403);
+    expect(mocks.listAssignedDeliveries).not.toHaveBeenCalled();
+  });
+
+  it("does not allow a delivery partner to access staff profile endpoints", async () => {
+    const response = await request(app)
+      .get("/api/v1/staff-auth/me")
+      .set("Authorization", "Bearer " + makeToken("DELIVERY_AGENT"));
+    expect(response.status).toBe(403);
+  });
+
+  it("passes external account identity to delivery attempt ownership checks", async () => {
+    mocks.createDeliveryAttempt.mockResolvedValue({ attempt: { id: "attempt-id" } });
+    const response = await request(app)
+      .post(`/api/v1/deliveries/${deliveryId}/attempts`)
+      .set("Authorization", "Bearer " + makeToken("DELIVERY_AGENT"))
+      .send({ status: "CUSTOMER_UNAVAILABLE" });
+    expect(response.status).toBe(201);
+    expect(mocks.createDeliveryAttempt).toHaveBeenCalledWith(
+      deliveryId,
+      { status: "CUSTOMER_UNAVAILABLE" },
+      { deliveryAgentAccountId: staffId, canManageAllDeliveries: false },
+    );
+  });
+
 });

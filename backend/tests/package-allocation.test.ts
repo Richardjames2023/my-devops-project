@@ -5,12 +5,13 @@ import jwt from "jsonwebtoken";
 const mocks = vi.hoisted(() => ({
   allocatePackage: vi.fn(),
   listReadyOrders: vi.fn(),
+  listFulfillmentWorkQueue: vi.fn(),
   findStaffAccount: vi.fn(),
 }));
 
 vi.mock("../src/modules/fulfillment/fulfillment.service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/modules/fulfillment/fulfillment.service")>();
-  return { ...actual, allocatePackage: mocks.allocatePackage, listReadyOrders: mocks.listReadyOrders };
+  return { ...actual, allocatePackage: mocks.allocatePackage, listReadyOrders: mocks.listReadyOrders, listFulfillmentWorkQueue: mocks.listFulfillmentWorkQueue };
 });
 
 vi.mock("../src/infrastructure/prisma/client", () => ({
@@ -41,8 +42,10 @@ describe("package allocation HTTP endpoint", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.listReadyOrders.mockResolvedValue([]);
+    mocks.listFulfillmentWorkQueue.mockResolvedValue({ orders: [], warehouses: [] });
     mocks.findStaffAccount.mockImplementation(async ({ where }) => ({
       status: "ACTIVE",
+      sessionVersion: 0,
       roles:
         where.id === "warehouse-user"
           ? [
@@ -74,6 +77,28 @@ describe("package allocation HTTP endpoint", () => {
     expect(response.status).toBe(200);
     expect(response.body.orders).toEqual([]);
     expect(mocks.listReadyOrders).toHaveBeenCalledOnce();
+  });
+
+  it("lists warehouse-scoped fulfillment work for authorized staff", async () => {
+    const warehouseId = "d4e7e6d2-2b5f-4c55-9b30-3c9c4f3b2a44";
+    const response = await request(app)
+      .get("/api/v1/fulfillments/work-queue")
+      .query({ warehouseId })
+      .set("Authorization", "Bearer " + makeToken());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ orders: [], warehouses: [] });
+    expect(mocks.listFulfillmentWorkQueue).toHaveBeenCalledWith("warehouse-user", warehouseId);
+  });
+
+  it("rejects an invalid warehouse filter", async () => {
+    const response = await request(app)
+      .get("/api/v1/fulfillments/work-queue")
+      .query({ warehouseId: "not-a-uuid" })
+      .set("Authorization", "Bearer " + makeToken());
+
+    expect(response.status).toBe(400);
+    expect(mocks.listFulfillmentWorkQueue).not.toHaveBeenCalled();
   });
 
   it("requires authentication", async () => {

@@ -28,6 +28,14 @@ router.post(
 
 // Guest checkout payment initialization
 router.post(
+  "/:paymentId/success",
+  authenticate,
+  requireCustomer,
+  markSuccessful,
+);
+
+// Guest checkout payment initialization
+router.post(
   "/guest",
   guestPaymentLimiter,
   createGuest,

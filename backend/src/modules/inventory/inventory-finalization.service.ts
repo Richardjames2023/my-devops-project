@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { AppError } from "../../common/errors/AppError";
+import { allocateReservationLocations, assertReservationLocations } from "./inventory-location-allocation.service";
 const RESERVATION_RECOVERY_MINUTES = 15;
 
 export class InventoryReconciliationRequiredError extends Error {
@@ -137,6 +138,14 @@ export async function finalizeOrderInventory(
           "Reservation changed during recovery. Manual reconciliation is required.",
         );
       }
+
+      await allocateReservationLocations(
+        tx,
+        reservation.id,
+        reservation.inventory.productVariantId,
+        reservation.quantity,
+        order.deliveryZoneId,
+      );
     } else if (reservation.expiresAt <= now) {
       throw new InventoryReconciliationRequiredError(
         "Paystack payment succeeded, but an inventory reservation expired before stock could be finalized. Manual reconciliation is required.",
@@ -170,7 +179,14 @@ export async function finalizeOrderInventory(
       );
     }
 
-    // Record the inventory deduction.
+    // Deduct the exact storage locations claimed by this reservation.
+    await assertReservationLocations(
+      tx,
+      reservation.id,
+      reservation.inventory.productVariantId,
+    );
+
+    // Record the aggregate inventory deduction.
     await tx.stockMovement.create({
       data: {
         inventoryId: reservation.inventoryId,

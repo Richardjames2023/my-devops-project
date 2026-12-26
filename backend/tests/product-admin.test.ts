@@ -75,6 +75,7 @@ function makeToken() {
 function staffRecord(roleName: string, permissions: string[]) {
   return {
     status: "ACTIVE",
+    sessionVersion: 0,
     roles: [{
       role: {
         name: roleName,

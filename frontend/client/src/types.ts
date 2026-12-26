@@ -2,6 +2,10 @@ import { z } from "zod";
 
 export type ProductType = {
   id: string | number;
+  /** Real backend variant UUID required by the cart API. */
+  productVariantId?: string;
+  variants?: Array<{ id: string; name: string; price: string; availableQuantity: number; inStock: boolean }>;
+  slug?: string;
   sku: string;
   name: string;
   brand: string;
@@ -29,6 +33,8 @@ export type ProductType = {
 export type ProductsType = ProductType[];
 
 export type CartItemType = ProductType & {
+  cartItemId?: string;
+  productVariantId: string;
   quantity: number;
   selectedSize: string;
   selectedColor: string;
@@ -42,6 +48,7 @@ export const shippingFormSchema = z.object({
   phone: z.string().trim().min(7, "Enter a valid phone number.").max(18, "Phone number is too long.").regex(/^[+\d\s()-]+$/, "Enter a valid phone number."),
   flatSuite: z.string().optional(),
   address: z.string().min(5, "Enter the house number and street."),
+  postalCode: z.string().trim().min(3, "Enter your postal code."),
   landmark: z.string().optional(),
   area: z.string().min(2, "Choose or enter your area."),
   city: z.string().min(2, "Town or city is required."),
@@ -77,8 +84,10 @@ export type CartStoreStateType = {
 };
 
 export type CartStoreActionsType = {
-  addToCart: (product: CartItemType) => void;
-  removeFromCart: (product: CartItemType) => void;
-  updateQuantity: (product: CartItemType, quantity: number) => void;
-  clearCart: () => void;
+  addToCart: (product: CartItemType) => Promise<void>;
+  removeFromCart: (product: CartItemType) => Promise<void>;
+  updateQuantity: (product: CartItemType, quantity: number) => Promise<void>;
+  clearCart: () => Promise<void>;
+  loadCart: () => Promise<void>;
+  isLoading: boolean;
 };

@@ -14,6 +14,14 @@ describe("notification event policy", () => {
     });
   });
 
+  it("keeps delivery-agent assignment and cancellation notifications in-app only", () => {
+    for (const eventType of ["delivery.assigned", "delivery.cancelled"]) {
+      expect(getNotificationEventPolicy(eventType)).toEqual({
+        category: "DELIVERY", inAppMandatory: true, emailMode: "DISABLED",
+      });
+    }
+  });
+
   it("uses the delivery category for delivered orders", () => {
     expect(getNotificationEventPolicy("delivery.delivered")).toEqual({
       category: "DELIVERY", inAppMandatory: false, emailMode: "DISABLED",
@@ -51,6 +59,25 @@ describe("notification event policy", () => {
   });
 
   it("requires both channels for refund intervention alerts", () => {
+    expect(getNotificationEventPolicy("refund.needs_attention")).toEqual({
+      category: "REFUND", inAppMandatory: true, emailMode: "MANDATORY",
+    });
+  });
+
+  it("keeps customer return lifecycle updates in-app only", () => {
+    for (const eventType of ["return.reviewed", "return.inspection_completed"]) {
+      expect(getNotificationEventPolicy(eventType)).toEqual({
+        category: "RETURN", inAppMandatory: false, emailMode: "DISABLED",
+      });
+    }
+  });
+
+  it("keeps customer refund outcomes in-app only while intervention remains mandatory", () => {
+    for (const eventType of ["refund.succeeded", "refund.failed"]) {
+      expect(getNotificationEventPolicy(eventType)).toEqual({
+        category: "REFUND", inAppMandatory: false, emailMode: "DISABLED",
+      });
+    }
     expect(getNotificationEventPolicy("refund.needs_attention")).toEqual({
       category: "REFUND", inAppMandatory: true, emailMode: "MANDATORY",
     });

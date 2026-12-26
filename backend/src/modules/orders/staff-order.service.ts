@@ -50,6 +50,11 @@ export async function listStaffOrders(query: StaffOrderListQuery) {
         deliveryFee: true,
         totalAmount: true,
         currency: true,
+        shippingAddress: true,
+        assignedStaffAccountId: true,
+        assignedStaffAccount: { select: { id: true, firstName: true, lastName: true, email: true } },
+        heldAt: true,
+        holdReason: true,
         createdAt: true,
         updatedAt: true,
         user: {
@@ -114,6 +119,7 @@ export async function getStaffOrder(orderId: string) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
+      assignedStaffAccount: { select: { id: true, firstName: true, lastName: true, email: true } },
       user: {
         select: { id: true, firstName: true, lastName: true, email: true },
       },
@@ -209,4 +215,61 @@ export async function getStaffOrder(orderId: string) {
   });
 
   return { ...order, auditLogs };
+}
+
+
+export async function assignStaffOrder(orderId: string, staffAccountId: string | null, actorStaffAccountId: string) {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, orderNumber: true, assignedStaffAccountId: true } });
+    if (!order) throw new AppError("Order not found", 404);
+    if (staffAccountId) {
+      const staff = await tx.staffAccount.findUnique({ where: { id: staffAccountId }, select: { id: true, status: true } });
+      if (!staff || staff.status !== "ACTIVE") throw new AppError("Choose an active staff account", 400);
+    }
+    const updated = await tx.order.update({
+      where: { id: orderId },
+      data: { assignedStaffAccountId: staffAccountId },
+      select: { id: true, orderNumber: true, assignedStaffAccountId: true, assignedStaffAccount: { select: { id: true, firstName: true, lastName: true, email: true } } },
+    });
+    await tx.auditLog.create({ data: {
+      staffAccountId: actorStaffAccountId, action: "ORDER_STAFF_ASSIGNED", entity: "Order", entityId: orderId,
+      oldValues: { assignedStaffAccountId: order.assignedStaffAccountId },
+      newValues: { assignedStaffAccountId: staffAccountId },
+    } });
+    return updated;
+  });
+}
+
+export async function setStaffOrderHold(orderId: string, reason: string | null, actorStaffAccountId: string) {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, orderNumber: true, status: true, heldAt: true, holdReason: true } });
+    if (!order) throw new AppError("Order not found", 404);
+    if (reason && ["COMPLETED", "CANCELLED"].includes(order.status)) throw new AppError("Completed or cancelled orders cannot be put on hold", 409);
+    if (reason && order.heldAt) throw new AppError("Order is already on hold", 409);
+    if (!reason && !order.heldAt) throw new AppError("Order is not currently on hold", 409);
+    const updated = await tx.order.update({
+      where: { id: orderId },
+      data: reason ? { heldAt: new Date(), holdReason: reason } : { heldAt: null, holdReason: null },
+      select: { id: true, orderNumber: true, heldAt: true, holdReason: true },
+    });
+    await tx.auditLog.create({ data: {
+      staffAccountId: actorStaffAccountId, action: reason ? "ORDER_PLACED_ON_HOLD" : "ORDER_HOLD_RELEASED", entity: "Order", entityId: orderId,
+      oldValues: { heldAt: order.heldAt, holdReason: order.holdReason },
+      newValues: { heldAt: updated.heldAt, holdReason: updated.holdReason },
+    } });
+    return updated;
+  });
+}
+
+export async function addStaffOrderNote(orderId: string, note: string, actorStaffAccountId: string) {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true, orderNumber: true } });
+  if (!order) throw new AppError("Order not found", 404);
+  const log = await prisma.auditLog.create({
+    data: {
+      staffAccountId: actorStaffAccountId, action: "ORDER_INTERNAL_NOTE_ADDED", entity: "Order", entityId: orderId,
+      newValues: { note },
+    },
+    select: { id: true, action: true, newValues: true, createdAt: true, staffAccount: { select: { id: true, firstName: true, lastName: true } } },
+  });
+  return log;
 }

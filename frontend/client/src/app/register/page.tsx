@@ -7,6 +7,7 @@ import { ArrowRight, CheckCircle2, Eye, EyeOff, MailCheck, ShoppingBag } from "l
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api/client";
 import TurnstileWidget from "@/components/security/TurnstileWidget";
+import SocialAuthButtons from "@/components/SocialAuthButtons";
 
 const registrationSchema = z.object({
   firstName: z.string().trim().min(2, "Enter your first name (at least 2 characters).").max(50, "First name must be 50 characters or fewer.").regex(/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u, "Use letters, spaces, apostrophes or hyphens only."),
@@ -54,6 +55,9 @@ export default function RegisterPage() {
   const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState("");
   const [registrationEmail, setRegistrationEmail] = useState("");
+  const [existingAccount, setExistingAccount] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -149,17 +153,44 @@ export default function RegisterPage() {
         },
       });
       setRegistrationEmail(result.data.email.toLowerCase());
+      setExistingAccount(false);
+      setResendMessage("");
       setNotice("");
       setForm(initialForm);
       setAcceptPolicies(false);
       setSubmitted(false);
     } catch (cause) {
-      setNotice(cause instanceof ApiError ? cause.message : "We couldn't complete registration. Please try again.");
+      if (
+        cause instanceof ApiError &&
+        cause.status === 409 &&
+        cause.code === "EMAIL_ALREADY_EXISTS"
+      ) {
+        setRegistrationEmail(result.data.email.toLowerCase());
+        setExistingAccount(true);
+        setResendMessage("");
+      } else {
+        setNotice(
+          cause instanceof ApiError
+            ? cause.message
+            : "Registration could not be completed. Please try again.",
+        );
+      }
     } finally {
       setTurnstileToken(null);
       setTurnstileResetKey((current) => current + 1);
       setIsSubmitting(false);
     }
+  }
+
+  async function handleResendVerification() {
+    if (!registrationEmail || resending) return;
+    setResending(true);
+    try {
+      const result = await apiRequest<{message:string}>("/auth/verify-email/resend", {method:"POST",body:{email:registrationEmail}});
+      setResendMessage(result.message);
+    } catch (cause) {
+      setResendMessage(cause instanceof ApiError ? cause.message : "We could not resend the verification email.");
+    } finally { setResending(false); }
   }
 
   function fieldProps(field: RegistrationField) {
@@ -188,9 +219,9 @@ export default function RegisterPage() {
             <MailCheck size={42} strokeWidth={1.8} />
           </div>
           <p className="customer-auth-confirmation__eyebrow">WELCOME TO CLICKCLICKBUY</p>
-          <h1 id="registration-success-title">Your account is created!</h1>
+          <h1 id="registration-success-title">{existingAccount ? "Already registered?" : "Your account is created!"}</h1>
           <p className="customer-auth-confirmation__intro">
-            You&apos;re one step away from shopping with us. Verify your email address to activate your account.
+            {existingAccount ? "An account with this email may already exist. If it is awaiting email verification, you can request another link below." : "You're one step away from shopping with us. Verify your email address to activate your account."}
           </p>
           <div className="customer-auth-confirmation__email">
             <span className="customer-auth-confirmation__email-icon"><MailCheck size={21} /></span>
@@ -207,8 +238,9 @@ export default function RegisterPage() {
           </div>
           <div className="customer-auth-confirmation__notice" role="status">
             <CheckCircle2 size={19} />
-            <p>Email verification is required before you can sign in. If the message hasn&apos;t arrived, check your spam folder or try again later.</p>
+            <p>{existingAccount ? "If this account is unverified, a new verification link can be requested below. If it is already active, continue to sign in or reset your password." : "Email verification is required before you can sign in. If the message hasn't arrived, check your spam folder or try again later."}</p>
           </div>
+          {existingAccount && <div className="customer-auth-resend"><button type="button" className="customer-auth-confirmation__primary" onClick={handleResendVerification} disabled={resending}>{resending ? "Sending..." : "Resend verification email"}</button>{resendMessage && <p role="status">{resendMessage}</p>}</div>}
           <Link className="customer-auth-confirmation__primary" href="/login">Continue to Sign In <ArrowRight size={18} /></Link>
           <p className="customer-auth-confirmation__support">Need help? <Link href="/help">Visit our Help Centre</Link></p>
         </section>
@@ -230,29 +262,7 @@ export default function RegisterPage() {
           A better everyday shopping experience starts here.
         </p>
 
-        <div className="customer-auth-socials">
-          <button
-            type="button"
-            onClick={() => setNotice("Google sign-up is not available yet. Secure Google authentication will be enabled when the provider integration is configured.")}
-          >
-            <svg className="customer-auth-provider-icon" viewBox="0 0 48 48" aria-hidden="true">
-              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/>
-              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.91c-.58 2.96-2.25 5.48-4.73 7.18l7.65 5.94c4.47-4.13 7.15-10.21 7.15-17.59Z"/>
-              <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z"/>
-              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.45-4.86 2.3-8.25 2.3-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/>
-            </svg>
-            Continue with Google
-          </button>
-          <button
-            type="button"
-            onClick={() => setNotice("Facebook sign-up is not available yet. Secure Facebook authentication will be enabled when the provider integration is configured.")}
-          >
-            <svg className="customer-auth-provider-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#1877F2" d="M24 12a12 12 0 1 0-13.875 11.86v-8.39H7.08V12h3.045V9.35c0-3.005 1.79-4.665 4.53-4.665 1.312 0 2.685.234 2.685.234v2.95h-1.513c-1.49 0-1.955.925-1.955 1.874V12h3.328l-.532 3.47h-2.796v8.39A12.002 12.002 0 0 0 24 12Z"/>
-            </svg>
-            Continue with Facebook
-          </button>
-        </div>
+        <SocialAuthButtons />
 
         <div className="customer-auth-divider">
           <span>OR SIGN UP WITH EMAIL</span>

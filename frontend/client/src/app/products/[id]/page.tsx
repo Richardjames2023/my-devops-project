@@ -1,32 +1,32 @@
+"use client";
+
 import ProductDetailsClient from "@/components/ProductDetailsClient";
-import { products } from "@/lib/catalogue";
-import { notFound } from "next/navigation";
+import { apiRequest } from "@/lib/api/client";
+import { mapCatalogProduct, type CatalogApiProduct } from "@/lib/catalogue-api";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
-type ProductPageProps = {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ color?: string; size?: string }>;
-};
+export default function ProductPage() {
+  const params = useParams<{ id: string }>();
+  const [product, setProduct] = useState<ReturnType<typeof mapCatalogProduct> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
-export const generateMetadata = async ({ params }: Pick<ProductPageProps, "params">) => {
-  const { id } = await params;
-  const product = products.find((item) => String(item.id) === id);
-  if (!product) return { title: "Product not found | ClickClickBuy" };
-  return { title: `${product.name} | ClickClickBuy`, description: product.description };
-};
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    apiRequest<{ product: CatalogApiProduct }>(`/products/${encodeURIComponent(params.id)}`)
+      .then((result) => { if (active) setProduct(mapCatalogProduct(result.product)); })
+      .catch(() => { if (active) setFailed(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [params.id]);
 
-const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
-  const [{ id }, options] = await Promise.all([params, searchParams]);
-  const product = products.find((item) => String(item.id) === id);
-  if (!product) notFound();
+  if (loading) return <main className="mx-auto max-w-7xl px-4 py-20 text-center">Loading product…</main>;
+  if (failed || !product) return <main className="mx-auto max-w-7xl px-4 py-20 text-center"><h1 className="text-xl font-semibold">Product not found</h1><p className="mt-2">This product may no longer be available.</p><Link className="mt-5 inline-block font-semibold text-[var(--shop-orange)]" href="/products">Back to products</Link></main>;
 
-  const selectedSize = product.sizes.includes(options.size ?? "")
-    ? options.size!
-    : product.sizes[0] ?? "";
-  const selectedColor = product.colors.includes(options.color ?? "")
-    ? options.color!
-    : product.colors[0] ?? "default";
-
+  const selectedSize = "";
+  const selectedColor = "default";
   return <ProductDetailsClient product={product} selectedSize={selectedSize} selectedColor={selectedColor} />;
-};
-
-export default ProductPage;
+}

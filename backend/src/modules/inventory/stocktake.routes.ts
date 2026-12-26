@@ -1,0 +1,13 @@
+import { Router } from "express";
+import { authenticate } from "../../common/middleware/authenticate";
+import { authorize } from "../../common/middleware/authorize";
+import * as controller from "./stocktake.controller";
+const router=Router();
+router.use(authenticate);
+router.get("/",authorize("inventory.receive"),controller.list);
+router.get("/:stocktakeId",authorize("inventory.receive"),controller.get);
+router.post("/",authorize("inventory.manage"),controller.create);
+router.patch("/:stocktakeId/lines/:lineId/count",authorize("inventory.receive"),controller.count);
+router.post("/:stocktakeId/submit",authorize("inventory.manage"),controller.submit);
+router.post("/:stocktakeId/approve",authorize("inventory.manage"),controller.approve);
+export default router;

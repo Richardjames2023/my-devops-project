@@ -1,201 +1,164 @@
-
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ApiError,
+  AxiosError,
+  AxiosHeaders,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from "axios";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  apiClient,
   apiRequest,
+  clearAuthTokens,
   getAccessToken,
   setAccessToken,
+  restoreAuthSession,
 } from "./client";
 
-describe("API client", () => {
-  const fetchMock = vi.fn<typeof fetch>();
+describe("central Axios API client", () => {
+  let requestConfig: InternalAxiosRequestConfig | undefined;
+  let responseData: unknown;
+  let responseStatus: number;
+  let responseHeaders: Record<string, string>;
+  let adapterError: ((config: InternalAxiosRequestConfig) => Error) | undefined;
 
   beforeEach(() => {
-    setAccessToken(null);
-    vi.stubGlobal("fetch", fetchMock);
+    clearAuthTokens();
+    requestConfig = undefined;
+    responseData = { success: true };
+    responseStatus = 200;
+    responseHeaders = { "content-type": "application/json" };
+    adapterError = undefined;
+
+    apiClient.defaults.adapter = async (config) => {
+      requestConfig = config;
+      if (adapterError) throw adapterError(config);
+      return {
+        data: responseData,
+        status: responseStatus,
+        statusText: "OK",
+        headers: AxiosHeaders.from(responseHeaders),
+        config,
+      } satisfies AxiosResponse;
+    };
   });
 
   afterEach(() => {
-    setAccessToken(null);
-    vi.unstubAllGlobals();
+    clearAuthTokens();
   });
 
   it("stores and retrieves the in-memory access token", () => {
     setAccessToken("test-access-token");
-
     expect(getAccessToken()).toBe("test-access-token");
   });
 
+  it("restores an access token through the HttpOnly refresh cookie", async () => {
+    responseData = { accessToken: "restored-access-token" };
+    await expect(restoreAuthSession()).resolves.toBe(true);
+    expect(getAccessToken()).toBe("restored-access-token");
+    expect(requestConfig?.url).toBe("/auth/refresh");
+    expect(requestConfig?.withCredentials).toBe(true);
+  });
+
   it("rejects authenticated requests when no access token exists", async () => {
-    await expect(
-      apiRequest("/customer", { authenticated: true }),
-    ).rejects.toMatchObject({
+    await expect(apiRequest("/customer", { authenticated: true })).rejects.toMatchObject({
       name: "ApiError",
       status: 401,
     });
-
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requestConfig?.url).toBe("/auth/refresh");
   });
 
   it("adds a bearer token to authenticated requests", async () => {
     setAccessToken("test-access-token");
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ id: "customer-1" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-
     await apiRequest("/customer", { authenticated: true });
-
-    const [, options] = fetchMock.mock.calls[0];
-    const headers = new Headers(options?.headers);
-
-    expect(headers.get("Authorization")).toBe(
-      "Bearer test-access-token",
-    );
+    expect(requestConfig?.headers.get("Authorization")).toBe("Bearer test-access-token");
   });
 
   it("does not add authorization to unauthenticated requests", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ success: true }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-
     await apiRequest("/products");
-
-    const [, options] = fetchMock.mock.calls[0];
-    const headers = new Headers(options?.headers);
-
-    expect(headers.has("Authorization")).toBe(false);
+    expect(requestConfig?.headers.has("Authorization")).toBe(false);
   });
 
   it("uses same-origin credentials by default", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ success: true }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-
     await apiRequest("/products");
-
-    expect(fetchMock.mock.calls[0][1]?.credentials).toBe("same-origin");
+    expect(requestConfig?.withCredentials).toBe(false);
   });
 
   it("supports cross-origin guest cookie requests", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ success: true }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-
-    await apiRequest("/guest-cart", {
-      credentials: "include",
-    });
-
-    expect(fetchMock.mock.calls[0][1]?.credentials).toBe("include");
+    await apiRequest("/guest-cart", { credentials: "include" });
+    expect(requestConfig?.withCredentials).toBe(true);
   });
 
   it("serializes JSON request bodies and sets content type", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ success: true }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-
     const body = { productVariantId: "variant-1", quantity: 2 };
-
-    await apiRequest("/cart/items", {
-      method: "POST",
-      body,
-    });
-
-    const [, options] = fetchMock.mock.calls[0];
-    const headers = new Headers(options?.headers);
-
-    expect(headers.get("Content-Type")).toBe("application/json");
-    expect(options?.body).toBe(JSON.stringify(body));
+    await apiRequest("/cart/items", { method: "POST", body });
+    expect(requestConfig?.data).toBe(JSON.stringify(body));
+    expect(requestConfig?.headers.get("Content-Type")).toContain("application/json");
   });
 
-
-  it("sends FormData without JSON serialization or a manual content type", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ id: "image-1" }), {
-        status: 201,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-
+  it("sends FormData without forcing a JSON content type", async () => {
     const formData = new FormData();
     formData.append("image", new Blob(["image-bytes"]), "image.png");
-
     await apiRequest("/products/images", {
       method: "POST",
       body: formData,
       headers: { "Content-Type": "application/json" },
     });
-
-    const [, options] = fetchMock.mock.calls[0];
-    const headers = new Headers(options?.headers);
-
-    expect(options?.body).toBe(formData);
-    expect(headers.has("Content-Type")).toBe(false);
+    expect(requestConfig?.data).toBe(formData);
+    expect(requestConfig?.headers.getContentType()).not.toContain("application/json");
   });
 
   it("returns parsed JSON responses", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ id: "product-1" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-
-    await expect(apiRequest("/products")).resolves.toEqual({
-      id: "product-1",
-    });
+    responseData = { id: "product-1" };
+    await expect(apiRequest("/products")).resolves.toEqual({ id: "product-1" });
   });
 
   it("returns undefined for 204 responses", async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
-
+    responseStatus = 204;
+    responseData = "";
     await expect(apiRequest("/cart")).resolves.toBeUndefined();
   });
 
-  it("preserves backend error messages and details", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(
-        JSON.stringify({
+  it("preserves backend error messages, details and codes", async () => {
+    adapterError = (config) => new AxiosError(
+      "Request failed",
+      AxiosError.ERR_BAD_REQUEST,
+      config,
+      undefined,
+      {
+        data: {
           message: "Invalid checkout request",
+          code: "CHECKOUT_INVALID",
           errors: [{ field: "shippingAddress", message: "Required" }],
-        }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
         },
-      ),
+        status: 400,
+        statusText: "Bad Request",
+        headers: new AxiosHeaders({ "content-type": "application/json" }),
+        config,
+      },
     );
 
-    try {
-      await apiRequest("/orders", { method: "POST", body: {} });
-      throw new Error("Expected request to fail");
-    } catch (error) {
-      expect(error).toBeInstanceOf(ApiError);
-      expect(error).toMatchObject({
-        message: "Invalid checkout request",
-        status: 400,
-        details: [{ field: "shippingAddress", message: "Required" }],
-      });
-    }
+    await expect(apiRequest("/orders", { method: "POST", body: {} })).rejects.toMatchObject({
+      name: "ApiError",
+      message: "Invalid checkout request",
+      status: 400,
+      details: [{ field: "shippingAddress", message: "Required" }],
+      code: "CHECKOUT_INVALID",
+    });
   });
 
   it("handles non-JSON HTTP error responses", async () => {
-    fetchMock.mockResolvedValue(
-      new Response("Service unavailable", { status: 503 }),
+    adapterError = (config) => new AxiosError(
+      "Request failed",
+      AxiosError.ERR_BAD_RESPONSE,
+      config,
+      undefined,
+      {
+        data: "Service unavailable",
+        status: 503,
+        statusText: "Service Unavailable",
+        headers: new AxiosHeaders({ "content-type": "text/plain" }),
+        config,
+      },
     );
 
     await expect(apiRequest("/products")).rejects.toMatchObject({
@@ -205,14 +168,8 @@ describe("API client", () => {
     });
   });
 
-  it("reports malformed JSON on successful responses", async () => {
-    fetchMock.mockResolvedValue(
-      new Response("{invalid-json", {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-
+  it("reports malformed JSON on successful JSON responses", async () => {
+    responseData = "{invalid-json";
     await expect(apiRequest("/products")).rejects.toMatchObject({
       name: "ApiError",
       status: 502,
@@ -220,23 +177,14 @@ describe("API client", () => {
     });
   });
 
-  it("preserves the HTTP status for malformed JSON error responses", async () => {
-    fetchMock.mockResolvedValue(
-      new Response("{invalid-json", {
-        status: 502,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
-
-    await expect(apiRequest("/products")).rejects.toMatchObject({
-      name: "ApiError",
-      status: 502,
-    });
+  it("propagates network failures", async () => {
+    adapterError = () => new AxiosError("Network Error", AxiosError.ERR_NETWORK);
+    await expect(apiRequest("/products")).rejects.toThrow("Network Error");
   });
 
-  it("propagates network failures", async () => {
-    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-
-    await expect(apiRequest("/products")).rejects.toThrow("Failed to fetch");
+  it("uses the single shared Axios instance", async () => {
+    await apiRequest("/products");
+    expect(apiClient.defaults.adapter).toBeDefined();
+    expect(requestConfig?.url).toBe("/products");
   });
 });

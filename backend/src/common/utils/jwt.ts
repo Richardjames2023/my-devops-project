@@ -4,7 +4,7 @@ import {
   ACCESS_TOKEN_EXPIRES_IN,
 } from "../../config/auth";
 
-export type AuthIdentityType = "CUSTOMER" | "STAFF";
+export type AuthIdentityType = "CUSTOMER" | "STAFF" | "DELIVERY_AGENT";
 
 export interface AccessTokenPayload {
   sub: string;

@@ -15,6 +15,7 @@ export const updateProductImageSchema = z
       .max(10_000, "Sort order is too large")
       .optional(),
     isPrimary: z.boolean().optional(),
+    productVariantId: z.uuid("Invalid product variant ID").nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one image field must be provided",

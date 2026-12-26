@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => {
   const updateCategory = vi.fn();
   const findProduct = vi.fn();
   const countProducts = vi.fn();
+  const countCategories = vi.fn();
   const updateProduct = vi.fn();
   const findVariant = vi.fn();
   const updateVariant = vi.fn();
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => {
     $queryRaw: queryRaw,
     category: {
       findUnique: findCategory,
+      count: countCategories,
       update: updateCategory,
     },
     product: {
@@ -33,6 +35,7 @@ const mocks = vi.hoisted(() => {
     updateCategory,
     findProduct,
     countProducts,
+    countCategories,
     updateProduct,
     findVariant,
     updateVariant,
@@ -97,6 +100,7 @@ describe("product and category lifecycle services", () => {
     mocks.findProduct.mockResolvedValue(productRecord);
     mocks.findCategory.mockResolvedValue({ id: categoryId, isActive: true });
     mocks.countProducts.mockResolvedValue(0);
+    mocks.countCategories.mockResolvedValue(0);
     mocks.updateProduct.mockResolvedValue({ id: productId });
     mocks.updateCategory.mockResolvedValue({ id: categoryId, isActive: false });
     mocks.findVariant.mockResolvedValue({
