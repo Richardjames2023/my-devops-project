@@ -1029,7 +1029,7 @@ async function fanOut(event: OutboxEvent, workerId: string): Promise<void> {
           data: inAppDrafts.map((draft) => ({
             outboxEventId: event.id, recipientType: draft.recipientType,
             customerUserId: draft.customerUserId, staffAccountId: draft.staffAccountId,
-            deliveryAgentAccountId: draft.deliveryAgentAccountId,
+            deliveryAgentAccountId: draft.deliveryAgentAccountId ?? null,
             category: draft.category, title: draft.title, body: draft.body,
             actionUrl: draft.actionUrl, metadata: draft.metadata,
           })),
