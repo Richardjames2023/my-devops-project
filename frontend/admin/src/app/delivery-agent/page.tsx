@@ -1354,7 +1354,7 @@ export default function DeliveryAgentWorkspace() {
                     <form onSubmit={vehicleForm.handleSubmit(registerAgentVehicle)} className="mt-4 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 sm:p-5">
                       <div>
                         <h3 className="text-sm font-semibold">Vehicle information</h3>
-                        <p className="mt-1 text-xs text-muted-foreground">Enter the details exactly as they appear on the vehicle documents.</p>
+                        <p className="mt-1 text-xs text-slate-500">Enter the details exactly as they appear on the vehicle documents.</p>
                       </div>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <FormField control={vehicleForm.control} name="vehicleType" render={({ field }) => (
@@ -1373,7 +1373,7 @@ export default function DeliveryAgentWorkspace() {
                           <FormItem>
                             <FormLabel>Ownership</FormLabel>
                             <Select onValueChange={field.onChange} value={field.value}>
-                              <FormControl><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose ownership"/></SelectTrigger></FormControl>
+                              <FormControl><SelectTrigger className="h-11 w-full rounded-xl border border-slate-200 bg-white text-slate-900 shadow-none focus-visible:border-[#0D62F1] focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"><SelectValue placeholder="Choose ownership"/></SelectTrigger></FormControl>
                               <SelectContent className="border-slate-200 bg-white text-slate-900">
                                 <SelectItem value="PERSONAL">Personally owned</SelectItem><SelectItem value="COMPANY">Company owned</SelectItem><SelectItem value="LEASED">Leased</SelectItem><SelectItem value="OTHER">Other</SelectItem>
                               </SelectContent>
@@ -1391,20 +1391,20 @@ export default function DeliveryAgentWorkspace() {
                         <FormField control={vehicleForm.control} name="make" render={({ field }) => (
                           <FormItem>
                             <FormLabel>Make</FormLabel>
-                            <FormControl><Input {...field} maxLength={100} placeholder="e.g. Honda" className="h-11 rounded-xl border-0 bg-muted/60"/></FormControl>
+                            <FormControl><Input {...field} maxLength={100} placeholder="e.g. Honda" className="h-11 rounded-xl border border-slate-200 bg-white text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:border-[#0D62F1] focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl>
                             <FormMessage/>
                           </FormItem>
                         )}/>
                         <FormField control={vehicleForm.control} name="model" render={({ field }) => (
                           <FormItem className="sm:col-span-2">
                             <FormLabel>Model</FormLabel>
-                            <FormControl><Input {...field} maxLength={100} placeholder="e.g. CG 125" className="h-11 rounded-xl border-0 bg-muted/60"/></FormControl>
+                            <FormControl><Input {...field} maxLength={100} placeholder="e.g. CG 125" className="h-11 rounded-xl border border-slate-200 bg-white text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:border-[#0D62F1] focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl>
                             <FormMessage/>
                           </FormItem>
                         )}/>
                       </div>
                       <div className="space-y-3 border-t border-slate-200 pt-4">
-                        <div><h3 className="text-sm font-semibold">Required vehicle documents</h3><p className="mt-1 text-xs text-muted-foreground">PDF, JPG or PNG. Maximum 10 MB per file.</p></div>
+                        <div><h3 className="text-sm font-semibold">Required vehicle documents</h3><p className="mt-1 text-xs text-slate-500">PDF, JPG or PNG. Maximum 10 MB per file.</p></div>
                         <div className="grid gap-4 sm:grid-cols-2">
                           {([
                             ["registration", "Vehicle registration document"],
