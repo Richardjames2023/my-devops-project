@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useDeliveryAgentSession } from "@/lib/delivery-agent-session";
 import { isNativeDeliveryAgentApp, startNativeDeliveryTracking, updateNativeDeliveryTrackingNotification, stopNativeDeliveryTracking } from "@/lib/delivery-tracking-native";
 import {
@@ -52,13 +56,14 @@ type AgentNotification = {
 type HistoryOutcome = "delivered" | "unsuccessful" | "returned";
 type HistoryFilter = "all" | HistoryOutcome;
 type AgentProfile = {
+  agentCode?: string;
   availabilityStatus: "OFFLINE" | "AVAILABLE" | "ON_DELIVERY" | "UNAVAILABLE";
   phone?: string | null;
   photoUrl?: string | null;
   emergencyContactName?: string | null;
   emergencyContactPhone?: string | null;
   emergencyContactRelationship?: string | null;
-  deliveryAgentAccount?: { firstName?: string | null; lastName?: string | null; email?: string | null };
+  deliveryAgentAccount?: { firstName?: string | null; lastName?: string | null; email?: string | null; status?: string | null };
   hubAssignments?: Array<{ hub?: { name?: string; address?: string | null; city?: string | null; state?: string | null } }>;
   vehicles?: unknown[];
 };
@@ -86,6 +91,27 @@ type ApiDelivery = {
 
 const activeBackendStatuses = ["ASSIGNED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"];
 const terminalBackendStatuses = ["DELIVERED", "FAILED", "CANCELLED", "RETURNED"];
+
+const agentProfileFormSchema = z.object({
+  phone: z.string().trim().refine((value) => !value || (value.length >= 7 && value.length <= 30), {
+    message: "Phone number must be between 7 and 30 characters.",
+  }),
+  photoUrl: z.string().trim().refine((value) => !value || z.string().url().safeParse(value).success, {
+    message: "Enter a valid profile photo URL.",
+  }),
+  emergencyContactName: z.string().trim().refine((value) => !value || (value.length >= 2 && value.length <= 160), {
+    message: "Emergency contact name must be between 2 and 160 characters.",
+  }),
+  emergencyContactPhone: z.string().trim().refine((value) => !value || (value.length >= 7 && value.length <= 30), {
+    message: "Emergency contact phone must be between 7 and 30 characters.",
+  }),
+  emergencyContactRelationship: z.string().trim().max(80, "Relationship must be 80 characters or fewer."),
+}).refine(
+  (values) => Object.values(values).some((value) => value.trim().length > 0),
+  { message: "Add at least one profile detail before saving.", path: ["root"] },
+);
+
+type AgentProfileFormValues = z.infer<typeof agentProfileFormSchema>;
 
 type NativeTrackingLifecycle = {
   deliveryId: string;
@@ -151,14 +177,18 @@ export default function DeliveryAgentWorkspace() {
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [agentProfile, setAgentProfile] = useState<AgentProfile | null>(null);
-  const [profileDraft, setProfileDraft] = useState({
-    phone: "",
-    photoUrl: "",
-    emergencyContactName: "",
-    emergencyContactPhone: "",
-    emergencyContactRelationship: "",
+  const profileForm = useForm<AgentProfileFormValues>({
+    resolver: zodResolver(agentProfileFormSchema),
+    defaultValues: {
+      phone: "",
+      photoUrl: "",
+      emergencyContactName: "",
+      emergencyContactPhone: "",
+      emergencyContactRelationship: "",
+    },
+    mode: "onBlur",
   });
-  const [profileSaving, setProfileSaving] = useState(false);
+  const profilePhotoUrl = profileForm.watch("photoUrl");
   const [apiError, setApiError] = useState("");
   const { request, account, signOut } = useDeliveryAgentSession();
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
@@ -253,7 +283,7 @@ export default function DeliveryAgentWorkspace() {
           if (active) {
             const profile = profilePayload.profile ?? null;
             setAgentProfile(profile);
-            setProfileDraft({
+            profileForm.reset({
               phone: profile?.phone ?? "",
               photoUrl: profile?.photoUrl ?? "",
               emergencyContactName: profile?.emergencyContactName ?? "",
@@ -273,7 +303,7 @@ export default function DeliveryAgentWorkspace() {
     };
     void loadWorkspace();
     return () => { active = false; };
-  }, [request]);
+  }, [profileForm, request]);
 
   useEffect(() => {
     if (!notice) return;
@@ -513,32 +543,26 @@ export default function DeliveryAgentWorkspace() {
     }
   };
 
-  const saveAgentProfile = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setProfileSaving(true);
+  const saveAgentProfile = async (values: AgentProfileFormValues) => {
+    const normalizedValues = {
+      phone: values.phone.trim() || null,
+      photoUrl: values.photoUrl.trim() || null,
+      emergencyContactName: values.emergencyContactName.trim() || null,
+      emergencyContactPhone: values.emergencyContactPhone.trim() || null,
+      emergencyContactRelationship: values.emergencyContactRelationship.trim() || null,
+    };
     try {
       const response = await request("/api/v1/deliveries/agent-profile/me", {
         method: "PATCH",
-        body: JSON.stringify({
-          phone: profileDraft.phone.trim() || null,
-          photoUrl: profileDraft.photoUrl.trim() || null,
-          emergencyContactName: profileDraft.emergencyContactName.trim() || null,
-          emergencyContactPhone: profileDraft.emergencyContactPhone.trim() || null,
-          emergencyContactRelationship: profileDraft.emergencyContactRelationship.trim() || null,
-        }),
+        body: JSON.stringify(normalizedValues),
       });
       const payload = await response.json().catch(() => ({})) as {
-        profile?: AgentProfile & {
-          photoUrl?: string | null;
-          emergencyContactName?: string | null;
-          emergencyContactPhone?: string | null;
-          emergencyContactRelationship?: string | null;
-        };
+        profile?: AgentProfile;
         message?: string;
       };
       if (!response.ok || !payload.profile) throw new Error(payload.message || "Unable to save your profile.");
       setAgentProfile(payload.profile);
-      setProfileDraft({
+      profileForm.reset({
         phone: payload.profile.phone ?? "",
         photoUrl: payload.profile.photoUrl ?? "",
         emergencyContactName: payload.profile.emergencyContactName ?? "",
@@ -548,8 +572,6 @@ export default function DeliveryAgentWorkspace() {
       setNotice("Your delivery partner profile has been saved.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to save your profile.");
-    } finally {
-      setProfileSaving(false);
     }
   };
 
@@ -1056,8 +1078,8 @@ export default function DeliveryAgentWorkspace() {
                 <div className="relative overflow-hidden bg-[#10213f] px-5 py-6 text-white sm:px-6">
                   <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full border-[24px] border-white/[0.06]" />
                   <div className="relative flex items-center gap-4">
-                    {profileDraft.photoUrl ? (
-                      <img src={profileDraft.photoUrl} alt="Profile" className="h-[72px] w-[72px] shrink-0 rounded-full border-2 border-white/30 object-cover" />
+                    {profilePhotoUrl ? (
+                      <img src={profilePhotoUrl} alt="Profile" className="h-[72px] w-[72px] shrink-0 rounded-full border-2 border-white/30 object-cover" />
                     ) : (
                       <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full border-2 border-white/20 bg-white/10 text-xl font-bold">{agentInitials}</div>
                     )}
@@ -1087,37 +1109,60 @@ export default function DeliveryAgentWorkspace() {
                     </div>
                     <p className="mt-2 text-[10px] leading-5 text-slate-500">Identity changes are managed by authorized ClickClickBuy operations staff. These details are not ordinary profile form fields.</p>
                   </section>
-                  <form onSubmit={saveAgentProfile} className="space-y-5">
+                  <Form {...profileForm}>
+                  <form onSubmit={profileForm.handleSubmit(saveAgentProfile)} className="space-y-5" noValidate>
                     <section>
                       <div className="mb-3"><h3 className="text-sm font-bold text-slate-900">Contact and profile details</h3><p className="mt-1 text-[11px] text-slate-500">Your existing information is loaded automatically. Update only what has changed.</p></div>
                       <div className="grid gap-4 sm:grid-cols-2">
-                        <label className="grid gap-2 text-xs font-semibold text-slate-700">Phone number
-                          <input type="tel" value={profileDraft.phone} onChange={(event) => setProfileDraft((current) => ({ ...current, phone: event.target.value }))} placeholder="Phone number not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" />
-                        </label>
-                        <label className="grid gap-2 text-xs font-semibold text-slate-700">Profile photo URL
-                          <input type="url" value={profileDraft.photoUrl} onChange={(event) => setProfileDraft((current) => ({ ...current, photoUrl: event.target.value }))} placeholder="Add a photo URL" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" />
-                        </label>
+                        <FormField control={profileForm.control} name="phone" render={({ field }) => (
+                          <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
+                            <FormLabel className="text-xs font-semibold text-slate-700">Phone number</FormLabel>
+                            <FormControl><input {...field} type="tel" placeholder="Phone number not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormMessage className="text-[11px]" />
+                          </FormItem>
+                        )} />
+                        <FormField control={profileForm.control} name="photoUrl" render={({ field }) => (
+                          <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
+                            <FormLabel className="text-xs font-semibold text-slate-700">Profile photo URL</FormLabel>
+                            <FormControl><input {...field} type="url" placeholder="Add a photo URL" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormMessage className="text-[11px]" />
+                          </FormItem>
+                        )} />
                       </div>
                     </section>
                     <section className="border-t border-slate-100 pt-5">
                       <div className="mb-3"><h3 className="text-sm font-bold text-slate-900">Emergency contact</h3><p className="mt-1 text-[11px] text-slate-500">Who should operations contact if we cannot reach you?</p></div>
                       <div className="grid gap-4 sm:grid-cols-2">
-                        <label className="grid gap-2 text-xs font-semibold text-slate-700">Contact name
-                          <input value={profileDraft.emergencyContactName} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactName: event.target.value }))} placeholder="Not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" />
-                        </label>
-                        <label className="grid gap-2 text-xs font-semibold text-slate-700">Contact phone
-                          <input type="tel" value={profileDraft.emergencyContactPhone} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactPhone: event.target.value }))} placeholder="Not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" />
-                        </label>
-                        <label className="grid gap-2 text-xs font-semibold text-slate-700 sm:col-span-2">Relationship
-                          <input value={profileDraft.emergencyContactRelationship} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactRelationship: event.target.value }))} placeholder="e.g. Parent, spouse or sibling" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" />
-                        </label>
+                        <FormField control={profileForm.control} name="emergencyContactName" render={({ field }) => (
+                          <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
+                            <FormLabel className="text-xs font-semibold text-slate-700">Contact name</FormLabel>
+                            <FormControl><input {...field} placeholder="Not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormMessage className="text-[11px]" />
+                          </FormItem>
+                        )} />
+                        <FormField control={profileForm.control} name="emergencyContactPhone" render={({ field }) => (
+                          <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
+                            <FormLabel className="text-xs font-semibold text-slate-700">Contact phone</FormLabel>
+                            <FormControl><input {...field} type="tel" placeholder="Not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormMessage className="text-[11px]" />
+                          </FormItem>
+                        )} />
+                        <FormField control={profileForm.control} name="emergencyContactRelationship" render={({ field }) => (
+                          <FormItem className="grid gap-2 text-xs font-semibold text-slate-700 sm:col-span-2">
+                            <FormLabel className="text-xs font-semibold text-slate-700">Relationship</FormLabel>
+                            <FormControl><input {...field} placeholder="e.g. Parent, spouse or sibling" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormMessage className="text-[11px]" />
+                          </FormItem>
+                        )} />
                       </div>
                     </section>
+                    {profileForm.formState.errors.root?.message && <p role="alert" className="text-[11px] font-medium text-rose-600">{profileForm.formState.errors.root.message}</p>}
                     <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
                       <p className="text-[10px] leading-5 text-slate-500">Your verified name and email are managed by authorized operations staff.</p>
-                      <button type="submit" disabled={profileSaving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1767f5] px-5 py-3 text-xs font-bold text-white shadow-[0_7px_18px_-10px_rgba(23,103,245,.9)] transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">{profileSaving ? "Saving changes..." : "Save profile changes"} <ArrowRight size={14}/></button>
+                      <button type="submit" disabled={profileForm.formState.isSubmitting} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1767f5] px-5 py-3 text-xs font-bold text-white shadow-[0_7px_18px_-10px_rgba(23,103,245,.9)] transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">{profileForm.formState.isSubmitting ? "Saving changes..." : "Save profile changes"} <ArrowRight size={14}/></button>
                     </div>
                   </form>
+                  </Form>
                 </div>
               </section>
               <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
