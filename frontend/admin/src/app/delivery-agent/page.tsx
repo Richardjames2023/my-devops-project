@@ -147,6 +147,14 @@ export default function DeliveryAgentWorkspace() {
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [agentProfile, setAgentProfile] = useState<AgentProfile | null>(null);
+  const [profileDraft, setProfileDraft] = useState({
+    phone: "",
+    photoUrl: "",
+    emergencyContactName: "",
+    emergencyContactPhone: "",
+    emergencyContactRelationship: "",
+  });
+  const [profileSaving, setProfileSaving] = useState(false);
   const [apiError, setApiError] = useState("");
   const { request, account, signOut } = useDeliveryAgentSession();
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
@@ -238,7 +246,17 @@ export default function DeliveryAgentWorkspace() {
         setJobs(mapped);
         if (profileResponse.ok) {
           const profilePayload = await profileResponse.json().catch(() => ({})) as { profile?: AgentProfile };
-          if (active) setAgentProfile(profilePayload.profile ?? null);
+          if (active) {
+            const profile = profilePayload.profile ?? null;
+            setAgentProfile(profile);
+            setProfileDraft({
+              phone: profile?.phone ?? "",
+              photoUrl: (profile as (AgentProfile & { photoUrl?: string | null }) | null)?.photoUrl ?? "",
+              emergencyContactName: (profile as (AgentProfile & { emergencyContactName?: string | null }) | null)?.emergencyContactName ?? "",
+              emergencyContactPhone: (profile as (AgentProfile & { emergencyContactPhone?: string | null }) | null)?.emergencyContactPhone ?? "",
+              emergencyContactRelationship: (profile as (AgentProfile & { emergencyContactRelationship?: string | null }) | null)?.emergencyContactRelationship ?? "",
+            });
+          }
         } else {
           const profilePayload = await profileResponse.json().catch(() => ({})) as { message?: string };
           if (active) setApiError(profilePayload.message || "Your delivery-agent profile could not be loaded.");
@@ -488,6 +506,46 @@ export default function DeliveryAgentWorkspace() {
       setNotice(nextStatus === "AVAILABLE" ? "You are now available for delivery assignments." : "Your availability is now offline.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to update availability.");
+    }
+  };
+
+  const saveAgentProfile = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setProfileSaving(true);
+    try {
+      const response = await request("/api/v1/deliveries/agent-profile/me", {
+        method: "PATCH",
+        body: JSON.stringify({
+          phone: profileDraft.phone.trim() || null,
+          photoUrl: profileDraft.photoUrl.trim() || null,
+          emergencyContactName: profileDraft.emergencyContactName.trim() || null,
+          emergencyContactPhone: profileDraft.emergencyContactPhone.trim() || null,
+          emergencyContactRelationship: profileDraft.emergencyContactRelationship.trim() || null,
+        }),
+      });
+      const payload = await response.json().catch(() => ({})) as {
+        profile?: AgentProfile & {
+          photoUrl?: string | null;
+          emergencyContactName?: string | null;
+          emergencyContactPhone?: string | null;
+          emergencyContactRelationship?: string | null;
+        };
+        message?: string;
+      };
+      if (!response.ok || !payload.profile) throw new Error(payload.message || "Unable to save your profile.");
+      setAgentProfile(payload.profile);
+      setProfileDraft({
+        phone: payload.profile.phone ?? "",
+        photoUrl: payload.profile.photoUrl ?? "",
+        emergencyContactName: payload.profile.emergencyContactName ?? "",
+        emergencyContactPhone: payload.profile.emergencyContactPhone ?? "",
+        emergencyContactRelationship: payload.profile.emergencyContactRelationship ?? "",
+      });
+      setNotice("Your delivery partner profile has been saved.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to save your profile.");
+    } finally {
+      setProfileSaving(false);
     }
   };
 
@@ -985,7 +1043,59 @@ export default function DeliveryAgentWorkspace() {
               <p className="text-center text-[9px] text-slate-400">ClickClickBuy delivery log · Assigned delivery records</p>
             </div>
           ) : (
-            <div><h1 className="text-2xl font-bold">My account</h1><p className="mt-1 text-xs text-slate-500">Your ClickClickBuy delivery partner details, assigned hub and vehicle records.</p><div className="mt-5 rounded-2xl bg-white p-5 ring-1 ring-slate-200/70"><div className="flex items-center gap-4"><div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">{agentInitials}</div><div><p className="text-base font-bold">{agentName}</p><p className="mt-1 text-xs text-slate-500">Delivery partner</p></div></div><div className="mt-5 grid gap-x-6 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0"><div className="flex justify-between py-3"><span className="text-slate-500">Phone number</span><span className="font-semibold">{agentProfile?.phone || "Not provided"}</span></div><div className="flex justify-between py-3"><span className="text-slate-500">Assigned hub</span><span className="font-semibold">{hubName} · {hubAddress}</span></div></div></div><button onClick={updateAgentAvailability} className="mt-3 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button><button onClick={() => void signOut()} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-slate-600">Sign out</button><div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">Vehicle records will appear here when the vehicle workspace is connected to the delivery APIs.</div></div>
+            <div className="space-y-5">
+              <div>
+                <h1 className="text-2xl font-bold">My account</h1>
+                <p className="mt-1 text-xs text-slate-500">Manage your delivery partner profile and contact details.</p>
+              </div>
+              <form onSubmit={saveAgentProfile} className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
+                <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
+                  {profileDraft.photoUrl ? (
+                    <img src={profileDraft.photoUrl} alt="Profile" className="h-16 w-16 rounded-full object-cover ring-2 ring-blue-100" />
+                  ) : (
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">{agentInitials}</div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-base font-bold">{agentName}</p>
+                    <p className="mt-1 text-xs text-slate-500">Delivery partner · {account?.email || agentProfile?.deliveryAgentAccount?.email || ""}</p>
+                  </div>
+                </div>
+                <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                  <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Phone number
+                    <input type="tel" value={profileDraft.phone} onChange={(event) => setProfileDraft((current) => ({ ...current, phone: event.target.value }))} placeholder="Enter your phone number" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                  </label>
+                  <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Profile photo URL
+                    <input type="url" value={profileDraft.photoUrl} onChange={(event) => setProfileDraft((current) => ({ ...current, photoUrl: event.target.value }))} placeholder="https://..." className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                  </label>
+                  <div className="sm:col-span-2 border-t border-slate-100 pt-4">
+                    <h2 className="text-sm font-bold text-slate-900">Emergency contact</h2>
+                    <p className="mt-1 text-xs text-slate-500">Who should we contact if we cannot reach you?</p>
+                  </div>
+                  <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Contact name
+                    <input value={profileDraft.emergencyContactName} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactName: event.target.value }))} placeholder="Full name" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                  </label>
+                  <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Contact phone
+                    <input type="tel" value={profileDraft.emergencyContactPhone} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactPhone: event.target.value }))} placeholder="Phone number" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                  </label>
+                  <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">Relationship
+                    <input value={profileDraft.emergencyContactRelationship} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactRelationship: event.target.value }))} placeholder="e.g. Spouse, parent, sibling" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                  </label>
+                </div>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <p className="text-[11px] text-slate-500">Your name and assigned hub are managed by ClickClickBuy operations.</p>
+                  <button type="submit" disabled={profileSaving} className="rounded-xl bg-[#1767f5] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">{profileSaving ? "Saving..." : "Save profile changes"}</button>
+                </div>
+              </form>
+              <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
+                <h2 className="text-sm font-bold text-slate-900">Work details</h2>
+                <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+                  <div><p className="text-slate-500">Assigned hub</p><p className="mt-1 font-semibold text-slate-900">{hubName}</p><p className="mt-1 text-slate-500">{hubAddress}</p></div>
+                  <div><p className="text-slate-500">Availability</p><p className="mt-1 font-semibold text-slate-900">{online ? "Available" : "Offline"}</p><button type="button" onClick={updateAgentAvailability} className="mt-2 rounded-lg border border-slate-200 px-3 py-2 font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button></div>
+                </div>
+              </section>
+              <button onClick={() => void signOut()} className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-slate-600">Sign out</button>
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">Vehicle records will appear here when the vehicle workspace is connected to the delivery APIs.</div>
+            </div>
           )}
             </>
           )}
