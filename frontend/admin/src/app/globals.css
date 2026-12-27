@@ -1490,6 +1490,25 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   }
 }
 
+/* Keep delivery-agent profile and vehicle forms on the ClickClickBuy brand fonts.
+   SelectContent is portalled outside the workspace, so it needs an explicit font too. */
+#delivery-agent-app.delivery-agent-workspace :is(.agent-profile-form, .agent-vehicle-form) {
+  font-family: "Aftika", Arial, sans-serif;
+}
+
+#delivery-agent-app.delivery-agent-workspace :is(.agent-profile-form, .agent-vehicle-form) :is(label, input, button, select, textarea, p, span) {
+  font-family: "Aftika", Arial, sans-serif;
+}
+
+#delivery-agent-app.delivery-agent-workspace :is(.agent-profile-form, .agent-vehicle-form) :is(h2, h3, h4) {
+  font-family: "Aftika Soft", "Aftika", Arial, sans-serif;
+}
+
+.agent-vehicle-select-content,
+.agent-vehicle-select-content * {
+  font-family: "Aftika", Arial, sans-serif !important;
+}
+
 /* Delivery-agent desktop toast placement */
 @media (min-width: 640px) {
   .agent-notice-toast {
