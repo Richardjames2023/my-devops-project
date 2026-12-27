@@ -1,10 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDeliveryAgentSession } from "@/lib/delivery-agent-session";
 import { isNativeDeliveryAgentApp, startNativeDeliveryTracking, updateNativeDeliveryTrackingNotification, stopNativeDeliveryTracking } from "@/lib/delivery-tracking-native";
 import {
@@ -71,13 +74,6 @@ type AgentVehicleProfile = {
   isActive: boolean;
 };
 
-type AgentVehicleFormValues = {
-  vehicleType: "MOTORCYCLE" | "CAR" | "VAN" | "BICYCLE" | "TRUCK" | "OTHER";
-  ownershipType: "PERSONAL" | "COMPANY" | "LEASED" | "OTHER";
-  registrationNumber: string;
-  make: string;
-  model: string;
-};
 
 type AgentVehicleDocumentFiles = {
   registration: File | null;
@@ -142,6 +138,15 @@ const agentProfileFormSchema = z.object({
 );
 
 type AgentProfileFormValues = z.infer<typeof agentProfileFormSchema>;
+
+const agentVehicleFormSchema = z.object({
+  vehicleType: z.enum(["MOTORCYCLE", "CAR", "VAN", "BICYCLE", "TRUCK", "OTHER"]),
+  ownershipType: z.enum(["PERSONAL", "COMPANY", "LEASED", "OTHER"]),
+  registrationNumber: z.string().trim().min(2, "Enter the vehicle registration number.").max(40, "Registration number must be 40 characters or fewer."),
+  make: z.string().trim().max(100, "Make must be 100 characters or fewer."),
+  model: z.string().trim().max(100, "Model must be 100 characters or fewer."),
+});
+type AgentVehicleFormValues = z.infer<typeof agentVehicleFormSchema>;
 
 type NativeTrackingLifecycle = {
   deliveryId: string;
@@ -210,12 +215,16 @@ export default function DeliveryAgentWorkspace() {
   const [showVehicleForm, setShowVehicleForm] = useState(false);
   const [vehicleSaving, setVehicleSaving] = useState(false);
   const [vehicleError, setVehicleError] = useState("");
-  const [vehicleForm, setVehicleForm] = useState<AgentVehicleFormValues>({
-    vehicleType: "MOTORCYCLE",
-    ownershipType: "PERSONAL",
-    registrationNumber: "",
-    make: "",
-    model: "",
+  const vehicleForm = useForm<AgentVehicleFormValues>({
+    resolver: zodResolver(agentVehicleFormSchema),
+    defaultValues: {
+      vehicleType: "MOTORCYCLE",
+      ownershipType: "PERSONAL",
+      registrationNumber: "",
+      make: "",
+      model: "",
+    },
+    mode: "onBlur",
   });
   const [vehicleDocuments, setVehicleDocuments] = useState<AgentVehicleDocumentFiles>({
     registration: null,
@@ -597,8 +606,7 @@ export default function DeliveryAgentWorkspace() {
     setAgentProfile((current) => current ? { ...current, vehicles: payload.vehicles ?? [] } : current);
   };
 
-  const registerAgentVehicle = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const registerAgentVehicle = async (values: AgentVehicleFormValues) => {
     setVehicleError("");
     const requiredDocuments: Array<keyof AgentVehicleDocumentFiles> = ["registration", "insurance", "roadworthiness"];
     for (const type of requiredDocuments) {
@@ -623,11 +631,11 @@ export default function DeliveryAgentWorkspace() {
       const response = await request("/api/v1/deliveries/agent-profile/me/vehicles", {
         method: "POST",
         body: JSON.stringify({
-          vehicleType: vehicleForm.vehicleType,
-          ownershipType: vehicleForm.ownershipType,
-          registrationNumber: vehicleForm.registrationNumber.trim(),
-          make: vehicleForm.make.trim() || null,
-          model: vehicleForm.model.trim() || null,
+          vehicleType: values.vehicleType,
+          ownershipType: values.ownershipType,
+          registrationNumber: values.registrationNumber.trim(),
+          make: values.make.trim() || null,
+          model: values.model.trim() || null,
         }),
       });
       const payload = await response.json().catch(() => ({})) as { vehicle?: AgentVehicleProfile; message?: string };
@@ -652,7 +660,7 @@ export default function DeliveryAgentWorkspace() {
       }
 
       await refreshAgentVehicles();
-      setVehicleForm({ vehicleType: "MOTORCYCLE", ownershipType: "PERSONAL", registrationNumber: "", make: "", model: "" });
+      vehicleForm.reset();
       setVehicleDocuments({ registration: null, insurance: null, roadworthiness: null });
       setShowVehicleForm(false);
       setNotice("Vehicle registered and all documents submitted for operations verification.");
@@ -1342,59 +1350,85 @@ export default function DeliveryAgentWorkspace() {
                 {vehicleError && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{vehicleError}</p>}
 
                 {showVehicleForm && (
-                  <form onSubmit={registerAgentVehicle} className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">Vehicle information</h3>
-                      <p className="mt-1 text-[11px] text-slate-500">Enter the details exactly as they appear on the vehicle documents.</p>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Vehicle type
-                        <select required value={vehicleForm.vehicleType} onChange={(event) => setVehicleForm((current) => ({ ...current, vehicleType: event.target.value as AgentVehicleFormValues["vehicleType"] }))} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-[#438bd4] focus:ring-2 focus:ring-blue-100">
-                          <option value="MOTORCYCLE">Motorcycle</option><option value="CAR">Car</option><option value="VAN">Van</option><option value="BICYCLE">Bicycle</option><option value="TRUCK">Truck</option><option value="OTHER">Other</option>
-                        </select>
-                      </label>
-                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Ownership
-                        <select required value={vehicleForm.ownershipType} onChange={(event) => setVehicleForm((current) => ({ ...current, ownershipType: event.target.value as AgentVehicleFormValues["ownershipType"] }))} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-[#438bd4] focus:ring-2 focus:ring-blue-100">
-                          <option value="PERSONAL">Personally owned</option><option value="COMPANY">Company owned</option><option value="LEASED">Leased</option><option value="OTHER">Other</option>
-                        </select>
-                      </label>
-                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Registration number
-                        <input required minLength={2} maxLength={40} value={vehicleForm.registrationNumber} onChange={(event) => setVehicleForm((current) => ({ ...current, registrationNumber: event.target.value.toUpperCase() }))} placeholder="e.g. KTN 123 XY" className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-[#438bd4] focus:ring-2 focus:ring-blue-100"/>
-                      </label>
-                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Make
-                        <input maxLength={100} value={vehicleForm.make} onChange={(event) => setVehicleForm((current) => ({ ...current, make: event.target.value }))} placeholder="e.g. Honda" className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-[#438bd4] focus:ring-2 focus:ring-blue-100"/>
-                      </label>
-                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">Model
-                        <input maxLength={100} value={vehicleForm.model} onChange={(event) => setVehicleForm((current) => ({ ...current, model: event.target.value }))} placeholder="e.g. CG 125" className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-[#438bd4] focus:ring-2 focus:ring-blue-100"/>
-                      </label>
-                    </div>
-                    <div className="border-t border-slate-200 pt-4">
-                      <h3 className="text-sm font-bold text-slate-900">Required vehicle documents</h3>
-                      <p className="mt-1 text-[11px] text-slate-500">PDF, JPG or PNG. Maximum 10 MB per file.</p>
-                      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {([
-                          ["registration", "Vehicle registration document"],
-                          ["insurance", "Insurance certificate"],
-                          ["roadworthiness", "Roadworthiness certificate"],
-                        ] as const).map(([type, label]) => (
-                          <label key={type} className="grid gap-1.5 text-xs font-semibold text-slate-700">
-                            {label} <span className="text-red-600">*</span>
-                            <span className="flex min-h-10 items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 font-normal text-slate-600">
-                              <Upload size={14} className="shrink-0 text-slate-400"/>
-                              <span className="min-w-0 truncate">{vehicleDocuments[type]?.name || "Choose document"}</span>
-                              <input type="file" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => setVehicleDocuments((current) => ({ ...current, [type]: event.target.files?.[0] ?? null }))}/>
-                            </span>
-                          </label>
-                        ))}
+                  <Form {...vehicleForm}>
+                    <form onSubmit={vehicleForm.handleSubmit(registerAgentVehicle)} className="mt-4 space-y-5 rounded-2xl bg-muted/20 p-4 sm:p-5">
+                      <div>
+                        <h3 className="text-sm font-semibold">Vehicle information</h3>
+                        <p className="mt-1 text-xs text-muted-foreground">Enter the details exactly as they appear on the vehicle documents.</p>
                       </div>
-                    </div>
-                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                      <button type="button" onClick={() => { setShowVehicleForm(false); setVehicleError(""); }} disabled={vehicleSaving} className="min-h-10 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600">Cancel</button>
-                      <button type="submit" disabled={vehicleSaving} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#1767f5] px-4 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60">
-                        {vehicleSaving ? <><RefreshCw size={14} className="animate-spin"/> Registering and uploading…</> : <><Upload size={14}/> Submit vehicle for verification</>}
-                      </button>
-                    </div>
-                  </form>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <FormField control={vehicleForm.control} name="vehicleType" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Vehicle type</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose vehicle type"/></SelectTrigger></FormControl>
+                              <SelectContent>
+                                <SelectItem value="MOTORCYCLE">Motorcycle</SelectItem><SelectItem value="CAR">Car</SelectItem><SelectItem value="VAN">Van</SelectItem><SelectItem value="BICYCLE">Bicycle</SelectItem><SelectItem value="TRUCK">Truck</SelectItem><SelectItem value="OTHER">Other</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage/>
+                          </FormItem>
+                        )}/>
+                        <FormField control={vehicleForm.control} name="ownershipType" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Ownership</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose ownership"/></SelectTrigger></FormControl>
+                              <SelectContent>
+                                <SelectItem value="PERSONAL">Personally owned</SelectItem><SelectItem value="COMPANY">Company owned</SelectItem><SelectItem value="LEASED">Leased</SelectItem><SelectItem value="OTHER">Other</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage/>
+                          </FormItem>
+                        )}/>
+                        <FormField control={vehicleForm.control} name="registrationNumber" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Registration number</FormLabel>
+                            <FormControl><Input {...field} onChange={(event) => field.onChange(event.target.value.toUpperCase())} maxLength={40} placeholder="e.g. KTN 123 XY" className="h-11 rounded-xl border-0 bg-muted/60"/></FormControl>
+                            <FormMessage/>
+                          </FormItem>
+                        )}/>
+                        <FormField control={vehicleForm.control} name="make" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Make</FormLabel>
+                            <FormControl><Input {...field} maxLength={100} placeholder="e.g. Honda" className="h-11 rounded-xl border-0 bg-muted/60"/></FormControl>
+                            <FormMessage/>
+                          </FormItem>
+                        )}/>
+                        <FormField control={vehicleForm.control} name="model" render={({ field }) => (
+                          <FormItem className="sm:col-span-2">
+                            <FormLabel>Model</FormLabel>
+                            <FormControl><Input {...field} maxLength={100} placeholder="e.g. CG 125" className="h-11 rounded-xl border-0 bg-muted/60"/></FormControl>
+                            <FormMessage/>
+                          </FormItem>
+                        )}/>
+                      </div>
+                      <div className="space-y-3 border-t border-border/60 pt-4">
+                        <div><h3 className="text-sm font-semibold">Required vehicle documents</h3><p className="mt-1 text-xs text-muted-foreground">PDF, JPG or PNG. Maximum 10 MB per file.</p></div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          {([
+                            ["registration", "Vehicle registration document"],
+                            ["insurance", "Insurance certificate"],
+                            ["roadworthiness", "Roadworthiness certificate"],
+                          ] as const).map(([type, label]) => (
+                            <div key={type} className="space-y-2 text-sm">
+                              <label htmlFor={`vehicle-document-${type}`} className="text-sm font-medium leading-none">{label} <span className="text-destructive">*</span></label>
+                              <label htmlFor={`vehicle-document-${type}`} className="flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-muted/60 px-3 text-sm text-muted-foreground transition hover:bg-muted">
+                                <Upload size={14}/><span className="min-w-0 truncate">{vehicleDocuments[type]?.name || "Choose document"}</span>
+                              </label>
+                              <input id={`vehicle-document-${type}`} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => setVehicleDocuments((current) => ({ ...current, [type]: event.target.files?.[0] ?? null }))}/>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:justify-end">
+                        <Button type="button" variant="outline" onClick={() => { setShowVehicleForm(false); setVehicleError(""); }} disabled={vehicleSaving}>Cancel</Button>
+                        <Button type="submit" disabled={vehicleSaving} className="bg-[#0D62F1] hover:bg-[#0b55d1]">
+                          {vehicleSaving ? <><RefreshCw size={14} className="mr-2 animate-spin"/> Registering and uploading…</> : <><Upload size={14} className="mr-2"/> Submit vehicle for verification</>}
+                        </Button>
+                      </div>
+                    </form>
+                  </Form>
                 )}
 
                 {agentProfile?.vehicles?.length ? (
