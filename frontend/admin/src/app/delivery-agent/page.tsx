@@ -1351,7 +1351,7 @@ export default function DeliveryAgentWorkspace() {
 
                 {showVehicleForm && (
                   <Form {...vehicleForm}>
-                    <form onSubmit={vehicleForm.handleSubmit(registerAgentVehicle)} className="mt-4 space-y-5 rounded-2xl bg-muted/20 p-4 sm:p-5">
+                    <form onSubmit={vehicleForm.handleSubmit(registerAgentVehicle)} className="mt-4 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 sm:p-5">
                       <div>
                         <h3 className="text-sm font-semibold">Vehicle information</h3>
                         <p className="mt-1 text-xs text-muted-foreground">Enter the details exactly as they appear on the vehicle documents.</p>
@@ -1361,8 +1361,8 @@ export default function DeliveryAgentWorkspace() {
                           <FormItem>
                             <FormLabel>Vehicle type</FormLabel>
                             <Select onValueChange={field.onChange} value={field.value}>
-                              <FormControl><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose vehicle type"/></SelectTrigger></FormControl>
-                              <SelectContent>
+                              <FormControl><SelectTrigger className="h-11 w-full rounded-xl border border-slate-200 bg-white text-slate-900 shadow-none focus-visible:border-[#0D62F1] focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"><SelectValue placeholder="Choose vehicle type"/></SelectTrigger></FormControl>
+                              <SelectContent className="border-slate-200 bg-white text-slate-900">
                                 <SelectItem value="MOTORCYCLE">Motorcycle</SelectItem><SelectItem value="CAR">Car</SelectItem><SelectItem value="VAN">Van</SelectItem><SelectItem value="BICYCLE">Bicycle</SelectItem><SelectItem value="TRUCK">Truck</SelectItem><SelectItem value="OTHER">Other</SelectItem>
                               </SelectContent>
                             </Select>
@@ -1374,7 +1374,7 @@ export default function DeliveryAgentWorkspace() {
                             <FormLabel>Ownership</FormLabel>
                             <Select onValueChange={field.onChange} value={field.value}>
                               <FormControl><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose ownership"/></SelectTrigger></FormControl>
-                              <SelectContent>
+                              <SelectContent className="border-slate-200 bg-white text-slate-900">
                                 <SelectItem value="PERSONAL">Personally owned</SelectItem><SelectItem value="COMPANY">Company owned</SelectItem><SelectItem value="LEASED">Leased</SelectItem><SelectItem value="OTHER">Other</SelectItem>
                               </SelectContent>
                             </Select>
@@ -1384,7 +1384,7 @@ export default function DeliveryAgentWorkspace() {
                         <FormField control={vehicleForm.control} name="registrationNumber" render={({ field }) => (
                           <FormItem>
                             <FormLabel>Registration number</FormLabel>
-                            <FormControl><Input {...field} onChange={(event) => field.onChange(event.target.value.toUpperCase())} maxLength={40} placeholder="e.g. KTN 123 XY" className="h-11 rounded-xl border-0 bg-muted/60"/></FormControl>
+                            <FormControl><Input {...field} onChange={(event) => field.onChange(event.target.value.toUpperCase())} maxLength={40} placeholder="e.g. KTN 123 XY" className="h-11 rounded-xl border border-slate-200 bg-white text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:border-[#0D62F1] focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl>
                             <FormMessage/>
                           </FormItem>
                         )}/>
@@ -1403,7 +1403,7 @@ export default function DeliveryAgentWorkspace() {
                           </FormItem>
                         )}/>
                       </div>
-                      <div className="space-y-3 border-t border-border/60 pt-4">
+                      <div className="space-y-3 border-t border-slate-200 pt-4">
                         <div><h3 className="text-sm font-semibold">Required vehicle documents</h3><p className="mt-1 text-xs text-muted-foreground">PDF, JPG or PNG. Maximum 10 MB per file.</p></div>
                         <div className="grid gap-4 sm:grid-cols-2">
                           {([
@@ -1413,7 +1413,7 @@ export default function DeliveryAgentWorkspace() {
                           ] as const).map(([type, label]) => (
                             <div key={type} className="space-y-2 text-sm">
                               <label htmlFor={`vehicle-document-${type}`} className="text-sm font-medium leading-none">{label} <span className="text-destructive">*</span></label>
-                              <label htmlFor={`vehicle-document-${type}`} className="flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-muted/60 px-3 text-sm text-muted-foreground transition hover:bg-muted">
+                              <label htmlFor={`vehicle-document-${type}`} className="flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 text-sm text-slate-600 transition hover:border-blue-400 hover:bg-slate-50">
                                 <Upload size={14}/><span className="min-w-0 truncate">{vehicleDocuments[type]?.name || "Choose document"}</span>
                               </label>
                               <input id={`vehicle-document-${type}`} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => setVehicleDocuments((current) => ({ ...current, [type]: event.target.files?.[0] ?? null }))}/>
@@ -1421,9 +1421,9 @@ export default function DeliveryAgentWorkspace() {
                           ))}
                         </div>
                       </div>
-                      <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:justify-end">
-                        <Button type="button" variant="outline" onClick={() => { setShowVehicleForm(false); setVehicleError(""); }} disabled={vehicleSaving}>Cancel</Button>
-                        <Button type="submit" disabled={vehicleSaving} className="bg-[#0D62F1] hover:bg-[#0b55d1]">
+                      <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
+                        <Button type="button" onClick={() => { setShowVehicleForm(false); setVehicleError(""); }} disabled={vehicleSaving} className="border border-slate-200 bg-white text-slate-700 shadow-none hover:bg-slate-50">Cancel</Button>
+                        <Button type="submit" disabled={vehicleSaving} className="bg-[#0D62F1] text-white hover:bg-[#0b55d1]">
                           {vehicleSaving ? <><RefreshCw size={14} className="mr-2 animate-spin"/> Registering and uploading…</> : <><Upload size={14} className="mr-2"/> Submit vehicle for verification</>}
                         </Button>
                       </div>
