@@ -1052,44 +1052,74 @@ export default function DeliveryAgentWorkspace() {
                 <h1 className="text-2xl font-bold">My account</h1>
                 <p className="mt-1 text-xs text-slate-500">Manage your delivery partner profile and contact details.</p>
               </div>
-              <form onSubmit={saveAgentProfile} className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
-                <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
-                  {profileDraft.photoUrl ? (
-                    <img src={profileDraft.photoUrl} alt="Profile" className="h-16 w-16 rounded-full object-cover ring-2 ring-blue-100" />
-                  ) : (
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#e7efff] text-lg font-bold text-[#0d62f1]">{agentInitials}</div>
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-base font-bold">{agentName}</p>
-                    <p className="mt-1 text-xs text-slate-500">Delivery partner · {account?.email || agentProfile?.deliveryAgentAccount?.email || ""}</p>
+              <section className="overflow-hidden rounded-[24px] bg-white shadow-[0_12px_34px_-24px_rgba(15,23,42,.28)] ring-1 ring-slate-200/70">
+                <div className="relative overflow-hidden bg-[#10213f] px-5 py-6 text-white sm:px-6">
+                  <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full border-[24px] border-white/[0.06]" />
+                  <div className="relative flex items-center gap-4">
+                    {profileDraft.photoUrl ? (
+                      <img src={profileDraft.photoUrl} alt="Profile" className="h-[72px] w-[72px] shrink-0 rounded-full border-2 border-white/30 object-cover" />
+                    ) : (
+                      <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full border-2 border-white/20 bg-white/10 text-xl font-bold">{agentInitials}</div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-bold uppercase tracking-[.16em] text-blue-200">Delivery partner account</p>
+                      <h2 className="mt-1 truncate text-lg font-bold">{agentName}</h2>
+                      <p className="mt-1 truncate text-xs text-blue-100/75">{account?.email || agentProfile?.deliveryAgentAccount?.email || "Email not available"}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold text-emerald-200">ACCOUNT</span>
                   </div>
                 </div>
-                <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Phone number
-                    <input type="tel" value={profileDraft.phone} onChange={(event) => setProfileDraft((current) => ({ ...current, phone: event.target.value }))} placeholder="Enter your phone number" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-                  </label>
-                  <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Profile photo URL
-                    <input type="url" value={profileDraft.photoUrl} onChange={(event) => setProfileDraft((current) => ({ ...current, photoUrl: event.target.value }))} placeholder="https://..." className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-                  </label>
-                  <div className="sm:col-span-2 border-t border-slate-100 pt-4">
-                    <h2 className="text-sm font-bold text-slate-900">Emergency contact</h2>
-                    <p className="mt-1 text-xs text-slate-500">Who should we contact if we cannot reach you?</p>
-                  </div>
-                  <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Contact name
-                    <input value={profileDraft.emergencyContactName} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactName: event.target.value }))} placeholder="Full name" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-                  </label>
-                  <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Contact phone
-                    <input type="tel" value={profileDraft.emergencyContactPhone} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactPhone: event.target.value }))} placeholder="Phone number" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-                  </label>
-                  <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">Relationship
-                    <input value={profileDraft.emergencyContactRelationship} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactRelationship: event.target.value }))} placeholder="e.g. Spouse, parent, sibling" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-                  </label>
+                <div className="space-y-6 p-5 sm:p-6">
+                  <section>
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <div><h3 className="text-sm font-bold text-slate-900">Verified identity</h3><p className="mt-1 text-[11px] text-slate-500">Loaded from your delivery-agent account.</p></div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-[9px] font-bold text-emerald-700"><ShieldCheck size={12}/> Protected</span>
+                    </div>
+                    <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100">
+                      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                        <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Full name</p><p className="mt-1 truncate text-sm font-semibold text-slate-900">{agentName}</p></div>
+                        <ShieldCheck size={16} className="shrink-0 text-slate-400"/>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                        <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Email address</p><p className="mt-1 truncate text-sm font-semibold text-slate-900">{account?.email || agentProfile?.deliveryAgentAccount?.email || "Not provided"}</p></div>
+                        <ShieldCheck size={16} className="shrink-0 text-slate-400"/>
+                      </div>
+                    </div>
+                    <p className="mt-2 text-[10px] leading-5 text-slate-500">Identity changes are managed by authorized ClickClickBuy operations staff. These details are not ordinary profile form fields.</p>
+                  </section>
+                  <form onSubmit={saveAgentProfile} className="space-y-5">
+                    <section>
+                      <div className="mb-3"><h3 className="text-sm font-bold text-slate-900">Contact and profile details</h3><p className="mt-1 text-[11px] text-slate-500">Your existing information is loaded automatically. Update only what has changed.</p></div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="grid gap-2 text-xs font-semibold text-slate-700">Phone number
+                          <input type="tel" value={profileDraft.phone} onChange={(event) => setProfileDraft((current) => ({ ...current, phone: event.target.value }))} placeholder="Phone number not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" />
+                        </label>
+                        <label className="grid gap-2 text-xs font-semibold text-slate-700">Profile photo URL
+                          <input type="url" value={profileDraft.photoUrl} onChange={(event) => setProfileDraft((current) => ({ ...current, photoUrl: event.target.value }))} placeholder="Add a photo URL" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" />
+                        </label>
+                      </div>
+                    </section>
+                    <section className="border-t border-slate-100 pt-5">
+                      <div className="mb-3"><h3 className="text-sm font-bold text-slate-900">Emergency contact</h3><p className="mt-1 text-[11px] text-slate-500">Who should operations contact if we cannot reach you?</p></div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="grid gap-2 text-xs font-semibold text-slate-700">Contact name
+                          <input value={profileDraft.emergencyContactName} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactName: event.target.value }))} placeholder="Not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" />
+                        </label>
+                        <label className="grid gap-2 text-xs font-semibold text-slate-700">Contact phone
+                          <input type="tel" value={profileDraft.emergencyContactPhone} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactPhone: event.target.value }))} placeholder="Not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" />
+                        </label>
+                        <label className="grid gap-2 text-xs font-semibold text-slate-700 sm:col-span-2">Relationship
+                          <input value={profileDraft.emergencyContactRelationship} onChange={(event) => setProfileDraft((current) => ({ ...current, emergencyContactRelationship: event.target.value }))} placeholder="e.g. Parent, spouse or sibling" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" />
+                        </label>
+                      </div>
+                    </section>
+                    <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-[10px] leading-5 text-slate-500">Your verified name and email are managed by authorized operations staff.</p>
+                      <button type="submit" disabled={profileSaving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1767f5] px-5 py-3 text-xs font-bold text-white shadow-[0_7px_18px_-10px_rgba(23,103,245,.9)] transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">{profileSaving ? "Saving changes..." : "Save profile changes"} <ArrowRight size={14}/></button>
+                    </div>
+                  </form>
                 </div>
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                  <p className="text-[11px] text-slate-500">Your name and assigned hub are managed by ClickClickBuy operations.</p>
-                  <button type="submit" disabled={profileSaving} className="rounded-xl bg-[#1767f5] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">{profileSaving ? "Saving..." : "Save profile changes"}</button>
-                </div>
-              </form>
+              </section>
               <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
                 <h2 className="text-sm font-bold text-slate-900">Work details</h2>
                 <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
