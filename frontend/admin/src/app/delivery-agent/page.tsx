@@ -1159,7 +1159,7 @@ export default function DeliveryAgentWorkspace() {
                     </section>
                     <section className="border-t border-slate-100 pt-5">
                       <div className="mb-3"><h3 className="text-sm font-bold text-slate-900">Emergency contact</h3><p className="mt-1 text-[11px] text-slate-500">Who should operations contact if we cannot reach you?</p></div>
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div className="agent-profile-field-grid gap-4">
                         <FormField control={profileForm.control} name="emergencyContactName" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Contact name</FormLabel>
