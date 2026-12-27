@@ -1405,18 +1405,89 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   }
 }
 
-/* One restrained keyboard focus indicator: no stacked outline and glow. */
-#delivery-agent-app.delivery-agent-workspace input.agent-profile-input:focus {
-  outline: none !important;
+/* Delivery-agent profile inputs mirror the established staff-login field states. */
+#delivery-agent-app.delivery-agent-workspace .agent-profile-input-shell {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 50px;
+  align-items: center;
+  border: 1px solid #DCE3ED;
+  border-radius: 9px;
+  padding: 0 11px;
+  background: #FFFFFF;
+  color: #7C8BA0;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+
+#delivery-agent-app.delivery-agent-workspace .agent-profile-input-shell:focus-within {
+  border-color: #438BD4;
+  box-shadow: 0 0 0 3px rgba(67,139,212,.12);
+}
+
+#delivery-agent-app.delivery-agent-workspace .agent-profile-input-shell:has(input[aria-invalid="true"]) {
+  min-height: 58px;
+  padding-bottom: 13px;
+  border-color: #D92D20;
+  background: #FFFAFA;
+}
+
+#delivery-agent-app.delivery-agent-workspace .agent-profile-input-shell:has(input[aria-invalid="true"]):focus-within {
+  border-color: #D92D20;
+  box-shadow: 0 0 0 3px rgba(217,45,32,.10);
+}
+
+#delivery-agent-app.delivery-agent-workspace .agent-profile-input {
+  min-height: 48px;
+  border: 0;
+  outline: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  color: #172B49;
+  background: transparent;
   box-shadow: none !important;
 }
 
-#delivery-agent-app.delivery-agent-workspace input.agent-profile-input:focus-visible {
-  outline: 2px solid #0D62F1 !important;
-  outline-offset: 2px !important;
-  border-color: #0D62F1 !important;
+#delivery-agent-app.delivery-agent-workspace .agent-profile-input:focus,
+#delivery-agent-app.delivery-agent-workspace .agent-profile-input:focus-visible {
+  outline: 0 !important;
   box-shadow: none !important;
-  background: #FFFFFF !important;
+}
+
+#delivery-agent-app.delivery-agent-workspace .agent-profile-input-shell:has(input[aria-invalid="true"]) .agent-profile-input {
+  min-height: 48px;
+  padding-bottom: 12px;
+}
+
+#delivery-agent-app.delivery-agent-workspace .agent-profile-input-shell [data-slot="form-message"] {
+  position: absolute;
+  right: 9px;
+  bottom: 4px;
+  left: 11px;
+  display: block;
+  overflow: hidden;
+  margin: 0;
+  color: #C62828;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (min-width: 701px) {
+  #delivery-agent-app.delivery-agent-workspace .agent-profile-input-shell {
+    min-height: 52px;
+  }
+
+  #delivery-agent-app.delivery-agent-workspace .agent-profile-input-shell:has(input[aria-invalid="true"]) {
+    min-height: 58px;
+  }
+
+  #delivery-agent-app.delivery-agent-workspace .agent-profile-input {
+    min-height: 48px;
+  }
 }
 
 /* Delivery-agent desktop toast placement */
