@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -597,7 +597,7 @@ export default function DeliveryAgentWorkspace() {
     setAgentProfile((current) => current ? { ...current, vehicles: payload.vehicles ?? [] } : current);
   };
 
-  const registerAgentVehicle = async (event: React.FormEvent<HTMLFormElement>) => {
+  const registerAgentVehicle = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setVehicleError("");
     const requiredDocuments: Array<keyof AgentVehicleDocumentFiles> = ["registration", "insurance", "roadworthiness"];
@@ -663,6 +663,36 @@ export default function DeliveryAgentWorkspace() {
       setVehicleError(error instanceof Error ? error.message : "Unable to register this vehicle.");
     } finally {
       setVehicleSaving(false);
+    }
+  };
+
+  const uploadVehicleDocument = async (
+    vehicleId: string,
+    type: keyof AgentVehicleDocumentFiles,
+    file: File,
+  ) => {
+    setVehicleError("");
+    if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
+      setVehicleError("Vehicle documents must be PDF, JPEG, or PNG files.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setVehicleError("Vehicle documents must be 10 MB or smaller.");
+      return;
+    }
+    const body = new FormData();
+    body.append("document", file);
+    try {
+      const response = await request(
+        `/api/v1/deliveries/agent-profile/me/vehicles/${vehicleId}/documents/${type}`,
+        { method: "POST", body },
+      );
+      const payload = await response.json().catch(() => ({})) as { message?: string };
+      if (!response.ok) throw new Error(payload.message || `Unable to upload the ${type} document.`);
+      await refreshAgentVehicles();
+      setNotice(`${type[0].toUpperCase() + type.slice(1)} document uploaded successfully.`);
+    } catch (error) {
+      setVehicleError(error instanceof Error ? error.message : `Unable to upload the ${type} document.`);
     }
   };
 
@@ -1401,6 +1431,18 @@ export default function DeliveryAgentWorkspace() {
                             <span className={vehicle.registrationDocumentPublicId ? "text-emerald-700" : "text-amber-700"}>Registration {vehicle.registrationDocumentPublicId ? "uploaded" : "missing"}</span>
                             <span className={vehicle.insuranceDocumentPublicId ? "text-emerald-700" : "text-amber-700"}>Insurance {vehicle.insuranceDocumentPublicId ? "uploaded" : "missing"}</span>
                             <span className={vehicle.roadworthinessDocumentPublicId ? "text-emerald-700" : "text-amber-700"}>Roadworthiness {vehicle.roadworthinessDocumentPublicId ? "uploaded" : "missing"}</span>
+                          </div>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {([
+                              ["registration", "Registration"],
+                              ["insurance", "Insurance"],
+                              ["roadworthiness", "Roadworthiness"],
+                            ] as const).map(([type, label]) => (
+                              <label key={type} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[10px] font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-700">
+                                <Upload size={11}/> {vehicle[({ registration: "registrationDocumentPublicId", insurance: "insuranceDocumentPublicId", roadworthiness: "roadworthinessDocumentPublicId" } as const)[type]] ? `Replace ${label}` : `Upload ${label}`}
+                                <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadVehicleDocument(vehicle.id, type, file); event.target.value = ""; }}/>
+                              </label>
+                            ))}
                           </div>
                           {vehicle.verificationStatus === "REJECTED" && vehicle.verificationNotes && <p className="mt-2 text-[11px] text-red-700">Operations feedback: {vehicle.verificationNotes}</p>}
                           {vehicle.verificationStatus === "REJECTED" && <button type="button" onClick={() => void resubmitAgentVehicle(vehicle.id)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-800"><RefreshCw size={12}/> Resubmit for review</button>}
