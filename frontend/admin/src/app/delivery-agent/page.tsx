@@ -568,7 +568,10 @@ export default function DeliveryAgentWorkspace() {
       emergencyContactRelationship: String(submittedValues?.emergencyContactRelationship ?? "").trim() || null,
     };
     if (Object.values(normalizedValues).every((value) => value === null)) {
-      setNotice("Add at least one profile detail before saving.");
+      profileForm.setError("root", {
+        type: "manual",
+        message: "Add at least one profile detail before saving.",
+      });
       return;
     }
     try {
@@ -1137,50 +1140,50 @@ export default function DeliveryAgentWorkspace() {
                   <form onSubmit={profileForm.handleSubmit(saveAgentProfile)} className="space-y-5" noValidate>
                     <section>
                       <div className="mb-3"><h3 className="text-sm font-bold text-slate-900">Contact and profile details</h3><p className="mt-1 text-[11px] text-slate-500">Your existing information is loaded automatically. Update only what has changed.</p></div>
-                      <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <FormField control={profileForm.control} name="phone" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Phone number</FormLabel>
-                            <FormControl><input {...field} type="tel" placeholder="Phone number not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
-                            <FormMessage className="text-[11px]" />
+                            <FormControl><input {...field} type="tel" placeholder="Phone number not provided" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormMessage className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600" />
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="photoUrl" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Profile photo URL</FormLabel>
-                            <FormControl><input {...field} type="url" placeholder="Add a photo URL" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
-                            <FormMessage className="text-[11px]" />
+                            <FormControl><input {...field} type="url" placeholder="Add a photo URL" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormMessage className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600" />
                           </FormItem>
                         )} />
                       </div>
                     </section>
                     <section className="border-t border-slate-100 pt-5">
                       <div className="mb-3"><h3 className="text-sm font-bold text-slate-900">Emergency contact</h3><p className="mt-1 text-[11px] text-slate-500">Who should operations contact if we cannot reach you?</p></div>
-                      <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <FormField control={profileForm.control} name="emergencyContactName" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Contact name</FormLabel>
-                            <FormControl><input {...field} placeholder="Not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
-                            <FormMessage className="text-[11px]" />
+                            <FormControl><input {...field} placeholder="Not provided" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormMessage className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600" />
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="emergencyContactPhone" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Contact phone</FormLabel>
-                            <FormControl><input {...field} type="tel" placeholder="Not provided" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
-                            <FormMessage className="text-[11px]" />
+                            <FormControl><input {...field} type="tel" placeholder="Not provided" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormMessage className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600" />
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="emergencyContactRelationship" render={({ field }) => (
-                          <FormItem className="grid gap-2 text-xs font-semibold text-slate-700 sm:col-span-2">
+                          <FormItem className="grid min-w-0 gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Relationship</FormLabel>
-                            <FormControl><input {...field} placeholder="e.g. Parent, spouse or sibling" className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
-                            <FormMessage className="text-[11px]" />
+                            <FormControl><input {...field} placeholder="e.g. Parent, spouse or sibling" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormMessage className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600" />
                           </FormItem>
                         )} />
                       </div>
                     </section>
-                    {profileForm.formState.errors.root?.message && <p role="alert" className="text-[11px] font-medium text-rose-600">{profileForm.formState.errors.root.message}</p>}
+                    {profileForm.formState.errors.root?.message && <p role="alert" aria-live="polite" className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"><AlertTriangle size={13} className="shrink-0" />{profileForm.formState.errors.root.message}</p>}
                     <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
                       <p className="text-[10px] leading-5 text-slate-500">Your verified name and email are managed by authorized operations staff.</p>
                       <button type="submit" disabled={profileForm.formState.isSubmitting} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1767f5] px-5 py-3 text-xs font-bold text-white shadow-[0_7px_18px_-10px_rgba(23,103,245,.9)] transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">{profileForm.formState.isSubmitting ? "Saving changes..." : "Save profile changes"} <ArrowRight size={14}/></button>
