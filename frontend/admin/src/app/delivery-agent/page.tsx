@@ -55,6 +55,17 @@ type AgentNotification = {
 };
 type HistoryOutcome = "delivered" | "unsuccessful" | "returned";
 type HistoryFilter = "all" | HistoryOutcome;
+type AgentVehicleProfile = {
+  id: string;
+  vehicleType: string;
+  ownershipType: string;
+  registrationNumber: string;
+  make?: string | null;
+  model?: string | null;
+  verificationStatus: string;
+  isActive: boolean;
+};
+
 type AgentProfile = {
   agentCode?: string;
   availabilityStatus: "OFFLINE" | "AVAILABLE" | "ON_DELIVERY" | "UNAVAILABLE";
@@ -65,7 +76,7 @@ type AgentProfile = {
   emergencyContactRelationship?: string | null;
   deliveryAgentAccount?: { firstName?: string | null; lastName?: string | null; email?: string | null; status?: string | null };
   hubAssignments?: Array<{ hub?: { name?: string; address?: string | null; city?: string | null; state?: string | null } }>;
-  vehicles?: unknown[];
+  vehicles?: AgentVehicleProfile[];
 };
 
 type ApiDelivery = {
@@ -219,6 +230,7 @@ export default function DeliveryAgentWorkspace() {
   const assignedHub = agentProfile?.hubAssignments?.[0]?.hub;
   const hubName = assignedHub?.name || "No hub assigned";
   const hubAddress = [assignedHub?.address, assignedHub?.city, assignedHub?.state].filter(Boolean).join(", ") || "Hub address not available";
+  const agentCode = agentProfile?.agentCode || account?.profile?.agentCode || "Not assigned";
 
   const activeJob = jobs.find((job) => job.id === activeJobId) ?? null;
   // Keep native GPS tracking aligned with the delivery currently being worked on.
@@ -285,7 +297,7 @@ export default function DeliveryAgentWorkspace() {
             const profile = profilePayload.profile ?? null;
             setAgentProfile(profile);
             resetProfileForm({
-              phone: profile?.phone ?? "",
+              phone: profile?.phone ?? account?.phone ?? "",
               photoUrl: profile?.photoUrl ?? "",
               emergencyContactName: profile?.emergencyContactName ?? "",
               emergencyContactPhone: profile?.emergencyContactPhone ?? "",
@@ -304,7 +316,7 @@ export default function DeliveryAgentWorkspace() {
     };
     void loadWorkspace();
     return () => { active = false; };
-  }, [resetProfileForm, request]);
+  }, [account?.phone, resetProfileForm, request]);
 
   useEffect(() => {
     if (!notice) return;
@@ -564,7 +576,7 @@ export default function DeliveryAgentWorkspace() {
       if (!response.ok || !payload.profile) throw new Error(payload.message || "Unable to save your profile.");
       setAgentProfile(payload.profile);
       resetProfileForm({
-        phone: payload.profile.phone ?? "",
+        phone: payload.profile.phone ?? account?.phone ?? "",
         photoUrl: payload.profile.photoUrl ?? "",
         emergencyContactName: payload.profile.emergencyContactName ?? "",
         emergencyContactPhone: payload.profile.emergencyContactPhone ?? "",
@@ -1089,7 +1101,7 @@ export default function DeliveryAgentWorkspace() {
                       <h2 className="mt-1 truncate text-lg font-bold">{agentName}</h2>
                       <p className="mt-1 truncate text-xs text-blue-100/75">{account?.email || agentProfile?.deliveryAgentAccount?.email || "Email not available"}</p>
                     </div>
-                    <span className="shrink-0 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold text-emerald-200">ACCOUNT</span>
+                    <span className="shrink-0 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold text-emerald-200">{(agentProfile?.deliveryAgentAccount?.status || account?.status || "ACCOUNT").replaceAll("_", " ")}</span>
                   </div>
                 </div>
                 <div className="space-y-6 p-5 sm:p-6">
@@ -1105,6 +1117,10 @@ export default function DeliveryAgentWorkspace() {
                       </div>
                       <div className="flex items-center justify-between gap-3 px-4 py-3.5">
                         <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Email address</p><p className="mt-1 truncate text-sm font-semibold text-slate-900">{account?.email || agentProfile?.deliveryAgentAccount?.email || "Not provided"}</p></div>
+                        <ShieldCheck size={16} className="shrink-0 text-slate-400"/>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                        <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Agent ID</p><p className="mt-1 text-sm font-semibold text-slate-900">{agentCode}</p></div>
                         <ShieldCheck size={16} className="shrink-0 text-slate-400"/>
                       </div>
                     </div>
@@ -1174,7 +1190,27 @@ export default function DeliveryAgentWorkspace() {
                 </div>
               </section>
               <button onClick={() => void signOut()} className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-slate-600">Sign out</button>
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">Vehicle records will appear here when the vehicle workspace is connected to the delivery APIs.</div>
+              <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
+                <div className="flex items-center justify-between gap-3">
+                  <div><h2 className="text-sm font-bold text-slate-900">Registered vehicles</h2><p className="mt-1 text-[11px] text-slate-500">Vehicles linked to your delivery-agent profile.</p></div>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{agentProfile?.vehicles?.filter((vehicle) => vehicle.isActive).length ?? 0} active</span>
+                </div>
+                {agentProfile?.vehicles?.length ? (
+                  <div className="mt-4 divide-y divide-slate-100">
+                    {agentProfile.vehicles.map((vehicle) => (
+                      <div key={vehicle.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900">{[vehicle.make, vehicle.model].filter(Boolean).join(" ") || vehicle.vehicleType.replaceAll("_", " ")}</p>
+                          <p className="mt-1 text-[10px] text-slate-500">{vehicle.registrationNumber} · {vehicle.ownershipType.replaceAll("_", " ").toLowerCase()}</p>
+                        </div>
+                        <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold ${vehicle.verificationStatus === "VERIFIED" ? "bg-emerald-50 text-emerald-700" : vehicle.verificationStatus === "REJECTED" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>{vehicle.verificationStatus.replaceAll("_", " ")}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-4 rounded-xl bg-slate-50 px-4 py-5 text-center text-xs text-slate-500">No vehicle has been registered on this profile.</p>
+                )}
+              </section>
             </div>
           )}
             </>
