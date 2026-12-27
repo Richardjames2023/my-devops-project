@@ -1369,6 +1369,56 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   }
 }
 
+/* Profile identity uses the same compact two-column rhythm as the editable fields. */
+#delivery-agent-app.delivery-agent-workspace .agent-verified-identity-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+#delivery-agent-app.delivery-agent-workspace .agent-verified-identity-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+#delivery-agent-app.delivery-agent-workspace .agent-verified-identity-item:last-child {
+  border-bottom: 0;
+}
+
+@media screen and (min-width: 640px) {
+  #delivery-agent-app.delivery-agent-workspace .agent-verified-identity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #delivery-agent-app.delivery-agent-workspace .agent-verified-identity-item:nth-child(odd) {
+    border-right: 1px solid #F1F5F9;
+  }
+
+  #delivery-agent-app.delivery-agent-workspace .agent-verified-identity-item:last-child {
+    grid-column: 1 / -1;
+    border-right: 0;
+  }
+}
+
+/* One restrained keyboard focus indicator: no stacked outline and glow. */
+#delivery-agent-app.delivery-agent-workspace input.agent-profile-input:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+#delivery-agent-app.delivery-agent-workspace input.agent-profile-input:focus-visible {
+  outline: 2px solid #0D62F1 !important;
+  outline-offset: 2px !important;
+  border-color: #0D62F1 !important;
+  box-shadow: none !important;
+  background: #FFFFFF !important;
+}
+
 /* Delivery-agent desktop toast placement */
 @media (min-width: 640px) {
   .agent-notice-toast {
