@@ -132,10 +132,7 @@ const agentProfileFormSchema = z.object({
     message: "Emergency contact phone must be between 7 and 30 characters.",
   }),
   emergencyContactRelationship: z.string().trim().max(80, "Relationship must be 80 characters or fewer."),
-}).refine(
-  (values) => Object.values(values).some((value) => value.trim().length > 0),
-  { message: "Add at least one profile detail before saving.", path: ["phone"] },
-);
+});
 
 type AgentProfileFormValues = z.infer<typeof agentProfileFormSchema>;
 
@@ -729,7 +726,7 @@ export default function DeliveryAgentWorkspace() {
       emergencyContactRelationship: String(submittedValues?.emergencyContactRelationship ?? "").trim() || null,
     };
     if (Object.values(normalizedValues).every((value) => value === null)) {
-      profileForm.setError("phone", {
+      profileForm.setError("root", {
         type: "manual",
         message: "Add at least one profile detail before saving.",
       });
@@ -1282,20 +1279,20 @@ export default function DeliveryAgentWorkspace() {
                     <p className="mt-2 text-[10px] leading-5 text-slate-500">Identity changes are managed by authorized ClickClickBuy operations staff. These details are not ordinary profile form fields.</p>
                   </section>
                   <Form {...profileForm}>
-                  <form onSubmit={profileForm.handleSubmit(saveAgentProfile)} className="space-y-5" noValidate>
+                  <form onSubmit={profileForm.handleSubmit(saveAgentProfile)} className="agent-profile-form space-y-5" noValidate>
                     <section>
                       <div className="mb-3"><h3 className="text-sm font-bold text-slate-900">Contact and profile details</h3><p className="mt-1 text-[11px] text-slate-500">Your existing information is loaded automatically. Update only what has changed.</p></div>
                       <div className="agent-profile-field-grid gap-4">
                         <FormField control={profileForm.control} name="phone" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Phone number</FormLabel>
-                            <div className="agent-profile-input-shell"><FormControl><input {...field} type="tel" placeholder="Phone number not provided" className="agent-profile-input h-11 w-full min-w-0 px-3 text-sm font-normal" /></FormControl><FormMessage /></div>
+                            <div className="agent-profile-input-shell"><FormControl><input {...field} onChange={(event) => { field.onChange(event); profileForm.clearErrors("root"); }} type="tel" placeholder="Phone number not provided" className="agent-profile-input h-11 w-full min-w-0 px-3 text-sm font-normal" /></FormControl><FormMessage /></div>
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="photoUrl" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Profile photo URL</FormLabel>
-                            <div className="agent-profile-input-shell"><FormControl><input {...field} type="url" placeholder="Add a photo URL" className="agent-profile-input h-11 w-full min-w-0 px-3 text-sm font-normal" /></FormControl><FormMessage /></div>
+                            <div className="agent-profile-input-shell"><FormControl><input {...field} onChange={(event) => { field.onChange(event); profileForm.clearErrors("root"); }} type="url" placeholder="Add a photo URL" className="agent-profile-input h-11 w-full min-w-0 px-3 text-sm font-normal" /></FormControl><FormMessage /></div>
                           </FormItem>
                         )} />
                       </div>
@@ -1306,23 +1303,24 @@ export default function DeliveryAgentWorkspace() {
                         <FormField control={profileForm.control} name="emergencyContactName" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Contact name</FormLabel>
-                            <div className="agent-profile-input-shell"><FormControl><input {...field} placeholder="Not provided" className="agent-profile-input h-11 w-full min-w-0 px-3 text-sm font-normal" /></FormControl><FormMessage /></div>
+                            <div className="agent-profile-input-shell"><FormControl><input {...field} onChange={(event) => { field.onChange(event); profileForm.clearErrors("root"); }} placeholder="Not provided" className="agent-profile-input h-11 w-full min-w-0 px-3 text-sm font-normal" /></FormControl><FormMessage /></div>
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="emergencyContactPhone" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Contact phone</FormLabel>
-                            <div className="agent-profile-input-shell"><FormControl><input {...field} type="tel" placeholder="Not provided" className="agent-profile-input h-11 w-full min-w-0 px-3 text-sm font-normal" /></FormControl><FormMessage /></div>
+                            <div className="agent-profile-input-shell"><FormControl><input {...field} onChange={(event) => { field.onChange(event); profileForm.clearErrors("root"); }} type="tel" placeholder="Not provided" className="agent-profile-input h-11 w-full min-w-0 px-3 text-sm font-normal" /></FormControl><FormMessage /></div>
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="emergencyContactRelationship" render={({ field }) => (
                           <FormItem className="grid min-w-0 gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Relationship</FormLabel>
-                            <div className="agent-profile-input-shell"><FormControl><input {...field} placeholder="e.g. Parent, spouse or sibling" className="agent-profile-input h-11 w-full min-w-0 px-3 text-sm font-normal" /></FormControl><FormMessage /></div>
+                            <div className="agent-profile-input-shell"><FormControl><input {...field} onChange={(event) => { field.onChange(event); profileForm.clearErrors("root"); }} placeholder="e.g. Parent, spouse or sibling" className="agent-profile-input h-11 w-full min-w-0 px-3 text-sm font-normal" /></FormControl><FormMessage /></div>
                           </FormItem>
                         )} />
                       </div>
                     </section>
+                    {profileForm.formState.errors.root?.message && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{profileForm.formState.errors.root.message}</p>}
                     <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
                       <p className="text-[10px] leading-5 text-slate-500">Your verified name and email are managed by authorized operations staff.</p>
                       <button type="submit" disabled={profileForm.formState.isSubmitting} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1767f5] px-5 py-3 text-xs font-bold text-white shadow-[0_7px_18px_-10px_rgba(23,103,245,.9)] transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">{profileForm.formState.isSubmitting ? "Saving changes..." : "Save profile changes"} <ArrowRight size={14}/></button>
@@ -1351,7 +1349,7 @@ export default function DeliveryAgentWorkspace() {
 
                 {showVehicleForm && (
                   <Form {...vehicleForm}>
-                    <form onSubmit={vehicleForm.handleSubmit(registerAgentVehicle)} className="mt-4 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 sm:p-5">
+                    <form onSubmit={vehicleForm.handleSubmit(registerAgentVehicle)} className="agent-vehicle-form mt-4 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 sm:p-5">
                       <div>
                         <h3 className="text-sm font-semibold">Vehicle information</h3>
                         <p className="mt-1 text-xs text-slate-500">Enter the details exactly as they appear on the vehicle documents.</p>
@@ -1362,7 +1360,7 @@ export default function DeliveryAgentWorkspace() {
                             <FormLabel>Vehicle type</FormLabel>
                             <Select onValueChange={field.onChange} value={field.value}>
                               <FormControl><SelectTrigger className="h-11 w-full rounded-xl border border-slate-200 bg-white text-slate-900 shadow-none focus-visible:border-[#0D62F1] focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"><SelectValue placeholder="Choose vehicle type"/></SelectTrigger></FormControl>
-                              <SelectContent className="border-slate-200 bg-white text-slate-900">
+                              <SelectContent className="agent-vehicle-select-content border-slate-200 bg-white text-slate-900">
                                 <SelectItem value="MOTORCYCLE">Motorcycle</SelectItem><SelectItem value="CAR">Car</SelectItem><SelectItem value="VAN">Van</SelectItem><SelectItem value="BICYCLE">Bicycle</SelectItem><SelectItem value="TRUCK">Truck</SelectItem><SelectItem value="OTHER">Other</SelectItem>
                               </SelectContent>
                             </Select>
@@ -1374,7 +1372,7 @@ export default function DeliveryAgentWorkspace() {
                             <FormLabel>Ownership</FormLabel>
                             <Select onValueChange={field.onChange} value={field.value}>
                               <FormControl><SelectTrigger className="h-11 w-full rounded-xl border border-slate-200 bg-white text-slate-900 shadow-none focus-visible:border-[#0D62F1] focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"><SelectValue placeholder="Choose ownership"/></SelectTrigger></FormControl>
-                              <SelectContent className="border-slate-200 bg-white text-slate-900">
+                              <SelectContent className="agent-vehicle-select-content border-slate-200 bg-white text-slate-900">
                                 <SelectItem value="PERSONAL">Personally owned</SelectItem><SelectItem value="COMPANY">Company owned</SelectItem><SelectItem value="LEASED">Leased</SelectItem><SelectItem value="OTHER">Other</SelectItem>
                               </SelectContent>
                             </Select>
