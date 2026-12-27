@@ -1351,6 +1351,23 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
 }
 
 
+/* Delivery-agent profile form: explicit breakpoint layout, independent of utility generation. */
+.delivery-agent-workspace .agent-profile-field-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.delivery-agent-workspace .agent-profile-field-grid > * {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .delivery-agent-workspace .agent-profile-field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Delivery-agent desktop toast placement */
 @media (min-width: 640px) {
   .agent-notice-toast {
