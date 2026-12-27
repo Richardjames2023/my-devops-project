@@ -188,6 +188,7 @@ export default function DeliveryAgentWorkspace() {
     },
     mode: "onBlur",
   });
+  const resetProfileForm = profileForm.reset;
   const profilePhotoUrl = profileForm.watch("photoUrl");
   const [apiError, setApiError] = useState("");
   const { request, account, signOut } = useDeliveryAgentSession();
@@ -283,7 +284,7 @@ export default function DeliveryAgentWorkspace() {
           if (active) {
             const profile = profilePayload.profile ?? null;
             setAgentProfile(profile);
-            profileForm.reset({
+            resetProfileForm({
               phone: profile?.phone ?? "",
               photoUrl: profile?.photoUrl ?? "",
               emergencyContactName: profile?.emergencyContactName ?? "",
@@ -303,7 +304,7 @@ export default function DeliveryAgentWorkspace() {
     };
     void loadWorkspace();
     return () => { active = false; };
-  }, [profileForm, request]);
+  }, [resetProfileForm, request]);
 
   useEffect(() => {
     if (!notice) return;
@@ -562,7 +563,7 @@ export default function DeliveryAgentWorkspace() {
       };
       if (!response.ok || !payload.profile) throw new Error(payload.message || "Unable to save your profile.");
       setAgentProfile(payload.profile);
-      profileForm.reset({
+      resetProfileForm({
         phone: payload.profile.phone ?? "",
         photoUrl: payload.profile.photoUrl ?? "",
         emergencyContactName: payload.profile.emergencyContactName ?? "",
