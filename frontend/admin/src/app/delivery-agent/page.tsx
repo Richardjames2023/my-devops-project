@@ -119,7 +119,7 @@ const agentProfileFormSchema = z.object({
   emergencyContactRelationship: z.string().trim().max(80, "Relationship must be 80 characters or fewer."),
 }).refine(
   (values) => Object.values(values).some((value) => value.trim().length > 0),
-  { message: "Add at least one profile detail before saving.", path: ["root"] },
+  { message: "Add at least one profile detail before saving.", path: ["phone"] },
 );
 
 type AgentProfileFormValues = z.infer<typeof agentProfileFormSchema>;
@@ -568,7 +568,7 @@ export default function DeliveryAgentWorkspace() {
       emergencyContactRelationship: String(submittedValues?.emergencyContactRelationship ?? "").trim() || null,
     };
     if (Object.values(normalizedValues).every((value) => value === null)) {
-      profileForm.setError("root", {
+      profileForm.setError("phone", {
         type: "manual",
         message: "Add at least one profile detail before saving.",
       });
@@ -1140,12 +1140,12 @@ export default function DeliveryAgentWorkspace() {
                   <form onSubmit={profileForm.handleSubmit(saveAgentProfile)} className="space-y-5" noValidate>
                     <section>
                       <div className="mb-3"><h3 className="text-sm font-bold text-slate-900">Contact and profile details</h3><p className="mt-1 text-[11px] text-slate-500">Your existing information is loaded automatically. Update only what has changed.</p></div>
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div className="agent-profile-field-grid gap-4">
                         <FormField control={profileForm.control} name="phone" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Phone number</FormLabel>
                             <FormControl><input {...field} type="tel" placeholder="Phone number not provided" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
-                            <FormMessage className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600" />
+                            <FormMessage />
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="photoUrl" render={({ field }) => (
@@ -1183,7 +1183,6 @@ export default function DeliveryAgentWorkspace() {
                         )} />
                       </div>
                     </section>
-                    {profileForm.formState.errors.root?.message && <p role="alert" aria-live="polite" className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"><AlertTriangle size={13} className="shrink-0" />{profileForm.formState.errors.root.message}</p>}
                     <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
                       <p className="text-[10px] leading-5 text-slate-500">Your verified name and email are managed by authorized operations staff.</p>
                       <button type="submit" disabled={profileForm.formState.isSubmitting} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1767f5] px-5 py-3 text-xs font-bold text-white shadow-[0_7px_18px_-10px_rgba(23,103,245,.9)] transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">{profileForm.formState.isSubmitting ? "Saving changes..." : "Save profile changes"} <ArrowRight size={14}/></button>
