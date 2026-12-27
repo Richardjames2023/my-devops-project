@@ -43,14 +43,14 @@ export async function getMyAgentVehicleDocumentController(
   req: AuthenticatedRequest,
   res: Response,
 ): Promise<void> {
-  const staffAccountId = requireStaff(req);
+  const deliveryAgentAccountId = requireDeliveryAgent(req);
   const parsed = paramsSchema.safeParse(req.params);
   if (!parsed.success) {
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
     return;
   }
   const document = await getAgentVehicleDocumentUrlForOwner(
-    staffAccountId,
+    deliveryAgentAccountId,
     parsed.data.vehicleId,
     parsed.data.documentType,
   );
