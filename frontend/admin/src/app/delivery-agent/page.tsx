@@ -1251,22 +1251,6 @@ export default function DeliveryAgentWorkspace() {
                 <p className="mt-1 text-xs text-slate-500">Manage your delivery partner profile and contact details.</p>
               </div>
               <section className="overflow-hidden rounded-[24px] bg-white shadow-[0_12px_34px_-24px_rgba(15,23,42,.28)] ring-1 ring-slate-200/70">
-                <div className="relative overflow-hidden bg-[#10213f] px-5 py-6 text-white sm:px-6">
-                  <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full border-[24px] border-white/[0.06]" />
-                  <div className="relative flex items-center gap-4">
-                    {profilePhotoUrl ? (
-                      <img src={profilePhotoUrl} alt="Profile" className="h-[72px] w-[72px] shrink-0 rounded-full border-2 border-white/30 object-cover" />
-                    ) : (
-                      <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full border-2 border-white/20 bg-white/10 text-xl font-bold">{agentInitials}</div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[10px] font-bold uppercase tracking-[.16em] text-blue-200">Delivery partner account</p>
-                      <h2 className="mt-1 truncate text-lg font-bold">{agentName}</h2>
-                      <p className="mt-1 truncate text-xs text-blue-100/75">{account?.email || agentProfile?.deliveryAgentAccount?.email || "Email not available"}</p>
-                    </div>
-                    <span className="shrink-0 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold text-emerald-200">{(agentProfile?.deliveryAgentAccount?.status || account?.status || "ACCOUNT").replaceAll("_", " ")}</span>
-                  </div>
-                </div>
                 <div className="space-y-6 p-5 sm:p-6">
                   <section>
                     <div className="mb-3 flex items-center justify-between gap-3">
@@ -1337,13 +1321,6 @@ export default function DeliveryAgentWorkspace() {
                     </div>
                   </form>
                   </Form>
-                </div>
-              </section>
-              <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
-                <h2 className="text-sm font-bold text-slate-900">Work details</h2>
-                <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
-                  <div><p className="text-slate-500">Assigned hub</p><p className="mt-1 font-semibold text-slate-900">{hubName}</p><p className="mt-1 text-slate-500">{hubAddress}</p></div>
-                  <div><p className="text-slate-500">Availability</p><p className="mt-1 font-semibold text-slate-900">{online ? "Available" : "Offline"}</p><button type="button" onClick={updateAgentAvailability} className="mt-2 rounded-lg border border-slate-200 px-3 py-2 font-semibold">{online ? "Set availability to offline" : "Set availability to online"}</button></div>
                 </div>
               </section>
               <button onClick={() => void signOut()} className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-slate-600">Sign out</button>
