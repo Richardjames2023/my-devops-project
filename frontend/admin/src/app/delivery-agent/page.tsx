@@ -1152,7 +1152,7 @@ export default function DeliveryAgentWorkspace() {
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Profile photo URL</FormLabel>
                             <FormControl><input {...field} type="url" placeholder="Add a photo URL" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
-                            <FormMessage className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600" />
+                            <FormMessage />
                           </FormItem>
                         )} />
                       </div>
@@ -1164,21 +1164,21 @@ export default function DeliveryAgentWorkspace() {
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Contact name</FormLabel>
                             <FormControl><input {...field} placeholder="Not provided" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
-                            <FormMessage className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600" />
+                            <FormMessage />
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="emergencyContactPhone" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Contact phone</FormLabel>
                             <FormControl><input {...field} type="tel" placeholder="Not provided" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
-                            <FormMessage className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600" />
+                            <FormMessage />
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="emergencyContactRelationship" render={({ field }) => (
                           <FormItem className="grid min-w-0 gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Relationship</FormLabel>
                             <FormControl><input {...field} placeholder="e.g. Parent, spouse or sibling" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
-                            <FormMessage className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600" />
+                            <FormMessage />
                           </FormItem>
                         )} />
                       </div>
