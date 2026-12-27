@@ -54,6 +54,10 @@ type HistoryFilter = "all" | HistoryOutcome;
 type AgentProfile = {
   availabilityStatus: "OFFLINE" | "AVAILABLE" | "ON_DELIVERY" | "UNAVAILABLE";
   phone?: string | null;
+  photoUrl?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+  emergencyContactRelationship?: string | null;
   deliveryAgentAccount?: { firstName?: string | null; lastName?: string | null; email?: string | null };
   hubAssignments?: Array<{ hub?: { name?: string; address?: string | null; city?: string | null; state?: string | null } }>;
   vehicles?: unknown[];
@@ -251,10 +255,10 @@ export default function DeliveryAgentWorkspace() {
             setAgentProfile(profile);
             setProfileDraft({
               phone: profile?.phone ?? "",
-              photoUrl: (profile as (AgentProfile & { photoUrl?: string | null }) | null)?.photoUrl ?? "",
-              emergencyContactName: (profile as (AgentProfile & { emergencyContactName?: string | null }) | null)?.emergencyContactName ?? "",
-              emergencyContactPhone: (profile as (AgentProfile & { emergencyContactPhone?: string | null }) | null)?.emergencyContactPhone ?? "",
-              emergencyContactRelationship: (profile as (AgentProfile & { emergencyContactRelationship?: string | null }) | null)?.emergencyContactRelationship ?? "",
+              photoUrl: profile?.photoUrl ?? "",
+              emergencyContactName: profile?.emergencyContactName ?? "",
+              emergencyContactPhone: profile?.emergencyContactPhone ?? "",
+              emergencyContactRelationship: profile?.emergencyContactRelationship ?? "",
             });
           }
         } else {
