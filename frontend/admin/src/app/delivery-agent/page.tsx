@@ -12,6 +12,7 @@ import {
   ChevronRight, ClipboardCheck, ClipboardList, Package, PackageCheck, Route,
   ShieldCheck, Truck, UserRound, X, Navigation, MapPin,
   LayoutDashboard, History as HistoryIcon, CircleUserRound, Warehouse, PhoneCall, PackageSearch,
+  Plus, Upload, FileText, RefreshCw,
 } from "lucide-react";
 
 type AgentTab = "home" | "tasks" | "history" | "profile";
@@ -63,7 +64,25 @@ type AgentVehicleProfile = {
   make?: string | null;
   model?: string | null;
   verificationStatus: string;
+  verificationNotes?: string | null;
+  registrationDocumentPublicId?: string | null;
+  insuranceDocumentPublicId?: string | null;
+  roadworthinessDocumentPublicId?: string | null;
   isActive: boolean;
+};
+
+type AgentVehicleFormValues = {
+  vehicleType: "MOTORCYCLE" | "CAR" | "VAN" | "BICYCLE" | "TRUCK" | "OTHER";
+  ownershipType: "PERSONAL" | "COMPANY" | "LEASED" | "OTHER";
+  registrationNumber: string;
+  make: string;
+  model: string;
+};
+
+type AgentVehicleDocumentFiles = {
+  registration: File | null;
+  insurance: File | null;
+  roadworthiness: File | null;
 };
 
 type AgentProfile = {
@@ -188,6 +207,21 @@ export default function DeliveryAgentWorkspace() {
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [agentProfile, setAgentProfile] = useState<AgentProfile | null>(null);
+  const [showVehicleForm, setShowVehicleForm] = useState(false);
+  const [vehicleSaving, setVehicleSaving] = useState(false);
+  const [vehicleError, setVehicleError] = useState("");
+  const [vehicleForm, setVehicleForm] = useState<AgentVehicleFormValues>({
+    vehicleType: "MOTORCYCLE",
+    ownershipType: "PERSONAL",
+    registrationNumber: "",
+    make: "",
+    model: "",
+  });
+  const [vehicleDocuments, setVehicleDocuments] = useState<AgentVehicleDocumentFiles>({
+    registration: null,
+    insurance: null,
+    roadworthiness: null,
+  });
   const profileForm = useForm<AgentProfileFormValues>({
     resolver: zodResolver(agentProfileFormSchema),
     defaultValues: {
@@ -553,6 +587,95 @@ export default function DeliveryAgentWorkspace() {
       setNotice(nextStatus === "AVAILABLE" ? "You are now available for delivery assignments." : "Your availability is now offline.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to update availability.");
+    }
+  };
+
+  const refreshAgentVehicles = async () => {
+    const response = await request("/api/v1/deliveries/agent-profile/me/vehicles");
+    const payload = await response.json().catch(() => ({})) as { vehicles?: AgentVehicleProfile[]; message?: string };
+    if (!response.ok) throw new Error(payload.message || "Unable to refresh registered vehicles.");
+    setAgentProfile((current) => current ? { ...current, vehicles: payload.vehicles ?? [] } : current);
+  };
+
+  const registerAgentVehicle = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setVehicleError("");
+    const requiredDocuments: Array<keyof AgentVehicleDocumentFiles> = ["registration", "insurance", "roadworthiness"];
+    for (const type of requiredDocuments) {
+      const file = vehicleDocuments[type];
+      if (!file) {
+        setVehicleError(`Upload the ${type} document before submitting the vehicle.`);
+        return;
+      }
+      if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
+        setVehicleError("Vehicle documents must be PDF, JPEG, or PNG files.");
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setVehicleError("Each vehicle document must be 10 MB or smaller.");
+        return;
+      }
+    }
+
+    setVehicleSaving(true);
+    let createdVehicleId: string | null = null;
+    try {
+      const response = await request("/api/v1/deliveries/agent-profile/me/vehicles", {
+        method: "POST",
+        body: JSON.stringify({
+          vehicleType: vehicleForm.vehicleType,
+          ownershipType: vehicleForm.ownershipType,
+          registrationNumber: vehicleForm.registrationNumber.trim(),
+          make: vehicleForm.make.trim() || null,
+          model: vehicleForm.model.trim() || null,
+        }),
+      });
+      const payload = await response.json().catch(() => ({})) as { vehicle?: AgentVehicleProfile; message?: string };
+      if (!response.ok || !payload.vehicle) {
+        throw new Error(payload.message || "Unable to register this vehicle.");
+      }
+      createdVehicleId = payload.vehicle.id;
+
+      for (const type of requiredDocuments) {
+        const file = vehicleDocuments[type];
+        if (!file) continue;
+        const body = new FormData();
+        body.append("document", file);
+        const uploadResponse = await request(
+          `/api/v1/deliveries/agent-profile/me/vehicles/${createdVehicleId}/documents/${type}`,
+          { method: "POST", body },
+        );
+        const uploadPayload = await uploadResponse.json().catch(() => ({})) as { message?: string };
+        if (!uploadResponse.ok) {
+          throw new Error(uploadPayload.message || `Vehicle registered, but the ${type} document could not be uploaded. You can retry after refreshing.`);
+        }
+      }
+
+      await refreshAgentVehicles();
+      setVehicleForm({ vehicleType: "MOTORCYCLE", ownershipType: "PERSONAL", registrationNumber: "", make: "", model: "" });
+      setVehicleDocuments({ registration: null, insurance: null, roadworthiness: null });
+      setShowVehicleForm(false);
+      setNotice("Vehicle registered and all documents submitted for operations verification.");
+    } catch (error) {
+      if (createdVehicleId) {
+        try { await refreshAgentVehicles(); } catch { /* retain the original upload or registration error */ }
+      }
+      setVehicleError(error instanceof Error ? error.message : "Unable to register this vehicle.");
+    } finally {
+      setVehicleSaving(false);
+    }
+  };
+
+  const resubmitAgentVehicle = async (vehicleId: string) => {
+    setVehicleError("");
+    try {
+      const response = await request(`/api/v1/deliveries/agent-profile/me/vehicles/${vehicleId}/resubmit`, { method: "POST" });
+      const payload = await response.json().catch(() => ({})) as { message?: string };
+      if (!response.ok) throw new Error(payload.message || "Unable to resubmit this vehicle.");
+      await refreshAgentVehicles();
+      setNotice("Vehicle resubmitted for operations verification.");
+    } catch (error) {
+      setVehicleError(error instanceof Error ? error.message : "Unable to resubmit this vehicle.");
     }
   };
 
@@ -1195,24 +1318,99 @@ export default function DeliveryAgentWorkspace() {
               </section>
               <button onClick={() => void signOut()} className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-slate-600">Sign out</button>
               <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
-                <div className="flex items-center justify-between gap-3">
-                  <div><h2 className="text-sm font-bold text-slate-900">Registered vehicles</h2><p className="mt-1 text-[11px] text-slate-500">Vehicles linked to your delivery-agent profile.</p></div>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{agentProfile?.vehicles?.filter((vehicle) => vehicle.isActive).length ?? 0} active</span>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">Registered vehicles</h2>
+                    <p className="mt-1 text-[11px] text-slate-500">Register the vehicle you use for ClickClickBuy deliveries. Operations must verify it before it is approved.</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{agentProfile?.vehicles?.filter((vehicle) => vehicle.isActive).length ?? 0} active</span>
+                    <button type="button" onClick={() => { setShowVehicleForm((value) => !value); setVehicleError(""); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#1767f5] px-3 py-2 text-[11px] font-bold text-white transition hover:bg-blue-700">
+                      {showVehicleForm ? <X size={14}/> : <Plus size={14}/>}
+                      {showVehicleForm ? "Close form" : "Register vehicle"}
+                    </button>
+                  </div>
                 </div>
+
+                {vehicleError && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{vehicleError}</p>}
+
+                {showVehicleForm && (
+                  <form onSubmit={registerAgentVehicle} className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">Vehicle information</h3>
+                      <p className="mt-1 text-[11px] text-slate-500">Enter the details exactly as they appear on the vehicle documents.</p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Vehicle type
+                        <select required value={vehicleForm.vehicleType} onChange={(event) => setVehicleForm((current) => ({ ...current, vehicleType: event.target.value as AgentVehicleFormValues["vehicleType"] }))} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-[#438bd4] focus:ring-2 focus:ring-blue-100">
+                          <option value="MOTORCYCLE">Motorcycle</option><option value="CAR">Car</option><option value="VAN">Van</option><option value="BICYCLE">Bicycle</option><option value="TRUCK">Truck</option><option value="OTHER">Other</option>
+                        </select>
+                      </label>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Ownership
+                        <select required value={vehicleForm.ownershipType} onChange={(event) => setVehicleForm((current) => ({ ...current, ownershipType: event.target.value as AgentVehicleFormValues["ownershipType"] }))} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-[#438bd4] focus:ring-2 focus:ring-blue-100">
+                          <option value="PERSONAL">Personally owned</option><option value="COMPANY">Company owned</option><option value="LEASED">Leased</option><option value="OTHER">Other</option>
+                        </select>
+                      </label>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Registration number
+                        <input required minLength={2} maxLength={40} value={vehicleForm.registrationNumber} onChange={(event) => setVehicleForm((current) => ({ ...current, registrationNumber: event.target.value.toUpperCase() }))} placeholder="e.g. KTN 123 XY" className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-[#438bd4] focus:ring-2 focus:ring-blue-100"/>
+                      </label>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700">Make
+                        <input maxLength={100} value={vehicleForm.make} onChange={(event) => setVehicleForm((current) => ({ ...current, make: event.target.value }))} placeholder="e.g. Honda" className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-[#438bd4] focus:ring-2 focus:ring-blue-100"/>
+                      </label>
+                      <label className="grid gap-1.5 text-xs font-semibold text-slate-700 sm:col-span-2">Model
+                        <input maxLength={100} value={vehicleForm.model} onChange={(event) => setVehicleForm((current) => ({ ...current, model: event.target.value }))} placeholder="e.g. CG 125" className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-[#438bd4] focus:ring-2 focus:ring-blue-100"/>
+                      </label>
+                    </div>
+                    <div className="border-t border-slate-200 pt-4">
+                      <h3 className="text-sm font-bold text-slate-900">Required vehicle documents</h3>
+                      <p className="mt-1 text-[11px] text-slate-500">PDF, JPG or PNG. Maximum 10 MB per file.</p>
+                      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {([
+                          ["registration", "Vehicle registration document"],
+                          ["insurance", "Insurance certificate"],
+                          ["roadworthiness", "Roadworthiness certificate"],
+                        ] as const).map(([type, label]) => (
+                          <label key={type} className="grid gap-1.5 text-xs font-semibold text-slate-700">
+                            {label} <span className="text-red-600">*</span>
+                            <span className="flex min-h-10 items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 font-normal text-slate-600">
+                              <Upload size={14} className="shrink-0 text-slate-400"/>
+                              <span className="min-w-0 truncate">{vehicleDocuments[type]?.name || "Choose document"}</span>
+                              <input type="file" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => setVehicleDocuments((current) => ({ ...current, [type]: event.target.files?.[0] ?? null }))}/>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                      <button type="button" onClick={() => { setShowVehicleForm(false); setVehicleError(""); }} disabled={vehicleSaving} className="min-h-10 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600">Cancel</button>
+                      <button type="submit" disabled={vehicleSaving} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#1767f5] px-4 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60">
+                        {vehicleSaving ? <><RefreshCw size={14} className="animate-spin"/> Registering and uploading…</> : <><Upload size={14}/> Submit vehicle for verification</>}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
                 {agentProfile?.vehicles?.length ? (
                   <div className="mt-4 divide-y divide-slate-100">
                     {agentProfile.vehicles.map((vehicle) => (
-                      <div key={vehicle.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div key={vehicle.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-slate-900">{[vehicle.make, vehicle.model].filter(Boolean).join(" ") || vehicle.vehicleType.replaceAll("_", " ")}</p>
                           <p className="mt-1 text-[10px] text-slate-500">{vehicle.registrationNumber} · {vehicle.ownershipType.replaceAll("_", " ").toLowerCase()}</p>
+                          <div className="mt-2 flex flex-wrap gap-2 text-[10px] text-slate-500">
+                            <span className={vehicle.registrationDocumentPublicId ? "text-emerald-700" : "text-amber-700"}>Registration {vehicle.registrationDocumentPublicId ? "uploaded" : "missing"}</span>
+                            <span className={vehicle.insuranceDocumentPublicId ? "text-emerald-700" : "text-amber-700"}>Insurance {vehicle.insuranceDocumentPublicId ? "uploaded" : "missing"}</span>
+                            <span className={vehicle.roadworthinessDocumentPublicId ? "text-emerald-700" : "text-amber-700"}>Roadworthiness {vehicle.roadworthinessDocumentPublicId ? "uploaded" : "missing"}</span>
+                          </div>
+                          {vehicle.verificationStatus === "REJECTED" && vehicle.verificationNotes && <p className="mt-2 text-[11px] text-red-700">Operations feedback: {vehicle.verificationNotes}</p>}
+                          {vehicle.verificationStatus === "REJECTED" && <button type="button" onClick={() => void resubmitAgentVehicle(vehicle.id)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-800"><RefreshCw size={12}/> Resubmit for review</button>}
                         </div>
-                        <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold ${vehicle.verificationStatus === "VERIFIED" ? "bg-emerald-50 text-emerald-700" : vehicle.verificationStatus === "REJECTED" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>{vehicle.verificationStatus.replaceAll("_", " ")}</span>
+                        <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold ${vehicle.verificationStatus === "VERIFIED" ? "bg-emerald-50 text-emerald-700" : vehicle.verificationStatus === "REJECTED" ? "bg-rose-50 text-rose-700" : vehicle.verificationStatus === "EXPIRED" ? "bg-slate-100 text-slate-700" : "bg-amber-50 text-amber-700"}`}>{vehicle.verificationStatus.replaceAll("_", " ")}</span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-4 rounded-xl bg-slate-50 px-4 py-5 text-center text-xs text-slate-500">No vehicle has been registered on this profile.</p>
+                  <p className="mt-4 rounded-xl bg-slate-50 px-4 py-5 text-center text-xs text-slate-500">No vehicle has been registered on this profile. Select “Register vehicle” to add one.</p>
                 )}
               </section>
             </div>
