@@ -557,13 +557,20 @@ export default function DeliveryAgentWorkspace() {
   };
 
   const saveAgentProfile = async (values: AgentProfileFormValues) => {
+    // Treat any missing form value as an empty string at the API boundary.
+    // This protects profile saves from stale/incomplete browser form state.
+    const submittedValues = values ?? profileForm.getValues();
     const normalizedValues = {
-      phone: values.phone.trim() || null,
-      photoUrl: values.photoUrl.trim() || null,
-      emergencyContactName: values.emergencyContactName.trim() || null,
-      emergencyContactPhone: values.emergencyContactPhone.trim() || null,
-      emergencyContactRelationship: values.emergencyContactRelationship.trim() || null,
+      phone: String(submittedValues?.phone ?? "").trim() || null,
+      photoUrl: String(submittedValues?.photoUrl ?? "").trim() || null,
+      emergencyContactName: String(submittedValues?.emergencyContactName ?? "").trim() || null,
+      emergencyContactPhone: String(submittedValues?.emergencyContactPhone ?? "").trim() || null,
+      emergencyContactRelationship: String(submittedValues?.emergencyContactRelationship ?? "").trim() || null,
     };
+    if (Object.values(normalizedValues).every((value) => value === null)) {
+      setNotice("Add at least one profile detail before saving.");
+      return;
+    }
     try {
       const response = await request("/api/v1/deliveries/agent-profile/me", {
         method: "PATCH",
