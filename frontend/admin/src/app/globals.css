@@ -1257,24 +1257,6 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
 
 /* Delivery-agent login: enforce a true single-column phone layout. */
 @media (max-width: 760px) {
-  html,
-  body {
-    width: 100%;
-    min-width: 0;
-    overflow-x: hidden;
-  }
-
-  html {
-    min-height: 100%;
-    margin: 0;
-  }
-
-  body {
-    min-height: 100vh;
-    min-height: 100svh;
-    margin: 0;
-  }
-
   main.staff-auth-shell {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
