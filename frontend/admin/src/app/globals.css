@@ -1352,19 +1352,20 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
 
 
 /* Delivery-agent profile form: explicit breakpoint layout, independent of utility generation. */
-.delivery-agent-workspace .agent-profile-field-grid {
+#delivery-agent-app.delivery-agent-workspace .agent-profile-field-grid {
   display: grid !important;
-  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) !important;
   gap: 1rem;
 }
 
-.delivery-agent-workspace .agent-profile-field-grid > * {
+#delivery-agent-app.delivery-agent-workspace .agent-profile-field-grid > * {
   min-width: 0;
 }
 
-@media (min-width: 768px) {
-  .delivery-agent-workspace .agent-profile-field-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media screen and (min-width: 640px) {
+  #delivery-agent-app.delivery-agent-workspace .agent-profile-field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
 
