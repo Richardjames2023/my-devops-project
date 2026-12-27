@@ -8,17 +8,17 @@ if (new URL(databaseUrl).pathname !== "/shop_db_test") {
 }
 process.env.DATABASE_URL = databaseUrl;
 
-const [{ default: prisma, disconnectDatabase }, deliveryService] = await Promise.all([
+const [{ default: prisma, disconnectDatabase }, deliveryService, deliveryValidation] = await Promise.all([
   import("../src/infrastructure/prisma/client"),
   import("../src/modules/delivery/delivery.service"),
+  import("../src/modules/delivery/delivery.validation"),
 ]);
 
 const { getDeliveryAgentProfile, updateDeliveryAgentProfile } = deliveryService;
+const { updateDeliveryAgentProfileSchema } = deliveryValidation;
 const suffix = randomUUID();
-const agentStaffId = randomUUID();
+const agentAccountId = randomUUID();
 const regularStaffId = randomUUID();
-const regularRoleId = randomUUID();
-const regularRoleName = `TEST_REGULAR_STAFF_${suffix.replaceAll("-", "").toUpperCase()}`;
 
 describe("PostgreSQL delivery-agent profile", () => {
   beforeAll(async () => {
@@ -27,67 +27,53 @@ describe("PostgreSQL delivery-agent profile", () => {
       throw new Error("Safety check failed: connected to the wrong database");
     }
 
-    const deliveryAgentRole = await prisma.role.findUnique({
-      where: { name: "DELIVERY_AGENT" },
-      select: { id: true },
+    await prisma.deliveryAgentAccount.create({
+      data: {
+        id: agentAccountId,
+        email: `delivery-agent-${suffix}@test.local`,
+        firstName: "Delivery",
+        lastName: "Agent",
+        status: "ACTIVE",
+        emailVerifiedAt: new Date(),
+      },
     });
-    if (!deliveryAgentRole) {
-      throw new Error("The DELIVERY_AGENT role must exist in shop_db_test");
-    }
 
-    await prisma.role.create({
-      data: { id: regularRoleId, name: regularRoleName },
-    });
-    await prisma.staffAccount.createMany({
-      data: [
-        {
-          id: agentStaffId,
-          email: `delivery-agent-${suffix}@test.local`,
-          firstName: "Delivery",
-          lastName: "Agent",
-          status: "ACTIVE",
-        },
-        {
-          id: regularStaffId,
-          email: `regular-staff-${suffix}@test.local`,
-          firstName: "Regular",
-          lastName: "Staff",
-          status: "ACTIVE",
-        },
-      ],
-    });
-    await prisma.staffAccountRole.createMany({
-      data: [
-        { staffAccountId: agentStaffId, roleId: deliveryAgentRole.id },
-        { staffAccountId: regularStaffId, roleId: regularRoleId },
-      ],
+    await prisma.staffAccount.create({
+      data: {
+        id: regularStaffId,
+        email: `regular-staff-${suffix}@test.local`,
+        firstName: "Regular",
+        lastName: "Staff",
+        status: "ACTIVE",
+      },
     });
   });
 
   afterAll(async () => {
-    await prisma.staffAccount.deleteMany({
-      where: { id: { in: [agentStaffId, regularStaffId] } },
+    await prisma.deliveryAgentAccount.deleteMany({
+      where: { id: agentAccountId },
     });
-    await prisma.role.deleteMany({
-      where: { id: regularRoleId },
+    await prisma.staffAccount.deleteMany({
+      where: { id: regularStaffId },
     });
     await disconnectDatabase();
   });
 
-  it("creates a stable default profile for an active delivery agent", async () => {
-    const profile = await getDeliveryAgentProfile(agentStaffId);
+  it("creates a stable default profile for an active, verified external delivery agent", async () => {
+    const profile = await getDeliveryAgentProfile(agentAccountId);
 
     expect(profile).toMatchObject({
-      staffAccountId: agentStaffId,
-      agentCode: `CCB-AG-${agentStaffId.replace(/-/g, "").slice(0, 8).toUpperCase()}`,
+      staffAccountId: null,
+      deliveryAgentAccountId: agentAccountId,
+      agentCode: `CCB-AG-${agentAccountId.replace(/-/g, "").slice(0, 8).toUpperCase()}`,
       availabilityStatus: "OFFLINE",
       phone: null,
       photoUrl: null,
       emergencyContactName: null,
       emergencyContactPhone: null,
       emergencyContactRelationship: null,
-      staffAccount: {
-        id: agentStaffId,
+      deliveryAgentAccount: {
+        id: agentAccountId,
         firstName: "Delivery",
         lastName: "Agent",
         status: "ACTIVE",
@@ -97,15 +83,15 @@ describe("PostgreSQL delivery-agent profile", () => {
       shifts: [],
     });
 
-    const repeated = await getDeliveryAgentProfile(agentStaffId);
+    const repeated = await getDeliveryAgentProfile(agentAccountId);
     expect(repeated.id).toBe(profile.id);
     expect(await prisma.deliveryAgentProfile.count({
-      where: { staffAccountId: agentStaffId },
+      where: { deliveryAgentAccountId: agentAccountId },
     })).toBe(1);
   });
 
   it("updates profile fields and persists nullable values", async () => {
-    const updated = await updateDeliveryAgentProfile(agentStaffId, {
+    const updated = await updateDeliveryAgentProfile(agentAccountId, {
       phone: "+2348012345678",
       photoUrl: "https://example.test/agent-photo.jpg",
       emergencyContactName: "Ada Contact",
@@ -121,7 +107,7 @@ describe("PostgreSQL delivery-agent profile", () => {
       emergencyContactRelationship: "Sibling",
     });
 
-    const cleared = await updateDeliveryAgentProfile(agentStaffId, {
+    const cleared = await updateDeliveryAgentProfile(agentAccountId, {
       phone: null,
       emergencyContactName: null,
       emergencyContactPhone: null,
@@ -137,22 +123,31 @@ describe("PostgreSQL delivery-agent profile", () => {
     });
   });
 
-  it("does not expose profiles to staff without the DELIVERY_AGENT role", async () => {
+  it("does not expose an agent profile to an ordinary staff identity", async () => {
     await expect(getDeliveryAgentProfile(regularStaffId)).rejects.toMatchObject({
       statusCode: 404,
-      message: "Delivery agent account not found",
+      message: "Delivery partner account not found",
     });
   });
 
   it("rejects inactive delivery-agent accounts", async () => {
-    await prisma.staffAccount.update({
-      where: { id: agentStaffId },
+    await prisma.deliveryAgentAccount.update({
+      where: { id: agentAccountId },
       data: { status: "SUSPENDED" },
     });
 
-    await expect(getDeliveryAgentProfile(agentStaffId)).rejects.toMatchObject({
+    await expect(getDeliveryAgentProfile(agentAccountId)).rejects.toMatchObject({
       statusCode: 404,
-      message: "Delivery agent account not found",
+      message: "Delivery partner account not found",
     });
+  });
+
+  it("rejects empty profile updates and protected identity fields", () => {
+    expect(updateDeliveryAgentProfileSchema.safeParse({}).success).toBe(false);
+    expect(updateDeliveryAgentProfileSchema.safeParse({
+      firstName: "Changed",
+      lastName: "Identity",
+      email: "changed@example.test",
+    }).success).toBe(false);
   });
 });
