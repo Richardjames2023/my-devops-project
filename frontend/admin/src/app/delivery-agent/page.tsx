@@ -1120,16 +1120,16 @@ export default function DeliveryAgentWorkspace() {
                       <div><h3 className="text-sm font-bold text-slate-900">Verified identity</h3><p className="mt-1 text-[11px] text-slate-500">Loaded from your delivery-agent account.</p></div>
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-[9px] font-bold text-emerald-700"><ShieldCheck size={12}/> Protected</span>
                     </div>
-                    <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100">
-                      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                    <div className="agent-verified-identity-grid rounded-2xl border border-slate-100 p-3">
+                      <div className="agent-verified-identity-item">
                         <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Full name</p><p className="mt-1 truncate text-sm font-semibold text-slate-900">{agentName}</p></div>
                         <ShieldCheck size={16} className="shrink-0 text-slate-400"/>
                       </div>
-                      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                      <div className="agent-verified-identity-item">
                         <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Email address</p><p className="mt-1 truncate text-sm font-semibold text-slate-900">{account?.email || agentProfile?.deliveryAgentAccount?.email || "Not provided"}</p></div>
                         <ShieldCheck size={16} className="shrink-0 text-slate-400"/>
                       </div>
-                      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                      <div className="agent-verified-identity-item">
                         <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Agent ID</p><p className="mt-1 text-sm font-semibold text-slate-900">{agentCode}</p></div>
                         <ShieldCheck size={16} className="shrink-0 text-slate-400"/>
                       </div>
@@ -1144,14 +1144,14 @@ export default function DeliveryAgentWorkspace() {
                         <FormField control={profileForm.control} name="phone" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Phone number</FormLabel>
-                            <FormControl><input {...field} type="tel" placeholder="Phone number not provided" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormControl><input {...field} type="tel" placeholder="Phone number not provided" className="agent-profile-input h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40" /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="photoUrl" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Profile photo URL</FormLabel>
-                            <FormControl><input {...field} type="url" placeholder="Add a photo URL" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormControl><input {...field} type="url" placeholder="Add a photo URL" className="agent-profile-input h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40" /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
@@ -1163,21 +1163,21 @@ export default function DeliveryAgentWorkspace() {
                         <FormField control={profileForm.control} name="emergencyContactName" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Contact name</FormLabel>
-                            <FormControl><input {...field} placeholder="Not provided" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormControl><input {...field} placeholder="Not provided" className="agent-profile-input h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40" /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="emergencyContactPhone" render={({ field }) => (
                           <FormItem className="grid gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Contact phone</FormLabel>
-                            <FormControl><input {...field} type="tel" placeholder="Not provided" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormControl><input {...field} type="tel" placeholder="Not provided" className="agent-profile-input h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40" /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
                         <FormField control={profileForm.control} name="emergencyContactRelationship" render={({ field }) => (
                           <FormItem className="grid min-w-0 gap-2 text-xs font-semibold text-slate-700">
                             <FormLabel className="text-xs font-semibold text-slate-700">Relationship</FormLabel>
-                            <FormControl><input {...field} placeholder="e.g. Parent, spouse or sibling" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal outline-none transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-50" /></FormControl>
+                            <FormControl><input {...field} placeholder="e.g. Parent, spouse or sibling" className="agent-profile-input h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-normal transition aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/40" /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
