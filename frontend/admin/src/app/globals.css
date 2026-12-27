@@ -1335,6 +1335,29 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   display: flex;
 }
 
+#delivery-agent-app .agent-mobile-nav-item {
+  min-width: 0;
+  white-space: nowrap;
+  font-family: "Aftika", Arial, sans-serif;
+  font-size: clamp(9px, 2.55vw, 11px);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+#delivery-agent-app .agent-mobile-nav-item > span:not(.absolute) {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+  white-space: nowrap;
+  text-align: center;
+}
+
+#delivery-agent-app .agent-mobile-nav-item svg {
+  width: 21px;
+  height: 21px;
+  flex: 0 0 auto;
+}
+
 @media (min-width: 1024px) {
   .agent-workspace-layout {
     grid-template-columns: 220px minmax(0, 1fr);
