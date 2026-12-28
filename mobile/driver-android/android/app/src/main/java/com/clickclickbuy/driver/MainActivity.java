@@ -6,6 +6,9 @@ import android.webkit.WebView;
 
 import com.getcapacitor.BridgeActivity;
 
+import java.util.HashMap;
+import java.util.Map;
+
 public class MainActivity extends BridgeActivity {
 
     @Override
@@ -25,7 +28,7 @@ public class MainActivity extends BridgeActivity {
         String serverUrl = bridge.getServerUrl();
         String host = Uri.parse(serverUrl).getHost();
 
-        // Apply the ngrok bypass only to temporary ngrok workspaces.
+        // Apply the ngrok interstitial bypass only to temporary ngrok workspaces.
         if (host == null ||
             !(host.endsWith(".ngrok-free.dev") ||
               host.endsWith(".ngrok.io"))) {
@@ -34,12 +37,10 @@ public class MainActivity extends BridgeActivity {
 
         WebView webView = bridge.getWebView();
 
-        // ngrok accepts a non-browser User-Agent to bypass its interstitial.
-        webView.getSettings().setUserAgentString(
-            "ClickClickBuyDriver/1.0"
-        );
-
-        // Reload the workspace with the new User-Agent.
-        webView.loadUrl(serverUrl);
+        // ngrok's free-tier browser warning must be bypassed on the initial
+        // top-level WebView request. A custom User-Agent alone is not reliable.
+        Map<String, String> requestHeaders = new HashMap<>();
+        requestHeaders.put("ngrok-skip-browser-warning", "true");
+        webView.loadUrl(serverUrl, requestHeaders);
     }
 }
