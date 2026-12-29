@@ -1245,9 +1245,9 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
 }
 
 
-/* Delivery-agent login: enforce a true single-column phone layout. */
+/* Shared staff login pages only: delivery-agent login owns its own mobile layout. */
 @media (max-width: 760px) {
-  main.staff-auth-shell {
+  main.staff-auth-shell:not(.delivery-agent-login-shell) {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
     grid-auto-flow: row !important;
