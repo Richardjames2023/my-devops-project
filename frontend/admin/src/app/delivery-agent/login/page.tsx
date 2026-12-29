@@ -28,79 +28,23 @@ export default function DeliveryAgentLoginPage() {
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 760px)");
-    const main = document.querySelector<HTMLElement>("main.delivery-agent-login-shell");
-    if (!main) return;
-
-    const mobileProperties = [
-      "display",
-      "flex-direction",
-      "justify-content",
-      "align-items",
-      "align-content",
-      "gap",
-      "height",
-      "min-height",
-      "max-height",
-      "padding",
-      "box-sizing",
-      "grid-template-columns",
-      "grid-auto-rows",
-      "overflow-y",
-    ];
-
-    const updateViewport = () => {
-      const compact = media.matches;
-      setIsCompactViewport(compact);
-
-      if (!compact) {
-        mobileProperties.forEach((property) => main.style.removeProperty(property));
-        return;
-      }
-
-      // Use the visible WebView viewport, not a CSS viewport unit that may include
-      // the browser's hidden/expanded chrome on Android devices.
-      const viewportHeight = Math.round(
-        window.visualViewport?.height ?? window.innerHeight,
-      );
-      const layout: Record<string, string> = {
-        display: "flex",
-        "flex-direction": "column",
-        "justify-content": "center",
-        "align-items": "center",
-        "align-content": "center",
-        gap: "22px",
-        height: `${viewportHeight}px`,
-        "min-height": `${viewportHeight}px`,
-        "max-height": "none",
-        padding: "24px 16px",
-        "box-sizing": "border-box",
-        "grid-template-columns": "none",
-        "grid-auto-rows": "auto",
-        "overflow-y": "auto",
-      };
-
-      Object.entries(layout).forEach(([property, value]) => {
-        main.style.setProperty(property, value, "important");
-      });
-    };
+    const updateViewport = () => setIsCompactViewport(media.matches);
 
     updateViewport();
     media.addEventListener("change", updateViewport);
-    window.addEventListener("resize", updateViewport);
-    window.visualViewport?.addEventListener("resize", updateViewport);
 
     const html = document.documentElement;
     const body = document.body;
     const previousHtmlBackground = html.style.background;
-    const previousBodyBackground = body.style.background;
-    const previousBodyMinHeight = body.style.minHeight;
-    const previousHtmlHeight = html.style.height;
     const previousHtmlBackgroundAttachment = html.style.backgroundAttachment;
     const previousHtmlBackgroundSize = html.style.backgroundSize;
     const previousHtmlMinHeight = html.style.minHeight;
+    const previousBodyBackground = body.style.background;
+    const previousBodyMinHeight = body.style.minHeight;
     const previousBodyHeight = body.style.height;
     const previousBodyMargin = body.style.margin;
     const gradient = "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)";
+
     html.style.background = gradient;
     html.style.backgroundAttachment = "fixed";
     html.style.backgroundSize = "cover";
@@ -112,11 +56,7 @@ export default function DeliveryAgentLoginPage() {
 
     return () => {
       media.removeEventListener("change", updateViewport);
-      window.removeEventListener("resize", updateViewport);
-      window.visualViewport?.removeEventListener("resize", updateViewport);
-      mobileProperties.forEach((property) => main.style.removeProperty(property));
       html.style.background = previousHtmlBackground;
-      html.style.height = previousHtmlHeight;
       html.style.backgroundAttachment = previousHtmlBackgroundAttachment;
       html.style.backgroundSize = previousHtmlBackgroundSize;
       html.style.minHeight = previousHtmlMinHeight;
