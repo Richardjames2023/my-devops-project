@@ -1684,3 +1684,63 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
     padding-bottom: 24px !important;
   }
 }
+
+
+/* Delivery-agent login: one full-height flex composition; one shared page background. */
+html:has(main.delivery-agent-login-shell),
+body:has(main.delivery-agent-login-shell) {
+  min-height: 100% !important;
+  margin: 0 !important;
+  background: linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%) fixed !important;
+}
+
+main.delivery-agent-login-shell {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-content: normal !important;
+  gap: 22px !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 24px 16px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background: transparent !important;
+}
+
+main.delivery-agent-login-shell > .staff-auth-brand-panel,
+main.delivery-agent-login-shell > .staff-auth-form-panel {
+  flex: 0 0 auto !important;
+  width: min(100%, 450px) !important;
+  max-width: 450px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+
+main.delivery-agent-login-shell > .staff-auth-brand-panel {
+  align-items: center !important;
+  text-align: left !important;
+}
+
+main.delivery-agent-login-shell > .staff-auth-form-panel {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+}
+
+main.delivery-agent-login-shell .staff-auth-card {
+  width: 100% !important;
+  max-width: 450px !important;
+  box-sizing: border-box !important;
+}
+
+main.delivery-agent-login-shell > .staff-auth-copyright {
+  position: static !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
