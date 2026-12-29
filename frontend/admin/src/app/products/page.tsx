@@ -171,7 +171,7 @@ export default function ProductsPage() {
               <tbody>{paginated.map(product=><tr key={product.id} className="group transition-colors hover:bg-muted/25">
                 <td className="px-3 py-3"><div className="flex items-center gap-3"><div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-muted/50"><img src={product.image} alt={product.name} className="h-full w-full object-cover"/></div><div className="min-w-0"><p className="max-w-[260px] truncate text-sm font-semibold">{product.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{product.sku} · {product.variants} variants</p></div></div></td>
                 <td className="px-3 py-3 text-sm text-muted-foreground">{product.category}</td><td className="px-3 py-3 text-sm font-semibold tabular-nums">{money(product.price)}</td><td className="px-3 py-3"><StockPill stock={product.stock}/></td><td className="px-3 py-3"><StatusPill status={product.status}/></td><td className="px-3 py-3 text-xs text-muted-foreground">{product.updated}</td>
-                <td className="px-3 py-3 text-right"><ProductMenu product={product} onView={()=>openDetails(product)} onEdit={()=>openDetails(product,true)} onDuplicate={()=>duplicateProduct(product)} onArchive={()=>archiveProduct(product)} onCopy={()=>copySku(product)}/></td>
+                <td className="px-3 py-3 text-right"><ProductMenu canManage={canManage} product={product} onView={()=>openDetails(product)} onEdit={()=>canManage&&openDetails(product,true)} onDuplicate={()=>duplicateProduct(product)} onArchive={()=>canManage&&archiveProduct(product)} onCopy={()=>copySku(product)}/></td>
               </tr>)}</tbody>
             </table>
           </div>
