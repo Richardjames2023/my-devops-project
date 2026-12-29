@@ -12,10 +12,10 @@ import { useDeliveryAgentSession } from "@/lib/delivery-agent-session";
 import { isNativeDeliveryAgentApp, startNativeDeliveryTracking, updateNativeDeliveryTrackingNotification, stopNativeDeliveryTracking } from "@/lib/delivery-tracking-native";
 import {
   ArrowLeft, ArrowRight, Bell, Camera, Check, CheckCircle2, BadgeCheck, Info, AlertTriangle,
-  ChevronRight, ClipboardCheck, ClipboardList, Package, PackageCheck, Route,
+  ChevronRight, ClipboardCheck, ClipboardList, Package, Route,
   ShieldCheck, Truck, UserRound, X, Navigation, MapPin,
   LayoutDashboard, History as HistoryIcon, CircleUserRound, Warehouse, PhoneCall, PackageSearch,
-  Plus, Upload, FileText, RefreshCw,
+  Plus, Upload, RefreshCw,
 } from "lucide-react";
 
 type AgentTab = "home" | "tasks" | "history" | "profile";
@@ -240,7 +240,6 @@ export default function DeliveryAgentWorkspace() {
     mode: "onBlur",
   });
   const resetProfileForm = profileForm.reset;
-  const profilePhotoUrl = profileForm.watch("photoUrl");
   const [apiError, setApiError] = useState("");
   const { request, account, signOut } = useDeliveryAgentSession();
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
