@@ -48,6 +48,7 @@ const staffRoutePermissions: Array<{ prefix: string; permission: string }> = [
   { prefix: "/activity", permission: "audit_logs.read" },
   { prefix: "/users", permission: "staff.read" },
   { prefix: "/staff-management", permission: "staff.read" },
+  { prefix: "/settings/sample-data", permission: "settings.manage" },
   { prefix: "/settings", permission: "settings.read" },
 ];
 
@@ -68,11 +69,11 @@ function AppFrameContent({ children, defaultOpen }: { children: React.ReactNode;
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
 
-  if (isAuthPage) return <>{children}</>;
   useEffect(() => {
     if (ready && staff && !isAuthPage && !hasRouteAccess) router.replace("/");
   }, [ready, staff, isAuthPage, hasRouteAccess, router]);
 
+  if (isAuthPage) return <>{children}</>;
   if (!ready || !staff) return <main className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Restoring secure staff session…</main>;
   if (!hasRouteAccess) return <main className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">You do not have permission to access this page.</main>;
 
