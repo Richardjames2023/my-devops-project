@@ -51,35 +51,35 @@ router.post(
 router.post(
   "/:paymentId/reconcile-unknown",
   authenticate,
-  authorize("orders.manage"),
+  authorize("payments.manage"),
   reconcileUnknown,
 );
 
 router.get(
   "/stale-pending",
   authenticate,
-  authorize("orders.manage"),
+  authorize("payments.read"),
   listStalePending,
 );
 
 router.post(
   "/:paymentId/reconcile-stale-pending",
   authenticate,
-  authorize("orders.manage"),
+  authorize("payments.manage"),
   reconcileStalePending,
 );
 
 router.get(
   "/webhooks/stale",
   authenticate,
-  authorize("orders.manage"),
+  authorize("payments.read"),
   listStaleWebhookEvents,
 );
 
 router.post(
   "/webhooks/:eventId/reconcile",
   authenticate,
-  authorize("orders.manage"),
+  authorize("payments.manage"),
   reconcileStaleWebhookEvent,
 );
 
