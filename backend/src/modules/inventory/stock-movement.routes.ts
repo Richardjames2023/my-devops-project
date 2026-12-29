@@ -5,7 +5,7 @@ import { authorize } from "../../common/middleware/authorize";
 
 const router = Router();
 
-router.get("/", authenticate, authorize("inventory.receive"), list);
+router.get("/", authenticate, authorize("inventory.read"), list);
 
 router.post(
   "/adjustments",
