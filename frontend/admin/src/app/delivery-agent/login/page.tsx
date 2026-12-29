@@ -190,27 +190,29 @@ export default function DeliveryAgentLoginPage() {
           flexDirection: "column",
           justifyContent: "center",
           alignItems: "stretch",
+          width: "100%",
+          maxWidth: "100%",
           padding: 0,
           textAlign: "left",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: isCompactViewport ? 9 : 24, width: "100%", minWidth: 0 }}>
           <img
             src="/logo-primary.svg"
             alt="ClickClickBuy"
             width="112"
             height="112"
-            style={{ display: "block", width: 112, height: 112, flex: "0 0 112px", objectFit: "contain" }}
+            style={{ display: "block", width: isCompactViewport ? 54 : 112, height: isCompactViewport ? 54 : 112, flex: isCompactViewport ? "0 0 54px" : "0 0 112px", objectFit: "contain" }}
           />
-          <span aria-hidden="true" style={{ display: "block", width: 1, height: 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
+          <span aria-hidden="true" style={{ display: "block", width: 1, height: isCompactViewport ? 48 : 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
           <div style={{ minWidth: 0 }}>
-            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap" }}>
+            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: isCompactViewport ? 12 : 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: isCompactViewport ? "normal" : "nowrap", overflowWrap: "anywhere" }}>
               One connected team. <span style={{ color: "#f0782c" }}>Every operation.</span>
             </p>
-            <p className="staff-auth-brand-support" style={{ margin: "9px 0 0", color: "#fff", fontSize: 14, lineHeight: 1.5 }}>
+            <p className="staff-auth-brand-support" style={{ margin: "9px 0 0", color: "#fff", fontSize: isCompactViewport ? 10 : 14, lineHeight: 1.5 }}>
               Orders, inventory and customer experience.
             </p>
-            <p className="staff-auth-brand-tagline" style={{ margin: "5px 0 0", color: "#f0782c", fontSize: 13, lineHeight: 1.45 }}>
+            <p className="staff-auth-brand-tagline" style={{ margin: "5px 0 0", color: "#f0782c", fontSize: isCompactViewport ? 9 : 13, lineHeight: 1.45 }}>
               All moving together in one workspace.
             </p>
           </div>
@@ -224,6 +226,8 @@ export default function DeliveryAgentLoginPage() {
           zIndex: 1,
           display: "flex",
           minWidth: 0,
+          width: "100%",
+          maxWidth: "100%",
           justifyContent: "center",
           alignItems: "center",
         }}
@@ -232,9 +236,10 @@ export default function DeliveryAgentLoginPage() {
         className="staff-auth-card"
         aria-labelledby="staff-login-title"
         style={{
-          width: "450px",
+          width: isCompactViewport ? "100%" : "450px",
           maxWidth: "100%",
-          padding: "30px 32px",
+          boxSizing: "border-box",
+          padding: isCompactViewport ? "26px 22px" : "30px 32px",
           border: "1px solid rgba(255,255,255,.8)",
           borderRadius: 9,
           background: "#fff",
