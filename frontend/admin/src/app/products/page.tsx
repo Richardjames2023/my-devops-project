@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useStaffSession } from "@/lib/staff-session";
 import Link from "next/link";
 import {
   Archive, ArrowDownUp, ArrowUpRight, Boxes, Check,
@@ -22,12 +23,20 @@ import {
 type ProductStatus = "Active" | "Draft" | "Archived";
 type VariantDraft = { id:string; name:string; sku:string; price:number; compareAtPrice:number|null; costPrice:number|null; isActive:boolean; hasWarranty:boolean|null; warrantyDuration:number|null; warrantyTerms:string; quantity:number; reservedQuantity:number; quarantineQuantity:number; lowStockThreshold:number };
 type Product = {
-  id: string; name: string; sku: string; slug?: string; description?: string; hasWarranty?: boolean; warrantyDuration?: number; warrantyTerms?: string; category: string; price: number; compareAtPrice?: number|null; promotionId?: string;
+  id: string; name: string; sku: string; slug?: string; description?: string; categoryId?: string; hasWarranty?: boolean; warrantyDuration?: number; warrantyTerms?: string; category: string; price: number; compareAtPrice?: number|null; promotionId?: string;
   stock: number; status: ProductStatus; variants: number; image: string; images?: string[];
   updated: string; sales: number; isActive?: boolean; variantItems?: VariantDraft[]; imageAltTexts?: string[];
 };
+type CategoryOption = { id: string; name: string; isActive: boolean };
+type ApiProduct = { id:string; name:string; slug:string; description:string|null; categoryId:string; category:{id:string;name:string}; basePrice:string|number; hasWarranty:boolean; warrantyDuration:number|null; warrantyTerms:string|null; isActive:boolean; updatedAt:string; images?:Array<{url:string;altText?:string|null;isPrimary?:boolean}>; variants?:Array<{id:string;sku:string;name:string;price:string|number;isActive:boolean;hasWarranty:boolean|null;warrantyDuration:number|null;warrantyTerms:string|null;inventory?:{quantity:number;reservedQuantity:number;quarantineQuantity:number;lowStockThreshold:number}|null}> };
+const mapApiProduct = (p:ApiProduct):Product => {
+ const variants=(p.variants||[]).map(v=>({id:v.id,name:v.name,sku:v.sku,price:Number(v.price),compareAtPrice:null,costPrice:null,isActive:v.isActive,hasWarranty:v.hasWarranty,warrantyDuration:v.warrantyDuration,warrantyTerms:v.warrantyTerms||"",quantity:v.inventory?.quantity??0,reservedQuantity:v.inventory?.reservedQuantity??0,quarantineQuantity:v.inventory?.quarantineQuantity??0,lowStockThreshold:v.inventory?.lowStockThreshold??0}));
+ const images=(p.images||[]).sort((a,b)=>Number(!!b.isPrimary)-Number(!!a.isPrimary)).map(i=>i.url).filter(Boolean);
+ const stock=variants.reduce((sum,v)=>sum+Math.max(0,v.quantity-v.reservedQuantity-v.quarantineQuantity),0);
+ return {id:p.id,name:p.name,sku:variants[0]?.sku||"",slug:p.slug,description:p.description||"",categoryId:p.categoryId,category:p.category?.name||"Uncategorised",price:Number(p.basePrice),stock,status:p.isActive?"Active":"Draft",variants:variants.length,image:images[0]||"",images,updated:p.updatedAt,sales:0,isActive:p.isActive,hasWarranty:p.hasWarranty,warrantyDuration:p.warrantyDuration||undefined,warrantyTerms:p.warrantyTerms||undefined,variantItems:variants};
+};
 
-const initialProducts: Product[] = [
+const initialProducts: Product[] = [];
   { id:"CCB-1001",name:"Everyday Leather Tote",sku:"BAG-ELT-001",category:"Bags",price:48500,stock:42,status:"Active",variants:4,image:"https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=640&auto=format&fit=crop&q=85",updated:"Today",sales:128 },
   { id:"CCB-1002",name:"Classic Court Sneakers",sku:"SHO-CCS-002",category:"Footwear",price:62500,stock:8,status:"Active",variants:6,image:"https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=640&auto=format&fit=crop&q=85",updated:"Today",sales:96 },
   { id:"CCB-1003",name:"Minimalist Wristwatch",sku:"ACC-MWW-003",category:"Accessories",price:78500,compareAtPrice:92500,promotionId:"summer-15",stock:0,status:"Active",variants:2,image:"https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=640&auto=format&fit=crop&q=85",updated:"Yesterday",sales:74 },
@@ -51,9 +60,15 @@ function StockPill({stock}:{stock:number}) {
 }
 
 export default function ProductsPage() {
-  const [products,setProducts]=useState(initialProducts);
-  const categoryOptions=["Accessories","Bags","Clothing","Footwear","Home & living","Jewellery","Kitchen & dining","Tools & hardware"];
+  const { request, staff } = useStaffSession();
+  const canManage=!!staff?.permissions?.includes("products.manage")||!!staff?.roles?.some(role=>role.name==="BUSINESS_OWNER");
+  const canManageCosts=!!staff?.permissions?.includes("products.cost.manage")||!!staff?.roles?.some(role=>role.name==="BUSINESS_OWNER");
+  const [products,setProducts]=useState<Product[]>(initialProducts);
+  const [categories,setCategories]=useState<CategoryOption[]>([]);
+  const categoryOptions=categories.map(item=>item.name);
   const categoryChoices=["All categories",...categoryOptions];
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
   const [search,setSearch]=useState("");
   const [status,setStatus]=useState("All products");
   const [category,setCategory]=useState("All categories");
@@ -72,6 +87,7 @@ export default function ProductsPage() {
   const [editing,setEditing]=useState(false);
   const [notice,setNotice]=useState("");
   const [showArchived,setShowArchived]=useState(false);
+  useEffect(()=>{let live=true;(async()=>{try{const [productResponse,categoryResponse]=await Promise.all([request("/api/v1/products/admin?page=1&limit=100"),request("/api/v1/categories/admin")]);if(!productResponse.ok)throw new Error("Unable to load products from the catalogue API.");if(!categoryResponse.ok)throw new Error("Unable to load product categories.");const productPayload=await productResponse.json();const categoryPayload=await categoryResponse.json();let rows=(productPayload.items||[]).map(mapApiProduct);const totalPages=productPayload.pagination?.totalPages||1;for(let pageNo=2;pageNo<=totalPages;pageNo++){const response=await request(`/api/v1/products/admin?page=${pageNo}&limit=100`);if(!response.ok)throw new Error("Unable to load the complete product catalogue.");const payload=await response.json();rows=rows.concat((payload.items||[]).map(mapApiProduct));}if(live){setProducts(rows);setCategories((categoryPayload.categories||[]).map((item: {id:string;name:string;isActive:boolean})=>({id:item.id,name:item.name,isActive:item.isActive})));}}catch(error){if(live)setNotice(error instanceof Error?error.message:"Unable to load catalogue data.");}finally{if(live)setLoading(false);}})();return()=>{live=false;};},[request]);
 
   const visible=useMemo(()=>{
     const q=search.trim().toLowerCase();
@@ -84,14 +100,13 @@ export default function ProductsPage() {
   const pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
   const paginated=visible.slice((page-1)*pageSize,page*pageSize);
 
-  const active=products.filter(p=>p.status==="Active").length;
+  const active=products.filter(p=>p.isActive).length;
+  const totalStock=products.reduce((sum,p)=>sum+p.stock,0);
+  const lowStock=products.filter(p=>p.stock>0&&p.stock<=10).length;
 
   function updateProduct(id:string,patch:Partial<Product>) { setProducts(current=>current.map(p=>p.id===id?{...p,...patch}:p)); }
-  function duplicateProduct(product:Product) {
-    const copy={...product,id:`CCB-${Math.floor(2000+Math.random()*7000)}`,name:`${product.name} (Copy)`,sku:`${product.sku}-COPY`,status:"Draft" as const,updated:"Just now",sales:0};
-    setProducts(current=>[copy,...current]);setNotice("Product duplicated as a draft.");
-  }
-  function archiveProduct(product:Product) { updateProduct(product.id,{status:"Archived"});setNotice(`${product.name} moved to archived products.`); }
+  async function duplicateProduct(product:Product) { setNotice("Duplicate creation is not available through the product API yet. Create a new product instead."); }
+  async function archiveProduct(product:Product) { try{const response=await request(`/api/v1/products/${product.id}/status`,{method:"PATCH",body:JSON.stringify({isActive:false})});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.message||"Unable to deactivate product.");updateProduct(product.id,{status:"Archived",isActive:false});setNotice(`${product.name} deactivated.`);}catch(error){setNotice(error instanceof Error?error.message:"Unable to deactivate product.");} }
   function copySku(product:Product) { void navigator.clipboard?.writeText(product.sku);setNotice("SKU copied to clipboard."); }
 
   const openDetails=(product:Product,edit=false)=>{setSelected({...product,isActive:product.isActive??product.status==="Active",});setSelectedImages(product.images?.length?product.images:(product.image?[product.image]:[]));setSelectedImageAltTexts(product.images?.map(()=>product.name)||[]);setVariantDrafts(product.variantItems||[]);setEditing(edit);};
@@ -104,14 +119,14 @@ export default function ProductsPage() {
           <h1 className="font-[family-name:var(--font-aftika-soft)] text-3xl font-bold tracking-tight">Products</h1>
           <p className="text-sm text-muted-foreground">Manage your products, variants, pricing and availability.</p>
         </div>
-        <button type="button" onClick={()=>{setSelected({id:"NEW",name:"",sku:"",slug:"",description:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft",variants:0,image:"",images:[],updated:"Just now",sales:0});setSelectedImages([]);setSelectedImageAltTexts([]);setVariantDrafts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>
+        {canManage&&<button type="button" onClick={()=>{setSelected({id:"NEW",name:"",sku:"",slug:"",description:"",categoryId:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft",variants:0,image:"",images:[],updated:"Just now",sales:0});setSelectedImages([]);setSelectedImageAltTexts([]);setVariantDrafts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>}
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard icon={<Package size={17}/>} label="Total products" value="1,248" trend={metricPeriod==="7 days"?"+4.2%":metricPeriod==="30 days"?"+8.1%":metricPeriod==="12 months"?"+18.6%":"+24.3%"} positive detail="catalogue growth" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
-        <MetricCard icon={<Tag size={17}/>} label="Active products" value="1,106" trend={metricPeriod==="7 days"?"+6.8%":metricPeriod==="30 days"?"+9.4%":metricPeriod==="12 months"?"+21.2%":"+29.1%"} positive detail="active catalogue items" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
-        <MetricCard icon={<Boxes size={17}/>} label="Total stock units" value="8,492" trend={metricPeriod==="7 days"?"+2.4%":metricPeriod==="30 days"?"+5.7%":metricPeriod==="12 months"?"+14.8%":"+19.6%"} positive detail="across all variants" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
-        <MetricCard icon={<TrendingDown size={17}/>} label="Low stock alerts" value="18" trend={metricPeriod==="7 days"?"Needs attention":metricPeriod==="30 days"?"21 previously":"24 previously"} positive={false} detail="10 or fewer available" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
+        <MetricCard icon={<Package size={17}/>} label="Total products" value={String(products.length)} trend="Live" positive detail="loaded from catalogue" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
+        <MetricCard icon={<Tag size={17}/>} label="Active products" value={String(active)} trend="Live" positive detail="currently active" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
+        <MetricCard icon={<Boxes size={17}/>} label="Total stock units" value={String(totalStock)} trend="Live" positive detail="available across variants" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
+        <MetricCard icon={<TrendingDown size={17}/>} label="Low stock alerts" value={String(lowStock)} trend="Live" positive={false} detail="1–10 available units" period={metricPeriod} onPeriodChange={setMetricPeriod}/>
       </section>
 
       <section className="space-y-5 rounded-2xl bg-card p-4 shadow-sm sm:p-5">
@@ -144,7 +159,7 @@ export default function ProductsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/20 p-2"><span className="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Inventory</span>{(["All stock","In stock","Low stock","Out of stock"]).map(item=><button key={item} type="button" onClick={()=>{setStockFilter(item);setPage(1);}} className={"rounded-lg px-3 py-2 text-xs font-medium "+(stockFilter===item?"bg-background text-foreground shadow-sm":"text-muted-foreground hover:bg-muted/60")}>{item}</button>)}</div>
-        {visible.length===0 ? <div className="rounded-2xl bg-muted/20 py-16 text-center"><Package className="mx-auto mb-3 text-muted-foreground" size={28}/><p className="font-semibold">{categoryScope.length>0?"No products assigned to this category yet":"No products found"}</p><p className="mt-1 text-sm text-muted-foreground">{categoryScope.length>0?"The local product preview has no matching category assignments.":"Try a different search or filter."}</p></div> : layout==="grid" ? (
+        {loading ? <div className="rounded-2xl bg-muted/20 py-16 text-center"><p className="text-sm text-muted-foreground">Loading catalogue…</p></div> : visible.length===0 ? <div className="rounded-2xl bg-muted/20 py-16 text-center"><Package className="mx-auto mb-3 text-muted-foreground" size={28}/><p className="font-semibold">{categoryScope.length>0?"No products assigned to this category yet":"No products found"}</p><p className="mt-1 text-sm text-muted-foreground">{categoryScope.length>0?"The local product preview has no matching category assignments.":"Try a different search or filter."}</p></div> : layout==="grid" ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {paginated.map(product=><article key={product.id} className="group overflow-hidden rounded-2xl bg-background shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
               <div className="relative aspect-[4/3] overflow-hidden bg-muted/50">
