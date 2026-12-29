@@ -86,7 +86,7 @@ export default function DeliveryAgentLoginPage() {
 
   return (
     <main
-      className="staff-auth-shell delivery-agent-login-shell"
+      className="delivery-agent-login-shell"
       style={{
         position: "relative",
         isolation: "isolate",
