@@ -1526,6 +1526,7 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   min-width: 0 !important;
   min-height: 100vh !important;
   min-height: 100svh !important;
+  min-height: 100dvh !important;
   box-sizing: border-box !important;
   padding: clamp(24px, 5vw, 64px) clamp(16px, 4vw, 32px) calc(64px + env(safe-area-inset-bottom)) !important;
   overflow-x: clip !important;
@@ -1612,4 +1613,39 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   white-space: normal !important;
   overflow-wrap: anywhere !important;
   text-align: center !important;
+}
+
+
+/* Delivery-agent login finishing details for compact WebView screens. */
+.delivery-agent-login-shell .staff-auth-password-heading {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  column-gap: 12px !important;
+  row-gap: 4px !important;
+}
+
+.delivery-agent-login-shell .staff-auth-password-heading > label {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+
+.delivery-agent-login-shell .staff-auth-password-heading > span {
+  flex: 1 1 150px !important;
+  min-width: 0 !important;
+  line-height: 1.35 !important;
+}
+
+.delivery-agent-login-shell .staff-auth-card-heading {
+  margin-bottom: 18px !important;
+}
+
+.delivery-agent-login-shell .staff-auth-join {
+  letter-spacing: .09em !important;
+  gap: 10px !important;
+}
+
+.delivery-agent-login-shell .staff-auth-copyright {
+  bottom: max(20px, env(safe-area-inset-bottom)) !important;
 }
