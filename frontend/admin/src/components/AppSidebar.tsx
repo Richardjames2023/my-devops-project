@@ -173,7 +173,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
       
       { title: "Users and roles", url: "/users", permission: "staff.read", icon: User },
       { title: "Staff invitations", url: "/staff-management/invitations", permission: "staff.read", icon: UserPlus },
-      { title: "Add User", action: "add-user", permission: "staff.manage", icon: UserPlus },
+      { title: "Add User", action: "add-user", permission: "users.manage", icon: UserPlus },
       { title: "Sample data", url: "/settings/sample-data", permission: "settings.manage", icon: ArrowDownUp },
     ],
   },
