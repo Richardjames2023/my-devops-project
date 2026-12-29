@@ -148,7 +148,7 @@ export default function DeliveryAgentLoginPage() {
         color: "#fff",
         background: "transparent",
         overflowY: isCompactViewport ? "auto" : undefined,
-        padding: isCompactViewport ? "24px 16px 72px" : undefined,
+        padding: isCompactViewport ? "24px 16px" : undefined,
       }}
     >
       <section
