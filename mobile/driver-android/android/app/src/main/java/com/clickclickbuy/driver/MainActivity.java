@@ -37,6 +37,16 @@ public class MainActivity extends BridgeActivity {
 
         WebView webView = bridge.getWebView();
 
+        // Keep the WebView in mobile-viewport mode. The app must use the device
+        // CSS viewport rather than a desktop-style layout viewport.
+        android.webkit.WebSettings webSettings = webView.getSettings();
+        webSettings.setUseWideViewPort(true);
+        webSettings.setLoadWithOverviewMode(false);
+        webSettings.setTextZoom(100);
+        webSettings.setSupportZoom(false);
+        webSettings.setBuiltInZoomControls(false);
+        webSettings.setDisplayZoomControls(false);
+
         // ngrok's free-tier warning also affects WebView subresource requests.
         // Set a non-browser User-Agent on the WebView itself so JavaScript,
         // CSS, fonts, and other resources inherit it, not just the first page.
