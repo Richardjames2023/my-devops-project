@@ -22,8 +22,32 @@ export default function DeliveryAgentLoginPage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
   const { signIn } = useDeliveryAgentSession();
   const router = useRouter();
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const updateViewport = () => setIsCompactViewport(media.matches);
+    updateViewport();
+    media.addEventListener("change", updateViewport);
+
+    const html = document.documentElement;
+    const body = document.body;
+    const previousHtmlBackground = html.style.background;
+    const previousBodyBackground = body.style.background;
+    const previousBodyMinHeight = body.style.minHeight;
+    html.style.background = "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)";
+    body.style.background = "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)";
+    body.style.minHeight = "100dvh";
+
+    return () => {
+      media.removeEventListener("change", updateViewport);
+      html.style.background = previousHtmlBackground;
+      body.style.background = previousBodyBackground;
+      body.style.minHeight = previousBodyMinHeight;
+    };
+  }, []);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("passwordReset") === "success") {
@@ -218,7 +242,7 @@ export default function DeliveryAgentLoginPage() {
           <div className="staff-auth-field">
             <div className="staff-auth-password-heading">
               <label htmlFor="staff-login-password">Password *</label>
-              <span className="staff-auth-password-help text-xs text-slate-500">Need help? Contact your operations manager.</span>
+              {!isCompactViewport && <span className="staff-auth-password-help text-xs text-slate-500">Need help? Contact your operations manager.</span>}
             </div>
             <div className={`staff-auth-input ${errors.password || error ? "has-error" : ""}`}>
               <LockKeyhole size={18} aria-hidden="true" />
