@@ -196,7 +196,7 @@ export default function DeliveryAgentLoginPage() {
           textAlign: "left",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: isCompactViewport ? 9 : 24, width: "100%", minWidth: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: isCompactViewport ? 6 : 24, width: "100%", minWidth: 0, flexWrap: "nowrap" }}>
           <img
             src="/logo-primary.svg"
             alt="ClickClickBuy"
@@ -206,13 +206,13 @@ export default function DeliveryAgentLoginPage() {
           />
           <span aria-hidden="true" style={{ display: "block", width: 1, height: isCompactViewport ? 48 : 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
           <div style={{ minWidth: 0 }}>
-            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: isCompactViewport ? 12 : 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: isCompactViewport ? "normal" : "nowrap", overflowWrap: "anywhere" }}>
+            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: isCompactViewport ? 10 : 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap", overflowWrap: "normal", flexShrink: 0 }}>
               One connected team. <span style={{ color: "#f0782c" }}>Every operation.</span>
             </p>
-            <p className="staff-auth-brand-support" style={{ margin: "9px 0 0", color: "#fff", fontSize: isCompactViewport ? 10 : 14, lineHeight: 1.5 }}>
+            <p className="staff-auth-brand-support" style={{ margin: "9px 0 0", color: "#fff", fontSize: isCompactViewport ? 8.5 : 14, lineHeight: 1.5, whiteSpace: isCompactViewport ? "nowrap" : undefined }}>
               Orders, inventory and customer experience.
             </p>
-            <p className="staff-auth-brand-tagline" style={{ margin: "5px 0 0", color: "#f0782c", fontSize: isCompactViewport ? 9 : 13, lineHeight: 1.45 }}>
+            <p className="staff-auth-brand-tagline" style={{ margin: "5px 0 0", color: "#f0782c", fontSize: isCompactViewport ? 8 : 13, lineHeight: 1.45, whiteSpace: isCompactViewport ? "nowrap" : undefined }}>
               All moving together in one workspace.
             </p>
           </div>
@@ -247,7 +247,7 @@ export default function DeliveryAgentLoginPage() {
         }}
       >
         <div className="staff-auth-card-heading">
-          <div className="staff-auth-join">
+          <div className="staff-auth-join" style={{ flexWrap: "nowrap", whiteSpace: "nowrap", justifyContent: "center", fontSize: isCompactViewport ? 9 : undefined, letterSpacing: isCompactViewport ? ".06em" : undefined }}>
             <ShoppingBag size={23} strokeWidth={2.2} aria-hidden="true" />
             <span>CLICKCLICKBUY DELIVERY PARTNER ACCESS</span>
           </div>
