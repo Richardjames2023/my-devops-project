@@ -37,15 +37,6 @@ const mapApiProduct = (p:ApiProduct):Product => {
 };
 
 const initialProducts: Product[] = [];
-  { id:"CCB-1001",name:"Everyday Leather Tote",sku:"BAG-ELT-001",category:"Bags",price:48500,stock:42,status:"Active",variants:4,image:"https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=640&auto=format&fit=crop&q=85",updated:"Today",sales:128 },
-  { id:"CCB-1002",name:"Classic Court Sneakers",sku:"SHO-CCS-002",category:"Footwear",price:62500,stock:8,status:"Active",variants:6,image:"https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=640&auto=format&fit=crop&q=85",updated:"Today",sales:96 },
-  { id:"CCB-1003",name:"Minimalist Wristwatch",sku:"ACC-MWW-003",category:"Accessories",price:78500,compareAtPrice:92500,promotionId:"summer-15",stock:0,status:"Active",variants:2,image:"https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=640&auto=format&fit=crop&q=85",updated:"Yesterday",sales:74 },
-  { id:"CCB-1004",name:"Essential Cotton Shirt",sku:"APP-ECS-004",category:"Clothing",price:24500,stock:116,status:"Active",variants:5,image:"https://images.unsplash.com/photo-1598033129183-c4f50c736f10?w=640&auto=format&fit=crop&q=85",updated:"Yesterday",sales:213 },
-  { id:"CCB-1005",name:"Studio Crossbody Bag",sku:"BAG-SCB-005",category:"Bags",price:39500,stock:23,status:"Active",variants:3,image:"https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=640&auto=format&fit=crop&q=85",updated:"2 days ago",sales:61 },
-  { id:"CCB-1006",name:"Everyday Running Shoes",sku:"SHO-ERS-006",category:"Footwear",price:55000,stock:5,status:"Draft",variants:4,image:"https://images.unsplash.com/photo-1460343093972-9a1c7d6c7c9d?w=640&auto=format&fit=crop&q=85",updated:"3 days ago",sales:0 },
-  { id:"CCB-1007",name:"Sculpted Gold Earrings",sku:"ACC-SGE-007",category:"Jewellery",price:18500,stock:67,status:"Active",variants:2,image:"https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?w=640&auto=format&fit=crop&q=85",updated:"4 days ago",sales:89 },
-  { id:"CCB-1008",name:"Relaxed Linen Trousers",sku:"APP-RLT-008",category:"Clothing",price:32000,stock:31,status:"Active",variants:5,image:"https://images.unsplash.com/photo-1506629905607-d9d3b6e8f9f1?w=640&auto=format&fit=crop&q=85",updated:"5 days ago",sales:47 },
-];
 
 const samplePromotions = [{id:"none",name:"No promotion"},{id:"summer-15",name:"Summer Sale · 15% off"},{id:"flash-5000",name:"Flash Sale · ₦5,000 off"},{id:"delivery",name:"Free delivery promotion"}];
 const money = (value:number) => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(value);
