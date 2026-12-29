@@ -151,22 +151,6 @@ export default function DeliveryAgentLoginPage() {
         padding: isCompactViewport ? "24px 16px 72px" : undefined,
       }}
     >
-      <div
-        className="staff-auth-backdrop"
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          zIndex: -1,
-          inset: 0,
-          overflow: "hidden",
-          pointerEvents: "none",
-          background: "radial-gradient(ellipse at 25% 35%, rgba(104,20,178,.48), transparent 48%), radial-gradient(ellipse at 82% 18%, rgba(42,104,205,.34), transparent 42%), linear-gradient(130deg, rgba(20,4,48,.22), transparent 60%)",
-        }}
-      >
-        <span className="staff-auth-glow staff-auth-glow--violet" />
-        <span className="staff-auth-glow staff-auth-glow--blue" />
-      </div>
-
       <section
         className="staff-auth-brand-panel"
         aria-label="ClickClickBuy operations"
