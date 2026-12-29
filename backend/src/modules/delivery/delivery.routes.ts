@@ -55,22 +55,22 @@ router.get(
 router.get(
   "/dispatch",
   authenticate,
-  authorize("orders.manage"),
+  authorize("deliveries.read"),
   listDispatchDeliveriesController,
 );
 
 router.get(
   "/agents",
   authenticate,
-  authorize("orders.manage"),
+  authorize("deliveries.read"),
   listDeliveryAgentsController,
 );
 
-router.get("/hubs", authenticate, authorize("orders.manage"), listDeliveryHubsController);
-router.post("/hubs", authenticate, authorize("orders.manage"), createDeliveryHubController);
-router.patch("/hubs/:hubId", authenticate, authorize("orders.manage"), updateDeliveryHubController);
-router.post("/hubs/:hubId/agents/:deliveryAgentAccountId", authenticate, authorize("orders.manage"), assignDeliveryAgentToHubController);
-router.delete("/hubs/:hubId/agents/:deliveryAgentAccountId", authenticate, authorize("orders.manage"), unassignDeliveryAgentFromHubController);
+router.get("/hubs", authenticate, authorize("deliveries.read"), listDeliveryHubsController);
+router.post("/hubs", authenticate, authorize("deliveries.manage"), createDeliveryHubController);
+router.patch("/hubs/:hubId", authenticate, authorize("deliveries.manage"), updateDeliveryHubController);
+router.post("/hubs/:hubId/agents/:deliveryAgentAccountId", authenticate, authorize("deliveries.manage"), assignDeliveryAgentToHubController);
+router.delete("/hubs/:hubId/agents/:deliveryAgentAccountId", authenticate, authorize("deliveries.manage"), unassignDeliveryAgentFromHubController);
 
 router.get(
   "/agent-profile/me",
@@ -108,12 +108,12 @@ router.get(
 
 
 // Operations staff review submitted vehicle registrations and evidence.
-router.get("/agent-vehicles/review", authenticate, authorize("orders.manage"), listAgentVehiclesForReviewController);
-router.patch("/agent-vehicles/:vehicleId/review", authenticate, authorize("orders.manage"), reviewAgentVehicleController);
+router.get("/agent-vehicles/review", authenticate, authorize("deliveries.manage"), listAgentVehiclesForReviewController);
+router.patch("/agent-vehicles/:vehicleId/review", authenticate, authorize("deliveries.manage"), reviewAgentVehicleController);
 router.get(
   "/agent-vehicles/:vehicleId/documents/:documentType",
   authenticate,
-  authorize("orders.manage"),
+  authorize("deliveries.manage"),
   getAgentVehicleDocumentForReviewController,
 );
 
@@ -128,14 +128,14 @@ router.get(
 router.post(
   "/",
   authenticate,
-  authorize("fulfillment.manage"),
+  authorize("deliveries.manage"),
   create,
 );
 
 router.patch(
   "/:deliveryId/assignment",
   authenticate,
-  authorize("orders.manage"),
+  authorize("deliveries.manage"),
   assignDeliveryController,
 );
 
