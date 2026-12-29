@@ -5,10 +5,10 @@ import { authorize } from "../../common/middleware/authorize";
 
 const router = Router();
 
-router.get("/availability", authenticate, authorize("inventory.receive"), availability);
-router.get("/replenishment", authenticate, authorize("inventory.receive"), replenishment);
-router.get("/expiry", authenticate, authorize("inventory.receive"), expiryReport);
-router.get("/serials", authenticate, authorize("inventory.receive"), serialRegistry);
+router.get("/availability", authenticate, authorize("inventory.read"), availability);
+router.get("/replenishment", authenticate, authorize("inventory.read"), replenishment);
+router.get("/expiry", authenticate, authorize("inventory.read"), expiryReport);
+router.get("/serials", authenticate, authorize("inventory.read"), serialRegistry);
 
 router.post(
   "/reservations/reconcile-location-allocations",
