@@ -1585,19 +1585,19 @@ body:has(main.delivery-agent-login-shell) {
 @media (min-width: 1300px) {
   main.staff-auth-shell.delivery-agent-login-shell {
     display: grid !important;
-    grid-template-columns: minmax(0, 720px) minmax(410px, 450px) !important;
+    grid-template-columns: minmax(0, 520px) minmax(410px, 450px) !important;
     grid-auto-flow: row !important;
     justify-content: center !important;
     align-content: center !important;
     align-items: center !important;
-    column-gap: 56px !important;
+    column-gap: 36px !important;
     row-gap: 0 !important;
     padding: 48px 24px 72px !important;
   }
 
   main.staff-auth-shell.delivery-agent-login-shell > .staff-auth-brand-panel {
     width: 100% !important;
-    max-width: 720px !important;
+    max-width: 520px !important;
     min-width: 0 !important;
   }
 
