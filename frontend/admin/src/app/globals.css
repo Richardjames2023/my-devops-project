@@ -1515,106 +1515,81 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
 }
 
 
-/* Delivery-agent login has its own layout; do not inherit the staff-auth grid. */
+/* Delivery-agent login: intrinsic responsive grid, independent of staff auth and media-query compilation. */
 .delivery-agent-login-shell {
   display: grid !important;
-  grid-template-columns: minmax(0, 360px) minmax(0, 450px) !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 450px)) !important;
   justify-content: center !important;
   align-items: center !important;
-  column-gap: 64px !important;
-  row-gap: 28px !important;
+  gap: 28px clamp(16px, 5vw, 64px) !important;
+  width: 100% !important;
+  min-width: 0 !important;
   min-height: 100vh !important;
   min-height: 100svh !important;
   box-sizing: border-box !important;
-  padding: 64px 24px 76px !important;
-  overflow-x: hidden !important;
+  padding: clamp(24px, 5vw, 64px) clamp(16px, 4vw, 32px) calc(64px + env(safe-area-inset-bottom)) !important;
+  overflow-x: clip !important;
 }
 
 .delivery-agent-login-shell > .staff-auth-brand-panel,
 .delivery-agent-login-shell > .staff-auth-form-panel {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin: 0 !important;
 }
 
-@media (max-width: 760px) {
-  .delivery-agent-login-shell {
-    grid-template-columns: minmax(0, 1fr) !important;
-    grid-auto-flow: row !important;
-    justify-items: stretch !important;
-    align-content: start !important;
-    min-height: 100vh !important;
-    min-height: 100svh !important;
-    height: auto !important;
-    column-gap: 0 !important;
-    row-gap: 22px !important;
-    padding: 28px 16px calc(28px + env(safe-area-inset-bottom)) !important;
-    overflow-y: auto !important;
-  }
-
-  .delivery-agent-login-shell > .staff-auth-brand-panel {
-    align-items: center !important;
-    padding: 0 !important;
-    text-align: center !important;
-  }
-
-  .delivery-agent-login-shell > .staff-auth-brand-panel > div:first-child {
-    width: 100% !important;
-    max-width: 100% !important;
-    justify-content: center !important;
-    gap: clamp(8px, 2.5vw, 14px) !important;
-  }
-
-  .delivery-agent-login-shell > .staff-auth-brand-panel img {
-    width: clamp(48px, 15vw, 64px) !important;
-    height: clamp(48px, 15vw, 64px) !important;
-    flex: 0 0 clamp(48px, 15vw, 64px) !important;
-  }
-
-  .delivery-agent-login-shell > .staff-auth-brand-panel > div:first-child > span[aria-hidden="true"] {
-    display: block !important;
-    width: 1px !important;
-    height: 54px !important;
-    flex: 0 0 1px !important;
-  }
-
-  .delivery-agent-login-shell .staff-auth-brand-headline {
-    font-size: clamp(11px, 3.45vw, 15px) !important;
-    line-height: 1.25 !important;
-    white-space: normal !important;
-  }
-
-  .delivery-agent-login-shell .staff-auth-brand-support {
-    font-size: clamp(9px, 2.8vw, 11px) !important;
-    line-height: 1.3 !important;
-  }
-
-  .delivery-agent-login-shell .staff-auth-brand-tagline {
-    font-size: clamp(8px, 2.55vw, 10px) !important;
-    line-height: 1.3 !important;
-  }
-
-  .delivery-agent-login-shell > .staff-auth-form-panel {
-    justify-content: center !important;
-  }
-
-  .delivery-agent-login-shell .staff-auth-card {
-    width: 100% !important;
-    max-width: 450px !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-    padding: 26px 22px !important;
-  }
+.delivery-agent-login-shell > .staff-auth-brand-panel {
+  align-items: center !important;
+  padding: 0 !important;
+  text-align: center !important;
 }
 
-@media (max-width: 360px) {
-  .delivery-agent-login-shell > .staff-auth-brand-panel > div:first-child {
-    gap: 7px !important;
-  }
+.delivery-agent-login-shell > .staff-auth-brand-panel > div:first-child {
+  width: 100% !important;
+  max-width: 100% !important;
+  justify-content: center !important;
+  gap: clamp(7px, 2.5vw, 24px) !important;
+}
 
-  .delivery-agent-login-shell > .staff-auth-brand-panel img {
-    width: 46px !important;
-    height: 46px !important;
-    flex-basis: 46px !important;
-  }
+.delivery-agent-login-shell > .staff-auth-brand-panel img {
+  width: clamp(46px, 15vw, 112px) !important;
+  height: clamp(46px, 15vw, 112px) !important;
+  flex: 0 0 clamp(46px, 15vw, 112px) !important;
+}
+
+.delivery-agent-login-shell > .staff-auth-brand-panel > div:first-child > span[aria-hidden="true"] {
+  display: block !important;
+  width: 1px !important;
+  height: clamp(48px, 11vw, 82px) !important;
+  flex: 0 0 1px !important;
+}
+
+.delivery-agent-login-shell .staff-auth-brand-headline {
+  font-size: clamp(11px, 3.45vw, 20px) !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+}
+
+.delivery-agent-login-shell .staff-auth-brand-support {
+  font-size: clamp(9px, 2.8vw, 14px) !important;
+  line-height: 1.3 !important;
+}
+
+.delivery-agent-login-shell .staff-auth-brand-tagline {
+  font-size: clamp(8px, 2.55vw, 13px) !important;
+  line-height: 1.3 !important;
+}
+
+.delivery-agent-login-shell > .staff-auth-form-panel {
+  justify-content: center !important;
+  align-items: center !important;
+}
+
+.delivery-agent-login-shell .staff-auth-card {
+  width: 100% !important;
+  max-width: 450px !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  padding: clamp(20px, 4vw, 30px) clamp(16px, 3.5vw, 32px) !important;
 }
