@@ -369,10 +369,10 @@ export default function DeliveryAgentLoginPage() {
       <footer
         className="staff-auth-copyright"
         style={{
-          position: isCompactViewport ? "static" : "absolute",
-          right: isCompactViewport ? undefined : 0,
-          bottom: isCompactViewport ? undefined : 25,
-          left: isCompactViewport ? undefined : 0,
+          position: "absolute",
+          right: 0,
+          bottom: isCompactViewport ? "max(16px, env(safe-area-inset-bottom))" : 25,
+          left: 0,
           zIndex: 1,
           color: "rgba(255,255,255,.58)",
           fontSize: 11,
