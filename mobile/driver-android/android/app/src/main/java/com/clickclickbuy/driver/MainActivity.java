@@ -37,8 +37,12 @@ public class MainActivity extends BridgeActivity {
 
         WebView webView = bridge.getWebView();
 
-        // ngrok's free-tier browser warning must be bypassed on the initial
-        // top-level WebView request. A custom User-Agent alone is not reliable.
+        // ngrok's free-tier warning also affects WebView subresource requests.
+        // Set a non-browser User-Agent on the WebView itself so JavaScript,
+        // CSS, fonts, and other resources inherit it, not just the first page.
+        webView.getSettings().setUserAgentString("ClickClickBuyDriver/1.0");
+
+        // Keep the explicit bypass header on the top-level navigation as well.
         Map<String, String> requestHeaders = new HashMap<>();
         requestHeaders.put("ngrok-skip-browser-warning", "true");
         webView.loadUrl(serverUrl, requestHeaders);
