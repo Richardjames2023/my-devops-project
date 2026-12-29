@@ -152,7 +152,7 @@ export default function DeliveryAgentLoginPage() {
         padding: isCompactViewport ? "24px 16px" : "48px 24px 72px",
       }}
     >
-      <div className="delivery-agent-login-content">
+      <div className="delivery-agent-login-content" style={{ display: isCompactViewport ? "flex" : "contents", flexDirection: "column", minWidth: 0, width: "100%" }}>
       <section
         className="staff-auth-brand-panel"
         aria-label="ClickClickBuy operations"
