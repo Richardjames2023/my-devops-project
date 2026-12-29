@@ -1649,3 +1649,38 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
 .delivery-agent-login-shell .staff-auth-copyright {
   bottom: max(20px, env(safe-area-inset-bottom)) !important;
 }
+
+
+/* Final delivery-agent login viewport and compact-screen corrections. */
+.delivery-agent-login-shell {
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  align-content: center !important;
+  background: linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%) !important;
+}
+
+@media screen and (max-width: 760px) {
+  .delivery-agent-login-shell {
+    grid-template-columns: minmax(0, 450px) !important;
+    grid-auto-rows: max-content !important;
+    align-content: center !important;
+    justify-items: center !important;
+    row-gap: 22px !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    padding: 22px 16px calc(22px + env(safe-area-inset-bottom)) !important;
+    overflow-y: auto !important;
+  }
+
+  .delivery-agent-login-shell .staff-auth-password-help {
+    display: none !important;
+  }
+}
+
+@media screen and (max-height: 680px) and (max-width: 760px) {
+  .delivery-agent-login-shell {
+    align-content: start !important;
+    padding-top: 18px !important;
+    padding-bottom: 24px !important;
+  }
+}
