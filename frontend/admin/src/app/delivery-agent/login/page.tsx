@@ -132,8 +132,9 @@ export default function DeliveryAgentLoginPage() {
       style={{
         position: "relative",
         isolation: "isolate",
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 450px))",
+        display: isCompactViewport ? "flex" : "grid",
+        flexDirection: isCompactViewport ? "column" : undefined,
+        gridTemplateColumns: isCompactViewport ? undefined : "repeat(auto-fit, minmax(min(100%, 360px), 450px))",
         alignContent: "center",
         justifyContent: "center",
         alignItems: "center",
@@ -141,11 +142,13 @@ export default function DeliveryAgentLoginPage() {
         width: "100%",
         minWidth: 0,
         minHeight: "100dvh",
-        height: "auto",
+        height: isCompactViewport ? "100dvh" : "auto",
         boxSizing: "border-box",
         margin: 0,
         color: "#fff",
         background: "transparent",
+        overflowY: isCompactViewport ? "auto" : undefined,
+        padding: isCompactViewport ? "24px 16px 72px" : undefined,
       }}
     >
       <div
