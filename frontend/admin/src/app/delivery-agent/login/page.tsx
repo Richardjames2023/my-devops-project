@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDeliveryAgentSession } from "@/lib/delivery-agent-session";
-import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, ShoppingBag } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, ShieldCheck, ShoppingBag } from "lucide-react";
 import { z } from "zod";
 
 const loginSchema = z.object({
@@ -22,78 +22,8 @@ export default function DeliveryAgentLoginPage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [isCompactViewport, setIsCompactViewport] = useState(false);
   const { signIn } = useDeliveryAgentSession();
   const router = useRouter();
-
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 760px)");
-    const main = document.querySelector<HTMLElement>("main.delivery-agent-login-shell");
-    const updateViewport = () => {
-      const compact = media.matches;
-      setIsCompactViewport(compact);
-      if (!main) return;
-
-      // The shared staff-auth mobile rule sets display/grid/height with !important.
-      // Apply the delivery-agent mobile layout at the same priority, without changing staff pages.
-      const mobileLayout: Record<string, string> = {
-        display: "flex",
-        "flex-direction": "column",
-        "justify-content": "center",
-        "align-items": "center",
-        "align-content": "center",
-        gap: "22px",
-        height: "100dvh",
-        "min-height": "100dvh",
-        "max-height": "none",
-        padding: "24px 16px",
-        "box-sizing": "border-box",
-        "grid-template-columns": "none",
-        "grid-auto-rows": "auto",
-        "overflow-y": "auto",
-      };
-      for (const [property, value] of Object.entries(mobileLayout)) {
-        if (compact) main.style.setProperty(property, value, "important");
-        else main.style.removeProperty(property);
-      }
-    };
-    updateViewport();
-    media.addEventListener("change", updateViewport);
-
-    const html = document.documentElement;
-    const body = document.body;
-    const previousHtmlBackground = html.style.background;
-    const previousBodyBackground = body.style.background;
-    const previousBodyMinHeight = body.style.minHeight;
-    const previousHtmlHeight = html.style.height;
-    const previousHtmlBackgroundAttachment = html.style.backgroundAttachment;
-    const previousHtmlBackgroundSize = html.style.backgroundSize;
-    const previousHtmlMinHeight = html.style.minHeight;
-    const previousBodyHeight = body.style.height;
-    const previousBodyMargin = body.style.margin;
-    const gradient = "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)";
-    html.style.background = gradient;
-    html.style.backgroundAttachment = "fixed";
-    html.style.backgroundSize = "cover";
-    html.style.minHeight = "100%";
-    body.style.background = "transparent";
-    body.style.minHeight = "100dvh";
-    body.style.height = "auto";
-    body.style.margin = "0";
-
-    return () => {
-      media.removeEventListener("change", updateViewport);
-      html.style.background = previousHtmlBackground;
-      html.style.height = previousHtmlHeight;
-      html.style.backgroundAttachment = previousHtmlBackgroundAttachment;
-      html.style.backgroundSize = previousHtmlBackgroundSize;
-      html.style.minHeight = previousHtmlMinHeight;
-      body.style.background = previousBodyBackground;
-      body.style.minHeight = previousBodyMinHeight;
-      body.style.height = previousBodyHeight;
-      body.style.margin = previousBodyMargin;
-    };
-  }, []);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("passwordReset") === "success") {
@@ -156,29 +86,35 @@ export default function DeliveryAgentLoginPage() {
 
   return (
     <main
-      className="delivery-agent-login-shell"
+      className="staff-auth-shell"
       style={{
         position: "relative",
         isolation: "isolate",
-        display: isCompactViewport ? "flex" : "grid",
-        flexDirection: isCompactViewport ? "column" : undefined,
-        gridTemplateColumns: isCompactViewport ? undefined : "repeat(auto-fit, minmax(min(100%, 360px), 450px))",
-        alignContent: "center",
-        justifyContent: "center",
-        alignItems: "center",
-        gap: isCompactViewport ? 22 : 28,
         width: "100%",
-        minWidth: 0,
-        minHeight: "100dvh",
-        height: isCompactViewport ? "100dvh" : "auto",
+        minHeight: "100svh",
+        height: "auto",
         boxSizing: "border-box",
         margin: 0,
         color: "#fff",
-        background: "transparent",
-        overflowY: isCompactViewport ? "auto" : undefined,
-        padding: isCompactViewport ? "24px 16px" : undefined,
+        background: "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)",
       }}
     >
+      <div
+        className="staff-auth-backdrop"
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          zIndex: -1,
+          inset: 0,
+          overflow: "hidden",
+          pointerEvents: "none",
+          background: "radial-gradient(ellipse at 25% 35%, rgba(104,20,178,.48), transparent 48%), radial-gradient(ellipse at 82% 18%, rgba(42,104,205,.34), transparent 42%), linear-gradient(130deg, rgba(20,4,48,.22), transparent 60%)",
+        }}
+      >
+        <span className="staff-auth-glow staff-auth-glow--violet" />
+        <span className="staff-auth-glow staff-auth-glow--blue" />
+      </div>
+
       <section
         className="staff-auth-brand-panel"
         aria-label="ClickClickBuy operations"
@@ -244,7 +180,7 @@ export default function DeliveryAgentLoginPage() {
         <div className="staff-auth-card-heading">
           <div className="staff-auth-join">
             <ShoppingBag size={23} strokeWidth={2.2} aria-hidden="true" />
-            <span>CLICKCLICKBUY DELIVERY PARTNER ACCESS</span>
+            <span style={{whiteSpace:"nowrap"}}>CLICKCLICKBUY DELIVERY PARTNER ACCESS</span>
           </div>
         </div>
 
@@ -282,7 +218,7 @@ export default function DeliveryAgentLoginPage() {
           <div className="staff-auth-field">
             <div className="staff-auth-password-heading">
               <label htmlFor="staff-login-password">Password *</label>
-              {!isCompactViewport && <span className="staff-auth-password-help text-xs text-slate-500">Need help? Contact your operations manager.</span>}
+              <span className="text-xs text-slate-500">Need help? Contact your operations manager.</span>
             </div>
             <div className={`staff-auth-input ${errors.password || error ? "has-error" : ""}`}>
               <LockKeyhole size={18} aria-hidden="true" />
@@ -325,23 +261,24 @@ export default function DeliveryAgentLoginPage() {
           {notice && <p className="staff-auth-feedback staff-auth-feedback--notice" role="status">{notice}</p>}
         </form>
 
+        <div className="staff-auth-security">
+          <ShieldCheck size={15} aria-hidden="true" />
+          <span>Secure delivery partner access</span>
+        </div>
       </section>
       </section>
 
       <footer
         className="staff-auth-copyright"
         style={{
-          position: isCompactViewport ? "static" : "absolute",
-          right: isCompactViewport ? undefined : 0,
-          bottom: isCompactViewport ? undefined : 25,
-          left: isCompactViewport ? undefined : 0,
+          position: "absolute",
+          right: 0,
+          bottom: 25,
+          left: 0,
           zIndex: 1,
           color: "rgba(255,255,255,.58)",
           fontSize: 11,
           textAlign: "center",
-          width: "100%",
-          flex: "0 0 auto",
-          marginTop: isCompactViewport ? 0 : undefined,
         }}
       >© 2026 ClickClickBuy. All rights reserved.</footer>
     </main>
