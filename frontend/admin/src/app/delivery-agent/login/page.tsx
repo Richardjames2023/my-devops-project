@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDeliveryAgentSession } from "@/lib/delivery-agent-session";
-import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, ShieldCheck, ShoppingBag } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, ShoppingBag } from "lucide-react";
 import { z } from "zod";
 
 const loginSchema = z.object({
@@ -22,8 +22,78 @@ export default function DeliveryAgentLoginPage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
   const { signIn } = useDeliveryAgentSession();
   const router = useRouter();
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const main = document.querySelector<HTMLElement>("main.delivery-agent-login-shell");
+    const updateViewport = () => {
+      const compact = media.matches;
+      setIsCompactViewport(compact);
+      if (!main) return;
+
+      // The shared staff-auth mobile rule sets display/grid/height with !important.
+      // Apply the delivery-agent mobile layout at the same priority, without changing staff pages.
+      const mobileLayout: Record<string, string> = {
+        display: "flex",
+        "flex-direction": "column",
+        "justify-content": "center",
+        "align-items": "center",
+        "align-content": "center",
+        gap: "22px",
+        height: "100dvh",
+        "min-height": "100dvh",
+        "max-height": "none",
+        padding: "24px 16px",
+        "box-sizing": "border-box",
+        "grid-template-columns": "none",
+        "grid-auto-rows": "auto",
+        "overflow-y": "auto",
+      };
+      for (const [property, value] of Object.entries(mobileLayout)) {
+        if (compact) main.style.setProperty(property, value, "important");
+        else main.style.removeProperty(property);
+      }
+    };
+    updateViewport();
+    media.addEventListener("change", updateViewport);
+
+    const html = document.documentElement;
+    const body = document.body;
+    const previousHtmlBackground = html.style.background;
+    const previousBodyBackground = body.style.background;
+    const previousBodyMinHeight = body.style.minHeight;
+    const previousHtmlHeight = html.style.height;
+    const previousHtmlBackgroundAttachment = html.style.backgroundAttachment;
+    const previousHtmlBackgroundSize = html.style.backgroundSize;
+    const previousHtmlMinHeight = html.style.minHeight;
+    const previousBodyHeight = body.style.height;
+    const previousBodyMargin = body.style.margin;
+    const gradient = "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)";
+    html.style.background = gradient;
+    html.style.backgroundAttachment = "fixed";
+    html.style.backgroundSize = "cover";
+    html.style.minHeight = "100%";
+    body.style.background = "transparent";
+    body.style.minHeight = "100dvh";
+    body.style.height = "auto";
+    body.style.margin = "0";
+
+    return () => {
+      media.removeEventListener("change", updateViewport);
+      html.style.background = previousHtmlBackground;
+      html.style.height = previousHtmlHeight;
+      html.style.backgroundAttachment = previousHtmlBackgroundAttachment;
+      html.style.backgroundSize = previousHtmlBackgroundSize;
+      html.style.minHeight = previousHtmlMinHeight;
+      body.style.background = previousBodyBackground;
+      body.style.minHeight = previousBodyMinHeight;
+      body.style.height = previousBodyHeight;
+      body.style.margin = previousBodyMargin;
+    };
+  }, []);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("passwordReset") === "success") {
@@ -90,31 +160,25 @@ export default function DeliveryAgentLoginPage() {
       style={{
         position: "relative",
         isolation: "isolate",
+        display: isCompactViewport ? "flex" : "grid",
+        flexDirection: isCompactViewport ? "column" : undefined,
+        gridTemplateColumns: isCompactViewport ? undefined : "repeat(auto-fit, minmax(min(100%, 360px), 450px))",
+        alignContent: "center",
+        justifyContent: "center",
+        alignItems: "center",
+        gap: isCompactViewport ? 22 : 28,
         width: "100%",
-        minHeight: "100svh",
-        height: "auto",
+        minWidth: 0,
+        minHeight: "100dvh",
+        height: isCompactViewport ? "100dvh" : "auto",
         boxSizing: "border-box",
         margin: 0,
         color: "#fff",
-        background: "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)",
+        background: "transparent",
+        overflowY: isCompactViewport ? "auto" : undefined,
+        padding: isCompactViewport ? "24px 16px" : undefined,
       }}
     >
-      <div
-        className="staff-auth-backdrop"
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          zIndex: -1,
-          inset: 0,
-          overflow: "hidden",
-          pointerEvents: "none",
-          background: "radial-gradient(ellipse at 25% 35%, rgba(104,20,178,.48), transparent 48%), radial-gradient(ellipse at 82% 18%, rgba(42,104,205,.34), transparent 42%), linear-gradient(130deg, rgba(20,4,48,.22), transparent 60%)",
-        }}
-      >
-        <span className="staff-auth-glow staff-auth-glow--violet" />
-        <span className="staff-auth-glow staff-auth-glow--blue" />
-      </div>
-
       <section
         className="staff-auth-brand-panel"
         aria-label="ClickClickBuy operations"
@@ -126,27 +190,29 @@ export default function DeliveryAgentLoginPage() {
           flexDirection: "column",
           justifyContent: "center",
           alignItems: "stretch",
+          width: "100%",
+          maxWidth: "100%",
           padding: 0,
           textAlign: "left",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: isCompactViewport ? 9 : 24, width: "100%", minWidth: 0 }}>
           <img
             src="/logo-primary.svg"
             alt="ClickClickBuy"
             width="112"
             height="112"
-            style={{ display: "block", width: 112, height: 112, flex: "0 0 112px", objectFit: "contain" }}
+            style={{ display: "block", width: isCompactViewport ? 54 : 112, height: isCompactViewport ? 54 : 112, flex: isCompactViewport ? "0 0 54px" : "0 0 112px", objectFit: "contain" }}
           />
-          <span aria-hidden="true" style={{ display: "block", width: 1, height: 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
+          <span aria-hidden="true" style={{ display: "block", width: 1, height: isCompactViewport ? 48 : 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
           <div style={{ minWidth: 0 }}>
-            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap" }}>
+            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: isCompactViewport ? 12 : 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: isCompactViewport ? "normal" : "nowrap", overflowWrap: "anywhere" }}>
               One connected team. <span style={{ color: "#f0782c" }}>Every operation.</span>
             </p>
-            <p className="staff-auth-brand-support" style={{ margin: "9px 0 0", color: "#fff", fontSize: 14, lineHeight: 1.5 }}>
+            <p className="staff-auth-brand-support" style={{ margin: "9px 0 0", color: "#fff", fontSize: isCompactViewport ? 10 : 14, lineHeight: 1.5 }}>
               Orders, inventory and customer experience.
             </p>
-            <p className="staff-auth-brand-tagline" style={{ margin: "5px 0 0", color: "#f0782c", fontSize: 13, lineHeight: 1.45 }}>
+            <p className="staff-auth-brand-tagline" style={{ margin: "5px 0 0", color: "#f0782c", fontSize: isCompactViewport ? 9 : 13, lineHeight: 1.45 }}>
               All moving together in one workspace.
             </p>
           </div>
@@ -160,6 +226,8 @@ export default function DeliveryAgentLoginPage() {
           zIndex: 1,
           display: "flex",
           minWidth: 0,
+          width: "100%",
+          maxWidth: "100%",
           justifyContent: "center",
           alignItems: "center",
         }}
@@ -168,9 +236,10 @@ export default function DeliveryAgentLoginPage() {
         className="staff-auth-card"
         aria-labelledby="staff-login-title"
         style={{
-          width: "450px",
+          width: isCompactViewport ? "100%" : "450px",
           maxWidth: "100%",
-          padding: "30px 32px",
+          boxSizing: "border-box",
+          padding: isCompactViewport ? "26px 22px" : "30px 32px",
           border: "1px solid rgba(255,255,255,.8)",
           borderRadius: 9,
           background: "#fff",
@@ -218,7 +287,7 @@ export default function DeliveryAgentLoginPage() {
           <div className="staff-auth-field">
             <div className="staff-auth-password-heading">
               <label htmlFor="staff-login-password">Password *</label>
-              <span className="text-xs text-slate-500">Need help? Contact your operations manager.</span>
+              {!isCompactViewport && <span className="staff-auth-password-help text-xs text-slate-500">Need help? Contact your operations manager.</span>}
             </div>
             <div className={`staff-auth-input ${errors.password || error ? "has-error" : ""}`}>
               <LockKeyhole size={18} aria-hidden="true" />
@@ -261,24 +330,23 @@ export default function DeliveryAgentLoginPage() {
           {notice && <p className="staff-auth-feedback staff-auth-feedback--notice" role="status">{notice}</p>}
         </form>
 
-        <div className="staff-auth-security">
-          <ShieldCheck size={15} aria-hidden="true" />
-          <span>Secure delivery partner access</span>
-        </div>
       </section>
       </section>
 
       <footer
         className="staff-auth-copyright"
         style={{
-          position: "absolute",
-          right: 0,
-          bottom: 25,
-          left: 0,
+          position: isCompactViewport ? "static" : "absolute",
+          right: isCompactViewport ? undefined : 0,
+          bottom: isCompactViewport ? undefined : 25,
+          left: isCompactViewport ? undefined : 0,
           zIndex: 1,
           color: "rgba(255,255,255,.58)",
           fontSize: 11,
           textAlign: "center",
+          width: "100%",
+          flex: "0 0 auto",
+          marginTop: isCompactViewport ? 0 : undefined,
         }}
       >© 2026 ClickClickBuy. All rights reserved.</footer>
     </main>
