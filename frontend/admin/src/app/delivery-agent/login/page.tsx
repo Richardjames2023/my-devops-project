@@ -28,7 +28,35 @@ export default function DeliveryAgentLoginPage() {
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 760px)");
-    const updateViewport = () => setIsCompactViewport(media.matches);
+    const main = document.querySelector<HTMLElement>("main.delivery-agent-login-shell");
+    const updateViewport = () => {
+      const compact = media.matches;
+      setIsCompactViewport(compact);
+      if (!main) return;
+
+      // The shared staff-auth mobile rule sets display/grid/height with !important.
+      // Apply the delivery-agent mobile layout at the same priority, without changing staff pages.
+      const mobileLayout: Record<string, string> = {
+        display: "flex",
+        "flex-direction": "column",
+        "justify-content": "center",
+        "align-items": "center",
+        "align-content": "center",
+        gap: "22px",
+        height: "100dvh",
+        "min-height": "100dvh",
+        "max-height": "none",
+        padding: "24px 16px",
+        "box-sizing": "border-box",
+        "grid-template-columns": "none",
+        "grid-auto-rows": "auto",
+        "overflow-y": "auto",
+      };
+      for (const [property, value] of Object.entries(mobileLayout)) {
+        if (compact) main.style.setProperty(property, value, "important");
+        else main.style.removeProperty(property);
+      }
+    };
     updateViewport();
     media.addEventListener("change", updateViewport);
 
