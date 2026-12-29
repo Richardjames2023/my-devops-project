@@ -1631,7 +1631,8 @@ body:has(main.delivery-agent-login-shell) {
   main.staff-auth-shell.delivery-agent-login-shell {
     display: flex !important;
     flex-direction: column !important;
-    justify-content: flex-start !important;
+    /* Center brand, card and copyright together as one complete composition. */
+    justify-content: center !important;
     align-items: stretch !important;
     gap: 0 !important;
     height: 100dvh !important;
@@ -1645,12 +1646,12 @@ body:has(main.delivery-agent-login-shell) {
 
   main.staff-auth-shell.delivery-agent-login-shell > .delivery-agent-login-content {
     display: flex !important;
-    flex: 1 0 auto !important;
+    flex: 0 0 auto !important;
     flex-direction: column !important;
     justify-content: center !important;
     align-items: stretch !important;
     gap: 22px !important;
-    min-height: min-content !important;
+    min-height: 0 !important;
     width: 100% !important;
   }
 
