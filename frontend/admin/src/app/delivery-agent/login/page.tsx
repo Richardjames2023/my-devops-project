@@ -254,7 +254,7 @@ export default function DeliveryAgentLoginPage() {
         </div>
 
         <h1 id="staff-login-title">Welcome back</h1>
-        <p className="staff-auth-intro">
+        <p className="staff-auth-intro delivery-agent-login-intro">
           Sign in with your delivery partner account to access your delivery workspace.
         </p>
 
