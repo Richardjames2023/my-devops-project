@@ -152,6 +152,7 @@ export default function DeliveryAgentLoginPage() {
         padding: isCompactViewport ? "24px 16px" : "48px 24px 72px",
       }}
     >
+      <div className="delivery-agent-login-content">
       <section
         className="staff-auth-brand-panel"
         aria-label="ClickClickBuy operations"
@@ -306,12 +307,13 @@ export default function DeliveryAgentLoginPage() {
       </section>
       </section>
 
+      </div>
       <footer
         className="staff-auth-copyright"
         style={{
-          position: "absolute",
+          position: isCompactViewport ? "relative" : "absolute",
           right: 0,
-          bottom: isCompactViewport ? "max(16px, env(safe-area-inset-bottom))" : 25,
+          bottom: isCompactViewport ? "auto" : 25,
           left: 0,
           zIndex: 1,
           color: "rgba(255,255,255,.58)",
@@ -319,7 +321,7 @@ export default function DeliveryAgentLoginPage() {
           textAlign: "center",
           width: "100%",
           flex: "0 0 auto",
-          marginTop: isCompactViewport ? 0 : undefined,
+          marginTop: isCompactViewport ? 16 : undefined,
         }}
       >© 2026 ClickClickBuy. All rights reserved.</footer>
     </main>
