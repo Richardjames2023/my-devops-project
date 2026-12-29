@@ -118,7 +118,7 @@ export default function ProductsPage() {
         const statusPayload=await statusResponse.json().catch(()=>({}));
         if(!statusResponse.ok)throw new Error(statusPayload.message||"Product details saved, but visibility could not be updated.");
       }
-      const existingVariants=(isNew?(payload.product.variants||[]):(selected.variantItems||[])) as VariantDraft[];
+      const existingVariants=(isNew?[]:(selected.variantItems||[])) as VariantDraft[];
       const draftIds=new Set(variantDrafts.filter(variant=>existingVariants.some(existing=>existing.id===variant.id)).map(variant=>variant.id));
       for(const existing of existingVariants){
         if(!draftIds.has(existing.id)){
