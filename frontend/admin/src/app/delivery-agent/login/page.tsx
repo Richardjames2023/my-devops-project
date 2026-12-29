@@ -138,7 +138,7 @@ export default function DeliveryAgentLoginPage() {
         alignContent: "center",
         justifyContent: "center",
         alignItems: "center",
-        gap: 28,
+        gap: isCompactViewport ? 22 : 28,
         width: "100%",
         minWidth: 0,
         minHeight: "100dvh",
@@ -319,14 +319,17 @@ export default function DeliveryAgentLoginPage() {
       <footer
         className="staff-auth-copyright"
         style={{
-          position: "absolute",
-          right: 0,
-          bottom: 25,
-          left: 0,
+          position: isCompactViewport ? "static" : "absolute",
+          right: isCompactViewport ? undefined : 0,
+          bottom: isCompactViewport ? undefined : 25,
+          left: isCompactViewport ? undefined : 0,
           zIndex: 1,
           color: "rgba(255,255,255,.58)",
           fontSize: 11,
           textAlign: "center",
+          width: "100%",
+          flex: "0 0 auto",
+          marginTop: isCompactViewport ? 0 : undefined,
         }}
       >© 2026 ClickClickBuy. All rights reserved.</footer>
     </main>
