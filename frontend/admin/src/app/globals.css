@@ -1533,3 +1533,49 @@ body:has(main.delivery-agent-login-shell) {
     text-wrap: balance;
   }
 }
+
+/* Delivery-agent login only: keep the full brand lockup readable beside the card.
+   Stack the two panels at intermediate desktop widths instead of letting them overlap. */
+@media (min-width: 761px) and (max-width: 1200px) {
+  main.delivery-agent-login-shell {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
+    justify-items: center !important;
+    align-content: center !important;
+    row-gap: 30px !important;
+    column-gap: 0 !important;
+    padding: 38px 28px 68px !important;
+  }
+
+  main.delivery-agent-login-shell > .staff-auth-brand-panel {
+    width: min(100%, 650px) !important;
+    max-width: 650px !important;
+    margin: 0 auto !important;
+    align-items: stretch !important;
+  }
+
+  main.delivery-agent-login-shell > .staff-auth-brand-panel > div:first-child {
+    width: 100% !important;
+    gap: 18px !important;
+    justify-content: center !important;
+  }
+
+  main.delivery-agent-login-shell .staff-auth-brand-headline,
+  main.delivery-agent-login-shell .staff-auth-brand-support,
+  main.delivery-agent-login-shell .staff-auth-brand-tagline {
+    white-space: nowrap !important;
+    overflow: visible !important;
+    word-break: keep-all !important;
+  }
+
+  main.delivery-agent-login-shell > .staff-auth-form-panel {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  main.delivery-agent-login-shell .staff-auth-form-panel .staff-auth-card {
+    width: min(100%, 450px) !important;
+    max-width: 450px !important;
+  }
+}
