@@ -91,8 +91,8 @@ export default function DeliveryAgentLoginPage() {
         position: "relative",
         isolation: "isolate",
         width: "100%",
-        minHeight: "100svh",
-        height: "auto",
+        minHeight: "100dvh",
+        height: "100dvh",
         boxSizing: "border-box",
         margin: 0,
         color: "#fff",
@@ -218,7 +218,7 @@ export default function DeliveryAgentLoginPage() {
           <div className="staff-auth-field">
             <div className="staff-auth-password-heading">
               <label htmlFor="staff-login-password">Password *</label>
-              <span className="text-xs text-slate-500">Need help? Contact your operations manager.</span>
+              <span className="staff-auth-password-help text-xs text-slate-500">Need help? Contact your operations manager.</span>
             </div>
             <div className={`staff-auth-input ${errors.password || error ? "has-error" : ""}`}>
               <LockKeyhole size={18} aria-hidden="true" />
