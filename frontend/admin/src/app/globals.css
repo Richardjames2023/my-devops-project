@@ -1537,7 +1537,7 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   max-width: 100%;
 }
 
-@media screen and (max-width: 760px) {
+@media (max-width: 760px) {
   .delivery-agent-login-shell {
     grid-template-columns: minmax(0, 1fr) !important;
     grid-auto-flow: row !important;
@@ -1607,7 +1607,7 @@ main.staff-auth-shell .staff-auth-card .staff-auth-input input:-moz-autofill {
   }
 }
 
-@media screen and (max-width: 360px) {
+@media (max-width: 360px) {
   .delivery-agent-login-shell > .staff-auth-brand-panel > div:first-child {
     gap: 7px !important;
   }
