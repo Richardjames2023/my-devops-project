@@ -1536,7 +1536,7 @@ body:has(main.delivery-agent-login-shell) {
 
 /* Delivery-agent login only: keep the full brand lockup readable beside the card.
    Stack the two panels at intermediate desktop widths instead of letting them overlap. */
-@media (min-width: 761px) and (max-width: 1200px) {
+@media (min-width: 761px) and (max-width: 1299px) {
   main.delivery-agent-login-shell {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
@@ -1576,6 +1576,48 @@ body:has(main.delivery-agent-login-shell) {
 
   main.delivery-agent-login-shell .staff-auth-form-panel .staff-auth-card {
     width: min(100%, 450px) !important;
+    max-width: 450px !important;
+  }
+}
+
+/* Delivery-agent desktop layout: explicitly override shared staff-auth breakpoints.
+   The brand column must have enough room for its full copy beside the sign-in card. */
+@media (min-width: 1300px) {
+  main.staff-auth-shell.delivery-agent-login-shell {
+    display: grid !important;
+    grid-template-columns: minmax(0, 720px) minmax(410px, 450px) !important;
+    grid-auto-flow: row !important;
+    justify-content: center !important;
+    align-content: center !important;
+    align-items: center !important;
+    column-gap: 56px !important;
+    row-gap: 0 !important;
+    padding: 48px 24px 72px !important;
+  }
+
+  main.staff-auth-shell.delivery-agent-login-shell > .staff-auth-brand-panel {
+    width: 100% !important;
+    max-width: 720px !important;
+    min-width: 0 !important;
+  }
+
+  main.staff-auth-shell.delivery-agent-login-shell > .staff-auth-brand-panel > div:first-child {
+    width: 100% !important;
+    flex-wrap: nowrap !important;
+    gap: 18px !important;
+  }
+
+  main.staff-auth-shell.delivery-agent-login-shell .staff-auth-brand-headline,
+  main.staff-auth-shell.delivery-agent-login-shell .staff-auth-brand-support,
+  main.staff-auth-shell.delivery-agent-login-shell .staff-auth-brand-tagline {
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+    overflow: visible !important;
+  }
+
+  main.staff-auth-shell.delivery-agent-login-shell > .staff-auth-form-panel {
+    width: 100% !important;
+    min-width: 0 !important;
     max-width: 450px !important;
   }
 }
