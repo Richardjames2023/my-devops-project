@@ -48,6 +48,7 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { useStaffSession } from "@/lib/staff-session";
 import {
   Sidebar,
   SidebarContent,
@@ -77,6 +78,7 @@ type NavigationItem = {
   title: string;
   url?: string;
   action?: "add-product" | "add-category" | "add-user" | "add-order";
+  permission?: string;
   icon: LucideIcon;
 };
 
@@ -85,104 +87,117 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
     title: "Operations",
     items: [
       { title: "Overview", url: "/", icon: LayoutDashboard },
-      { title: "Calendar", url: "#", icon: CalendarDays },
-      { title: "Scan and receive", url: "/scan-and-receive", icon: ScanLine },
-      { title: "Orders and picking", url: "/orders-and-picking", icon: ClipboardList },
-      { title: "Warehouse fulfilment", url: "/warehouse-fulfillment", icon: PackageCheck },
-      { title: "Dispatch & delivery", url: "/dispatch-delivery", icon: Truck },
-      { title: "Vehicle verification", url: "/agent-vehicles", icon: ShieldCheck },
-      { title: "Point of sale", url: "/point-of-sale", icon: Store },
-      { title: "Add Order", action: "add-order", icon: Plus },
+      
+      { title: "Scan and receive", url: "/scan-and-receive", permission: "inventory.receive", icon: ScanLine },
+      { title: "Orders and picking", url: "/orders-and-picking", permission: "orders.read", icon: ClipboardList },
+      { title: "Warehouse fulfilment", url: "/warehouse-fulfillment", permission: "fulfillment.read", icon: PackageCheck },
+      { title: "Dispatch & delivery", url: "/dispatch-delivery", permission: "deliveries.read", icon: Truck },
+      { title: "Vehicle verification", url: "/agent-vehicles", permission: "deliveries.manage", icon: ShieldCheck },
+      { title: "Point of sale", url: "/point-of-sale", permission: "orders.create", icon: Store },
+      { title: "Add Order", action: "add-order", permission: "orders.create", icon: Plus },
     ],
   },
   {
     title: "Inventory",
     items: [
-      { title: "Warehouses", url: "/warehouses", icon: Warehouse },
-      { title: "Inventory operations", url: "/inventory/operations", icon: Activity },
-      { title: "Warehouse workflow", url: "/warehouse-workflow", icon: Warehouse },
-      { title: "Low stock", url: "/inventory/low-stock", icon: PackageSearch },
-      { title: "Locations", url: "/inventory/locations", icon: MapPin },
-      { title: "Adjust and write off", url: "/inventory/adjustments", icon: Wrench },
-      { title: "Transfers", url: "/inventory/transfers", icon: ArrowLeftRight },
-      { title: "Stocktakes", url: "/inventory/stocktakes", icon: ClipboardCheck },
-      { title: "Movement history", url: "/inventory/movements", icon: History },
-      { title: "Goods receipt history", url: "/inventory/receipts", icon: ClipboardList },
-      { title: "Quarantine disposition", url: "/inventory/quarantine", icon: ShieldCheck },
-      { title: "Goods inspection", url: "/inventory/inspection", icon: ClipboardCheck },
-      { title: "Putaway", url: "/inventory/putaway", icon: PackageCheck },
-      { title: "Labels", url: "/inventory/labels", icon: Barcode },
+      { title: "Warehouses", url: "/warehouses", permission: "inventory.read", icon: Warehouse },
+      { title: "Inventory operations", url: "/inventory/operations", permission: "inventory.read", icon: Activity },
+      { title: "Warehouse workflow", url: "/warehouse-workflow", permission: "inventory.read", icon: Warehouse },
+      { title: "Low stock", url: "/inventory/low-stock", permission: "inventory.read", icon: PackageSearch },
+      { title: "Locations", url: "/inventory/locations", permission: "inventory.read", icon: MapPin },
+      { title: "Adjust and write off", url: "/inventory/adjustments", permission: "inventory.manage", icon: Wrench },
+      { title: "Transfers", url: "/inventory/transfers", permission: "inventory.manage", icon: ArrowLeftRight },
+      { title: "Stocktakes", url: "/inventory/stocktakes", permission: "inventory.manage", icon: ClipboardCheck },
+      { title: "Movement history", url: "/inventory/movements", permission: "inventory.read", icon: History },
+      { title: "Goods receipt history", url: "/inventory/receipts", permission: "inventory.read", icon: ClipboardList },
+      { title: "Quarantine disposition", url: "/inventory/quarantine", permission: "inventory.manage", icon: ShieldCheck },
+      { title: "Goods inspection", url: "/inventory/inspection", permission: "inventory.inspect", icon: ClipboardCheck },
+      { title: "Putaway", url: "/inventory/putaway", permission: "inventory.putaway", icon: PackageCheck },
+      { title: "Labels", url: "/inventory/labels", permission: "inventory.read", icon: Barcode },
     ],
   },
   {
     title: "Purchasing",
     items: [
-      { title: "Purchase orders", url: "/purchasing/orders", icon: PackagePlus },
-      { title: "Suppliers", url: "/purchasing/suppliers", icon: Handshake },
-      { title: "Supplier invoices", url: "/purchasing/invoices", icon: FileDown },
+      { title: "Purchase orders", url: "/purchasing/orders", permission: "purchasing.manage", icon: PackagePlus },
+      { title: "Suppliers", url: "/purchasing/suppliers", permission: "purchasing.manage", icon: Handshake },
+      { title: "Supplier invoices", url: "/purchasing/invoices", permission: "purchasing.manage", icon: FileDown },
     ],
   },
   {
     title: "Catalogue",
     items: [
-      { title: "Search", url: "#", icon: Search },
-      { title: "Products", url: "/products", icon: Package },
-      { title: "Categories", url: "/categories", icon: PanelsTopLeft },
-      { title: "Archive", url: "/archive", icon: Archive },
-      { title: "Options & variants", url: "/catalogue/options-variants", icon: Shapes },
       
-      { title: "Media library", url: "/catalogue/images", icon: ImageIcon },
+      { title: "Products", url: "/products", permission: "products.read", icon: Package },
+      { title: "Categories", url: "/categories", permission: "categories.read", icon: PanelsTopLeft },
+      { title: "Archive", url: "/archive", permission: "products.read", icon: Archive },
+      { title: "Options & variants", url: "/catalogue/options-variants", permission: "products.read", icon: Shapes },
+      
+      { title: "Media library", url: "/catalogue/images", permission: "products.read", icon: ImageIcon },
     ],
   },
   {
     title: "Pricing",
     items: [
-      { title: "Promotions", url: "/promotions", icon: BadgePercent },
-      { title: "Bulk prices", url: "/pricing/bulk-prices", icon: Percent },
+      { title: "Promotions", url: "/promotions", permission: "promotions.manage", icon: BadgePercent },
+      { title: "Bulk prices", url: "/pricing/bulk-prices", permission: "products.manage", icon: Percent },
     ],
   },
   {
     title: "Shipping",
     items: [
-      { title: "Shipping readiness", url: "/shipping/readiness", icon: PackageCheck },
-      { title: "Courier categories", url: "/shipping/courier-categories", icon: Truck },
-      { title: "Boxes", url: "/shipping/boxes", icon: Boxes },
-      { title: "Delivery zones", url: "/shipping/delivery-zones", icon: MapPin },
+      { title: "Shipping readiness", url: "/shipping/readiness", permission: "fulfillment.read", icon: PackageCheck },
+      { title: "Courier categories", url: "/shipping/courier-categories", permission: "deliveries.manage", icon: Truck },
+      { title: "Boxes", url: "/shipping/boxes", permission: "fulfillment.manage", icon: Boxes },
+      { title: "Delivery zones", url: "/shipping/delivery-zones", permission: "delivery_zones.manage", icon: MapPin },
     ],
   },
   {
     title: "Customers",
     items: [
-      { title: "Inbox", url: "/inbox", icon: Inbox },
-      { title: "Customers", url: "/customers", icon: Users },
-      { title: "Cancellations and returns", url: "/customers/cancellations-returns", icon: RotateCcw },
-      { title: "Wholesale enquiries", url: "/customers/wholesale-enquiries", icon: Handshake },
+      { title: "Inbox", url: "/inbox", permission: "chat.read", icon: Inbox },
+      { title: "Customers", url: "/customers", permission: "users.read", icon: Users },
+      { title: "Cancellations and returns", url: "/customers/cancellations-returns", permission: "returns.read", icon: RotateCcw },
+      { title: "Wholesale enquiries", url: "/customers/wholesale-enquiries", permission: "users.read", icon: Handshake },
     ],
   },
   {
     title: "Business",
     items: [
-      { title: "Reports", url: "/reports", icon: ChartNoAxesCombined },
-      { title: "Payments and transactions", url: "/payments", icon: CreditCard },
-      { title: "Import CSV", url: "/business/import", icon: FileUp },
-      { title: "Export CSV", url: "/business/export", icon: FileDown },
-      { title: "Activity history", url: "/activity", icon: Activity },
+      { title: "Reports", url: "/reports", permission: "reports.read", icon: ChartNoAxesCombined },
+      { title: "Payments and transactions", url: "/payments", permission: "payments.read", icon: CreditCard },
+      
+      
+      { title: "Activity history", url: "/activity", permission: "audit_logs.read", icon: Activity },
     ],
   },
   {
     title: "Settings",
     items: [
-      { title: "Settings", url: "#", icon: Settings },
-      { title: "Users and roles", url: "/users", icon: User },
-      { title: "Staff invitations", url: "/staff-management/invitations", icon: UserPlus },
-      { title: "Add User", action: "add-user", icon: UserPlus },
-      { title: "Sample data", url: "/settings/sample-data", icon: ArrowDownUp },
+      
+      { title: "Users and roles", url: "/users", permission: "staff.read", icon: User },
+      { title: "Staff invitations", url: "/staff-management/invitations", permission: "staff.read", icon: UserPlus },
+      { title: "Add User", action: "add-user", permission: "staff.manage", icon: UserPlus },
+      { title: "Sample data", url: "/settings/sample-data", permission: "settings.manage", icon: ArrowDownUp },
     ],
   },
 ];
 
 const AppSidebar = () => {
   const pathname = usePathname();
+  const { staff } = useStaffSession();
+  const permissions = new Set(staff?.permissions ?? []);
+  const isBusinessOwner = staff?.roles?.some((role) => role.name === "BUSINESS_OWNER") ?? false;
+  const visibleNavigationGroups = navigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        item.title === "Overview" ||
+        (item.permission !== undefined &&
+          (isBusinessOwner || permissions.has(item.permission)))
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
 
   const isItemActive = (url: string) =>
     url !== "#" &&
@@ -208,7 +223,7 @@ const AppSidebar = () => {
       <SidebarSeparator />
 
       <SidebarContent>
-        {navigationGroups.map((group) => (
+        {visibleNavigationGroups.map((group) => (
           <SidebarGroup key={group.title}>
             <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
             <SidebarGroupContent>
