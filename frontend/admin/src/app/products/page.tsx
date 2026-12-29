@@ -98,7 +98,88 @@ export default function ProductsPage() {
   async function archiveProduct(product:Product) { try{const response=await request(`/api/v1/products/${product.id}/status`,{method:"PATCH",body:JSON.stringify({isActive:false})});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.message||"Unable to deactivate product.");updateProduct(product.id,{status:"Draft",isActive:false});setNotice(`${product.name} deactivated.`);}catch(error){setNotice(error instanceof Error?error.message:"Unable to deactivate product.");} }
   function copySku(product:Product) { void navigator.clipboard?.writeText(product.sku);setNotice("SKU copied to clipboard."); }
 
-  async function saveProduct(){if(!selected)return;if(!canManage){setNotice("You do not have permission to manage products.");return;}if(!selected.categoryId){setNotice("Choose a category before saving.");return;}if(!selected.name.trim()||!selected.slug?.trim()||selected.price<0){setNotice("Enter a product name, valid slug and price.");return;}if(selected.hasWarranty&&(!selected.warrantyDuration||selected.warrantyDuration<1)){setNotice("Enter a valid warranty duration.");return;}setSaving(true);try{const body={categoryId:selected.categoryId,name:selected.name.trim(),slug:selected.slug.trim(),description:selected.description||"",basePrice:selected.price.toFixed(2),hasWarranty:!!selected.hasWarranty,...(selected.hasWarranty?{warrantyDuration:selected.warrantyDuration,warrantyTerms:selected.warrantyTerms||undefined}:{})};const isNew=selected.id==="NEW";const response=await request(isNew?"/api/v1/products":`/api/v1/products/${selected.id}`,{method:isNew?"POST":"PATCH",body:JSON.stringify(body)});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.message||"Unable to save product.");if(!isNew&&selected.isActive!==undefined){const statusResponse=await request(`/api/v1/products/${selected.id}/status`,{method:"PATCH",body:JSON.stringify({isActive:selected.isActive})});const statusPayload=await statusResponse.json().catch(()=>({}));if(!statusResponse.ok)throw new Error(statusPayload.message||"Product details saved, but visibility could not be updated.");}const saved=mapApiProduct(payload.product);setProducts(current=>isNew?[saved,...current]:current.map(item=>item.id===saved.id?saved: item));setSelected(null);setEditing(false);setNotice(isNew?"Product created successfully.":"Product updated successfully.");}catch(error){setNotice(error instanceof Error?error.message:"Unable to save product.");}finally{setSaving(false);}}
+  async function saveProduct(){
+    if(!selected)return;
+    if(!canManage){setNotice("You do not have permission to manage products.");return;}
+    if(!selected.categoryId){setNotice("Choose a category before saving.");return;}
+    if(!selected.name.trim()||!selected.slug?.trim()||selected.price<0){setNotice("Enter a product name, valid slug and price.");return;}
+    if(selected.hasWarranty&&(!selected.warrantyDuration||selected.warrantyDuration<1)){setNotice("Enter a valid warranty duration.");return;}
+    if(variantDrafts.some(variant=>!variant.name.trim()||!variant.sku.trim()||variant.price<0||(variant.hasWarranty===true&&(!variant.warrantyDuration||variant.warrantyDuration<1)))){setNotice("Complete each variant name, SKU, price and required warranty duration.");return;}
+    setSaving(true);
+    try{
+      const body={categoryId:selected.categoryId,name:selected.name.trim(),slug:selected.slug.trim(),description:selected.description||"",basePrice:selected.price.toFixed(2),hasWarranty:!!selected.hasWarranty,...(selected.hasWarranty?{warrantyDuration:selected.warrantyDuration,warrantyTerms:selected.warrantyTerms||undefined}:{})};
+      const isNew=selected.id==="NEW";
+      const response=await request(isNew?"/api/v1/products":`/api/v1/products/${selected.id}`,{method:isNew?"POST":"PATCH",body:JSON.stringify(body)});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||!payload.product)throw new Error(payload.message||"Unable to save product.");
+      const productId=payload.product.id as string;
+      if(!isNew&&selected.isActive!==undefined){
+        const statusResponse=await request(`/api/v1/products/${productId}/status`,{method:"PATCH",body:JSON.stringify({isActive:selected.isActive})});
+        const statusPayload=await statusResponse.json().catch(()=>({}));
+        if(!statusResponse.ok)throw new Error(statusPayload.message||"Product details saved, but visibility could not be updated.");
+      }
+      const existingVariants=(isNew?(payload.product.variants||[]):(selected.variantItems||[])) as VariantDraft[];
+      const draftIds=new Set(variantDrafts.filter(variant=>existingVariants.some(existing=>existing.id===variant.id)).map(variant=>variant.id));
+      for(const existing of existingVariants){
+        if(!draftIds.has(existing.id)){
+          const stillPresent=variantDrafts.some(variant=>variant.id===existing.id);
+          if(!stillPresent){
+            const removeResponse=await request(`/api/v1/product-variants/${existing.id}`,{method:"DELETE"});
+            const removePayload=await removeResponse.json().catch(()=>({}));
+            if(!removeResponse.ok)throw new Error(removePayload.message||`Unable to deactivate variant ${existing.sku}.`);
+          }
+        }
+      }
+      for(const variant of variantDrafts){
+        const existing=existingVariants.find(item=>item.id===variant.id);
+        if(existing){
+          const changed=variant.name!==existing.name||variant.sku!==existing.sku||variant.price!==existing.price||variant.hasWarranty!==existing.hasWarranty||variant.warrantyDuration!==existing.warrantyDuration||variant.warrantyTerms!==existing.warrantyTerms;
+          if(changed){
+            const variantBody={name:variant.name.trim(),sku:variant.sku.trim(),price:variant.price.toFixed(2),hasWarranty:variant.hasWarranty,...(variant.hasWarranty===true?{warrantyDuration:variant.warrantyDuration,warrantyTerms:variant.warrantyTerms.trim()||undefined}:{})};
+            const updateResponse=await request(`/api/v1/product-variants/${variant.id}`,{method:"PATCH",body:JSON.stringify(variantBody)});
+            const updatePayload=await updateResponse.json().catch(()=>({}));
+            if(!updateResponse.ok)throw new Error(updatePayload.message||`Unable to update variant ${variant.sku}.`);
+          }
+          if(variant.isActive!==existing.isActive){
+            const statusResponse=await request(`/api/v1/product-variants/${variant.id}/status`,{method:"PATCH",body:JSON.stringify({isActive:variant.isActive})});
+            const statusPayload=await statusResponse.json().catch(()=>({}));
+            if(!statusResponse.ok)throw new Error(statusPayload.message||`Unable to update the status of variant ${variant.sku}.`);
+          }
+          if(canManageCosts&&variant.costPrice!==null){
+            const costResponse=await request(`/api/v1/product-variants/${variant.id}/cost`,{method:"PATCH",body:JSON.stringify({costPrice:variant.costPrice.toFixed(2)})});
+            const costPayload=await costResponse.json().catch(()=>({}));
+            if(!costResponse.ok)throw new Error(costPayload.message||`Unable to update the cost of variant ${variant.sku}.`);
+          }
+        }else{
+          const variantBody={productId,sku:variant.sku.trim(),name:variant.name.trim(),price:variant.price.toFixed(2),...(variant.hasWarranty!==null?{hasWarranty:variant.hasWarranty}:{}),...(variant.hasWarranty===true?{warrantyDuration:variant.warrantyDuration,warrantyTerms:variant.warrantyTerms.trim()||undefined}:{})};
+          const createResponse=await request("/api/v1/product-variants",{method:"POST",body:JSON.stringify(variantBody)});
+          const createPayload=await createResponse.json().catch(()=>({}));
+          if(!createResponse.ok)throw new Error(createPayload.message||`Unable to create variant ${variant.sku}.`);
+          const createdVariant=createPayload.variant as {id:string}|undefined;
+          if(canManageCosts&&variant.costPrice!==null&&createdVariant?.id){
+            const costResponse=await request(`/api/v1/product-variants/${createdVariant.id}/cost`,{method:"PATCH",body:JSON.stringify({costPrice:variant.costPrice.toFixed(2)})});
+            const costPayload=await costResponse.json().catch(()=>({}));
+            if(!costResponse.ok)throw new Error(costPayload.message||`Variant ${variant.sku} was created, but its cost could not be saved.`);
+          }
+          if(!variant.isActive&&createdVariant?.id){
+            const statusResponse=await request(`/api/v1/product-variants/${createdVariant.id}/status`,{method:"PATCH",body:JSON.stringify({isActive:false})});
+            const statusPayload=await statusResponse.json().catch(()=>({}));
+            if(!statusResponse.ok)throw new Error(statusPayload.message||`Variant ${variant.sku} was created, but could not be deactivated.`);
+          }
+        }
+      }
+      const detailResponse=await request(`/api/v1/products/admin/${productId}`);
+      const detailPayload=await detailResponse.json().catch(()=>({}));
+      if(!detailResponse.ok||!detailPayload.product)throw new Error(detailPayload.message||"Changes were saved, but the updated product could not be reloaded.");
+      const saved=mapApiProduct(detailPayload.product as ApiProduct);
+      setProducts(current=>isNew?[saved,...current]:current.map(item=>item.id===saved.id?saved:item));
+      setSelected(null);
+      setEditing(false);
+      setNotice(isNew?"Product and variants created successfully.":"Product and variant changes saved successfully.");
+    }catch(error){
+      setNotice(error instanceof Error?error.message:"Unable to save product and variants.");
+    }finally{setSaving(false);}
+  }
 
   const openDetails=(product:Product,edit=false)=>{setSelected({...product,isActive:product.isActive??product.status==="Active",});setSelectedImages(product.images?.length?product.images:(product.image?[product.image]:[]));setSelectedImageAltTexts(product.images?.map(()=>product.name)||[]);setVariantDrafts(product.variantItems||[]);setEditing(edit);};
 
@@ -212,7 +293,7 @@ export default function ProductsPage() {
                   </article>)}</div>}
                 </section>
                 <section className="flex items-center justify-between gap-4 rounded-xl bg-muted/20 p-4"><div><h3 className="text-sm font-semibold">Product visibility</h3><p className="mt-1 text-xs text-muted-foreground">Controls the product&apos;s isActive field.</p></div><label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={selected.isActive!==false} onChange={e=>setSelected({...selected,isActive:e.target.checked})} className="h-4 w-4 accent-[#0D62F1]"/> Active</label></section>
-                <div className="space-y-2 pt-1"><button type="button" disabled={saving||!canManage} onClick={()=>void saveProduct()} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{saving?"Saving…":"Save product"}</button><p className="text-center text-[11px] text-muted-foreground">Product details and visibility are saved to the catalogue. Variant, image and stock controls are not yet connected.</p></div>
+                <div className="space-y-2 pt-1"><button type="button" disabled={saving||!canManage} onClick={()=>void saveProduct()} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{saving?"Saving…":"Save product"}</button><p className="text-center text-[11px] text-muted-foreground">Product details and variants are saved to the catalogue. Image uploads and opening-stock adjustments are not yet connected.</p></div>
               </div>:<>
                 <section className="overflow-hidden rounded-2xl bg-muted/20">
                   <div className="grid gap-4 p-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center sm:p-5">
