@@ -37,15 +37,25 @@ export default function DeliveryAgentLoginPage() {
     const previousHtmlBackground = html.style.background;
     const previousBodyBackground = body.style.background;
     const previousBodyMinHeight = body.style.minHeight;
-    html.style.background = "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)";
-    body.style.background = "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)";
+    const previousHtmlHeight = html.style.height;
+    const previousBodyHeight = body.style.height;
+    const previousBodyMargin = body.style.margin;
+    const gradient = "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)";
+    html.style.background = gradient;
+    html.style.height = "100%";
+    body.style.background = gradient;
     body.style.minHeight = "100dvh";
+    body.style.height = "100%";
+    body.style.margin = "0";
 
     return () => {
       media.removeEventListener("change", updateViewport);
       html.style.background = previousHtmlBackground;
+      html.style.height = previousHtmlHeight;
       body.style.background = previousBodyBackground;
       body.style.minHeight = previousBodyMinHeight;
+      body.style.height = previousBodyHeight;
+      body.style.margin = previousBodyMargin;
     };
   }, []);
 
@@ -114,7 +124,14 @@ export default function DeliveryAgentLoginPage() {
       style={{
         position: "relative",
         isolation: "isolate",
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 450px))",
+        alignContent: "center",
+        justifyContent: "center",
+        alignItems: "center",
+        gap: 28,
         width: "100%",
+        minWidth: 0,
         minHeight: "100dvh",
         height: "100dvh",
         boxSizing: "border-box",
@@ -285,10 +302,6 @@ export default function DeliveryAgentLoginPage() {
           {notice && <p className="staff-auth-feedback staff-auth-feedback--notice" role="status">{notice}</p>}
         </form>
 
-        <div className="staff-auth-security">
-          <ShieldCheck size={15} aria-hidden="true" />
-          <span>Secure delivery partner access</span>
-        </div>
       </section>
       </section>
 
