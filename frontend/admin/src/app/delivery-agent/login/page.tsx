@@ -180,7 +180,7 @@ export default function DeliveryAgentLoginPage() {
         <div className="staff-auth-card-heading">
           <div className="staff-auth-join">
             <ShoppingBag size={23} strokeWidth={2.2} aria-hidden="true" />
-            <span style={{whiteSpace:"nowrap"}}>CLICKCLICKBUY DELIVERY PARTNER ACCESS</span>
+            <span>CLICKCLICKBUY DELIVERY PARTNER ACCESS</span>
           </div>
         </div>
 
