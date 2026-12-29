@@ -207,7 +207,7 @@ export default function DeliveryAgentLoginPage() {
           />
           <span aria-hidden="true" style={{ display: "block", width: 1, height: isCompactViewport ? 48 : 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
           <div style={{ minWidth: 0 }}>
-            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: isCompactViewport ? 10 : 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: isCompactViewport ? "nowrap" : "normal", overflowWrap: "anywhere", flexShrink: 1 }}>
+            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: isCompactViewport ? 10 : 20, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap", overflowWrap: "normal", flexShrink: 0 }}>
               One connected team. <span style={{ color: "#f0782c" }}>Every operation.</span>
             </p>
             <p className="staff-auth-brand-support" style={{ margin: "9px 0 0", color: "#fff", fontSize: isCompactViewport ? 8.5 : 14, lineHeight: 1.5, whiteSpace: "normal" }}>
