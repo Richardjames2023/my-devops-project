@@ -162,13 +162,13 @@ export default function DeliveryAgentLoginPage() {
         isolation: "isolate",
         display: isCompactViewport ? "flex" : "grid",
         flexDirection: isCompactViewport ? "column" : undefined,
-        gridTemplateColumns: isCompactViewport ? undefined : "minmax(0, 1fr) minmax(360px, 410px)",
+        gridTemplateColumns: isCompactViewport ? undefined : "minmax(0, 1fr) minmax(410px, 450px)",
         alignContent: "center",
         justifyContent: "center",
         alignItems: "center",
-        gap: isCompactViewport ? 22 : 48,
+        gap: isCompactViewport ? 22 : "clamp(64px, 6vw, 96px)",
         width: "100%",
-        maxWidth: isCompactViewport ? "100%" : 1440,
+        maxWidth: isCompactViewport ? "100%" : 1520,
         minWidth: 0,
         minHeight: "100dvh",
         height: isCompactViewport ? "100dvh" : "auto",
@@ -206,7 +206,7 @@ export default function DeliveryAgentLoginPage() {
             style={{ display: "block", width: isCompactViewport ? 54 : 92, height: isCompactViewport ? 54 : 92, flex: isCompactViewport ? "0 0 54px" : "0 0 92px", objectFit: "contain" }}
           />
           <span aria-hidden="true" style={{ display: "block", width: 1, height: isCompactViewport ? 48 : 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
-          <div style={{ minWidth: 0 }}>
+          <div style={{ minWidth: 0, flex: isCompactViewport ? "1 1 auto" : "1 0 max-content" }}>
             <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: isCompactViewport ? 10 : 15, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap", overflowWrap: "normal", flexShrink: 0 }}>
               One connected team. <span style={{ color: "#f0782c" }}>Every operation.</span>
             </p>
