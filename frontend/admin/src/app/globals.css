@@ -1522,3 +1522,14 @@ body:has(main.delivery-agent-login-shell) {
   margin: 0 !important;
   background: linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%) fixed !important;
 }
+
+/* Keep the delivery-agent sign-in description to two readable lines on phones. */
+@media (max-width: 760px) {
+  main.delivery-agent-login-shell .delivery-agent-login-intro {
+    max-width: 100%;
+    font-size: 12px !important;
+    line-height: 1.45 !important;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+}
