@@ -162,7 +162,7 @@ export default function DeliveryAgentLoginPage() {
         isolation: "isolate",
         display: isCompactViewport ? "flex" : "grid",
         flexDirection: isCompactViewport ? "column" : undefined,
-        gridTemplateColumns: isCompactViewport ? undefined : "minmax(0, 1.4fr) minmax(360px, 450px)",
+        gridTemplateColumns: isCompactViewport ? undefined : "minmax(0, 1fr) minmax(360px, 410px)",
         alignContent: "center",
         justifyContent: "center",
         alignItems: "center",
@@ -197,17 +197,17 @@ export default function DeliveryAgentLoginPage() {
           textAlign: "left",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: isCompactViewport ? 6 : 24, width: "100%", minWidth: 0, flexWrap: "nowrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: isCompactViewport ? 6 : 18, width: "100%", minWidth: 0, flexWrap: "nowrap" }}>
           <img
             src="/logo-primary.svg"
             alt="ClickClickBuy"
             width="112"
             height="112"
-            style={{ display: "block", width: isCompactViewport ? 54 : 112, height: isCompactViewport ? 54 : 112, flex: isCompactViewport ? "0 0 54px" : "0 0 112px", objectFit: "contain" }}
+            style={{ display: "block", width: isCompactViewport ? 54 : 92, height: isCompactViewport ? 54 : 92, flex: isCompactViewport ? "0 0 54px" : "0 0 92px", objectFit: "contain" }}
           />
           <span aria-hidden="true" style={{ display: "block", width: 1, height: isCompactViewport ? 48 : 82, flex: "0 0 1px", background: "rgba(255,255,255,.42)" }} />
           <div style={{ minWidth: 0 }}>
-            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: isCompactViewport ? 10 : 18, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap", overflowWrap: "normal", flexShrink: 0 }}>
+            <p className="staff-auth-brand-headline" style={{ margin: 0, color: "#fff", fontSize: isCompactViewport ? 10 : 15, fontWeight: 650, lineHeight: 1.3, letterSpacing: "-.025em", whiteSpace: "nowrap", overflowWrap: "normal", flexShrink: 0 }}>
               One connected team. <span style={{ color: "#f0782c" }}>Every operation.</span>
             </p>
             <p className="staff-auth-brand-support" style={{ margin: "9px 0 0", color: "#fff", fontSize: isCompactViewport ? 8.5 : 14, lineHeight: 1.5, whiteSpace: "normal" }}>
