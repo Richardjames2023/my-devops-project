@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDeliveryAgentSession } from "@/lib/delivery-agent-session";
-import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, ShieldCheck, ShoppingBag } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, ShoppingBag } from "lucide-react";
 import { z } from "zod";
 
 const loginSchema = z.object({
@@ -38,20 +38,28 @@ export default function DeliveryAgentLoginPage() {
     const previousBodyBackground = body.style.background;
     const previousBodyMinHeight = body.style.minHeight;
     const previousHtmlHeight = html.style.height;
+    const previousHtmlBackgroundAttachment = html.style.backgroundAttachment;
+    const previousHtmlBackgroundSize = html.style.backgroundSize;
+    const previousHtmlMinHeight = html.style.minHeight;
     const previousBodyHeight = body.style.height;
     const previousBodyMargin = body.style.margin;
     const gradient = "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)";
     html.style.background = gradient;
-    html.style.height = "100%";
-    body.style.background = gradient;
+    html.style.backgroundAttachment = "fixed";
+    html.style.backgroundSize = "cover";
+    html.style.minHeight = "100%";
+    body.style.background = "transparent";
     body.style.minHeight = "100dvh";
-    body.style.height = "100%";
+    body.style.height = "auto";
     body.style.margin = "0";
 
     return () => {
       media.removeEventListener("change", updateViewport);
       html.style.background = previousHtmlBackground;
       html.style.height = previousHtmlHeight;
+      html.style.backgroundAttachment = previousHtmlBackgroundAttachment;
+      html.style.backgroundSize = previousHtmlBackgroundSize;
+      html.style.minHeight = previousHtmlMinHeight;
       body.style.background = previousBodyBackground;
       body.style.minHeight = previousBodyMinHeight;
       body.style.height = previousBodyHeight;
@@ -133,11 +141,11 @@ export default function DeliveryAgentLoginPage() {
         width: "100%",
         minWidth: 0,
         minHeight: "100dvh",
-        height: "100dvh",
+        height: "auto",
         boxSizing: "border-box",
         margin: 0,
         color: "#fff",
-        background: "linear-gradient(112deg, #26084f 0%, #351078 38%, #283f9b 100%)",
+        background: "transparent",
       }}
     >
       <div
