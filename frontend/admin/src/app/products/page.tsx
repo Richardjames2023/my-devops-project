@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useStaffSession } from "@/lib/staff-session";
 import Link from "next/link";
 import {
@@ -21,6 +25,25 @@ import {
 } from "@/components/ui/sheet";
 
 type ProductStatus = "Active" | "Draft";
+
+const productFormSchema = z.object({
+  name: z.string().trim().min(1, "Enter the product name.").max(180, "Product name must be 180 characters or fewer."),
+  slug: z.string().trim().min(1, "A URL slug is required.").regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens only."),
+  categoryId: z.string().uuid("Choose a valid product category."),
+  description: z.string().max(5000, "Description must be 5,000 characters or fewer."),
+  price: z.string().trim().min(1, "Enter the selling price.").refine(value => /^\\d+(?:\\.\\d{1,2})?$/.test(value) && Number.isFinite(Number(value)), "Enter a valid price with up to two decimal places."),
+  compareAtPrice: z.string().trim().refine(value => !value || (/^\\d+(?:\\.\\d{1,2})?$/.test(value) && Number.isFinite(Number(value))), "Enter a valid original price."),
+  hasWarranty: z.boolean(),
+  warrantyDuration: z.string().refine(value => !value || (/^\\d+$/.test(value) && Number(value) > 0), "Warranty duration must be a positive whole number."),
+  warrantyTerms: z.string().max(2000, "Warranty terms must be 2,000 characters or fewer."),
+}).superRefine((value, context) => {
+  if (value.hasWarranty && !value.warrantyDuration) {
+    context.addIssue({ code: "custom", path: ["warrantyDuration"], message: "Enter the warranty duration in months." });
+  }
+});
+type ProductFormValues = z.infer<typeof productFormSchema>;
+
+const slugifyProductName = (value: string) => value.toLowerCase().trim().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 type VariantDraft = { id:string; name:string; sku:string; price:number; compareAtPrice:number|null; costPrice:number|null; isActive:boolean; hasWarranty:boolean|null; warrantyDuration:number|null; warrantyTerms:string; quantity:number; reservedQuantity:number; quarantineQuantity:number; lowStockThreshold:number };
 type Product = {
   id: string; name: string; sku: string; slug?: string; description?: string; categoryId?: string; hasWarranty?: boolean; warrantyDuration?: number; warrantyTerms?: string; category: string; price: number; compareAtPrice?: number|null; promotionId?: string;
@@ -73,10 +96,25 @@ export default function ProductsPage() {
   const [selectedImages,setSelectedImages]=useState<string[]>([]);
   const [selectedImageAltTexts,setSelectedImageAltTexts]=useState<string[]>([]);
   const [variantDrafts,setVariantDrafts]=useState<VariantDraft[]>([]);
+  const slugWasManuallyEdited = useRef(false);
+  const productForm = useForm<ProductFormValues>({
+    resolver: zodResolver(productFormSchema),
+    defaultValues: {
+      name: "", slug: "", categoryId: "", description: "", price: "0",
+      compareAtPrice: "", hasWarranty: false, warrantyDuration: "", warrantyTerms: "",
+    },
+    mode: "onBlur",
+  });
+  const watchedName = productForm.watch("name");
   const pageSize=6;
   const [selected,setSelected]=useState<Product|null>(null);
   const [editing,setEditing]=useState(false);
   const [notice,setNotice]=useState("");
+  useEffect(() => {
+    if (selected?.id === "NEW" && editing && !slugWasManuallyEdited.current) {
+      productForm.setValue("slug", slugifyProductName(watchedName), { shouldValidate: productForm.formState.isSubmitted });
+    }
+  }, [watchedName, selected?.id, editing, productForm]);
   useEffect(()=>{let live=true;(async()=>{try{const [productResponse,categoryResponse]=await Promise.all([request("/api/v1/products/admin?page=1&limit=100"),request("/api/v1/categories/admin")]);if(!productResponse.ok)throw new Error("Unable to load products from the catalogue API.");if(!categoryResponse.ok)throw new Error("Unable to load product categories.");const productPayload=await productResponse.json();const categoryPayload=await categoryResponse.json();let rows=(productPayload.items||[]).map(mapApiProduct);const totalPages=productPayload.pagination?.totalPages||1;for(let pageNo=2;pageNo<=totalPages;pageNo++){const response=await request(`/api/v1/products/admin?page=${pageNo}&limit=100`);if(!response.ok)throw new Error("Unable to load the complete product catalogue.");const payload=await response.json();rows=rows.concat((payload.items||[]).map(mapApiProduct));}if(live){setProducts(rows);setCategories((categoryPayload.categories||[]).map((item: {id:string;name:string;isActive:boolean})=>({id:item.id,name:item.name,isActive:item.isActive})));}}catch(error){if(live)setNotice(error instanceof Error?error.message:"Unable to load catalogue data.");}finally{if(live)setLoading(false);}})();return()=>{live=false;};},[request]);
 
   const visible=useMemo(()=>{
@@ -98,16 +136,19 @@ export default function ProductsPage() {
   async function archiveProduct(product:Product) { try{const response=await request(`/api/v1/products/${product.id}/status`,{method:"PATCH",body:JSON.stringify({isActive:false})});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.message||"Unable to deactivate product.");updateProduct(product.id,{status:"Draft",isActive:false});setNotice(`${product.name} deactivated.`);}catch(error){setNotice(error instanceof Error?error.message:"Unable to deactivate product.");} }
   function copySku(product:Product) { void navigator.clipboard?.writeText(product.sku);setNotice("SKU copied to clipboard."); }
 
-  async function saveProduct(){
+  async function saveProduct(values: ProductFormValues){
     if(!selected)return;
     if(!canManage){setNotice("You do not have permission to manage products.");return;}
-    if(!selected.categoryId){setNotice("Choose a category before saving.");return;}
-    if(!selected.name.trim()||!selected.slug?.trim()||selected.price<0){setNotice("Enter a product name, valid slug and price.");return;}
-    if(selected.hasWarranty&&(!selected.warrantyDuration||selected.warrantyDuration<1)){setNotice("Enter a valid warranty duration.");return;}
-    if(variantDrafts.some(variant=>!variant.name.trim()||!variant.sku.trim()||variant.price<0||(variant.hasWarranty===true&&(!variant.warrantyDuration||variant.warrantyDuration<1)))){setNotice("Complete each variant name, SKU, price and required warranty duration.");return;}
+    const price = Number(values.price);
+    const compareAtPrice = values.compareAtPrice ? Number(values.compareAtPrice) : null;
+    if (compareAtPrice !== null && compareAtPrice <= price) {
+      productForm.setError("compareAtPrice", { type: "validate", message: "Original price must be greater than the selling price." });
+      return;
+    }
+    if(variantDrafts.some(variant=>!variant.name.trim()||!variant.sku.trim()||!Number.isFinite(variant.price)||variant.price<0||(variant.compareAtPrice!==null&&variant.compareAtPrice<=variant.price)||(variant.hasWarranty===true&&(!variant.warrantyDuration||variant.warrantyDuration<1)))){setNotice("Check each variant's name, SKU, price, original price and warranty duration.");return;}
     setSaving(true);
     try{
-      const body={categoryId:selected.categoryId,name:selected.name.trim(),slug:selected.slug.trim(),description:selected.description||"",basePrice:selected.price.toFixed(2),hasWarranty:!!selected.hasWarranty,...(selected.hasWarranty?{warrantyDuration:selected.warrantyDuration,warrantyTerms:selected.warrantyTerms||undefined}:{})};
+      const body={categoryId:values.categoryId,name:values.name.trim(),slug:values.slug.trim(),description:values.description.trim(),basePrice:price.toFixed(2),hasWarranty:values.hasWarranty,...(values.hasWarranty?{warrantyDuration:Number(values.warrantyDuration),warrantyTerms:values.warrantyTerms.trim()||undefined}:{})};
       const isNew=selected.id==="NEW";
       const response=await request(isNew?"/api/v1/products":`/api/v1/products/${selected.id}`,{method:isNew?"POST":"PATCH",body:JSON.stringify(body)});
       const payload=await response.json().catch(()=>({}));
@@ -181,7 +222,23 @@ export default function ProductsPage() {
     }finally{setSaving(false);}
   }
 
-  const openDetails=(product:Product,edit=false)=>{setSelected({...product,isActive:product.isActive??product.status==="Active",});setSelectedImages(product.images?.length?product.images:(product.image?[product.image]:[]));setSelectedImageAltTexts(product.images?.map(()=>product.name)||[]);setVariantDrafts(product.variantItems||[]);setEditing(edit);};
+  const openDetails=(product:Product,edit=false)=>{
+    const current={...product,isActive:product.isActive??product.status==="Active"};
+    setSelected(current);
+    slugWasManuallyEdited.current=true;
+    productForm.reset({
+      name: current.name || "", slug: current.slug || "", categoryId: current.categoryId || "",
+      description: current.description || "", price: String(current.price ?? ""),
+      compareAtPrice: current.compareAtPrice == null ? "" : String(current.compareAtPrice),
+      hasWarranty: !!current.hasWarranty,
+      warrantyDuration: current.warrantyDuration ? String(current.warrantyDuration) : "",
+      warrantyTerms: current.warrantyTerms || "",
+    });
+    setSelectedImages(product.images?.length?product.images:(product.image?[product.image]:[]));
+    setSelectedImageAltTexts(product.images?.map(()=>product.name)||[]);
+    setVariantDrafts(product.variantItems||[]);
+    setEditing(edit);
+  };
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-12 pt-5">
@@ -191,7 +248,7 @@ export default function ProductsPage() {
           <h1 className="font-[family-name:var(--font-aftika-soft)] text-3xl font-bold tracking-tight">Products</h1>
           <p className="text-sm text-muted-foreground">Manage your products, variants, pricing and availability.</p>
         </div>
-        {canManage&&<button type="button" onClick={()=>{setSelected({id:"NEW",name:"",sku:"",slug:"",description:"",categoryId:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft",variants:0,image:"",images:[],updated:"Just now",sales:0});setSelectedImages([]);setSelectedImageAltTexts([]);setVariantDrafts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>}
+        {canManage&&<button type="button" onClick={()=>{const fresh={id:"NEW",name:"",sku:"",slug:"",description:"",categoryId:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft" as const,variants:0,image:"",images:[],updated:"Just now",sales:0};setSelected(fresh);slugWasManuallyEdited.current=false;productForm.reset({name:"",slug:"",categoryId:"",description:"",price:"",compareAtPrice:"",hasWarranty:false,warrantyDuration:"",warrantyTerms:""});setSelectedImages([]);setSelectedImageAltTexts([]);setVariantDrafts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>}
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -267,20 +324,20 @@ export default function ProductsPage() {
           {selected&&<><SheetHeader className="pb-5 text-left"><SheetTitle className="font-[family-name:var(--font-aftika-soft)] text-xl">{editing?(selected.id==="NEW"?"Create product":"Edit product"):"Product details"}</SheetTitle><SheetDescription>{editing?"Edit catalogue details and save them to the backend.":"Review product information and catalogue performance."}</SheetDescription></SheetHeader>
             <div className="mx-auto w-full max-w-[600px] space-y-4 pb-6">
               {editing&&<section className="space-y-3 rounded-2xl bg-muted/25 p-4 sm:p-5"><div className="flex items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Product images</h3><p className="mt-1 text-xs text-muted-foreground">One primary image and up to three additional images.</p></div><span className="text-xs text-muted-foreground">{selectedImages.filter(Boolean).length}/4</span></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{Array.from({length:4},(_,index)=><label key={index} className="relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-muted/70 text-xs text-muted-foreground hover:bg-muted">{selectedImages[index]?<img src={selectedImages[index]} alt={selectedImageAltTexts[index]|| (index===0?"Main product image":"Additional product image")} className="h-full w-full object-cover"/>:<span className="flex flex-col items-center gap-2"><Plus size={20}/>{index===0?"Main image":"Image "+(index+1)}</span>}{selectedImages[index]&&<><span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-1 text-[9px] text-white">{index===0?"Primary":"Image "+(index+1)}</span><button type="button" onClick={event=>{event.preventDefault();setSelectedImages(current=>current.filter((image,i)=>i!==index));setSelectedImageAltTexts(current=>current.filter((alt,i)=>i!==index));}} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white" aria-label={"Remove image "+(index+1)}><X size={12}/></button></>}<input type="file" accept="image/*" className="sr-only" onChange={event=>{const file=event.target.files?.[0];if(file){const url=URL.createObjectURL(file);setSelectedImages(current=>{const next=[...current];next[index]=url;return next.slice(0,4);});setSelectedImageAltTexts(current=>{const next=[...current];next[index]=file.name.replace(/\.[^.]+$/,"");return next.slice(0,4);});}event.currentTarget.value="";}}/></label>)}</div>{selectedImages.some(Boolean)&&<div className="space-y-2">{selectedImages.map((image,index)=>image?<label key={index} className="block space-y-1 text-[11px] font-medium text-muted-foreground">Image {index+1} alt text<input value={selectedImageAltTexts[index]||""} onChange={e=>setSelectedImageAltTexts(current=>{const next=[...current];next[index]=e.target.value;return next;})} placeholder="Describe this image for accessibility" className="h-9 w-full rounded-lg bg-muted/60 px-3 text-xs font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label>:null)}</div>}</section>}
-              {editing?<div className="space-y-5">
+              {editing?<Form {...productForm}><form onSubmit={productForm.handleSubmit(saveProduct)} noValidate className="space-y-5">
                 <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5">
                   <div><h3 className="text-sm font-semibold">Basic information</h3><p className="mt-1 text-xs text-muted-foreground">The product identity and storefront content.</p></div>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <PrototypeField label="Product name" value={selected.name} onChange={v=>setSelected({...selected,name:v})}/>
-                    <PrototypeField label="URL slug" value={selected.slug||""} onChange={v=>setSelected({...selected,slug:v})}/>
-                    <label className="block space-y-2 text-xs font-medium sm:col-span-2"><span className="flex items-center justify-between gap-2">Category<Link href="/categories" className="text-[11px] font-semibold text-[#0D62F1] hover:underline">Manage categories</Link></span><Select value={selected.categoryId||undefined} onValueChange={id=>{const item=categories.find(option=>option.id===id);setSelected({...selected,categoryId:id,category:item?.name||""});}}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a category"/></SelectTrigger><SelectContent>{categories.filter(item=>item.isActive).map(item=><SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select><span className="text-[11px] font-normal text-muted-foreground">Select an active catalogue category · <Link href="/categories" className="text-[#0D62F1] hover:underline">Manage categories</Link></span></label>
-                    <label className="block space-y-2 text-xs font-medium sm:col-span-2">Product description<textarea value={selected.description||""} onChange={e=>setSelected({...selected,description:e.target.value})} rows={4} placeholder="Describe the product, its features and details..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm outline-none transition focus:ring-2 focus:ring-[#0D62F1]/20"/></label>
+                    <FormField control={productForm.control} name="name" render={({field})=><FormItem className="space-y-2 text-xs font-medium"><FormLabel>Product name</FormLabel><FormControl><input {...field} maxLength={180} placeholder="Enter product name" className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/>
+                    <FormField control={productForm.control} name="slug" render={({field})=><FormItem className="space-y-2 text-xs font-medium"><FormLabel>URL slug</FormLabel><FormControl><input {...field} onChange={event=>{slugWasManuallyEdited.current=true;field.onChange(event.target.value.toLowerCase().replace(/\\s+/g,"-"));}} maxLength={200} placeholder="product-url-slug" className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><p className="text-[11px] font-normal text-muted-foreground">Generated from the product name. You can edit it before saving.</p><FormMessage className="text-[11px]"/></FormItem>}/>
+                    <FormField control={productForm.control} name="categoryId" render={({field})=><FormItem className="space-y-2 text-xs font-medium sm:col-span-2"><FormLabel className="flex items-center justify-between gap-2">Category<Link href="/categories" className="text-[11px] font-semibold text-[#0D62F1] hover:underline">Manage categories</Link></FormLabel><Select value={field.value||undefined} onValueChange={field.onChange}><FormControl><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a category"/></SelectTrigger></FormControl><SelectContent>{categories.filter(item=>item.isActive).map(item=><SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select><span className="text-[11px] font-normal text-muted-foreground">Select an active catalogue category.</span><FormMessage className="text-[11px]"/></FormItem>}/>
+                    <FormField control={productForm.control} name="description" render={({field})=><FormItem className="space-y-2 text-xs font-medium sm:col-span-2"><FormLabel>Product description</FormLabel><FormControl><textarea {...field} rows={4} maxLength={5000} placeholder="Describe the product, its features and details..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm font-normal outline-none transition focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/>
                   </div>
                 </section>
-                <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5"><div><h3 className="text-sm font-semibold">Pricing & promotion</h3><p className="mt-1 text-xs text-muted-foreground">Set the regular selling price, optional original price and promotion preview.</p></div><div className="grid gap-3 sm:grid-cols-2"><PrototypeField label="Selling price (₦)" value={String(selected.price)} onChange={v=>setSelected({...selected,price:Number(v)||0})}/><PrototypeField label="Compare-at price (₦) · optional" value={selected.compareAtPrice==null?"":String(selected.compareAtPrice)} onChange={v=>setSelected({...selected,compareAtPrice:v.trim()===""?null:Number(v)||0})}/></div>{selected.compareAtPrice!=null&&selected.compareAtPrice>selected.price&&selected.price>0?<p className="text-xs text-emerald-600">Storefront preview: <span className="line-through text-muted-foreground">{money(selected.compareAtPrice)}</span> <strong>{money(selected.price)}</strong> · {Math.round((1-selected.price/selected.compareAtPrice)*100)}% off</p>:selected.compareAtPrice!=null&&selected.compareAtPrice>0?<p className="text-xs text-amber-600">Compare-at price must be greater than the selling price.</p>:null}<div className="space-y-2 border-t border-border/60 pt-3"><div><h4 className="text-xs font-semibold">Promotion assignment</h4><p className="mt-1 text-[11px] text-muted-foreground">Preview only · these are sample promotions, not live offers.</p></div><Select value={selected.promotionId||"none"} onValueChange={v=>setSelected({...selected,promotionId:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a promotion"/></SelectTrigger><SelectContent>{samplePromotions.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>{selected.promotionId==="summer-15"&&<p className="text-xs text-emerald-600">Sample promotion preview: {money(selected.price*0.85)} after 15% off.</p>}{selected.promotionId==="flash-5000"&&<p className="text-xs text-emerald-600">Sample promotion preview: {money(Math.max(0,selected.price-5000))} after ₦5,000 off.</p>}{selected.promotionId==="delivery"&&<p className="text-xs text-emerald-600">Sample promotion preview: free delivery · product price unchanged.</p>}<p className="text-[11px] text-muted-foreground">Promotions are managed separately and can target products or categories. This selector does not create or activate a promotion.</p></div></section>
+                <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5"><div><h3 className="text-sm font-semibold">Pricing & promotion</h3><p className="mt-1 text-xs text-muted-foreground">Set the regular selling price, optional original price and promotion preview.</p></div><div className="grid gap-3 sm:grid-cols-2"><FormField control={productForm.control} name="price" render={({field})=><FormItem className="space-y-2 text-xs font-medium"><FormLabel>Selling price (₦)</FormLabel><FormControl><input {...field} type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/><FormField control={productForm.control} name="compareAtPrice" render={({field})=><FormItem className="space-y-2 text-xs font-medium"><FormLabel>Compare-at price (₦) · optional</FormLabel><FormControl><input {...field} type="number" min="0" step="0.01" inputMode="decimal" placeholder="Optional original price" className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/></div>{selected.compareAtPrice!=null&&selected.compareAtPrice>selected.price&&selected.price>0?<p className="text-xs text-emerald-600">Storefront preview: <span className="line-through text-muted-foreground">{money(selected.compareAtPrice)}</span> <strong>{money(selected.price)}</strong> · {Math.round((1-selected.price/selected.compareAtPrice)*100)}% off</p>:selected.compareAtPrice!=null&&selected.compareAtPrice>0?<p className="text-xs text-amber-600">Compare-at price must be greater than the selling price.</p>:null}<div className="space-y-2 border-t border-border/60 pt-3"><div><h4 className="text-xs font-semibold">Promotion assignment</h4><p className="mt-1 text-[11px] text-muted-foreground">Preview only · these are sample promotions, not live offers.</p></div><Select value={selected.promotionId||"none"} onValueChange={v=>setSelected({...selected,promotionId:v})}><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a promotion"/></SelectTrigger><SelectContent>{samplePromotions.map(p=><SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>{selected.promotionId==="summer-15"&&<p className="text-xs text-emerald-600">Sample promotion preview: {money(selected.price*0.85)} after 15% off.</p>}{selected.promotionId==="flash-5000"&&<p className="text-xs text-emerald-600">Sample promotion preview: {money(Math.max(0,selected.price-5000))} after ₦5,000 off.</p>}{selected.promotionId==="delivery"&&<p className="text-xs text-emerald-600">Sample promotion preview: free delivery · product price unchanged.</p>}<p className="text-[11px] text-muted-foreground">Promotions are managed separately and can target products or categories. This selector does not create or activate a promotion.</p></div></section>
                 <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-4"><div><h3 className="text-sm font-semibold">Warranty</h3><p className="mt-1 text-xs text-muted-foreground">Optionally provide warranty coverage for this product.</p></div><button type="button" role="switch" aria-checked={!!selected.hasWarranty} onClick={()=>setSelected({...selected,hasWarranty:!selected.hasWarranty,warrantyDuration:0,warrantyTerms:""})} className={"relative h-6 w-11 shrink-0 rounded-full transition-colors "+(selected.hasWarranty?"bg-[#0D62F1]":"bg-muted-foreground/30")}><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition-transform "+(selected.hasWarranty?"translate-x-6":"translate-x-1")}/></button></div>
-                  {selected.hasWarranty&&<div className="grid gap-4 sm:grid-cols-2"><PrototypeField label="Warranty duration (months)" value={String(selected.warrantyDuration||"")} onChange={v=>setSelected({...selected,warrantyDuration:Number(v)||0})}/><label className="block space-y-2 text-xs font-medium sm:col-span-2">Warranty terms<textarea value={selected.warrantyTerms||""} onChange={e=>setSelected({...selected,warrantyTerms:e.target.value})} rows={3} placeholder="Describe what the warranty covers..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label></div>}
+                  <FormField control={productForm.control} name="hasWarranty" render={({field})=><FormItem><div className="flex items-center justify-between gap-4"><div><FormLabel className="text-sm font-semibold">Warranty</FormLabel><p className="mt-1 text-xs font-normal text-muted-foreground">Optionally provide warranty coverage for this product.</p></div><button type="button" role="switch" aria-checked={field.value} onClick={()=>{field.onChange(!field.value);if(field.value){productForm.setValue("warrantyDuration","");productForm.setValue("warrantyTerms","");}}} className={"relative h-6 w-11 shrink-0 rounded-full transition-colors "+(field.value?"bg-[#0D62F1]":"bg-muted-foreground/30")}><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition-transform "+(field.value?"translate-x-6":"translate-x-1")}/></button></div></FormItem>}/>
+                  {productForm.watch("hasWarranty")&&<div className="grid gap-4 sm:grid-cols-2"><FormField control={productForm.control} name="warrantyDuration" render={({field})=><FormItem className="space-y-2 text-xs font-medium"><FormLabel>Warranty duration (months)</FormLabel><FormControl><input {...field} type="number" min="1" step="1" placeholder="e.g. 12" className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/><FormField control={productForm.control} name="warrantyTerms" render={({field})=><FormItem className="space-y-2 text-xs font-medium sm:col-span-2"><FormLabel>Warranty terms</FormLabel><FormControl><textarea {...field} rows={3} maxLength={2000} placeholder="Describe what the warranty covers..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/></div>}
                 </section>
                 <section className="space-y-4 rounded-2xl bg-muted/20 p-4">
                   <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold">Variants</h3><p className="mt-1 text-xs text-muted-foreground">Each variant has its own SKU, selling price, cost price and availability.</p></div><button type="button" onClick={()=>setVariantDrafts(current=>[...current,{id:crypto.randomUUID(),name:"",sku:"",price:selected.price||0,compareAtPrice:null,costPrice:null,isActive:true,hasWarranty:null,warrantyDuration:null,warrantyTerms:"",quantity:0,reservedQuantity:0,quarantineQuantity:0,lowStockThreshold:5}])} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#0D62F1]/10 px-3 text-xs font-semibold text-[#0D62F1] hover:bg-[#0D62F1]/15"><Plus size={14}/> Add variant</button></div>
@@ -293,8 +350,8 @@ export default function ProductsPage() {
                   </article>)}</div>}
                 </section>
                 <section className="flex items-center justify-between gap-4 rounded-xl bg-muted/20 p-4"><div><h3 className="text-sm font-semibold">Product visibility</h3><p className="mt-1 text-xs text-muted-foreground">Controls the product&apos;s isActive field.</p></div><label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={selected.isActive!==false} onChange={e=>setSelected({...selected,isActive:e.target.checked})} className="h-4 w-4 accent-[#0D62F1]"/> Active</label></section>
-                <div className="space-y-2 pt-1"><button type="button" disabled={saving||!canManage} onClick={()=>void saveProduct()} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{saving?"Saving…":"Save product"}</button><p className="text-center text-[11px] text-muted-foreground">Product details and variants are saved to the catalogue. Image uploads and opening-stock adjustments are not yet connected.</p></div>
-              </div>:<>
+                <div className="space-y-2 pt-1"><button type="submit" disabled={saving||!canManage||productForm.formState.isSubmitting} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{saving||productForm.formState.isSubmitting?"Saving…":"Save product"}</button><p className="text-center text-[11px] text-muted-foreground">Product details and variants are saved to the catalogue. Image uploads and opening-stock adjustments are not yet connected.</p></div>
+              </form></Form>:<>
                 <section className="overflow-hidden rounded-2xl bg-muted/20">
                   <div className="grid gap-4 p-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center sm:p-5">
                     <div className="aspect-square overflow-hidden rounded-xl bg-muted/60">
