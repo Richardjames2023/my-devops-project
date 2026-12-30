@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -26,6 +26,30 @@ import {
 
 type ProductStatus = "Active" | "Draft";
 
+const variantFormSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, "Enter a variant name.").max(120, "Variant name must be 120 characters or fewer."),
+  sku: z.string().trim().min(1, "Enter a SKU.").max(80, "SKU must be 80 characters or fewer."),
+  price: z.number().finite().min(0, "Variant price cannot be negative."),
+  compareAtPrice: z.number().finite().min(0).nullable(),
+  costPrice: z.number().finite().min(0).nullable(),
+  isActive: z.boolean(),
+  hasWarranty: z.boolean().nullable(),
+  warrantyDuration: z.number().int().positive().nullable(),
+  warrantyTerms: z.string().max(2000),
+  quantity: z.number().int().min(0, "Opening quantity cannot be negative."),
+  reservedQuantity: z.number().int().min(0),
+  quarantineQuantity: z.number().int().min(0),
+  lowStockThreshold: z.number().int().min(0, "Low-stock threshold cannot be negative."),
+}).superRefine((variant, context) => {
+  if (variant.compareAtPrice !== null && variant.compareAtPrice <= variant.price) {
+    context.addIssue({ code: "custom", path: ["compareAtPrice"], message: "Original price must exceed the selling price." });
+  }
+  if (variant.hasWarranty === true && (!variant.warrantyDuration || variant.warrantyDuration < 1)) {
+    context.addIssue({ code: "custom", path: ["warrantyDuration"], message: "Enter a valid warranty duration." });
+  }
+});
+
 const productFormSchema = z.object({
   name: z.string().trim().min(1, "Enter the product name.").max(180, "Product name must be 180 characters or fewer."),
   slug: z.string().trim().min(1, "A URL slug is required.").regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens only."),
@@ -36,6 +60,7 @@ const productFormSchema = z.object({
   hasWarranty: z.boolean(),
   warrantyDuration: z.string().refine(value => !value || (/^\d+$/.test(value) && Number(value) > 0), "Warranty duration must be a positive whole number."),
   warrantyTerms: z.string().max(2000, "Warranty terms must be 2,000 characters or fewer."),
+  variants: z.array(variantFormSchema),
 }).superRefine((value, context) => {
   if (value.hasWarranty && !value.warrantyDuration) {
     context.addIssue({ code: "custom", path: ["warrantyDuration"], message: "Enter the warranty duration in months." });
@@ -95,16 +120,24 @@ export default function ProductsPage() {
   const [page,setPage]=useState(1);
   const [selectedImages,setSelectedImages]=useState<string[]>([]);
   const [selectedImageAltTexts,setSelectedImageAltTexts]=useState<string[]>([]);
-  const [variantDrafts,setVariantDrafts]=useState<VariantDraft[]>([]);
   const slugWasManuallyEdited = useRef(false);
   const productForm = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
     defaultValues: {
       name: "", slug: "", categoryId: "", description: "", price: "0",
-      compareAtPrice: "", hasWarranty: false, warrantyDuration: "", warrantyTerms: "",
+      compareAtPrice: "", hasWarranty: false, warrantyDuration: "", warrantyTerms: "", variants: [],
     },
     mode: "onBlur",
   });
+  const { fields: variantFields, append: appendVariant, remove: removeVariant } = useFieldArray({
+    control: productForm.control,
+    name: "variants",
+    keyName: "fieldKey",
+  });
+  const variantDrafts = productForm.watch("variants") || [];
+  const updateVariantDraft = (id: string, patch: Partial<VariantDraft>) => {
+    productForm.setValue("variants", productForm.getValues("variants").map(item => item.id === id ? { ...item, ...patch } : item), { shouldDirty: true, shouldValidate: true });
+  };
   const watchedName = productForm.watch("name");
   const watchedPrice = Number(productForm.watch("price")) || 0;
   const watchedCompareAtPrice = Number(productForm.watch("compareAtPrice")) || null;
@@ -147,7 +180,7 @@ export default function ProductsPage() {
       productForm.setError("compareAtPrice", { type: "validate", message: "Original price must be greater than the selling price." });
       return;
     }
-    if(variantDrafts.some(variant=>!variant.name.trim()||!variant.sku.trim()||!Number.isFinite(variant.price)||variant.price<0||(variant.compareAtPrice!==null&&variant.compareAtPrice<=variant.price)||(variant.hasWarranty===true&&(!variant.warrantyDuration||variant.warrantyDuration<1)))){setNotice("Check each variant's name, SKU, price, original price and warranty duration.");return;}
+    if(values.variants.some(variant=>!variant.name.trim()||!variant.sku.trim())){setNotice("Complete each variant name and SKU.");return;}
     setSaving(true);
     try{
       const body={categoryId:values.categoryId,name:values.name.trim(),slug:values.slug.trim(),description:values.description.trim(),basePrice:price.toFixed(2),hasWarranty:values.hasWarranty,...(values.hasWarranty?{warrantyDuration:Number(values.warrantyDuration),warrantyTerms:values.warrantyTerms.trim()||undefined}:{})};
@@ -167,10 +200,10 @@ export default function ProductsPage() {
         if(!statusResponse.ok)throw new Error(statusPayload.message||"Product details saved, but visibility could not be updated.");
       }
       const existingVariants=(isNew?[]:(selected.variantItems||[])) as VariantDraft[];
-      const draftIds=new Set(variantDrafts.filter(variant=>existingVariants.some(existing=>existing.id===variant.id)).map(variant=>variant.id));
+      const draftIds=new Set(values.variants.filter(variant=>existingVariants.some(existing=>existing.id===variant.id)).map(variant=>variant.id));
       for(const existing of existingVariants){
         if(!draftIds.has(existing.id)){
-          const stillPresent=variantDrafts.some(variant=>variant.id===existing.id);
+          const stillPresent=values.variants.some(variant=>variant.id===existing.id);
           if(!stillPresent){
             const removeResponse=await request(`/api/v1/product-variants/${existing.id}`,{method:"DELETE"});
             const removePayload=await removeResponse.json().catch(()=>({}));
@@ -178,7 +211,7 @@ export default function ProductsPage() {
           }
         }
       }
-      for(const variant of variantDrafts){
+      for(const variant of values.variants){
         const existing=existingVariants.find(item=>item.id===variant.id);
         if(existing){
           const changed=variant.name!==existing.name||variant.sku!==existing.sku||variant.price!==existing.price||variant.hasWarranty!==existing.hasWarranty||variant.warrantyDuration!==existing.warrantyDuration||variant.warrantyTerms!==existing.warrantyTerms;
@@ -240,10 +273,11 @@ export default function ProductsPage() {
       hasWarranty: !!current.hasWarranty,
       warrantyDuration: current.warrantyDuration ? String(current.warrantyDuration) : "",
       warrantyTerms: current.warrantyTerms || "",
+      variants: current.variantItems || [],
     });
     setSelectedImages(product.images?.length?product.images:(product.image?[product.image]:[]));
     setSelectedImageAltTexts(product.images?.map(()=>product.name)||[]);
-    setVariantDrafts(product.variantItems||[]);
+    
     setEditing(edit);
   };
 
@@ -255,7 +289,7 @@ export default function ProductsPage() {
           <h1 className="font-[family-name:var(--font-aftika-soft)] text-3xl font-bold tracking-tight">Products</h1>
           <p className="text-sm text-muted-foreground">Manage your products, variants, pricing and availability.</p>
         </div>
-        {canManage&&<button type="button" onClick={()=>{const fresh={id:"NEW",name:"",sku:"",slug:"",description:"",categoryId:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft" as const,variants:0,image:"",images:[],updated:"Just now",sales:0};setSelected(fresh);slugWasManuallyEdited.current=false;productForm.reset({name:"",slug:"",categoryId:"",description:"",price:"",compareAtPrice:"",hasWarranty:false,warrantyDuration:"",warrantyTerms:""});setSelectedImages([]);setSelectedImageAltTexts([]);setVariantDrafts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>}
+        {canManage&&<button type="button" onClick={()=>{const fresh={id:"NEW",name:"",sku:"",slug:"",description:"",categoryId:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft" as const,variants:0,image:"",images:[],updated:"Just now",sales:0};setSelected(fresh);slugWasManuallyEdited.current=false;productForm.reset({name:"",slug:"",categoryId:"",description:"",price:"",compareAtPrice:"",hasWarranty:false,warrantyDuration:"",warrantyTerms:"",variants:[]});setSelectedImages([]);setSelectedImageAltTexts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>}
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -347,13 +381,13 @@ export default function ProductsPage() {
                   {productForm.watch("hasWarranty")&&<div className="grid gap-4 sm:grid-cols-2"><FormField control={productForm.control} name="warrantyDuration" render={({field})=><FormItem className="space-y-2 text-xs font-medium"><FormLabel>Warranty duration (months)</FormLabel><FormControl><input {...field} type="number" min="1" step="1" placeholder="e.g. 12" className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/><FormField control={productForm.control} name="warrantyTerms" render={({field})=><FormItem className="space-y-2 text-xs font-medium sm:col-span-2"><FormLabel>Warranty terms</FormLabel><FormControl><textarea {...field} rows={3} maxLength={2000} placeholder="Describe what the warranty covers..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/></div>}
                 </section>
                 <section className="space-y-4 rounded-2xl bg-muted/20 p-4">
-                  <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold">Variants</h3><p className="mt-1 text-xs text-muted-foreground">Each variant has its own SKU, selling price, cost price and availability.</p></div><button type="button" onClick={()=>setVariantDrafts(current=>[...current,{id:crypto.randomUUID(),name:"",sku:"",price:selected.price||0,compareAtPrice:null,costPrice:null,isActive:true,hasWarranty:null,warrantyDuration:null,warrantyTerms:"",quantity:0,reservedQuantity:0,quarantineQuantity:0,lowStockThreshold:5}])} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#0D62F1]/10 px-3 text-xs font-semibold text-[#0D62F1] hover:bg-[#0D62F1]/15"><Plus size={14}/> Add variant</button></div>
-                  {variantDrafts.length===0?<div className="rounded-xl border border-dashed border-border/70 px-4 py-7 text-center"><Boxes className="mx-auto mb-2 text-muted-foreground" size={22}/><p className="text-sm font-medium">No variants added yet</p><p className="mt-1 text-xs text-muted-foreground">Add a variant to define its SKU, price and inventory.</p></div>:<div className="space-y-3">{variantDrafts.map((variant,index)=><article key={variant.id} className="space-y-3 rounded-xl bg-background/75 p-3 sm:p-4">
-                    <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted text-xs font-semibold">{index+1}</span><span className="text-xs font-semibold">Variant {index+1}</span><span className={variant.isActive?"rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-600":"rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground"}>{variant.isActive?"Active":"Inactive"}</span></div><button type="button" aria-label={"Remove variant "+(index+1)} onClick={()=>setVariantDrafts(current=>current.filter(item=>item.id!==variant.id))} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600"><Trash2 size={14}/></button></div>
-                    <div className="grid gap-3 sm:grid-cols-2"><PrototypeField label="Variant name" value={variant.name} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,name:v}:item))}/><PrototypeField label="SKU" value={variant.sku} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,sku:v}:item))}/><PrototypeField label="Selling price (₦)" value={String(variant.price)} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,price:Number(v)||0}:item))}/><PrototypeField label="Compare-at price (₦) · optional" value={variant.compareAtPrice==null?"":String(variant.compareAtPrice)} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,compareAtPrice:v.trim()===""?null:Number(v)||0}:item))}/>{canManageCosts&&<PrototypeField label="Cost price (₦) · optional" value={variant.costPrice===null?"":String(variant.costPrice)} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,costPrice:v===""?null:Number(v)||0}:item))}/>}</div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">{variant.compareAtPrice!=null&&variant.compareAtPrice>variant.price&&variant.price>0?<span className="text-[11px] text-emerald-600"><span className="line-through text-muted-foreground">{money(variant.compareAtPrice)}</span> {money(variant.price)} · {Math.round((1-variant.price/variant.compareAtPrice)*100)}% off</span>:variant.compareAtPrice!=null?<span className="text-[11px] text-amber-600">Original price must exceed selling price</span>:null}<label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={variant.isActive} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,isActive:e.target.checked}:item))} className="accent-[#0D62F1]"/> Variant is active</label><label className="flex items-center gap-2 text-xs text-muted-foreground">Warranty<select value={variant.hasWarranty===null?"inherit":variant.hasWarranty?"enabled":"disabled"} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,hasWarranty:e.target.value==="inherit"?null:e.target.value==="enabled"}:item))} className="h-8 rounded-lg bg-muted/60 px-2 text-xs text-foreground"><option value="inherit">Use product setting</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label></div>
-                    {variant.hasWarranty===true&&<div className="grid gap-3 sm:grid-cols-2"><PrototypeField label="Variant warranty (months)" value={String(variant.warrantyDuration??"")} onChange={v=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,warrantyDuration:v===""?null:Number(v)||0}:item))}/><label className="block space-y-2 text-xs font-medium sm:col-span-2">Variant warranty terms<textarea value={variant.warrantyTerms} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,warrantyTerms:e.target.value}:item))} rows={2} className="w-full rounded-xl bg-muted/60 px-3 py-2.5 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label></div>}
-                    <div className="space-y-2 rounded-lg bg-muted/35 p-3"><div className="flex items-center gap-2"><Package size={14}/><span className="text-xs font-semibold">Initial inventory</span></div><div className="grid grid-cols-2 gap-3"><label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">Opening quantity<input type="number" min="0" value={variant.quantity} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,quantity:Math.max(0,Number(e.target.value)||0)}:item))} className="h-9 w-full rounded-lg bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label><label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">Low-stock alert<input type="number" min="0" value={variant.lowStockThreshold} onChange={e=>setVariantDrafts(current=>current.map(item=>item.id===variant.id?{...item,lowStockThreshold:Math.max(0,Number(e.target.value)||0)}:item))} className="h-9 w-full rounded-lg bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label></div><p className="text-[10px] text-muted-foreground">Available at setup: {Math.max(0,variant.quantity-variant.reservedQuantity-variant.quarantineQuantity)} units. Reservations, quarantine and future stock adjustments are managed in Inventory.</p></div>
+                  <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold">Variants</h3><p className="mt-1 text-xs text-muted-foreground">Each variant has its own SKU, selling price, cost price and availability.</p></div><button type="button" onClick={()=>appendVariant({id:crypto.randomUUID(),name:"",sku:"",price:watchedPrice,compareAtPrice:null,costPrice:null,isActive:true,hasWarranty:null,warrantyDuration:null,warrantyTerms:"",quantity:0,reservedQuantity:0,quarantineQuantity:0,lowStockThreshold:5})} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#0D62F1]/10 px-3 text-xs font-semibold text-[#0D62F1] hover:bg-[#0D62F1]/15"><Plus size={14}/> Add variant</button></div>
+                  {variantDrafts.length===0?<div className="rounded-xl border border-dashed border-border/70 px-4 py-7 text-center"><Boxes className="mx-auto mb-2 text-muted-foreground" size={22}/><p className="text-sm font-medium">No variants added yet</p><p className="mt-1 text-xs text-muted-foreground">Add a variant to define its SKU, price and inventory.</p></div>:<div className="space-y-3">{variantDrafts.map((variant,index)=><article key={variantFields[index]?.fieldKey||variant.id} className="space-y-3 rounded-xl bg-background/75 p-3 sm:p-4">
+                    <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted text-xs font-semibold">{index+1}</span><span className="text-xs font-semibold">Variant {index+1}</span><span className={variant.isActive?"rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-600":"rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground"}>{variant.isActive?"Active":"Inactive"}</span></div><button type="button" aria-label={"Remove variant "+(index+1)} onClick={()=>removeVariant(index)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600"><Trash2 size={14}/></button></div>
+                    <div className="grid gap-3 sm:grid-cols-2"><PrototypeField label="Variant name" value={variant.name} onChange={v=>updateVariantDraft(variant.id,{name:v})}/><PrototypeField label="SKU" value={variant.sku} onChange={v=>updateVariantDraft(variant.id,{sku:v})}/><PrototypeField label="Selling price (₦)" value={String(variant.price)} onChange={v=>updateVariantDraft(variant.id,{price:Number(v)||0})}/><PrototypeField label="Compare-at price (₦) · optional" value={variant.compareAtPrice==null?"":String(variant.compareAtPrice)} onChange={v=>updateVariantDraft(variant.id,{compareAtPrice:v.trim()===""?null:Number(v)||0})}/>{canManageCosts&&<PrototypeField label="Cost price (₦) · optional" value={variant.costPrice===null?"":String(variant.costPrice)} onChange={v=>updateVariantDraft(variant.id,{costPrice:v===""?null:Number(v)||0})}/>}</div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">{variant.compareAtPrice!=null&&variant.compareAtPrice>variant.price&&variant.price>0?<span className="text-[11px] text-emerald-600"><span className="line-through text-muted-foreground">{money(variant.compareAtPrice)}</span> {money(variant.price)} · {Math.round((1-variant.price/variant.compareAtPrice)*100)}% off</span>:variant.compareAtPrice!=null?<span className="text-[11px] text-amber-600">Original price must exceed selling price</span>:null}<label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={variant.isActive} onChange={e=>updateVariantDraft(variant.id,{isActive:e.target.checked})} className="accent-[#0D62F1]"/> Variant is active</label><label className="flex items-center gap-2 text-xs text-muted-foreground">Warranty<select value={variant.hasWarranty===null?"inherit":variant.hasWarranty?"enabled":"disabled"} onChange={e=>updateVariantDraft(variant.id,{hasWarranty:e.target.value==="inherit"?null:e.target.value==="enabled"})} className="h-8 rounded-lg bg-muted/60 px-2 text-xs text-foreground"><option value="inherit">Use product setting</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label></div>
+                    {variant.hasWarranty===true&&<div className="grid gap-3 sm:grid-cols-2"><PrototypeField label="Variant warranty (months)" value={String(variant.warrantyDuration??"")} onChange={v=>updateVariantDraft(variant.id,{warrantyDuration:v===""?null:Number(v)||0})}/><label className="block space-y-2 text-xs font-medium sm:col-span-2">Variant warranty terms<textarea value={variant.warrantyTerms} onChange={e=>updateVariantDraft(variant.id,{warrantyTerms:e.target.value})} rows={2} className="w-full rounded-xl bg-muted/60 px-3 py-2.5 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label></div>}
+                    <div className="space-y-2 rounded-lg bg-muted/35 p-3"><div className="flex items-center gap-2"><Package size={14}/><span className="text-xs font-semibold">Initial inventory</span></div><div className="grid grid-cols-2 gap-3"><label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">Opening quantity<input type="number" min="0" value={variant.quantity} onChange={e=>updateVariantDraft(variant.id,{quantity:Math.max(0,Number(e.target.value)||0)})} className="h-9 w-full rounded-lg bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label><label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">Low-stock alert<input type="number" min="0" value={variant.lowStockThreshold} onChange={e=>updateVariantDraft(variant.id,{lowStockThreshold:Math.max(0,Number(e.target.value)||0)})} className="h-9 w-full rounded-lg bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></label></div><p className="text-[10px] text-muted-foreground">Available at setup: {Math.max(0,variant.quantity-variant.reservedQuantity-variant.quarantineQuantity)} units. Reservations, quarantine and future stock adjustments are managed in Inventory.</p></div>
                   </article>)}</div>}
                 </section>
                 <section className="flex items-center justify-between gap-4 rounded-xl bg-muted/20 p-4"><div><h3 className="text-sm font-semibold">Product visibility</h3><p className="mt-1 text-xs text-muted-foreground">Controls the product&apos;s isActive field.</p></div><label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={selected.isActive!==false} onChange={e=>setSelected({...selected,isActive:e.target.checked})} className="h-4 w-4 accent-[#0D62F1]"/> Active</label></section>
