@@ -31,10 +31,10 @@ const productFormSchema = z.object({
   slug: z.string().trim().min(1, "A URL slug is required.").regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens only."),
   categoryId: z.string().uuid("Choose a valid product category."),
   description: z.string().max(5000, "Description must be 5,000 characters or fewer."),
-  price: z.string().trim().min(1, "Enter the selling price.").refine(value => /^\\d+(?:\\.\\d{1,2})?$/.test(value) && Number.isFinite(Number(value)), "Enter a valid price with up to two decimal places."),
-  compareAtPrice: z.string().trim().refine(value => !value || (/^\\d+(?:\\.\\d{1,2})?$/.test(value) && Number.isFinite(Number(value))), "Enter a valid original price."),
+  price: z.string().trim().min(1, "Enter the selling price.").refine(value => /^\d+(?:\.\d{1,2})?$/.test(value) && Number.isFinite(Number(value)), "Enter a valid price with up to two decimal places."),
+  compareAtPrice: z.string().trim().refine(value => !value || (/^\d+(?:\.\d{1,2})?$/.test(value) && Number.isFinite(Number(value))), "Enter a valid original price."),
   hasWarranty: z.boolean(),
-  warrantyDuration: z.string().refine(value => !value || (/^\\d+$/.test(value) && Number(value) > 0), "Warranty duration must be a positive whole number."),
+  warrantyDuration: z.string().refine(value => !value || (/^\d+$/.test(value) && Number(value) > 0), "Warranty duration must be a positive whole number."),
   warrantyTerms: z.string().max(2000, "Warranty terms must be 2,000 characters or fewer."),
 }).superRefine((value, context) => {
   if (value.hasWarranty && !value.warrantyDuration) {
@@ -43,7 +43,7 @@ const productFormSchema = z.object({
 });
 type ProductFormValues = z.infer<typeof productFormSchema>;
 
-const slugifyProductName = (value: string) => value.toLowerCase().trim().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slugifyProductName = (value: string) => value.toLowerCase().trim().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 type VariantDraft = { id:string; name:string; sku:string; price:number; compareAtPrice:number|null; costPrice:number|null; isActive:boolean; hasWarranty:boolean|null; warrantyDuration:number|null; warrantyTerms:string; quantity:number; reservedQuantity:number; quarantineQuantity:number; lowStockThreshold:number };
 type Product = {
   id: string; name: string; sku: string; slug?: string; description?: string; categoryId?: string; hasWarranty?: boolean; warrantyDuration?: number; warrantyTerms?: string; category: string; price: number; compareAtPrice?: number|null; promotionId?: string;
@@ -329,7 +329,7 @@ export default function ProductsPage() {
                   <div><h3 className="text-sm font-semibold">Basic information</h3><p className="mt-1 text-xs text-muted-foreground">The product identity and storefront content.</p></div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <FormField control={productForm.control} name="name" render={({field})=><FormItem className="space-y-2 text-xs font-medium"><FormLabel>Product name</FormLabel><FormControl><input {...field} maxLength={180} placeholder="Enter product name" className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/>
-                    <FormField control={productForm.control} name="slug" render={({field})=><FormItem className="space-y-2 text-xs font-medium"><FormLabel>URL slug</FormLabel><FormControl><input {...field} onChange={event=>{slugWasManuallyEdited.current=true;field.onChange(event.target.value.toLowerCase().replace(/\\s+/g,"-"));}} maxLength={200} placeholder="product-url-slug" className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><p className="text-[11px] font-normal text-muted-foreground">Generated from the product name. You can edit it before saving.</p><FormMessage className="text-[11px]"/></FormItem>}/>
+                    <FormField control={productForm.control} name="slug" render={({field})=><FormItem className="space-y-2 text-xs font-medium"><FormLabel>URL slug</FormLabel><FormControl><input {...field} onChange={event=>{slugWasManuallyEdited.current=true;field.onChange(event.target.value.toLowerCase().replace(/\s+/g,"-"));}} maxLength={200} placeholder="product-url-slug" className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><p className="text-[11px] font-normal text-muted-foreground">Generated from the product name. You can edit it before saving.</p><FormMessage className="text-[11px]"/></FormItem>}/>
                     <FormField control={productForm.control} name="categoryId" render={({field})=><FormItem className="space-y-2 text-xs font-medium sm:col-span-2"><FormLabel className="flex items-center justify-between gap-2">Category<Link href="/categories" className="text-[11px] font-semibold text-[#0D62F1] hover:underline">Manage categories</Link></FormLabel><Select value={field.value||undefined} onValueChange={field.onChange}><FormControl><SelectTrigger className="h-11 w-full rounded-xl border-0 bg-muted/60"><SelectValue placeholder="Choose a category"/></SelectTrigger></FormControl><SelectContent>{categories.filter(item=>item.isActive).map(item=><SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select><span className="text-[11px] font-normal text-muted-foreground">Select an active catalogue category.</span><FormMessage className="text-[11px]"/></FormItem>}/>
                     <FormField control={productForm.control} name="description" render={({field})=><FormItem className="space-y-2 text-xs font-medium sm:col-span-2"><FormLabel>Product description</FormLabel><FormControl><textarea {...field} rows={4} maxLength={5000} placeholder="Describe the product, its features and details..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm font-normal outline-none transition focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/>
                   </div>
