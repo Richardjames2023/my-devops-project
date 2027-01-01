@@ -6,12 +6,13 @@ export type CatalogApiProduct = {
   slug: string;
   description: string | null;
   basePrice: string;
+  compareAtPrice?: string | null;
   priceFrom: string;
   priceTo: string;
   inStock: boolean;
   category: { id: string; name: string; slug: string };
   images: Array<{ id: string; url: string; altText: string | null; isPrimary: boolean }>;
-  variants: Array<{ id: string; name: string; price: string; availableQuantity: number; inStock: boolean }>;
+  variants: Array<{ id: string; name: string; price: string; compareAtPrice?: string | null; availableQuantity: number; inStock: boolean }>;
   reviewSummary?: { averageRating: number | null; totalReviews: number };
 };
 
@@ -42,6 +43,9 @@ export function mapCatalogProduct(source: CatalogApiProduct): ProductType {
     shortDescription: source.description ?? "",
     description: source.description ?? "",
     price,
+    compareAtPrice: firstVariant?.compareAtPrice != null
+      ? Number(firstVariant.compareAtPrice)
+      : source.compareAtPrice != null ? Number(source.compareAtPrice) : null,
     reviewSummary: source.reviewSummary ?? null,
     availableQuantity,
     sizes: [],
