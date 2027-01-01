@@ -80,16 +80,16 @@ const productFormSchema = z.object({
 type ProductFormValues = z.infer<typeof productFormSchema>;
 
 const slugifyProductName = (value: string) => value.toLowerCase().trim().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-type VariantDraft = { id:string; name:string; sku:string; price:number; compareAtPrice:number|null; costPrice:number|null; isActive:boolean; hasWarranty:boolean|null; warrantyDuration:number|null; warrantyTerms:string; quantity:number; reservedQuantity:number; quarantineQuantity:number; lowStockThreshold:number };
+type VariantDraft = { id:string; inventoryId?:string; name:string; sku:string; price:number; compareAtPrice:number|null; costPrice:number|null; isActive:boolean; hasWarranty:boolean|null; warrantyDuration:number|null; warrantyTerms:string; quantity:number; reservedQuantity:number; quarantineQuantity:number; lowStockThreshold:number };
 type Product = {
   id: string; name: string; sku: string; slug?: string; description?: string; categoryId?: string; hasWarranty?: boolean; warrantyDuration?: number; warrantyTerms?: string; category: string; price: number; compareAtPrice?: number|null; promotionId?: string;
   specifications?: Array<{name:string;value:string}>; stock: number; status: ProductStatus; variants: number; image: string; images?: string[];
   updated: string; sales: number; isActive?: boolean; variantItems?: VariantDraft[]; imageAltTexts?: string[];
 };
 type CategoryOption = { id: string; name: string; isActive: boolean };
-type ApiProduct = { id:string; name:string; slug:string; description:string|null; categoryId:string; category:{id:string;name:string}; basePrice:string|number; hasWarranty:boolean; warrantyDuration:number|null; warrantyTerms:string|null; isActive:boolean; updatedAt:string; specifications?:Array<{name:string;value:string}>; images?:Array<{url:string;altText?:string|null;isPrimary?:boolean}>; variants?:Array<{id:string;sku:string;name:string;price:string|number;isActive:boolean;hasWarranty:boolean|null;warrantyDuration:number|null;warrantyTerms:string|null;inventory?:{quantity:number;reservedQuantity:number;quarantineQuantity:number;lowStockThreshold:number}|null}> };
+type ApiProduct = { id:string; name:string; slug:string; description:string|null; categoryId:string; category:{id:string;name:string}; basePrice:string|number; hasWarranty:boolean; warrantyDuration:number|null; warrantyTerms:string|null; isActive:boolean; updatedAt:string; specifications?:Array<{name:string;value:string}>; images?:Array<{url:string;altText?:string|null;isPrimary?:boolean}>; variants?:Array<{id:string;sku:string;name:string;price:string|number;isActive:boolean;hasWarranty:boolean|null;warrantyDuration:number|null;warrantyTerms:string|null;inventory?:{id:string;quantity:number;reservedQuantity:number;quarantineQuantity:number;lowStockThreshold:number}|null}> };
 const mapApiProduct = (p:ApiProduct):Product => {
- const variants=(p.variants||[]).map(v=>({id:v.id,name:v.name,sku:v.sku,price:Number(v.price),compareAtPrice:null,costPrice:null,isActive:v.isActive,hasWarranty:v.hasWarranty,warrantyDuration:v.warrantyDuration,warrantyTerms:v.warrantyTerms||"",quantity:v.inventory?.quantity??0,reservedQuantity:v.inventory?.reservedQuantity??0,quarantineQuantity:v.inventory?.quarantineQuantity??0,lowStockThreshold:v.inventory?.lowStockThreshold??0}));
+ const variants=(p.variants||[]).map(v=>({id:v.id,inventoryId:v.inventory?.id,name:v.name,sku:v.sku,price:Number(v.price),compareAtPrice:null,costPrice:null,isActive:v.isActive,hasWarranty:v.hasWarranty,warrantyDuration:v.warrantyDuration,warrantyTerms:v.warrantyTerms||"",quantity:v.inventory?.quantity??0,reservedQuantity:v.inventory?.reservedQuantity??0,quarantineQuantity:v.inventory?.quarantineQuantity??0,lowStockThreshold:v.inventory?.lowStockThreshold??0}));
  const images=(p.images||[]).sort((a,b)=>Number(!!b.isPrimary)-Number(!!a.isPrimary)).map(i=>i.url).filter(Boolean);
  const stock=variants.reduce((sum,v)=>sum+Math.max(0,v.quantity-v.reservedQuantity-v.quarantineQuantity),0);
  return {id:p.id,name:p.name,sku:variants[0]?.sku||"",slug:p.slug,description:p.description||"",categoryId:p.categoryId,category:p.category?.name||"Uncategorised",price:Number(p.basePrice),stock,status:p.isActive?"Active":"Draft",variants:variants.length,image:images[0]||"",images,updated:p.updatedAt,sales:0,isActive:p.isActive,hasWarranty:p.hasWarranty,warrantyDuration:p.warrantyDuration||undefined,warrantyTerms:p.warrantyTerms||undefined,specifications:p.specifications||[],variantItems:variants};
@@ -244,6 +244,9 @@ export default function ProductsPage() {
       }
       for(const variant of values.variants){
         const existing=existingVariants.find(item=>item.id===variant.id);
+        let inventoryId=existing?.inventoryId;
+        let savedQuantity=existing?.quantity??0;
+        let savedThreshold=existing?.lowStockThreshold??5;
         if(existing){
           const changed=variant.name!==existing.name||variant.sku!==existing.sku||variant.price!==existing.price||variant.hasWarranty!==existing.hasWarranty||variant.warrantyDuration!==existing.warrantyDuration||variant.warrantyTerms!==existing.warrantyTerms;
           if(changed){
@@ -267,7 +270,10 @@ export default function ProductsPage() {
           const createResponse=await request("/api/v1/product-variants",{method:"POST",body:JSON.stringify(variantBody)});
           const createPayload=await createResponse.json().catch(()=>({}));
           if(!createResponse.ok)throw new Error(createPayload.message||`Unable to create variant ${variant.sku}.`);
-          const createdVariant=createPayload.variant as {id:string}|undefined;
+          const createdVariant=createPayload.variant as {id:string;inventory?:{id:string;quantity:number;lowStockThreshold:number}}|undefined;
+          inventoryId=createdVariant?.inventory?.id;
+          savedQuantity=createdVariant?.inventory?.quantity??0;
+          savedThreshold=createdVariant?.inventory?.lowStockThreshold??5;
           if(canManageCosts&&variant.costPrice!==null&&createdVariant?.id){
             const costResponse=await request(`/api/v1/product-variants/${createdVariant.id}/cost`,{method:"PATCH",body:JSON.stringify({costPrice:variant.costPrice.toFixed(2)})});
             const costPayload=await costResponse.json().catch(()=>({}));
@@ -278,6 +284,33 @@ export default function ProductsPage() {
             const statusPayload=await statusResponse.json().catch(()=>({}));
             if(!statusResponse.ok)throw new Error(statusPayload.message||`Variant ${variant.sku} was created, but could not be deactivated.`);
           }
+        }
+        if(inventoryId){
+          const quantityDelta=variant.quantity-savedQuantity;
+          if(quantityDelta!==0){
+            const adjustmentResponse=await request("/api/v1/inventory/movements/adjustments",{
+              method:"POST",
+              body:JSON.stringify({
+                inventoryId,
+                direction:quantityDelta>0?"INCREASE":"DECREASE",
+                quantity:Math.abs(quantityDelta),
+                reason:"Opening stock recorded or corrected from the product form",
+                reference:`PRODUCT-FORM-${productId}`,
+              }),
+            });
+            const adjustmentPayload=await adjustmentResponse.json().catch(()=>({}));
+            if(!adjustmentResponse.ok)throw new Error(adjustmentPayload.message||`Unable to save opening stock for ${variant.sku}.`);
+          }
+          if(variant.lowStockThreshold!==savedThreshold){
+            const thresholdResponse=await request(`/api/v1/inventory/${inventoryId}/threshold`,{
+              method:"PATCH",
+              body:JSON.stringify({lowStockThreshold:variant.lowStockThreshold}),
+            });
+            const thresholdPayload=await thresholdResponse.json().catch(()=>({}));
+            if(!thresholdResponse.ok)throw new Error(thresholdPayload.message||`Unable to save the low-stock threshold for ${variant.sku}.`);
+          }
+        }else{
+          throw new Error(`Inventory record for variant ${variant.sku} was not returned. Product details were saved, but its inventory settings could not be saved.`);
         }
       }
       const detailResponse=await request(`/api/v1/products/admin/${productId}`);
@@ -507,7 +540,7 @@ export default function ProductsPage() {
                   </article>)}</div>}
                 </section>
                 <section className="flex items-center justify-between gap-4 rounded-xl bg-muted/20 p-4"><div><h3 className="text-sm font-semibold">Product visibility</h3><p className="mt-1 text-xs text-muted-foreground"></p></div><label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={selected.isActive!==false} onChange={e=>setSelected({...selected,isActive:e.target.checked})} className="h-4 w-4 accent-[#0D62F1]"/> Active</label></section>
-                <div className="space-y-2 pt-1"><button type="submit" disabled={saving||!canManage||productForm.formState.isSubmitting} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{saving||productForm.formState.isSubmitting?"Saving…":"Save product"}</button><p className="text-center text-[11px] text-muted-foreground">Product details, variants and selected images are saved to the catalogue. Opening-stock adjustments are not yet connected.</p></div>
+                <div className="space-y-2 pt-1"><button type="submit" disabled={saving||!canManage||productForm.formState.isSubmitting} className="h-11 w-full rounded-xl bg-[#0D62F1] text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{saving||productForm.formState.isSubmitting?"Saving…":"Save product"}</button><p className="text-center text-[11px] text-muted-foreground">Product details, variant opening stock and low-stock thresholds are saved to the catalogue.</p></div>
               </form></Form>:<>
                 <section className="overflow-hidden rounded-2xl bg-muted/20">
                   <div className="grid gap-4 p-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center sm:p-5">
