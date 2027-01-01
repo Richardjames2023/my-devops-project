@@ -209,7 +209,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
         <div className="product-detail__summary">
           <Link className="product-detail__category" href={`/products?category=${product.categorySlug}`}>{product.categoryName}</Link>
           <p className="product-detail__brand">{product.brand}</p>
-          <h1>{product.name}</h1>
+          <h1 title={product.name}>{product.name}</h1>
           {rating != null && <div className="product-detail__rating"><span aria-hidden="true">★</span><strong>{rating.toFixed(1)}</strong><a href="#product-reviews">{reviews.toLocaleString("en-NG")} reviews</a></div>}
           <div className="product-detail__price-row">
             <strong>₦{product.price.toLocaleString("en-NG")}</strong>
