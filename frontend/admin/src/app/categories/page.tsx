@@ -193,59 +193,63 @@ export default function CategoriesPage() {
     setError("");
     setNotice("");
   }
-  function saveCategory(event: React.FormEvent<HTMLFormElement>) {
+  async function saveCategory(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     const name = form.name.trim();
     const slug = slugify(form.slug || name);
     if (!name || !slug) { setError("Enter a category name and URL slug."); return; }
-    if (categories.some(item => item.id !== selectedId && (item.name.toLowerCase() === name.toLowerCase() || item.slug === slug))) {
-      setError("A category with this name or slug already exists."); return;
-    }
+    if (categories.some(item => item.id !== selectedId && (item.name.toLowerCase() === name.toLowerCase() || item.slug === slug))) { setError("A category with this name or slug already exists."); return; }
     const parent = form.parentId ? categories.find(item => item.id === form.parentId) : null;
     if (form.parentId && !parent) { setError("Choose a valid parent category."); return; }
     if (parent && !parent.isActive) { setError("Choose an active parent category."); return; }
-    const nextDepth = parent ? getDepth(parent, categories) + 1 : 1;
     const current = categories.find(item => item.id === selectedId);
-    const childDepth = current ? Math.max(0, ...[...descendantsOf(current.id,categories)].map(id => getDepth(categories.find(item=>item.id===id)!,categories)-getDepth(current,categories))) : 0;
+    const nextDepth = parent ? getDepth(parent, categories) + 1 : 1;
+    const childDepth = current ? Math.max(0, ...[...descendantsOf(current.id,categories)].map(id => getDepth(categories.find(item => item.id === id)!,categories)-getDepth(current,categories))) : 0;
     if (nextDepth + childDepth > 4) { setError("Categories can be nested up to four levels."); return; }
     if (current && form.parentId && descendantsOf(current.id,categories).has(form.parentId)) { setError("A category cannot be moved inside its own subcategory."); return; }
-    if (current) {
-      setCategories(items => items.map(item => item.id === current.id ? { ...item, name, slug, description: form.description.trim(), parentId: form.parentId } : item));
-      setNotice("Category updated in this local preview.");
-    } else {
-      const siblings = categories.filter(item => item.parentId === form.parentId);
-      const id = `local-${Date.now()}`;
-      setCategories(items => [...items, { id, name, slug, description: form.description.trim(), parentId: form.parentId, sortOrder: siblings.length, isActive: true, productCount: 0 }]);
-      setSelectedId(id);
-      setNotice("Category added to this local preview.");
-    }
-    setEditing(false);
-    setError("");
+    setSaving(true); setError("");
+    try {
+      const siblings = categories.filter(item => item.parentId === form.parentId && item.id !== selectedId);
+      const body = { name, slug, description: form.description.trim() || null, parentId: form.parentId, sortOrder: current?.sortOrder ?? siblings.length };
+      const response = await request(current ? "/api/v1/categories/" + current.id : "/api/v1/categories", { method: current ? "PATCH" : "POST", body: JSON.stringify(body) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || "Unable to save category.");
+      await loadCategories(); setSelectedId(payload.category?.id || current?.id || null); setEditing(false);
+      setNotice(current ? "Category updated successfully." : "Category created successfully.");
+    } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Unable to save category."); }
+    finally { setSaving(false); }
   }
-  function moveCategory(category: Category, direction: -1 | 1) {
-    const siblings = categories.filter(item => item.parentId === category.parentId).sort((a,b)=>a.sortOrder-b.sortOrder);
-    const index = siblings.findIndex(item => item.id === category.id);
-    const target = siblings[index + direction];
-    if (!target) return;
-    setCategories(items => items.map(item => item.id === category.id ? { ...item, sortOrder: target.sortOrder } : item.id === target.id ? { ...item, sortOrder: category.sortOrder } : item));
+
+  async function moveCategory(category: Category, direction: -1 | 1) {
+    const siblings = categories.filter(item => item.parentId === category.parentId).sort((a,b) => a.sortOrder-b.sortOrder);
+    const index = siblings.findIndex(item => item.id === category.id); const target = siblings[index + direction];
+    if (!target || saving) return;
+    setSaving(true); setError("");
+    try {
+      const first = await request("/api/v1/categories/" + category.id, { method: "PATCH", body: JSON.stringify({ sortOrder: target.sortOrder }) });
+      if (!first.ok) throw new Error("Unable to save category order.");
+      const second = await request("/api/v1/categories/" + target.id, { method: "PATCH", body: JSON.stringify({ sortOrder: category.sortOrder }) });
+      if (!second.ok) throw new Error("Unable to save category order.");
+      await loadCategories();
+    } catch (moveError) { setError(moveError instanceof Error ? moveError.message : "Unable to reorder categories."); await loadCategories(); }
+    finally { setSaving(false); }
   }
-  function toggleCategory(category: Category) {
-    setCategories(items => items.map(item => item.id === category.id ? { ...item, isActive: !item.isActive } : item));
-    setNotice(category.isActive
-      ? `${category.name} is hidden. Its parent and subcategories keep their current visibility settings.`
-      : `${category.name} is active. Its parent and subcategories keep their current visibility settings.`);
-    setError("");
+
+  async function toggleCategory(category: Category) {
+    if (saving) return; setSaving(true); setError("");
+    try {
+      const response = await request("/api/v1/categories/" + category.id + "/status", { method: "PATCH", body: JSON.stringify({ isActive: !category.isActive }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || "Unable to update category visibility.");
+      await loadCategories(); setNotice(category.isActive ? category.name + " is now hidden." : category.name + " is now active.");
+    } catch (toggleError) { setError(toggleError instanceof Error ? toggleError.message : "Unable to update category visibility."); }
+    finally { setSaving(false); }
   }
-  function archiveCategory(category: Category) {
-    const subtreeIds = new Set([category.id, ...descendantsOf(category.id, categories)]);
-    const moving = categories.filter(item => subtreeIds.has(item.id));
-    const archivedAt = new Date().toISOString();
-    setArchivedCategories(items => [...items.filter(item => !subtreeIds.has(item.id)), ...moving.map(item => ({ ...item, archivedAt }))]);
-    setCategories(items => items.filter(item => !subtreeIds.has(item.id)));
-    setSelectedId(null);
+
+  function archiveCategory(_category: Category) {
+    setError("Persistent category archiving is not yet supported by the backend. Use Hide to deactivate a category without removing its record.");
     setPendingArchive(null);
-    setNotice(moving.length > 1 ? `${moving.length} categories moved to Archive, including all nested subcategories.` : "Category moved to Archive.");
-    setError("");
   }
 
   function renderTree(parentId: string | null, depth = 1): React.ReactNode {
