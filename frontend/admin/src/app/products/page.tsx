@@ -26,6 +26,16 @@ import {
 
 type ProductStatus = "Active" | "Draft";
 
+type BulkProductRow = { rowNumber:number; name:string; category:string; price:string; slug:string; description:string; compareAtPrice:string; hasWarranty:string; warrantyDuration:string; warrantyTerms:string; specifications:string; errors:string[] };
+const bulkHeaders = ["name","category","price","slug","description","compareAtPrice","hasWarranty","warrantyDuration","warrantyTerms","specifications"];
+function parseCsv(text:string):string[][] {
+  const rows:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+  for(let i=0;i<text.length;i++){const char=text[i];if(quoted){if(char==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(char==='"'){quoted=false;}else{cell+=char;}}else if(char==='"'){quoted=true;}else if(char===","){row.push(cell);cell="";}else if(char==="\\n"){row.push(cell);rows.push(row);row=[];cell="";}else if(char!=="\\r"){cell+=char;}}
+  row.push(cell);if(row.some(value=>value.trim()))rows.push(row);return rows;
+}
+function csvCell(value:string){return /[",\\n\\r]/.test(value)?'"'+value.replace(/"/g,'""')+'"':value;}
+
+
 const variantFormSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1, "Enter a variant name.").max(120, "Variant name must be 120 characters or fewer."),
@@ -150,6 +160,12 @@ export default function ProductsPage() {
   const [selected,setSelected]=useState<Product|null>(null);
   const [editing,setEditing]=useState(false);
   const [notice,setNotice]=useState("");
+  const [bulkOpen,setBulkOpen]=useState(false);
+  const [bulkRows,setBulkRows]=useState<BulkProductRow[]>([]);
+  const [bulkFileName,setBulkFileName]=useState("");
+  const [bulkBusy,setBulkBusy]=useState(false);
+  const [bulkProgress,setBulkProgress]=useState({done:0,total:0,failed:0});
+  const [bulkResult,setBulkResult]=useState<string[]>([]);
   useEffect(() => {
     if (selected?.id === "NEW" && editing && !slugWasManuallyEdited.current) {
       productForm.setValue("slug", slugifyProductName(watchedName), { shouldValidate: productForm.formState.isSubmitted });
@@ -277,6 +293,66 @@ export default function ProductsPage() {
     }finally{setSaving(false);}
   }
 
+
+  function downloadBulkTemplate(){
+    const sample=["Wireless Headphones","Electronics","999.99","wireless-headphones","Bluetooth headphones with USB-C charging.","1299.99","false","","","Brand=SoundMax;Model=SM-WH500"];
+    const csv=[bulkHeaders.join(","),sample.map(csvCell).join(",")].join("\\r\\n");
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
+    const link=document.createElement("a");link.href=url;link.download="clickclickbuy-product-import-template.csv";link.click();URL.revokeObjectURL(url);
+  }
+  async function loadBulkFile(file:File){
+    setBulkFileName(file.name);setBulkResult([]);setBulkProgress({done:0,total:0,failed:0});
+    const raw=parseCsv(await file.text());
+    if(raw.length<2){setBulkRows([]);setNotice("The CSV file has no product rows.");return;}
+    const headers=raw[0].map(value=>value.trim().toLowerCase());
+    const missing=bulkHeaders.filter(header=>!headers.includes(header));
+    if(missing.length){setBulkRows([]);setNotice("The CSV is missing required template columns: "+missing.join(", "));return;}
+    const seenSlugs=new Set<string>();
+    const rows=raw.slice(1).map((values,index)=>{
+      const record=Object.fromEntries(headers.map((header,column)=>[header,values[column]??""])) as Record<string,string>;
+      const name=(record.name||"").trim(),categoryName=(record.category||"").trim(),price=(record.price||"").trim();
+      const slug=(record.slug||"").trim()||slugifyProductName(name);
+      const compareAtPrice=(record.compareAtPrice||"").trim(),hasWarranty=(record.hasWarranty||"false").trim().toLowerCase();
+      const warrantyDuration=(record.warrantyDuration||"").trim(),warrantyTerms=(record.warrantyTerms||"").trim();
+      const errors:string[]=[];const matchedCategory=categories.find(item=>item.name.toLowerCase()===categoryName.toLowerCase());
+      if(!name)errors.push("Product name is required.");if(name.length>180)errors.push("Product name exceeds 180 characters.");
+      if(!matchedCategory)errors.push(categoryName?"Category not found; use an existing category name.":"Category is required.");else if(!matchedCategory.isActive)errors.push("Category is inactive.");
+      if(!/^\\d+(?:\\.\\d{1,2})?$/.test(price))errors.push("Enter a valid selling price (up to 2 decimals).");
+      if(!slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))errors.push("Slug must use lowercase letters, numbers and hyphens.");
+      if(compareAtPrice&&(!/^\\d+(?:\\.\\d{1,2})?$/.test(compareAtPrice)||Number(compareAtPrice)<=Number(price)))errors.push("Original price must be greater than selling price.");
+      if(record.description&&record.description.length>5000)errors.push("Description exceeds 5,000 characters.");
+      if(!["true","false","yes","no","1","0",""].includes(hasWarranty))errors.push("hasWarranty must be true or false.");
+      const warrantyEnabled=["true","yes","1"].includes(hasWarranty);
+      if(warrantyEnabled&&(!/^\\d+$/.test(warrantyDuration)||Number(warrantyDuration)<1))errors.push("Warranty duration must be a positive whole number of months.");
+      if(warrantyEnabled&&!warrantyTerms)errors.push("Warranty terms are required when warranty is enabled.");
+      if(!warrantyEnabled&&(warrantyDuration||warrantyTerms))errors.push("Remove warranty duration and terms or enable hasWarranty.");
+      if(seenSlugs.has(slug))errors.push("Duplicate slug in this file.");else if(slug)seenSlugs.add(slug);
+      const specs=(record.specifications||"").split(";").filter(Boolean);
+      if(specs.length>40)errors.push("Maximum 40 specifications per product.");
+      if(specs.some(item=>!item.includes("=")||!item.split("=")[0].trim()||!item.split("=").slice(1).join("=").trim()))errors.push("Specifications must use Name=Value;Name=Value format.");
+      return {rowNumber:index+2,name,category:matchedCategory?.name||categoryName,price,slug,description:(record.description||"").trim(),compareAtPrice,hasWarranty,warrantyDuration,warrantyTerms,specifications:record.specifications||"",errors};
+    });
+    setBulkRows(rows);
+  }
+  async function importBulkProducts(){
+    if(!canManage||bulkBusy)return;const valid=bulkRows.filter(row=>row.errors.length===0);
+    if(!valid.length){setNotice("There are no valid product rows to import.");return;}
+    setBulkBusy(true);setBulkProgress({done:0,total:valid.length,failed:0});setBulkResult([]);
+    const results:string[]=[];let failed=0;
+    for(let index=0;index<valid.length;index++){
+      const row=valid[index];const categoryOption=categories.find(item=>item.name.toLowerCase()===row.category.toLowerCase());
+      const specifications=row.specifications.split(";").filter(Boolean).map(item=>{const separator=item.indexOf("=");return{name:item.slice(0,separator).trim(),value:item.slice(separator+1).trim()};});
+      const warrantyEnabled=["true","yes","1"].includes(row.hasWarranty.toLowerCase());
+      const body={categoryId:categoryOption?.id,name:row.name,slug:row.slug,description:row.description,specifications,basePrice:Number(row.price).toFixed(2),compareAtPrice:row.compareAtPrice?Number(row.compareAtPrice).toFixed(2):null,hasWarranty:warrantyEnabled,...(warrantyEnabled?{warrantyDuration:Number(row.warrantyDuration),warrantyTerms:row.warrantyTerms}:{})};
+      try{const response=await request("/api/v1/products",{method:"POST",body:JSON.stringify(body)});const payload=await response.json().catch(()=>({}));if(!response.ok||!payload.product)throw new Error(payload.message||"Import failed.");results.push("Row "+row.rowNumber+": imported "+row.name);}
+      catch(error){failed++;results.push("Row "+row.rowNumber+": "+(error instanceof Error?error.message:"Import failed."));}
+      setBulkProgress({done:index+1,total:valid.length,failed});
+    }
+    setBulkResult(results);setBulkBusy(false);
+    try{const response=await request("/api/v1/products/admin?page=1&limit=100");const payload=await response.json();if(response.ok){let all=(payload.items||[]).map(mapApiProduct);for(let pageNo=2;pageNo<=(payload.pagination?.totalPages||1);pageNo++){const next=await request("/api/v1/products/admin?page="+pageNo+"&limit=100");const nextPayload=await next.json();if(next.ok)all=all.concat((nextPayload.items||[]).map(mapApiProduct));}setProducts(all);}}catch{/* Keep import results visible if refresh fails. */}
+    setNotice("Bulk import finished: "+(valid.length-failed)+" imported, "+failed+" failed.");
+  }
+
   const openDetails=(product:Product,edit=false)=>{
     const current={...product,isActive:product.isActive??product.status==="Active"};
     setSelected(current);
@@ -306,7 +382,7 @@ export default function ProductsPage() {
           <h1 className="font-[family-name:var(--font-aftika-soft)] text-3xl font-bold tracking-tight">Products</h1>
           <p className="text-sm text-muted-foreground">Manage your products, variants, pricing and availability.</p>
         </div>
-        {canManage&&<button type="button" onClick={()=>{const fresh={id:"NEW",name:"",sku:"",slug:"",description:"",categoryId:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft" as const,variants:0,image:"",images:[],updated:"Just now",sales:0};setSelected(fresh);slugWasManuallyEdited.current=false;productForm.reset({name:"",slug:"",categoryId:"",description:"",price:"",compareAtPrice:"",hasWarranty:false,warrantyDuration:"",warrantyTerms:"",variants:[]});setSelectedImages([]);setSelectedImageFiles([]);setSelectedImageAltTexts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button>}
+        {canManage&&<div className="flex flex-wrap gap-2"><button type="button" onClick={()=>{setBulkOpen(true);setBulkRows([]);setBulkResult([]);setBulkFileName("");}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"><Boxes size={16}/> Bulk import</button><button type="button" onClick={()=>{const fresh={id:"NEW",name:"",sku:"",slug:"",description:"",categoryId:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft" as const,variants:0,image:"",images:[],updated:"Just now",sales:0};setSelected(fresh);slugWasManuallyEdited.current=false;productForm.reset({name:"",slug:"",categoryId:"",description:"",price:"",compareAtPrice:"",hasWarranty:false,warrantyDuration:"",warrantyTerms:"",variants:[]});setSelectedImages([]);setSelectedImageFiles([]);setSelectedImageAltTexts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button></div>}
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -377,6 +453,21 @@ export default function ProductsPage() {
 
       {notice&&<div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-foreground px-4 py-3 text-sm text-background shadow-xl"><Check size={16}/>{notice}<button onClick={()=>setNotice("")} className="ml-2 opacity-70 hover:opacity-100" aria-label="Dismiss"><X size={14}/></button></div>}
 
+      <Sheet open={bulkOpen} onOpenChange={open=>{if(!bulkBusy)setBulkOpen(open);}}>
+        <SheetContent side="right" className="w-full overflow-y-auto border-l border-border/60 bg-background sm:max-w-3xl">
+          <SheetHeader><SheetTitle>Bulk product import</SheetTitle><SheetDescription>Import products from a CSV spreadsheet using the existing product catalogue rules.</SheetDescription></SheetHeader>
+          <div className="mt-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/30 p-4"><div><p className="text-sm font-semibold">1. Download the template</p><p className="mt-1 text-xs text-muted-foreground">Use existing category names. Leave optional fields blank when they do not apply.</p></div><button type="button" onClick={downloadBulkTemplate} className="h-9 rounded-lg bg-background px-3 text-xs font-semibold shadow-sm hover:bg-muted">Download CSV template</button></div>
+            <div className="space-y-2 rounded-xl border border-dashed border-border p-4"><p className="text-sm font-semibold">2. Upload completed CSV</p><input type="file" accept=".csv,text/csv" onChange={event=>{const file=event.target.files?.[0];if(file)void loadBulkFile(file);event.target.value="";}} className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-muted file:px-3 file:py-2 file:text-xs file:font-semibold file:text-foreground"/>{bulkFileName&&<p className="text-xs text-muted-foreground">Selected: {bulkFileName}</p>}</div>
+            {bulkRows.length>0&&<section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">3. Review import preview</h3><p className="mt-1 text-xs text-muted-foreground">{bulkRows.length} product rows · {bulkRows.filter(row=>row.errors.length===0).length} ready · {bulkRows.filter(row=>row.errors.length>0).length} need attention</p></div><button type="button" disabled={bulkBusy||bulkRows.every(row=>row.errors.length>0)} onClick={()=>void importBulkProducts()} className="h-10 rounded-lg bg-[#0D62F1] px-4 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{bulkBusy?"Importing…":"Import valid products"}</button></div>
+              <div className="max-h-[45vh] space-y-2 overflow-auto">{bulkRows.map(row=><article key={row.rowNumber} className="rounded-xl bg-muted/30 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold">Row {row.rowNumber} · {row.name||"Unnamed product"}</p><span className={row.errors.length?"text-[11px] font-semibold text-rose-600":"text-[11px] font-semibold text-emerald-600"}>{row.errors.length?row.errors.length+" issue(s)":"Ready"}</span></div><p className="mt-1 text-[11px] text-muted-foreground">{row.category||"No category"} · {row.price?money(Number(row.price)||0):"No price"} · {row.slug||"No slug"}</p>{row.errors.length>0&&<ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] text-rose-600">{row.errors.map(error=><li key={error}>{error}</li>)}</ul>}</article>)}</div>
+            </section>}
+            {bulkBusy&&<div className="rounded-xl bg-muted/30 p-4"><p className="text-xs font-semibold">Importing {bulkProgress.done} of {bulkProgress.total}</p><div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-[#0D62F1] transition-all" style={{width:(bulkProgress.total?bulkProgress.done/bulkProgress.total*100:0)+"%"}}/></div><p className="mt-2 text-[11px] text-muted-foreground">{bulkProgress.failed} failed so far. Keep this window open until the import finishes.</p></div>}
+            {bulkResult.length>0&&<section className="space-y-2"><h3 className="text-sm font-semibold">Import results</h3><div className="max-h-48 overflow-auto rounded-xl bg-muted/30 p-3">{bulkResult.map((result,index)=><p key={index} className="py-1 text-[11px] text-muted-foreground">{result}</p>)}</div></section>}
+            <p className="text-[11px] leading-relaxed text-muted-foreground">Imports product name, category, slug, selling price, optional original price, description, specifications and warranty. Images, additional variants and opening inventory remain in the normal product editor.</p>
+          </div>
+        </SheetContent>
+      </Sheet>
       <Sheet open={!!selected} onOpenChange={open=>{if(!open){setSelected(null);setEditing(false);}}}>
         <SheetContent side="right" className="w-full overflow-y-auto border-0 sm:max-w-[640px]">
           {selected&&<><SheetHeader className="pb-5 text-left"><SheetTitle className="font-[family-name:var(--font-aftika-soft)] text-xl">{editing?(selected.id==="NEW"?"Create product":"Edit product"):"Product details"}</SheetTitle><SheetDescription>{editing?"Edit catalogue details and save them to the backend.":"Review product information and catalogue performance."}</SheetDescription></SheetHeader>
