@@ -109,20 +109,41 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
 
   useEffect(() => {
     let active = true;
-    apiRequest<{ items: CatalogApiProduct[] }>(
-      `/products?category=${encodeURIComponent(product.categorySlug)}&limit=6&sort=newest`,
-    )
-      .then((result) => {
-        if (!active) return;
-        const related = (result.items ?? [])
+    const loadRecommendations = async () => {
+      try {
+        const categoryResult = await apiRequest<{ items: CatalogApiProduct[] }>(
+          `/products?category=${encodeURIComponent(product.categorySlug)}&limit=48&sort=newest`,
+        );
+        const sameCategory = (categoryResult.items ?? [])
           .filter((item) => String(item.id) !== String(product.id))
-          .slice(0, 5)
-          .map(mapCatalogProduct);
-        setRecommendations(related);
-      })
-      .catch(() => {
+          .map(mapCatalogProduct)
+          .filter((item) => item.stockStatus !== "out-of-stock")
+          .slice(0, 5);
+
+        let related = sameCategory;
+        if (related.length < 5) {
+          const alternativesResult = await apiRequest<{ items: CatalogApiProduct[] }>(
+            "/products?limit=48&sort=newest",
+          );
+          const existingIds = new Set([
+            String(product.id),
+            ...related.map((item) => String(item.id)),
+          ]);
+          const alternatives = (alternativesResult.items ?? [])
+            .filter((item) => !existingIds.has(String(item.id)))
+            .map(mapCatalogProduct)
+            .filter((item) => item.stockStatus !== "out-of-stock")
+            .slice(0, 5 - related.length);
+          related = [...related, ...alternatives];
+        }
+
+        if (active) setRecommendations(related);
+      } catch {
         if (active) setRecommendations([]);
-      });
+      }
+    };
+
+    void loadRecommendations();
     return () => { active = false; };
   }, [product.categorySlug, product.id]);
 
