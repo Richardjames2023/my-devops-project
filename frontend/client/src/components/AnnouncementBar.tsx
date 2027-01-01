@@ -32,13 +32,13 @@ const featuredCategories = [
 const AnnouncementBar = () => {
   return (
     <div className="bg-[var(--shop-navy)] text-white">
-      <div className="header-inner mx-auto grid min-h-[48px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 py-1 sm:min-h-[58px] sm:gap-4">
-        <Link href="/returns-policy" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold transition-colors hover:text-[var(--shop-orange)] sm:gap-2 sm:text-xs">
+      <div className="header-inner mx-auto grid min-h-[48px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2 gap-y-1 py-2 sm:min-h-[58px] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-1 sm:gap-4 sm:py-1">
+        <Link href="/returns-policy" className="col-start-1 row-start-1 flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold transition-colors hover:text-[var(--shop-orange)] sm:col-auto sm:row-auto sm:gap-2 sm:text-xs">
           <RotateCcw size={15} className="text-[var(--shop-orange)]" aria-hidden="true" />
           <span><span className="hidden sm:inline">7-day easy returns</span><span className="sm:hidden">7-day returns</span></span>
         </Link>
 
-        <div aria-label="Explore ClickClickBuy categories" className="group relative block min-w-0 overflow-hidden rounded-md border border-white/10 bg-gradient-to-r from-[#101326] via-[#18264a] to-[#713b35] shadow-inner">
+        <div aria-label="Explore ClickClickBuy categories" className="group relative col-span-2 row-start-2 block min-w-0 w-full overflow-hidden rounded-md border border-white/10 bg-gradient-to-r from-[#101326] via-[#18264a] to-[#713b35] shadow-inner sm:col-span-1 sm:row-auto">
           <div className="shopsphere-ad-track flex w-max">
             {[0, 1].map((copy) => (
               <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
@@ -57,7 +57,7 @@ const AnnouncementBar = () => {
           </div>
         </div>
 
-        <Link href="/payment-information" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold transition-colors hover:text-[var(--shop-orange)] sm:gap-2 sm:text-xs">
+        <Link href="/payment-information" className="col-start-2 row-start-1 flex shrink-0 items-center justify-self-end gap-1.5 whitespace-nowrap text-[10px] font-semibold transition-colors hover:text-[var(--shop-orange)] sm:col-auto sm:row-auto sm:gap-2 sm:text-xs">
           <ShieldCheck size={15} className="text-[var(--shop-orange)]" aria-hidden="true" />
           <span><span className="hidden sm:inline">Secure checkout</span><span className="sm:hidden">Secure</span></span>
         </Link>
