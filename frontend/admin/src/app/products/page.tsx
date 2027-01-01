@@ -60,6 +60,7 @@ const productFormSchema = z.object({
   hasWarranty: z.boolean(),
   warrantyDuration: z.string().refine(value => !value || (/^\d+$/.test(value) && Number(value) > 0), "Warranty duration must be a positive whole number."),
   warrantyTerms: z.string().max(2000, "Warranty terms must be 2,000 characters or fewer."),
+  specifications: z.array(z.object({ name: z.string().trim().min(1, "Enter a specification name.").max(80), value: z.string().trim().min(1, "Enter a specification value.").max(300) })).max(40),
   variants: z.array(variantFormSchema),
 }).superRefine((value, context) => {
   if (value.hasWarranty && !value.warrantyDuration) {
@@ -72,16 +73,16 @@ const slugifyProductName = (value: string) => value.toLowerCase().trim().normali
 type VariantDraft = { id:string; name:string; sku:string; price:number; compareAtPrice:number|null; costPrice:number|null; isActive:boolean; hasWarranty:boolean|null; warrantyDuration:number|null; warrantyTerms:string; quantity:number; reservedQuantity:number; quarantineQuantity:number; lowStockThreshold:number };
 type Product = {
   id: string; name: string; sku: string; slug?: string; description?: string; categoryId?: string; hasWarranty?: boolean; warrantyDuration?: number; warrantyTerms?: string; category: string; price: number; compareAtPrice?: number|null; promotionId?: string;
-  stock: number; status: ProductStatus; variants: number; image: string; images?: string[];
+  specifications?: Array<{name:string;value:string}>; stock: number; status: ProductStatus; variants: number; image: string; images?: string[];
   updated: string; sales: number; isActive?: boolean; variantItems?: VariantDraft[]; imageAltTexts?: string[];
 };
 type CategoryOption = { id: string; name: string; isActive: boolean };
-type ApiProduct = { id:string; name:string; slug:string; description:string|null; categoryId:string; category:{id:string;name:string}; basePrice:string|number; hasWarranty:boolean; warrantyDuration:number|null; warrantyTerms:string|null; isActive:boolean; updatedAt:string; images?:Array<{url:string;altText?:string|null;isPrimary?:boolean}>; variants?:Array<{id:string;sku:string;name:string;price:string|number;isActive:boolean;hasWarranty:boolean|null;warrantyDuration:number|null;warrantyTerms:string|null;inventory?:{quantity:number;reservedQuantity:number;quarantineQuantity:number;lowStockThreshold:number}|null}> };
+type ApiProduct = { id:string; name:string; slug:string; description:string|null; categoryId:string; category:{id:string;name:string}; basePrice:string|number; hasWarranty:boolean; warrantyDuration:number|null; warrantyTerms:string|null; isActive:boolean; updatedAt:string; specifications?:Array<{name:string;value:string}>; images?:Array<{url:string;altText?:string|null;isPrimary?:boolean}>; variants?:Array<{id:string;sku:string;name:string;price:string|number;isActive:boolean;hasWarranty:boolean|null;warrantyDuration:number|null;warrantyTerms:string|null;inventory?:{quantity:number;reservedQuantity:number;quarantineQuantity:number;lowStockThreshold:number}|null}> };
 const mapApiProduct = (p:ApiProduct):Product => {
  const variants=(p.variants||[]).map(v=>({id:v.id,name:v.name,sku:v.sku,price:Number(v.price),compareAtPrice:null,costPrice:null,isActive:v.isActive,hasWarranty:v.hasWarranty,warrantyDuration:v.warrantyDuration,warrantyTerms:v.warrantyTerms||"",quantity:v.inventory?.quantity??0,reservedQuantity:v.inventory?.reservedQuantity??0,quarantineQuantity:v.inventory?.quarantineQuantity??0,lowStockThreshold:v.inventory?.lowStockThreshold??0}));
  const images=(p.images||[]).sort((a,b)=>Number(!!b.isPrimary)-Number(!!a.isPrimary)).map(i=>i.url).filter(Boolean);
  const stock=variants.reduce((sum,v)=>sum+Math.max(0,v.quantity-v.reservedQuantity-v.quarantineQuantity),0);
- return {id:p.id,name:p.name,sku:variants[0]?.sku||"",slug:p.slug,description:p.description||"",categoryId:p.categoryId,category:p.category?.name||"Uncategorised",price:Number(p.basePrice),stock,status:p.isActive?"Active":"Draft",variants:variants.length,image:images[0]||"",images,updated:p.updatedAt,sales:0,isActive:p.isActive,hasWarranty:p.hasWarranty,warrantyDuration:p.warrantyDuration||undefined,warrantyTerms:p.warrantyTerms||undefined,variantItems:variants};
+ return {id:p.id,name:p.name,sku:variants[0]?.sku||"",slug:p.slug,description:p.description||"",categoryId:p.categoryId,category:p.category?.name||"Uncategorised",price:Number(p.basePrice),stock,status:p.isActive?"Active":"Draft",variants:variants.length,image:images[0]||"",images,updated:p.updatedAt,sales:0,isActive:p.isActive,hasWarranty:p.hasWarranty,warrantyDuration:p.warrantyDuration||undefined,warrantyTerms:p.warrantyTerms||undefined,specifications:p.specifications||[],variantItems:variants};
 };
 
 const initialProducts: Product[] = [];
@@ -126,11 +127,13 @@ export default function ProductsPage() {
     resolver: zodResolver(productFormSchema),
     defaultValues: {
       name: "", slug: "", categoryId: "", description: "", price: "0",
-      compareAtPrice: "", hasWarranty: false, warrantyDuration: "", warrantyTerms: "", variants: [],
+      compareAtPrice: "", hasWarranty: false, warrantyDuration: "", warrantyTerms: "", specifications: [], variants: [],
     },
     mode: "onSubmit",
     reValidateMode: "onChange",
   });
+  const { fields: specificationFields, append: appendSpecification, remove: removeSpecification } = useFieldArray({ control: productForm.control, name: "specifications" });
+  const specificationDrafts = productForm.watch("specifications") || [];
   const { fields: variantFields, append: appendVariant, remove: removeVariant } = useFieldArray({
     control: productForm.control,
     name: "variants",
@@ -185,7 +188,7 @@ export default function ProductsPage() {
     if(values.variants.some(variant=>!variant.name.trim()||!variant.sku.trim())){setNotice("Complete each variant name and SKU.");return;}
     setSaving(true);
     try{
-      const body={categoryId:values.categoryId,name:values.name.trim(),slug:values.slug.trim(),description:values.description.trim(),basePrice:price.toFixed(2),hasWarranty:values.hasWarranty,...(values.hasWarranty?{warrantyDuration:Number(values.warrantyDuration),warrantyTerms:values.warrantyTerms.trim()||undefined}:{})};
+      const body={categoryId:values.categoryId,name:values.name.trim(),slug:values.slug.trim(),description:values.description.trim(),specifications:values.specifications.map(item=>({name:item.name.trim(),value:item.value.trim()})).filter(item=>item.name&&item.value),basePrice:price.toFixed(2),hasWarranty:values.hasWarranty,...(values.hasWarranty?{warrantyDuration:Number(values.warrantyDuration),warrantyTerms:values.warrantyTerms.trim()||undefined}:{})};
       const isNew=selected.id==="NEW";
       const response=await request(isNew?"/api/v1/products":`/api/v1/products/${selected.id}`,{method:isNew?"POST":"PATCH",body:JSON.stringify(body)});
       const payload=await response.json().catch(()=>({}));
@@ -285,6 +288,7 @@ export default function ProductsPage() {
       hasWarranty: !!current.hasWarranty,
       warrantyDuration: current.warrantyDuration ? String(current.warrantyDuration) : "",
       warrantyTerms: current.warrantyTerms || "",
+      specifications: current.specifications || [],
       variants: current.variantItems || [],
     });
     setSelectedImages(product.images?.length?product.images:(product.image?[product.image]:[]));
@@ -392,6 +396,10 @@ export default function ProductsPage() {
                 <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5">
                   <FormField control={productForm.control} name="hasWarranty" render={({field})=><FormItem><div className="flex items-center justify-between gap-4"><div><FormLabel className="text-sm font-semibold">Warranty</FormLabel><p className="mt-1 text-xs font-normal text-muted-foreground"></p></div><button type="button" role="switch" aria-checked={field.value} onClick={()=>{field.onChange(!field.value);if(field.value){productForm.setValue("warrantyDuration","");productForm.setValue("warrantyTerms","");}}} className={"relative h-6 w-11 shrink-0 rounded-full transition-colors "+(field.value?"bg-[#0D62F1]":"bg-muted-foreground/30")}><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition-transform "+(field.value?"translate-x-6":"translate-x-1")}/></button></div></FormItem>}/>
                   {productForm.watch("hasWarranty")&&<div className="grid gap-4 sm:grid-cols-2"><FormField control={productForm.control} name="warrantyDuration" render={({field})=><FormItem className="space-y-2 text-xs font-medium"><FormLabel>Warranty duration (months)</FormLabel><FormControl><input {...field} onBlur={() => { field.onBlur(); if (productForm.formState.isSubmitted) void productForm.trigger("warrantyDuration"); }} type="number" min="1" step="1" placeholder="e.g. 12" className="h-11 w-full rounded-xl bg-muted/60 px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/><FormField control={productForm.control} name="warrantyTerms" render={({field})=><FormItem className="space-y-2 text-xs font-medium sm:col-span-2"><FormLabel>Warranty terms</FormLabel><FormControl><textarea {...field} onBlur={() => { field.onBlur(); if (productForm.formState.isSubmitted) void productForm.trigger("warrantyTerms"); }} rows={3} maxLength={2000} placeholder="Describe what the warranty covers..." className="w-full resize-y rounded-xl bg-muted/60 px-3 py-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/></FormControl><FormMessage className="text-[11px]"/></FormItem>}/></div>}
+                </section>
+                <section className="space-y-4 rounded-2xl bg-muted/20 p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Product specifications</h3><p className="mt-1 text-xs text-muted-foreground">Add factual product attributes customers can compare.</p></div><button type="button" onClick={()=>appendSpecification({name:"",value:""})} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0D62F1]/10 px-3 text-xs font-semibold text-[#0D62F1] hover:bg-[#0D62F1]/15"><Plus size={14}/> Add specification</button></div>
+                  {specificationDrafts.length===0?<p className="rounded-xl border border-dashed border-border/70 px-4 py-5 text-center text-xs text-muted-foreground">No specifications added. Add details such as brand, model, battery life or charging type.</p>:<div className="space-y-3">{specificationDrafts.map((item,index)=><div key={specificationFields[index]?.id||index} className="grid gap-3 sm:grid-cols-[1fr_1.4fr_auto]"><input value={item.name} onChange={event=>productForm.setValue(`specifications.${index}.name`,event.target.value,{shouldDirty:true,shouldValidate:productForm.formState.isSubmitted})} aria-label={`Specification ${index+1} name`} placeholder="Specification (e.g. Battery life)" className="h-10 rounded-xl bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/><input value={item.value} onChange={event=>productForm.setValue(`specifications.${index}.value`,event.target.value,{shouldDirty:true,shouldValidate:productForm.formState.isSubmitted})} aria-label={`Specification ${index+1} value`} placeholder="Value (e.g. Up to 12 hours)" className="h-10 rounded-xl bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-[#0D62F1]/20"/><button type="button" onClick={()=>removeSpecification(index)} aria-label={`Remove specification ${index+1}`} className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600"><X size={16}/></button></div>)}</div>}
                 </section>
                 <section className="space-y-4 rounded-2xl bg-muted/20 p-4">
                   <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold">Variants</h3><p className="mt-1 text-xs text-muted-foreground"></p></div><button type="button" onClick={()=>appendVariant({id:crypto.randomUUID(),name:"",sku:"",price:watchedPrice,compareAtPrice:null,costPrice:null,isActive:true,hasWarranty:null,warrantyDuration:null,warrantyTerms:"",quantity:0,reservedQuantity:0,quarantineQuantity:0,lowStockThreshold:5})} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#0D62F1]/10 px-3 text-xs font-semibold text-[#0D62F1] hover:bg-[#0D62F1]/15"><Plus size={14}/> Add variant</button></div>
