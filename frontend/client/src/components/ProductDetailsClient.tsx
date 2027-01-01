@@ -233,10 +233,10 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
           {rating != null && <div className="product-detail__rating"><span aria-hidden="true">★</span><strong>{rating.toFixed(1)}</strong><a href="#product-reviews">{reviews.toLocaleString("en-NG")} reviews</a></div>}
           <p className="product-detail__description">{product.shortDescription || product.description}</p>
           <div className="product-detail__price-row">
-            {product.compareAtPrice != null && product.compareAtPrice > product.price && <del>₦{product.compareAtPrice.toLocaleString("en-NG")}</del>}
             <span className="product-detail__price-label">Price:</span>
             <strong>₦{product.price.toLocaleString("en-NG")}</strong>
-            {discount != null && discount > 0 && <span>{discount}% off</span>}
+            {product.compareAtPrice != null && product.compareAtPrice > product.price && <del>₦{product.compareAtPrice.toLocaleString("en-NG")}</del>}
+            {discount != null && discount > 0 && <span className="product-detail__discount-badge">{discount}% off</span>}
           </div>
           <div className="product-detail__buying-points">
             <div><CheckCircle2 size={16}/><span>{product.stockStatus === "in-stock" ? "Available to add to your basket" : product.stockStatus === "low-stock" ? "Limited availability" : "Currently unavailable"}</span></div>
