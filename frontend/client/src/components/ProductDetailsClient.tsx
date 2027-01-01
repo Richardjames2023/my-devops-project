@@ -35,6 +35,28 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
   const [activeTab, setActiveTab] = useState<"overview" | "details" | "reviews">("overview");
   const { addToCart } = useCartStore();
 
+  useEffect(() => {
+    const title = product.seoTitle?.trim() || `${product.name} | ClickClickBuy`;
+    const description = product.seoDescription?.trim() || product.shortDescription?.trim() || product.description?.trim();
+    document.title = title;
+    const setMeta = (selector: string, attribute: "name" | "property", key: string, value: string) => {
+      let element = document.head.querySelector<HTMLMetaElement>(selector);
+      if (!element) {
+        element = document.createElement("meta");
+        element.setAttribute(attribute, key);
+        document.head.appendChild(element);
+      }
+      element.content = value;
+    };
+    if (description) {
+      setMeta('meta[name="description"]', "name", "description", description);
+      setMeta('meta[property="og:description"]', "property", "og:description", description);
+    }
+    setMeta('meta[property="og:title"]', "property", "og:title", title);
+    setMeta('meta[property="og:type"]', "property", "og:type", "product");
+    return () => { document.title = "ClickClickBuy"; };
+  }, [product.name, product.seoTitle, product.seoDescription, product.shortDescription, product.description]);
+
   const loadReviewEligibility = useCallback(async () => {
     setReviewEligibilityState("checking");
     try {
@@ -231,7 +253,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
           {product.brand?.trim() && <p className="product-detail__brand">{product.brand}</p>}
           <h1 title={product.name}>{product.name}</h1>
           {rating != null && <div className="product-detail__rating"><span aria-hidden="true">★</span><strong>{rating.toFixed(1)}</strong><a href="#product-reviews">{reviews.toLocaleString("en-NG")} reviews</a></div>}
-          {product.shortDescription?.trim() && product.shortDescription.trim() !== product.description?.trim() && <p className="product-detail__description">{product.shortDescription}</p>}
+          {product.shortDescription?.trim() && <p className="product-detail__description">{product.shortDescription}</p>}
           <div className="product-detail__price-row">
             <span className="product-detail__price-label">Price:</span>
             <strong>₦{product.price.toLocaleString("en-NG")}</strong>
