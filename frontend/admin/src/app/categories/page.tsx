@@ -88,11 +88,15 @@ export default function CategoriesPage() {
       const response = await request("/api/v1/categories/admin");
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || "Unable to load categories.");
-      const rows = (payload.categories || []).map((item: any) => ({
+      const rows = ((payload.categories || []) as Array<{
+        id: string; name: string; slug: string; description?: string | null;
+        parentId?: string | null; sortOrder?: number; isActive: boolean;
+        productCount?: number; _count?: { products?: number };
+      }>).map(item => ({
         id: item.id, name: item.name, slug: item.slug, description: item.description || "",
         parentId: item.parentId ?? null, sortOrder: item.sortOrder ?? 0,
         isActive: item.isActive, productCount: item._count?.products ?? item.productCount ?? 0,
-      })) as Category[];
+      }));
       setCategories(rows);
       setSelectedId(current => current && rows.some(item => item.id === current) ? current : rows[0]?.id ?? null);
     } catch (loadError) {
@@ -218,8 +222,8 @@ export default function CategoriesPage() {
     finally { setSaving(false); }
   }
 
-  function archiveCategory(_category: Category) {
-    setError("Persistent category archiving is not yet supported by the backend. Use Hide to deactivate a category without removing its record.");
+  function archiveCategory(category: Category) {
+    setError(category.name + " cannot be archived yet because the backend does not provide a persistent archive operation. Use Hide to deactivate it without removing its record.");
     setPendingArchive(null);
   }
 
