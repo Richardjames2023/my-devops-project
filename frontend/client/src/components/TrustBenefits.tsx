@@ -3,24 +3,24 @@ import Link from "next/link";
 
 const benefits = [
   {
-    title: "Delivery across Nigeria",
-    description: "Six geopolitical zones, including Abuja and its environs.",
-    linkLabel: "View delivery information",
-    href: "/delivery-information",
+    title: "Delivery availability and fees",
+    description: "Enter your delivery address at checkout to confirm whether your area is covered and see the applicable fee.",
+    linkLabel: "Check delivery options",
+    href: "/cart?step=2",
     Icon: Truck,
   },
   {
-    title: "Secure payments",
-    description: "Know what to expect when you pay for your order.",
-    linkLabel: "How payments work",
-    href: "/payment-information",
+    title: "Secure Paystack checkout",
+    description: "Pay through Paystack. Card details are handled by the payment provider and are not stored by ClickClickBuy.",
+    linkLabel: "Continue to checkout",
+    href: "/cart?step=2",
     Icon: ShieldCheck,
   },
   {
-    title: "7-day returns",
-    description: "A seven-day returns policy for eligible purchases.",
-    linkLabel: "Read our returns policy",
-    href: "/returns-policy",
+    title: "Seven-day returns",
+    description: "Eligible delivered items have a seven-day return window. Requests are reviewed before approval or refund.",
+    linkLabel: "View returns",
+    href: "/account?section=returns",
     Icon: PackageCheck,
   },
   {
