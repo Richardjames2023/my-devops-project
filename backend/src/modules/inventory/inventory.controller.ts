@@ -5,6 +5,7 @@ import { reconcileLegacyLocationAllocations } from "./inventory-location-reconci
 import { createInventorySchema } from "./inventory.validation";
 import {
   createInventory,
+  updateInventoryThreshold,
   expireStaleInventoryReservations,
   getStockAvailabilityReport,
   getReplenishmentReport,
@@ -34,6 +35,29 @@ export async function create(
     message: "Inventory created successfully",
     inventory,
   });
+}
+
+export async function updateThreshold(
+  req: AuthenticatedRequest,
+  res: Response,
+): Promise<void> {
+  if (!req.user || req.user.identityType !== "STAFF") {
+    res.status(401).json({ message: "Staff authentication required" });
+    return;
+  }
+  const params = z.object({ inventoryId: z.uuid() }).safeParse(req.params);
+  const body = z.object({
+    lowStockThreshold: z.number().int().min(0).max(1_000_000),
+  }).safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ message: "Validation failed" });
+    return;
+  }
+  const inventory = await updateInventoryThreshold(
+    params.data.inventoryId,
+    body.data.lowStockThreshold,
+  );
+  res.status(200).json({ message: "Low-stock threshold updated", inventory });
 }
 
 export async function expireStaleReservations(
