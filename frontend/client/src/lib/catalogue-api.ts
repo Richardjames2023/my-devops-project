@@ -19,7 +19,14 @@ export function mapCatalogProduct(source: CatalogApiProduct): ProductType {
   const variants = source.variants ?? [];
   const firstVariant = variants[0];
   const images = source.images ?? [];
-  const primary = images.find((image) => image.isPrimary) ?? images[0];
+  const orderedImages = [...images]
+    .filter((image) => Boolean(image.url))
+    .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
+  const uniqueImageUrls = [...new Set(orderedImages.map((image) => image.url))];
+  const productImages = uniqueImageUrls.reduce<Record<string, string>>((result, url, index) => {
+    result[index === 0 ? "default" : `gallery-${index}`] = url;
+    return result;
+  }, {});
   const price = Number(firstVariant?.price ?? source.priceFrom ?? source.basePrice);
   const availableQuantity = firstVariant?.availableQuantity ?? (source.inStock ? null : 0);
   return {
@@ -41,6 +48,6 @@ export function mapCatalogProduct(source: CatalogApiProduct): ProductType {
     colors: [],
     tags: [],
     stockStatus: !source.inStock ? "out-of-stock" : availableQuantity !== null && availableQuantity <= 5 ? "low-stock" : "in-stock",
-    images: primary ? { default: primary.url } : {},
+    images: productImages,
   };
 }
