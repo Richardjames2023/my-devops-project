@@ -4169,6 +4169,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .product-detail__rating strong { color: var(--shop-navy); }
 .product-detail__rating a { color: var(--shop-muted); text-decoration: underline; text-underline-offset: 3px; }
 .product-detail__price-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 22px; }
+.product-detail__price-label { color: var(--shop-muted); font-size: 13px; font-weight: 600; }
 .product-detail__price-row > strong { color: var(--shop-navy); font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; letter-spacing: -.035em; }
 .product-detail__price-row del { color: #8992a1; font-size: 15px; font-weight: 500; }
 .product-detail__price-row > span { border-radius: 999px; padding: 6px 10px; color: white; background: var(--shop-orange); font-size: 12px; font-weight: 800; }
