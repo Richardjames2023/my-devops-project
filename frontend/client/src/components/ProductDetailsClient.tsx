@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Heart, Minus, Plus, ShoppingCart, Truck, RotateCcw, PackageCheck, ImageIcon, CheckCircle2 } from "lucide-react";
 import { toast } from "react-toastify";
 import type { ProductType } from "@/types";
+import { mapCatalogProduct, type CatalogApiProduct } from "@/lib/catalogue-api";
 import useCartStore from "@/stores/cartStore";
 import { apiRequest, hasAuthSession, restoreAuthSession } from "@/lib/api/client";
 import ProductCard from "@/components/ProductCard";
@@ -17,6 +18,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
   const [selectedColor, setSelectedColor] = useState(initialColor);
   const [activeImage, setActiveImage] = useState(0);
   const [imageZoom, setImageZoom] = useState(1);
+  const [recommendations, setRecommendations] = useState<ProductType[]>([]);
   const [quantity, setQuantity] = useState(1);
   const [saved, setSaved] = useState(false);
   const [savingWishlist, setSavingWishlist] = useState(false);
@@ -82,6 +84,25 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
     })();
     return () => { active = false; };
   }, [loadReviewEligibility, product.id]);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<{ items: CatalogApiProduct[] }>(
+      `/products?category=${encodeURIComponent(product.categorySlug)}&limit=6&sort=newest`,
+    )
+      .then((result) => {
+        if (!active) return;
+        const related = (result.items ?? [])
+          .filter((item) => String(item.id) !== String(product.id))
+          .slice(0, 5)
+          .map(mapCatalogProduct);
+        setRecommendations(related);
+      })
+      .catch(() => {
+        if (active) setRecommendations([]);
+      });
+    return () => { active = false; };
+  }, [product.categorySlug, product.id]);
 
   const toggleWishlist = async () => {
     if (savingWishlist) return;
@@ -211,12 +232,13 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
           <p className="product-detail__brand">{product.brand}</p>
           <h1 title={product.name}>{product.name}</h1>
           {rating != null && <div className="product-detail__rating"><span aria-hidden="true">★</span><strong>{rating.toFixed(1)}</strong><a href="#product-reviews">{reviews.toLocaleString("en-NG")} reviews</a></div>}
+          <p className="product-detail__description">{product.shortDescription || product.description}</p>
           <div className="product-detail__price-row">
             {product.compareAtPrice != null && product.compareAtPrice > product.price && <del>₦{product.compareAtPrice.toLocaleString("en-NG")}</del>}
+            <span className="product-detail__price-label">Price:</span>
             <strong>₦{product.price.toLocaleString("en-NG")}</strong>
             {discount != null && discount > 0 && <span>{discount}% off</span>}
           </div>
-          <p className="product-detail__description">{product.shortDescription || product.description}</p>
           <div className="product-detail__buying-points">
             <div><CheckCircle2 size={16}/><span>{product.stockStatus === "in-stock" ? "Available to add to your basket" : product.stockStatus === "low-stock" ? "Limited availability" : "Currently unavailable"}</span></div>
             <div><Truck size={16}/><span>Delivery available across Nigeria <Link href="/delivery-information">View delivery information</Link></span></div>
