@@ -19,8 +19,8 @@ const benefits = [
   {
     title: "Seven-day returns",
     description: "Eligible delivered items have a seven-day return window. Requests are reviewed before approval or refund.",
-    linkLabel: "View returns",
-    href: "/account?section=returns",
+    linkLabel: null,
+    href: null,
     Icon: PackageCheck,
   },
   {
@@ -38,18 +38,32 @@ export default function TrustBenefits() {
       <ul className="trust-benefits__list">
         {benefits.map(({ title, description, linkLabel, href, Icon }) => (
           <li className="trust-benefits__item" key={title}>
-            <Link className="trust-benefits__link" href={href}>
-              <span className="trust-benefits__icon" aria-hidden="true">
-                <Icon size={27} strokeWidth={1.8} />
-              </span>
-              <span className="trust-benefits__copy">
-                <span className="trust-benefits__title">{title}</span>
-                <span className="trust-benefits__description">{description}</span>
-                <span className="trust-benefits__action">
-                  {linkLabel} <span aria-hidden="true">→</span>
+            {href ? (
+              <Link className="trust-benefits__link" href={href}>
+                <span className="trust-benefits__icon" aria-hidden="true">
+                  <Icon size={27} strokeWidth={1.8} />
                 </span>
-              </span>
-            </Link>
+                <span className="trust-benefits__copy">
+                  <span className="trust-benefits__title">{title}</span>
+                  <span className="trust-benefits__description">{description}</span>
+                  {linkLabel && (
+                    <span className="trust-benefits__action">
+                      {linkLabel} <span aria-hidden="true">→</span>
+                    </span>
+                  )}
+                </span>
+              </Link>
+            ) : (
+              <div className="trust-benefits__link">
+                <span className="trust-benefits__icon" aria-hidden="true">
+                  <Icon size={27} strokeWidth={1.8} />
+                </span>
+                <span className="trust-benefits__copy">
+                  <span className="trust-benefits__title">{title}</span>
+                  <span className="trust-benefits__description">{description}</span>
+                </span>
+              </div>
+            )}
           </li>
         ))}
       </ul>
