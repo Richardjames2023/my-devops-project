@@ -313,7 +313,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
           <div className="product-detail__buying-points">
             <div><CheckCircle2 size={16}/><span>{product.stockStatus === "in-stock" ? "Available to add to your basket" : product.stockStatus === "low-stock" ? "Limited availability" : "Currently unavailable"}</span></div>
             <div><Truck size={16}/><span>Delivery availability and fees are confirmed for your address at checkout <Link href="/cart?step=2">Check delivery options</Link></span></div>
-            <div><RotateCcw size={16}/><span>Seven-day return window for eligible delivered items <Link href="/account?section=returns">View returns</Link></span></div>
+            <div><RotateCcw size={16}/><span>Seven-day return window for eligible delivered items. Return eligibility is confirmed against your order.</span></div>
           </div>
 
           {product.colors.length > 0 && (
