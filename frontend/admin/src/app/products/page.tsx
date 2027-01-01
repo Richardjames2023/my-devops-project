@@ -305,15 +305,15 @@ export default function ProductsPage() {
     const raw=parseCsv(await file.text());
     if(raw.length<2){setBulkRows([]);setNotice("The CSV file has no product rows.");return;}
     const headers=raw[0].map(value=>value.trim().toLowerCase());
-    const missing=bulkHeaders.filter(header=>!headers.includes(header));
+    const missing=bulkHeaders.filter(header=>!headers.includes(header.toLowerCase()));
     if(missing.length){setBulkRows([]);setNotice("The CSV is missing required template columns: "+missing.join(", "));return;}
     const seenSlugs=new Set<string>();
     const rows=raw.slice(1).map((values,index)=>{
       const record=Object.fromEntries(headers.map((header,column)=>[header,values[column]??""])) as Record<string,string>;
       const name=(record.name||"").trim(),categoryName=(record.category||"").trim(),price=(record.price||"").trim();
       const slug=(record.slug||"").trim()||slugifyProductName(name);
-      const compareAtPrice=(record.compareAtPrice||"").trim(),hasWarranty=(record.hasWarranty||"false").trim().toLowerCase();
-      const warrantyDuration=(record.warrantyDuration||"").trim(),warrantyTerms=(record.warrantyTerms||"").trim();
+      const compareAtPrice=(record.compareatprice||"").trim(),hasWarranty=(record.haswarranty||"false").trim().toLowerCase();
+      const warrantyDuration=(record.warrantyduration||"").trim(),warrantyTerms=(record.warrantyterms||"").trim();
       const errors:string[]=[];const matchedCategory=categories.find(item=>item.name.toLowerCase()===categoryName.toLowerCase());
       if(!name)errors.push("Product name is required.");if(name.length>180)errors.push("Product name exceeds 180 characters.");
       if(!matchedCategory)errors.push(categoryName?"Category not found; use an existing category name.":"Category is required.");else if(!matchedCategory.isActive)errors.push("Category is inactive.");
