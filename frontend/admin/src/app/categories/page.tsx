@@ -30,35 +30,6 @@ type Category = {
 type CategoryForm = { name: string; slug: string; description: string; parentId: string | null };
 type CategoryMetricFilter = "ALL" | "TOP_LEVEL" | "SUBCATEGORIES" | "ACTIVE" | "HIDDEN" | "WITH_PRODUCTS" | "WITHOUT_PRODUCTS" | "MOST_PRODUCTS";
 
-const seedCategories: Category[] = [
-  { id: "c1", name: "Home & living", slug: "home-living", description: "Thoughtful essentials for every room in your home.", parentId: null, sortOrder: 0, isActive: true, productCount: 240 },
-  { id: "c2", name: "Home décor", slug: "home-decor", description: "", parentId: "c1", sortOrder: 0, isActive: true, productCount: 30 },
-  { id: "c3", name: "Furniture", slug: "furniture", description: "", parentId: "c1", sortOrder: 1, isActive: true, productCount: 21 },
-  { id: "c4", name: "Storage & organisation", slug: "storage-organisation", description: "", parentId: "c1", sortOrder: 2, isActive: true, productCount: 24 },
-  { id: "c5", name: "Cleaning", slug: "cleaning", description: "", parentId: "c1", sortOrder: 3, isActive: true, productCount: 18 },
-  { id: "c6", name: "Party supplies", slug: "party-supplies", description: "", parentId: "c1", sortOrder: 4, isActive: true, productCount: 12 },
-  { id: "c7", name: "Garden & outdoor", slug: "garden-outdoor", description: "Make the most of your outdoor space.", parentId: null, sortOrder: 1, isActive: true, productCount: 132 },
-  { id: "c8", name: "Outdoor décor", slug: "outdoor-decor", description: "", parentId: "c7", sortOrder: 0, isActive: true, productCount: 32 },
-  { id: "c9", name: "Insect shelters", slug: "insect-shelters", description: "", parentId: "c7", sortOrder: 1, isActive: true, productCount: 17 },
-  { id: "c10", name: "Weekend outdoors", slug: "weekend-outdoors", description: "", parentId: "c7", sortOrder: 2, isActive: true, productCount: 29 },
-  { id: "c11", name: "Camping gear", slug: "camping-gear", description: "", parentId: "c10", sortOrder: 0, isActive: true, productCount: 18 },
-  { id: "c12", name: "Tents & shelters", slug: "tents-shelters", description: "", parentId: "c11", sortOrder: 0, isActive: true, productCount: 9 },
-  { id: "c13", name: "Electrical & lighting", slug: "electrical-lighting", description: "", parentId: null, sortOrder: 2, isActive: true, productCount: 67 },
-  { id: "c14", name: "Kitchen & dining", slug: "kitchen-dining", description: "", parentId: null, sortOrder: 3, isActive: true, productCount: 112 },
-  { id: "c15", name: "Appliances & food preparation", slug: "appliances-food-preparation", description: "", parentId: "c14", sortOrder: 0, isActive: true, productCount: 54 },
-  { id: "c16", name: "Food storage", slug: "food-storage", description: "", parentId: "c14", sortOrder: 1, isActive: true, productCount: 27 },
-  { id: "c17", name: "Bakeware", slug: "bakeware", description: "", parentId: "c14", sortOrder: 2, isActive: true, productCount: 16 },
-  { id: "c18", name: "Tools & hardware", slug: "tools-hardware", description: "", parentId: null, sortOrder: 4, isActive: true, productCount: 51 },
-  { id: "c19", name: "Tool accessories", slug: "tool-accessories", description: "", parentId: "c18", sortOrder: 0, isActive: true, productCount: 17 },
-  { id: "c20", name: "Workshop equipment", slug: "workshop-equipment", description: "", parentId: "c18", sortOrder: 1, isActive: true, productCount: 13 },
-  { id: "c21", name: "Bags & luggage", slug: "bags-luggage", description: "", parentId: null, sortOrder: 5, isActive: true, productCount: 96 },
-  { id: "c22", name: "Backpacks", slug: "backpacks", description: "", parentId: "c21", sortOrder: 0, isActive: true, productCount: 35 },
-  { id: "c23", name: "Bike backpacks", slug: "bike-backpacks", description: "", parentId: "c22", sortOrder: 0, isActive: true, productCount: 18 },
-  { id: "c24", name: "Children's backpacks", slug: "childrens-backpacks", description: "", parentId: "c22", sortOrder: 1, isActive: true, productCount: 17 },
-  { id: "c25", name: "Personal care", slug: "personal-care", description: "", parentId: null, sortOrder: 6, isActive: true, productCount: 41 },
-  { id: "c26", name: "Office & stationery", slug: "office-stationery", description: "", parentId: null, sortOrder: 7, isActive: true, productCount: 41 },
-];
-
 const emptyForm: CategoryForm = { name: "", slug: "", description: "", parentId: null };
 const slugify = (value: string) => value.toLowerCase().trim().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -311,6 +282,7 @@ export default function CategoriesPage() {
       </div>
     </section>
 
+    {loading&&<div role="status" className="rounded-xl bg-muted/40 p-3 text-xs text-muted-foreground">Loading categories…</div>}
     {error&&<div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-xs text-rose-600"><AlertCircle size={15} className="mt-0.5 shrink-0"/>{error}<button onClick={()=>setError("")} className="ml-auto" aria-label="Dismiss"><X size={14}/></button></div>}
     {notice&&<div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-600"><Check size={15}/>{notice}<button onClick={()=>setNotice("")} className="ml-auto" aria-label="Dismiss"><X size={14}/></button></div>}
 
@@ -318,7 +290,7 @@ export default function CategoriesPage() {
       <section className="min-w-0 rounded-2xl bg-card p-3 shadow-sm sm:p-4">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><div><h2 className="text-sm font-semibold">Category tree</h2><p className="mt-1 text-[11px] text-muted-foreground">{categories.length} categories · up to four levels deep</p></div><div className="relative w-full sm:max-w-[250px]"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><Input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search categories..." className="h-9 rounded-lg border-0 bg-muted/55 pl-8 text-xs"/></div></div>
         <div className="mt-4 space-y-2">{topLevel.length?renderTree(null):<div className="py-12 text-center text-xs text-muted-foreground">No categories yet. Create your first category.</div>}</div>
-        <p className="mt-4 pt-3 text-[10px] text-muted-foreground">Changes here are local to this preview. Reordering and nesting update the category tree immediately.</p>
+        <p className="mt-4 pt-3 text-[10px] text-muted-foreground">Category hierarchy and visibility are saved to the catalogue.</p>
       </section>
 
       <aside className="min-w-0">
@@ -357,10 +329,10 @@ export default function CategoriesPage() {
             <label className="block space-y-2 text-xs font-medium">Description <span className="font-normal text-muted-foreground">· optional</span><Textarea value={form.description} onChange={event=>setForm(current=>({...current,description:event.target.value}))} rows={4} placeholder="Add a category description (optional)" className="resize-none rounded-xl border-0 bg-muted/55"/></label>
           </div>
           <div className="sticky bottom-0 flex items-center gap-3 border-t border-border/50 bg-background/95 px-6 py-5 backdrop-blur"><Button type="button" variant="secondary" onClick={()=>{setEditing(false);setError("");}} className="h-11 flex-1 rounded-xl">Cancel</Button><Button type="submit" disabled={!form.name.trim()} className="h-11 flex-1 rounded-xl bg-[#0D62F1] text-white hover:bg-blue-700"><Check size={14} className="mr-2"/>{selectedId?"Save changes":"Create category"}</Button></div>
-          <p className="px-6 pb-4 pt-2 text-center text-[10px] text-muted-foreground">Changes are local to this preview and are not saved to the backend.</p>
+          <p className="px-6 pb-4 pt-2 text-center text-[10px] text-muted-foreground">Category details are saved to the catalogue.</p>
         </form>
       </SheetContent>
     </Sheet>
-    <p className="text-center text-[10px] text-muted-foreground">Local preview · changes reset when you refresh</p>
+    <p className="text-center text-[10px] text-muted-foreground">Categories are loaded from the catalogue database.</p>
   </div>;
 }
