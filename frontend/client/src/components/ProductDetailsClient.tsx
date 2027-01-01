@@ -115,9 +115,8 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
           `/products?category=${encodeURIComponent(product.categorySlug)}&limit=48&sort=newest`,
         );
         const sameCategory = (categoryResult.items ?? [])
-          .filter((item) => String(item.id) !== String(product.id))
+          .filter((item) => String(item.id) !== String(product.id) && item.inStock)
           .map(mapCatalogProduct)
-          .filter((item) => item.stockStatus !== "out-of-stock")
           .slice(0, 5);
 
         let related = sameCategory;
@@ -130,9 +129,8 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
             ...related.map((item) => String(item.id)),
           ]);
           const alternatives = (alternativesResult.items ?? [])
-            .filter((item) => !existingIds.has(String(item.id)))
+            .filter((item) => !existingIds.has(String(item.id)) && item.inStock)
             .map(mapCatalogProduct)
-            .filter((item) => item.stockStatus !== "out-of-stock")
             .slice(0, 5 - related.length);
           related = [...related, ...alternatives];
         }
