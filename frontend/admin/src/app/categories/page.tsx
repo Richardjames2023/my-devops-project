@@ -13,7 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ArchivedCategory, CATEGORY_ARCHIVE_STORAGE_KEY, CATEGORY_STORAGE_KEY, readStored, writeStored } from "@/lib/category-archive";
+import { ArchivedCategory, CATEGORY_ARCHIVE_STORAGE_KEY, readStored, writeStored } from "@/lib/category-archive";
+import { useStaffSession } from "@/lib/staff-session";
 
 type Category = {
   id: string;
@@ -89,7 +90,10 @@ function descendantsOf(id: string, categories: Category[]): Set<string> {
 }
 
 export default function CategoriesPage() {
-  const [categories, setCategories] = useState<Category[]>(seedCategories);
+  const { request } = useStaffSession();
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [archivedCategories, setArchivedCategories] = useState<ArchivedCategory[]>([]);
   const [pendingArchive, setPendingArchive] = useState<Category | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>("c1");
