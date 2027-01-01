@@ -4,7 +4,10 @@ export type CatalogApiProduct = {
   id: string;
   name: string;
   slug: string;
+  shortDescription?: string | null;
   description: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   basePrice: string;
   compareAtPrice?: string | null;
   specifications?: Array<{ name: string; value: string }>;
@@ -41,8 +44,10 @@ export function mapCatalogProduct(source: CatalogApiProduct): ProductType {
     brand: "",
     categoryName: source.category.name,
     categorySlug: source.category.slug,
-    shortDescription: source.description ?? "",
+    shortDescription: source.shortDescription ?? "",
     description: source.description ?? "",
+    seoTitle: source.seoTitle ?? "",
+    seoDescription: source.seoDescription ?? "",
     price,
     specifications: source.specifications ?? [],
     compareAtPrice: firstVariant?.compareAtPrice != null
