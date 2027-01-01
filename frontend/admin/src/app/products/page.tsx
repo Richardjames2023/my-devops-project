@@ -26,8 +26,8 @@ import {
 
 type ProductStatus = "Active" | "Draft";
 
-type BulkProductRow = { rowNumber:number; name:string; category:string; price:string; slug:string; description:string; compareAtPrice:string; hasWarranty:string; warrantyDuration:string; warrantyTerms:string; specifications:string; errors:string[] };
-const bulkHeaders = ["name","category","price","slug","description","compareAtPrice","hasWarranty","warrantyDuration","warrantyTerms","specifications"];
+type BulkProductRow = { rowNumber:number; name:string; category:string; price:string; slug:string; shortDescription:string; description:string; seoTitle:string; seoDescription:string; compareAtPrice:string; hasWarranty:string; warrantyDuration:string; warrantyTerms:string; specifications:string; errors:string[] };
+const bulkHeaders = ["name","category","price","slug","shortDescription","description","seoTitle","seoDescription","compareAtPrice","hasWarranty","warrantyDuration","warrantyTerms","specifications"];
 function parseCsv(text:string):string[][] {
   const rows:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
   for(let i=0;i<text.length;i++){const char=text[i];if(quoted){if(char==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(char==='"'){quoted=false;}else{cell+=char;}}else if(char==='"'){quoted=true;}else if(char===","){row.push(cell);cell="";}else if(char==="\n"){row.push(cell);rows.push(row);row=[];cell="";}else if(char!=="\r"){cell+=char;}}
@@ -331,7 +331,7 @@ export default function ProductsPage() {
 
 
   function downloadBulkTemplate(){
-    const sample=["Wireless Headphones","Electronics","999.99","wireless-headphones","Bluetooth headphones with USB-C charging.","1299.99","false","","","Brand=SoundMax;Model=SM-WH500"];
+    const sample=["Wireless Headphones","Electronics","999.99","wireless-headphones","Wireless headphones with Bluetooth connectivity and USB-C charging.","Bluetooth headphones with USB-C charging.","Wireless Headphones with Bluetooth | ClickClickBuy","Shop wireless headphones with Bluetooth connectivity and USB-C charging at ClickClickBuy.","1299.99","false","","","Brand=SoundMax;Model=SM-WH500"];
     const csv=[bulkHeaders.join(","),sample.map(csvCell).join(",")].join("\r\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
     const link=document.createElement("a");link.href=url;link.download="clickclickbuy-product-import-template.csv";link.click();URL.revokeObjectURL(url);
@@ -348,6 +348,7 @@ export default function ProductsPage() {
       const record=Object.fromEntries(headers.map((header,column)=>[header,values[column]??""])) as Record<string,string>;
       const name=(record.name||"").trim(),categoryName=(record.category||"").trim(),price=(record.price||"").trim();
       const slug=(record.slug||"").trim()||slugifyProductName(name);
+      const shortDescription=(record.shortdescription||"").trim(),seoTitle=(record.seotitle||"").trim(),seoDescription=(record.seodescription||"").trim();
       const compareAtPrice=(record.compareatprice||"").trim(),hasWarranty=(record.haswarranty||"false").trim().toLowerCase();
       const warrantyDuration=(record.warrantyduration||"").trim(),warrantyTerms=(record.warrantyterms||"").trim();
       const errors:string[]=[];const matchedCategory=categories.find(item=>item.name.toLowerCase()===categoryName.toLowerCase());
@@ -356,7 +357,10 @@ export default function ProductsPage() {
       if(!/^\d+(?:\.\d{1,2})?$/.test(price))errors.push("Enter a valid selling price (up to 2 decimals).");
       if(!slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))errors.push("Slug must use lowercase letters, numbers and hyphens.");
       if(compareAtPrice&&(!/^\d+(?:\.\d{1,2})?$/.test(compareAtPrice)||Number(compareAtPrice)<=Number(price)))errors.push("Original price must be greater than selling price.");
+      if(shortDescription.length>320)errors.push("Short description exceeds 320 characters.");
       if(record.description&&record.description.length>5000)errors.push("Description exceeds 5,000 characters.");
+      if(seoTitle.length>70)errors.push("SEO title exceeds 70 characters.");
+      if(seoDescription.length>180)errors.push("SEO description exceeds 180 characters.");
       if(!["true","false","yes","no","1","0",""].includes(hasWarranty))errors.push("hasWarranty must be true or false.");
       const warrantyEnabled=["true","yes","1"].includes(hasWarranty);
       if(warrantyEnabled&&(!/^\d+$/.test(warrantyDuration)||Number(warrantyDuration)<1))errors.push("Warranty duration must be a positive whole number of months.");
@@ -366,7 +370,7 @@ export default function ProductsPage() {
       const specs=(record.specifications||"").split(";").filter(Boolean);
       if(specs.length>40)errors.push("Maximum 40 specifications per product.");
       if(specs.some(item=>!item.includes("=")||!item.split("=")[0].trim()||!item.split("=").slice(1).join("=").trim()))errors.push("Specifications must use Name=Value;Name=Value format.");
-      return {rowNumber:index+2,name,category:matchedCategory?.name||categoryName,price,slug,description:(record.description||"").trim(),compareAtPrice,hasWarranty,warrantyDuration,warrantyTerms,specifications:record.specifications||"",errors};
+      return {rowNumber:index+2,name,category:matchedCategory?.name||categoryName,price,slug,shortDescription,description:(record.description||"").trim(),seoTitle,seoDescription,compareAtPrice,hasWarranty,warrantyDuration,warrantyTerms,specifications:record.specifications||"",errors};
     });
     setBulkRows(rows);
   }
@@ -379,7 +383,7 @@ export default function ProductsPage() {
       const row=valid[index];const categoryOption=categories.find(item=>item.name.toLowerCase()===row.category.toLowerCase());
       const specifications=row.specifications.split(";").filter(Boolean).map(item=>{const separator=item.indexOf("=");return{name:item.slice(0,separator).trim(),value:item.slice(separator+1).trim()};});
       const warrantyEnabled=["true","yes","1"].includes(row.hasWarranty.toLowerCase());
-      const body={categoryId:categoryOption?.id,name:row.name,slug:row.slug,description:row.description,specifications,basePrice:Number(row.price).toFixed(2),compareAtPrice:row.compareAtPrice?Number(row.compareAtPrice).toFixed(2):null,hasWarranty:warrantyEnabled,...(warrantyEnabled?{warrantyDuration:Number(row.warrantyDuration),warrantyTerms:row.warrantyTerms}:{})};
+      const body={categoryId:categoryOption?.id,name:row.name,slug:row.slug,shortDescription:row.shortDescription,description:row.description,seoTitle:row.seoTitle,seoDescription:row.seoDescription,specifications,basePrice:Number(row.price).toFixed(2),compareAtPrice:row.compareAtPrice?Number(row.compareAtPrice).toFixed(2):null,hasWarranty:warrantyEnabled,...(warrantyEnabled?{warrantyDuration:Number(row.warrantyDuration),warrantyTerms:row.warrantyTerms}:{})};
       try{const response=await request("/api/v1/products",{method:"POST",body:JSON.stringify(body)});const payload=await response.json().catch(()=>({}));if(!response.ok||!payload.product)throw new Error(payload.message||"Import failed.");results.push("Row "+row.rowNumber+": imported "+row.name);}
       catch(error){failed++;results.push("Row "+row.rowNumber+": "+(error instanceof Error?error.message:"Import failed."));}
       setBulkProgress({done:index+1,total:valid.length,failed});
@@ -418,7 +422,7 @@ export default function ProductsPage() {
           <h1 className="font-[family-name:var(--font-aftika-soft)] text-3xl font-bold tracking-tight">Products</h1>
           <p className="text-sm text-muted-foreground">Manage your products, variants, pricing and availability.</p>
         </div>
-        {canManage&&<div className="flex flex-wrap gap-2"><button type="button" onClick={()=>{setBulkOpen(true);setBulkRows([]);setBulkResult([]);setBulkFileName("");}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"><Boxes size={16}/> Bulk import</button><button type="button" onClick={()=>{const fresh={id:"NEW",name:"",sku:"",slug:"",shortDescription:"",description:"",seoTitle:"",seoDescription:"",categoryId:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft" as const,variants:0,image:"",images:[],updated:"Just now",sales:0};setSelected(fresh);slugWasManuallyEdited.current=false;productForm.reset({name:"",slug:"",categoryId:"",description:"",price:"",compareAtPrice:"",hasWarranty:false,warrantyDuration:"",warrantyTerms:"",variants:[]});setSelectedImages([]);setSelectedImageFiles([]);setSelectedImageAltTexts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button></div>}
+        {canManage&&<div className="flex flex-wrap gap-2"><button type="button" onClick={()=>{setBulkOpen(true);setBulkRows([]);setBulkResult([]);setBulkFileName("");}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"><Boxes size={16}/> Bulk import</button><button type="button" onClick={()=>{const fresh={id:"NEW",name:"",sku:"",slug:"",shortDescription:"",description:"",seoTitle:"",seoDescription:"",categoryId:"",hasWarranty:false,warrantyDuration:0,warrantyTerms:"",category:"",price:0,compareAtPrice:null,promotionId:"none",stock:0,status:"Draft" as const,variants:0,image:"",images:[],updated:"Just now",sales:0};setSelected(fresh);slugWasManuallyEdited.current=false;productForm.reset({name:"",slug:"",categoryId:"",shortDescription:"",description:"",seoTitle:"",seoDescription:"",price:"",compareAtPrice:"",hasWarranty:false,warrantyDuration:"",warrantyTerms:"",variants:[]});setSelectedImages([]);setSelectedImageFiles([]);setSelectedImageAltTexts([]);setEditing(true);}} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0D62F1] px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/15 transition-all hover:-translate-y-0.5 hover:bg-blue-700"><Plus size={17}/> Add product</button></div>}
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -500,7 +504,7 @@ export default function ProductsPage() {
             </section>}
             {bulkBusy&&<div className="rounded-xl bg-muted/30 p-4"><p className="text-xs font-semibold">Importing {bulkProgress.done} of {bulkProgress.total}</p><div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-[#0D62F1] transition-all" style={{width:(bulkProgress.total?bulkProgress.done/bulkProgress.total*100:0)+"%"}}/></div><p className="mt-2 text-[11px] text-muted-foreground">{bulkProgress.failed} failed so far. Keep this window open until the import finishes.</p></div>}
             {bulkResult.length>0&&<section className="space-y-2"><h3 className="text-sm font-semibold">Import results</h3><div className="max-h-48 overflow-auto rounded-xl bg-muted/30 p-3">{bulkResult.map((result,index)=><p key={index} className="py-1 text-[11px] text-muted-foreground">{result}</p>)}</div></section>}
-            <p className="text-[11px] leading-relaxed text-muted-foreground">Imports product name, category, slug, selling price, optional original price, description, specifications and warranty. Images, additional variants and opening inventory remain in the normal product editor.</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">Imports product name, category, slug, selling price, short and full descriptions, SEO title and description, specifications and warranty. Images, additional variants and opening inventory remain in the normal product editor.</p>
           </div>
         </SheetContent>
       </Sheet>
