@@ -18,11 +18,15 @@ export const createProductSchema = z
     slug: productSlugSchema,
     description: z.string().trim().optional(),
     basePrice: priceSchema,
+    compareAtPrice: priceSchema.nullable().optional(),
     hasWarranty: z.boolean().default(false),
     warrantyDuration: z.number().int().positive().optional(),
     warrantyTerms: z.string().trim().min(1).optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.compareAtPrice != null && Number(data.compareAtPrice) <= Number(data.basePrice)) {
+      ctx.addIssue({ code: "custom", path: ["compareAtPrice"], message: "Original price must be greater than the selling price." });
+    }
     if (data.hasWarranty && data.warrantyDuration === undefined) {
       ctx.addIssue({
         code: "custom",
@@ -51,9 +55,14 @@ export const updateProductSchema = z
     slug: productSlugSchema.optional(),
     description: z.string().trim().nullable().optional(),
     basePrice: priceSchema.optional(),
+    compareAtPrice: priceSchema.nullable().optional(),
     hasWarranty: z.boolean().optional(),
     warrantyDuration: z.number().int().positive().nullable().optional(),
     warrantyTerms: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine((data) => data.compareAtPrice == null || data.basePrice === undefined || Number(data.compareAtPrice) > Number(data.basePrice), {
+    path: ["compareAtPrice"],
+    message: "Original price must be greater than the selling price.",
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one product field must be provided",
