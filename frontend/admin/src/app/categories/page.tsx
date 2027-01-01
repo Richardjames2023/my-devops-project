@@ -103,11 +103,29 @@ export default function CategoriesPage() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    setCategories(readStored<Category[]>(CATEGORY_STORAGE_KEY, seedCategories));
     setArchivedCategories(readStored<ArchivedCategory[]>(CATEGORY_ARCHIVE_STORAGE_KEY, []));
   }, []);
-  useEffect(() => { writeStored(CATEGORY_STORAGE_KEY, categories); }, [categories]);
   useEffect(() => { writeStored(CATEGORY_ARCHIVE_STORAGE_KEY, archivedCategories); }, [archivedCategories]);
+
+  async function loadCategories() {
+    setLoading(true);
+    try {
+      const response = await request("/api/v1/categories/admin");
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || "Unable to load categories.");
+      const rows = (payload.categories || []).map((item: any) => ({
+        id: item.id, name: item.name, slug: item.slug, description: item.description || "",
+        parentId: item.parentId ?? null, sortOrder: item.sortOrder ?? 0,
+        isActive: item.isActive, productCount: item._count?.products ?? item.productCount ?? 0,
+      })) as Category[];
+      setCategories(rows);
+      setSelectedId(current => current && rows.some(item => item.id === current) ? current : rows[0]?.id ?? null);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Unable to load categories.");
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { void loadCategories(); }, [request]);
 
   const selected = categories.find(item => item.id === selectedId) ?? null;
   const productCategoryHref = selected ? (() => { const scope = [selected, ...categories.filter(item => descendantsOf(selected.id, categories).has(item.id))]; const params = new URLSearchParams(); scope.forEach(item => params.append("category", item.name)); return `/products?${params.toString()}`; })() : "/products";
