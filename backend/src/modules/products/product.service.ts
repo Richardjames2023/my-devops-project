@@ -14,6 +14,7 @@ const publicProductSelect = {
   slug: true,
   description: true,
   basePrice: true,
+  compareAtPrice: true,
   hasWarranty: true,
   warrantyDuration: true,
   warrantyTerms: true,
@@ -56,6 +57,7 @@ const publicProductSelect = {
       id: true,
       name: true,
       price: true,
+      compareAtPrice: true,
       optionValues: {
         include: {
           option: { select: { id: true, name: true } },
@@ -152,6 +154,7 @@ function presentProduct(
       id: variant.id,
       name: variant.name,
       price: variant.price.toFixed(2),
+      compareAtPrice: variant.compareAtPrice?.toFixed(2) ?? null,
       availableQuantity,
       inStock: availableQuantity > 0,
       options: variant.optionValues.map((selection) => ({
@@ -174,6 +177,7 @@ function presentProduct(
     slug: product.slug,
     description: product.description,
     basePrice: product.basePrice.toFixed(2),
+    compareAtPrice: product.compareAtPrice?.toFixed(2) ?? null,
     priceFrom: Math.min(...prices).toFixed(2),
     priceTo: Math.max(...prices).toFixed(2),
     inStock: variants.some((variant) => variant.inStock),
