@@ -33,7 +33,7 @@ function parseCsv(text:string):string[][] {
   for(let i=0;i<text.length;i++){const char=text[i];if(quoted){if(char==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(char==='"'){quoted=false;}else{cell+=char;}}else if(char==='"'){quoted=true;}else if(char===","){row.push(cell);cell="";}else if(char==="\n"){row.push(cell);rows.push(row);row=[];cell="";}else if(char!=="\r"){cell+=char;}}
   row.push(cell);if(row.some(value=>value.trim()))rows.push(row);return rows;
 }
-function csvCell(value:string){return /[",\\n\\r]/.test(value)?'"'+value.replace(/"/g,'""')+'"':value;}
+function csvCell(value:string){return /[",\n\r]/.test(value)?'"'+value.replace(/"/g,'""')+'"':value;}
 
 
 const variantFormSchema = z.object({
@@ -317,13 +317,13 @@ export default function ProductsPage() {
       const errors:string[]=[];const matchedCategory=categories.find(item=>item.name.toLowerCase()===categoryName.toLowerCase());
       if(!name)errors.push("Product name is required.");if(name.length>180)errors.push("Product name exceeds 180 characters.");
       if(!matchedCategory)errors.push(categoryName?"Category not found; use an existing category name.":"Category is required.");else if(!matchedCategory.isActive)errors.push("Category is inactive.");
-      if(!/^\\d+(?:\\.\\d{1,2})?$/.test(price))errors.push("Enter a valid selling price (up to 2 decimals).");
+      if(!/^\d+(?:\.\d{1,2})?$/.test(price))errors.push("Enter a valid selling price (up to 2 decimals).");
       if(!slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))errors.push("Slug must use lowercase letters, numbers and hyphens.");
-      if(compareAtPrice&&(!/^\\d+(?:\\.\\d{1,2})?$/.test(compareAtPrice)||Number(compareAtPrice)<=Number(price)))errors.push("Original price must be greater than selling price.");
+      if(compareAtPrice&&(!/^\d+(?:\.\d{1,2})?$/.test(compareAtPrice)||Number(compareAtPrice)<=Number(price)))errors.push("Original price must be greater than selling price.");
       if(record.description&&record.description.length>5000)errors.push("Description exceeds 5,000 characters.");
       if(!["true","false","yes","no","1","0",""].includes(hasWarranty))errors.push("hasWarranty must be true or false.");
       const warrantyEnabled=["true","yes","1"].includes(hasWarranty);
-      if(warrantyEnabled&&(!/^\\d+$/.test(warrantyDuration)||Number(warrantyDuration)<1))errors.push("Warranty duration must be a positive whole number of months.");
+      if(warrantyEnabled&&(!/^\d+$/.test(warrantyDuration)||Number(warrantyDuration)<1))errors.push("Warranty duration must be a positive whole number of months.");
       if(warrantyEnabled&&!warrantyTerms)errors.push("Warranty terms are required when warranty is enabled.");
       if(!warrantyEnabled&&(warrantyDuration||warrantyTerms))errors.push("Remove warranty duration and terms or enable hasWarranty.");
       if(seenSlugs.has(slug))errors.push("Duplicate slug in this file.");else if(slug)seenSlugs.add(slug);
