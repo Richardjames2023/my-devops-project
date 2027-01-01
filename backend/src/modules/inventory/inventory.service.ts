@@ -6,6 +6,19 @@ import { applyFifoLocationDelta } from "./inventory-batch.service";
 import type { CreateInventoryInput } from "./inventory.validation";
 import { publishInventoryLowStockIfCrossed } from "./inventory-low-stock.notification";
 
+export async function updateInventoryThreshold(inventoryId: string, lowStockThreshold: number) {
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM inventory WHERE id = ${inventoryId}::uuid FOR UPDATE
+    `;
+    if (locked.length === 0) throw new AppError("Inventory not found", 404);
+    return tx.inventory.update({
+      where: { id: inventoryId },
+      data: { lowStockThreshold },
+    });
+  });
+}
+
 export async function createInventory(
   input: CreateInventoryInput,
 ) {
