@@ -207,6 +207,37 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
 
   return (
     <section className="product-detail" aria-label={product.name}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Product",
+            name: product.name,
+            description: product.shortDescription?.trim() || product.description,
+            image: Object.values(product.images).filter(Boolean),
+            sku: product.sku || undefined,
+            category: product.categoryName,
+            brand: product.brand?.trim() ? { "@type": "Brand", name: product.brand.trim() } : undefined,
+            offers: {
+              "@type": "Offer",
+              priceCurrency: "NGN",
+              price: product.price.toFixed(2),
+              availability: product.stockStatus === "out-of-stock"
+                ? "https://schema.org/OutOfStock"
+                : "https://schema.org/InStock",
+              url: typeof window !== "undefined" ? window.location.href : undefined,
+            },
+            ...(reviewSummary.totalReviews > 0 ? {
+              aggregateRating: {
+                "@type": "AggregateRating",
+                ratingValue: reviewSummary.averageRating.toFixed(2),
+                reviewCount: reviewSummary.totalReviews,
+              },
+            } : {}),
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
       <nav className="product-detail__breadcrumb" aria-label="Breadcrumb">
         <Link href="/">Home</Link><span>›</span>
         <Link href={`/products?category=${product.categorySlug}`}>{product.categoryName}</Link><span>›</span>
