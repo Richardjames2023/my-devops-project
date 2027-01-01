@@ -196,6 +196,7 @@ export default function ProductsPage() {
         throw new Error(payload.message||"Unable to save product.");
       }
       const productId=payload.product.id as string;
+      if (isNew) setSelected(mapApiProduct(payload.product as ApiProduct));
       if(!isNew&&selected.isActive!==undefined){
         const statusResponse=await request(`/api/v1/products/${productId}/status`,{method:"PATCH",body:JSON.stringify({isActive:selected.isActive})});
         const statusPayload=await statusResponse.json().catch(()=>({}));
@@ -208,6 +209,7 @@ export default function ProductsPage() {
         const imageResponse = await request(`/api/v1/products/${productId}/images`, { method: "POST", body: formData });
         const imagePayload = await imageResponse.json().catch(() => ({}));
         if (!imageResponse.ok) throw new Error(imagePayload.message || "Product details were saved, but the images could not be uploaded.");
+        setSelectedImageFiles([]);
       }
       const existingVariants=(isNew?[]:(selected.variantItems||[])) as VariantDraft[];
       const draftIds=new Set(values.variants.filter(variant=>existingVariants.some(existing=>existing.id===variant.id)).map(variant=>variant.id));
