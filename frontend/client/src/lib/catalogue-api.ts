@@ -7,6 +7,7 @@ export type CatalogApiProduct = {
   description: string | null;
   basePrice: string;
   compareAtPrice?: string | null;
+  specifications?: Array<{ name: string; value: string }>;
   priceFrom: string;
   priceTo: string;
   inStock: boolean;
@@ -43,6 +44,7 @@ export function mapCatalogProduct(source: CatalogApiProduct): ProductType {
     shortDescription: source.description ?? "",
     description: source.description ?? "",
     price,
+    specifications: source.specifications ?? [],
     compareAtPrice: firstVariant?.compareAtPrice != null
       ? Number(firstVariant.compareAtPrice)
       : source.compareAtPrice != null ? Number(source.compareAtPrice) : null,
