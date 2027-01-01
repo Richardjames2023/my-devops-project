@@ -11,12 +11,18 @@ const productSlugSchema = z
 
 const priceSchema = z.string().regex(/^\d+(?:\.\d{1,2})?$/, "Invalid price format");
 
+const productSpecificationsSchema = z.array(z.object({
+  name: z.string().trim().min(1).max(80),
+  value: z.string().trim().min(1).max(300),
+})).max(40).default([]);
+
 export const createProductSchema = z
   .object({
     categoryId: z.uuid("Invalid category ID"),
     name: z.string().trim().min(1, "Product name is required"),
     slug: productSlugSchema,
     description: z.string().trim().optional(),
+    specifications: productSpecificationsSchema,
     basePrice: priceSchema,
     compareAtPrice: priceSchema.nullable().optional(),
     hasWarranty: z.boolean().default(false),
@@ -54,6 +60,7 @@ export const updateProductSchema = z
     name: z.string().trim().min(1, "Product name is required").optional(),
     slug: productSlugSchema.optional(),
     description: z.string().trim().nullable().optional(),
+    specifications: productSpecificationsSchema.optional(),
     basePrice: priceSchema.optional(),
     compareAtPrice: priceSchema.nullable().optional(),
     hasWarranty: z.boolean().optional(),
