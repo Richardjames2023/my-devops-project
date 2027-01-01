@@ -894,6 +894,7 @@ model Product {
   name             String
   slug             String                 @unique
   description      String?
+  specifications   Json                   @default("[]")
   basePrice        Decimal                @db.Decimal(12, 2)
   compareAtPrice   Decimal?               @db.Decimal(12, 2)
   hasWarranty      Boolean                @default(false)
