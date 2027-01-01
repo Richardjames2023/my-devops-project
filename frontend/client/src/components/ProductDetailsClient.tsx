@@ -157,7 +157,6 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
   const discount = product.compareAtPrice && product.compareAtPrice > product.price
     ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
     : product.discountPercent ?? null;
-  const recommendations: ProductType[] = [];
   const rating = reviewSummary.totalReviews ? reviewSummary.averageRating : product.reviewSummary?.averageRating;
   const reviews = reviewSummary.totalReviews;
   const stockLabel = product.stockStatus === "out-of-stock"
