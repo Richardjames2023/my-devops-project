@@ -12,10 +12,14 @@ export async function updateInventoryThreshold(inventoryId: string, lowStockThre
       SELECT id FROM inventory WHERE id = ${inventoryId}::uuid FOR UPDATE
     `;
     if (locked.length === 0) throw new AppError("Inventory not found", 404);
-    return tx.inventory.update({
+    const before = await tx.inventory.findUnique({ where: { id: inventoryId } });
+    if (!before) throw new AppError("Inventory not found", 404);
+    const updated = await tx.inventory.update({
       where: { id: inventoryId },
       data: { lowStockThreshold },
     });
+    await publishInventoryLowStockIfCrossed(tx, before, updated);
+    return updated;
   });
 }
 
