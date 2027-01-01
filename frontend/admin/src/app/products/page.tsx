@@ -88,7 +88,7 @@ const mapApiProduct = (p:ApiProduct):Product => {
 const initialProducts: Product[] = [];
 
 const samplePromotions = [{id:"none",name:"No promotion"},{id:"summer-15",name:"Summer Sale · 15% off"},{id:"flash-5000",name:"Flash Sale · ₦5,000 off"},{id:"delivery",name:"Free delivery promotion"}];
-const money = (value:number) => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(value);
+const money = (value:number) => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",minimumFractionDigits:0,maximumFractionDigits:2}).format(value);
 function StatusPill({status}:{status:ProductStatus}) {
   const style = status==="Active" ? "bg-emerald-500/10 text-emerald-600" : status==="Draft" ? "bg-amber-500/10 text-amber-600" : "bg-muted text-muted-foreground";
   return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${style}`}><span className={`h-1.5 w-1.5 rounded-full ${status==="Active"?"bg-emerald-500":status==="Draft"?"bg-amber-500":"bg-muted-foreground"}`}/>{status}</span>;
