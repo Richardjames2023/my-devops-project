@@ -177,6 +177,7 @@ function presentProduct(
     name: product.name,
     slug: product.slug,
     description: product.description,
+    specifications: product.specifications,
     basePrice: product.basePrice.toFixed(2),
     compareAtPrice: product.compareAtPrice?.toFixed(2) ?? null,
     priceFrom: Math.min(...prices).toFixed(2),
