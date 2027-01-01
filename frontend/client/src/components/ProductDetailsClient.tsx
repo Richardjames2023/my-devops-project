@@ -16,6 +16,7 @@ type Props = { product: ProductType; selectedColor: string; selectedSize: string
 const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSize }: Props) => {
   const [selectedColor, setSelectedColor] = useState(initialColor);
   const [activeImage, setActiveImage] = useState(0);
+  const [imageZoom, setImageZoom] = useState(1);
   const [quantity, setQuantity] = useState(1);
   const [saved, setSaved] = useState(false);
   const [savingWishlist, setSavingWishlist] = useState(false);
@@ -174,13 +175,33 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
         <div className="product-detail__gallery">
           <div className="product-detail__thumbs" aria-label="Product images">
             {gallery.map((src, index) => (
-              <button key={src ?? `photo-placeholder-${index}`} type="button" className={activeImage === index ? "is-active" : ""} onClick={() => setActiveImage(index)} aria-label={src ? `View product image ${index + 1}` : `More product photos coming soon, image slot ${index + 1}`} aria-pressed={activeImage === index}>
+              <button key={src ?? `photo-placeholder-${index}`} type="button" className={activeImage === index ? "is-active" : ""} onClick={() => { setActiveImage(index); setImageZoom(1); }} aria-label={src ? `View product image ${index + 1}` : `More product photos coming soon, image slot ${index + 1}`} aria-pressed={activeImage === index}>
                 {src ? <Image src={src} alt="" fill sizes="76px" /> : <span className="product-detail__thumb-placeholder"><ImageIcon size={19}/><small>Photo</small></span>}
               </button>
             ))}
           </div>
           <div className="product-detail__hero-image">
-            {gallery[activeImage] ? <Image src={gallery[activeImage]} alt={product.name} fill priority sizes="(max-width: 800px) 100vw, 48vw" className="object-contain" /> : <div className="product-detail__no-image"><ImageIcon size={38}/><strong>More product photos coming soon</strong><span>We’ll add additional product views when they are available.</span></div>}
+            {gallery[activeImage] ? (
+              <div className="product-detail__hero-image-stage">
+                <Image
+                  key={gallery[activeImage]}
+                  src={gallery[activeImage]}
+                  alt={product.name}
+                  fill
+                  priority
+                  sizes="(max-width: 800px) 100vw, 48vw"
+                  className="object-contain product-detail__hero-image-photo"
+                  style={{ transform: `scale(${imageZoom})` }}
+                />
+              </div>
+            ) : <div className="product-detail__no-image"><ImageIcon size={38}/><strong>More product photos coming soon</strong><span>We’ll add additional product views when they are available.</span></div>}
+            {gallery[activeImage] && (
+              <div className="product-detail__zoom-controls" aria-label="Image zoom controls">
+                <button type="button" onClick={() => setImageZoom((zoom) => Math.max(1, Number((zoom - 0.25).toFixed(2))))} disabled={imageZoom <= 1} aria-label="Zoom out"><Minus size={16}/></button>
+                <button type="button" onClick={() => setImageZoom(1)} disabled={imageZoom === 1} aria-label="Reset zoom">Reset</button>
+                <button type="button" onClick={() => setImageZoom((zoom) => Math.min(2.5, Number((zoom + 0.25).toFixed(2))))} disabled={imageZoom >= 2.5} aria-label="Zoom in"><Plus size={16}/></button>
+              </div>
+            )}
             {discount != null && discount > 0 && <span className="product-detail__discount">-{discount}%</span>}
           </div>
         </div>
@@ -207,7 +228,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
               <legend>Colour: <strong>{selectedColor}</strong></legend>
               <div className="product-detail__swatches">
                 {product.colors.map((color) => (
-                  <button key={color} type="button" className={selectedColor === color ? "is-selected" : ""} onClick={() => { setSelectedColor(color); setActiveImage(0); }} aria-label={`Select ${color}`} aria-pressed={selectedColor === color}>
+                  <button key={color} type="button" className={selectedColor === color ? "is-selected" : ""} onClick={() => { setSelectedColor(color); setActiveImage(0); setImageZoom(1); }} aria-label={`Select ${color}`} aria-pressed={selectedColor === color}>
                     <span>{color}</span>
                   </button>
                 ))}
