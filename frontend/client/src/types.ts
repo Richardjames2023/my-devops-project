@@ -16,6 +16,7 @@ export type ProductType = {
   price: number;
   /** Optional merchandising fields supplied by the public catalogue API when available. */
   compareAtPrice?: number | null;
+  specifications?: Array<{ name: string; value: string }>;
   discountPercent?: number | null;
   reviewSummary?: {
     averageRating: number | null;
