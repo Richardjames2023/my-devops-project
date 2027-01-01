@@ -30,7 +30,7 @@ type BulkProductRow = { rowNumber:number; name:string; category:string; price:st
 const bulkHeaders = ["name","category","price","slug","description","compareAtPrice","hasWarranty","warrantyDuration","warrantyTerms","specifications"];
 function parseCsv(text:string):string[][] {
   const rows:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
-  for(let i=0;i<text.length;i++){const char=text[i];if(quoted){if(char==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(char==='"'){quoted=false;}else{cell+=char;}}else if(char==='"'){quoted=true;}else if(char===","){row.push(cell);cell="";}else if(char==="\\n"){row.push(cell);rows.push(row);row=[];cell="";}else if(char!=="\\r"){cell+=char;}}
+  for(let i=0;i<text.length;i++){const char=text[i];if(quoted){if(char==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(char==='"'){quoted=false;}else{cell+=char;}}else if(char==='"'){quoted=true;}else if(char===","){row.push(cell);cell="";}else if(char==="\n"){row.push(cell);rows.push(row);row=[];cell="";}else if(char!=="\r"){cell+=char;}}
   row.push(cell);if(row.some(value=>value.trim()))rows.push(row);return rows;
 }
 function csvCell(value:string){return /[",\\n\\r]/.test(value)?'"'+value.replace(/"/g,'""')+'"':value;}
@@ -296,7 +296,7 @@ export default function ProductsPage() {
 
   function downloadBulkTemplate(){
     const sample=["Wireless Headphones","Electronics","999.99","wireless-headphones","Bluetooth headphones with USB-C charging.","1299.99","false","","","Brand=SoundMax;Model=SM-WH500"];
-    const csv=[bulkHeaders.join(","),sample.map(csvCell).join(",")].join("\\r\\n");
+    const csv=[bulkHeaders.join(","),sample.map(csvCell).join(",")].join("\r\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
     const link=document.createElement("a");link.href=url;link.download="clickclickbuy-product-import-template.csv";link.click();URL.revokeObjectURL(url);
   }
