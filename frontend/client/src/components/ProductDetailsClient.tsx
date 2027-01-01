@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Heart, Minus, Plus, ShoppingCart, ShieldCheck, Truck, RotateCcw, PackageCheck, ImageIcon, CheckCircle2 } from "lucide-react";
+import { Heart, Minus, Plus, ShoppingCart, Truck, RotateCcw, PackageCheck, ImageIcon, CheckCircle2 } from "lucide-react";
 import { toast } from "react-toastify";
 import type { ProductType } from "@/types";
 import useCartStore from "@/stores/cartStore";
@@ -212,8 +212,8 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
           <h1 title={product.name}>{product.name}</h1>
           {rating != null && <div className="product-detail__rating"><span aria-hidden="true">★</span><strong>{rating.toFixed(1)}</strong><a href="#product-reviews">{reviews.toLocaleString("en-NG")} reviews</a></div>}
           <div className="product-detail__price-row">
-            <strong>₦{product.price.toLocaleString("en-NG")}</strong>
             {product.compareAtPrice != null && product.compareAtPrice > product.price && <del>₦{product.compareAtPrice.toLocaleString("en-NG")}</del>}
+            <strong>₦{product.price.toLocaleString("en-NG")}</strong>
             {discount != null && discount > 0 && <span>{discount}% off</span>}
           </div>
           <p className="product-detail__description">{product.shortDescription || product.description}</p>
@@ -252,10 +252,7 @@ const ProductDetailsClient = ({ product, selectedColor: initialColor, selectedSi
             <button type="button" className="product-detail__add" onClick={addProduct} disabled={product.stockStatus === "out-of-stock"}><ShoppingCart size={19}/>Add to Cart</button>
             <button type="button" className={`product-detail__wishlist ${saved ? "is-saved" : ""}`} onClick={() => void toggleWishlist()} disabled={savingWishlist} aria-label={saved ? "Remove from wishlist" : "Add to wishlist"} aria-pressed={saved}><Heart size={21} fill={saved ? "currentColor" : "none"}/></button>
           </div>
-          <div className="product-detail__assurances">
-            <div><ShieldCheck/><span>Secure checkout</span></div>
-            <span>Payment options are shown securely at checkout.</span>
-          </div>
+
     
         </div>
       </div>
