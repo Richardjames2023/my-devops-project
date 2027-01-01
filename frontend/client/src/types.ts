@@ -13,6 +13,8 @@ export type ProductType = {
   categorySlug: string;
   shortDescription: string;
   description: string;
+  seoTitle?: string;
+  seoDescription?: string;
   price: number;
   /** Optional merchandising fields supplied by the public catalogue API when available. */
   compareAtPrice?: number | null;
