@@ -374,7 +374,7 @@ export default function PromotionsPage() {
       </aside>
     </section>
 
-    {formOpen&&<Sheet open={formOpen} onOpenChange={setFormOpen}><SheetContent side="right" className="right-3 top-3 bottom-3 h-auto w-[min(calc(100vw-1.5rem),48rem)] max-w-none gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-2xl sm:right-4 sm:top-4 sm:bottom-4 sm:w-[min(calc(100vw-2rem),48rem)]">
+    {formOpen&&<Sheet open={formOpen} onOpenChange={setFormOpen}><SheetContent side="right" className="right-3 top-3 bottom-3 h-auto w-[min(calc(100vw-1.5rem),48rem)] max-w-none gap-0 overflow-hidden rounded-xl border-0 bg-card p-0 shadow-2xl sm:right-4 sm:top-4 sm:bottom-4 sm:w-[min(calc(100vw-2rem),48rem)]">
       <form onSubmit={savePromotion} className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-card">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border/70 bg-card p-5"><div><p className="text-[10px] font-semibold uppercase tracking-widest text-[#4D91FF]">Campaign setup</p><h2 id="promotion-form-title" className="mt-1 text-lg font-semibold">{editing?"Edit promotion":"Create promotion"}</h2><p className="mt-1 text-xs text-muted-foreground">Configure the offer, audience, schedule and checkout rules.</p></div></div>
         <div className="border-b border-border/70 bg-muted/15 px-5 py-4">
