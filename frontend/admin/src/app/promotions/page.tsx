@@ -199,6 +199,10 @@ export default function PromotionsPage() {
 
   useEffect(() => { void loadData(); }, [loadData]);
 
+  useEffect(() => {
+    if (formError) setFormError("");
+  }, [form, formError]);
+
 
   const filteredPromotions = useMemo(() => promotions.filter(promotion => {
     const matchesStatus = statusFilter === "ALL" || promotion.status === statusFilter;
