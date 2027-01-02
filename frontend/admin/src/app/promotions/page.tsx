@@ -7,7 +7,7 @@ import {
   ShoppingBag, Tag, TicketPercent, Truck, X, CalendarDays, Clock,
 } from "lucide-react";
 import {
-  apiRequest, dateTimeLocal, money,
+  dateTimeLocal, money,
   type CatalogCategory, type CatalogProduct, type Promotion, type PromotionDiscountType,
   type PromotionInput, type PromotionMethod, type PromotionPreview, type PromotionStatus,
 } from "@/lib/promotions-api";
