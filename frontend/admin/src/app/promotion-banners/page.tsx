@@ -114,7 +114,7 @@ function DateTimePicker({ label, value, onChange }: { label: string; value: stri
   </div></div>;
 }
 function ImagePreview({ src, alt }: { src: string; alt: string }) {
-  return <Popover><PopoverTrigger asChild><button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-muted/55 px-2.5 text-[11px] font-medium text-muted-foreground hover:bg-muted"><Eye size={13}/>Preview</button></PopoverTrigger><PopoverContent align="start" className="w-72 rounded-xl border-0 p-2 shadow-xl"><img src={src} alt={alt} className="max-h-48 w-full rounded-lg object-contain"/><p className="mt-2 truncate text-[11px] text-muted-foreground">{alt}</p></PopoverContent></Popover>;
+  return <Popover><PopoverTrigger asChild><button type="button" aria-label="Preview banner image" title="Preview image" className="inline-flex size-8 items-center justify-center rounded-lg text-[#0D62F1] transition-colors hover:bg-[#0D62F1]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/25"><Eye size={16}/></button></PopoverTrigger><PopoverContent align="start" className="w-72 rounded-xl border-0 p-2 shadow-xl"><img src={src} alt={alt} className="max-h-48 w-full rounded-lg object-contain"/><p className="mt-2 truncate text-[11px] text-muted-foreground">{alt}</p></PopoverContent></Popover>;
 }
 
 export default function PromotionBannersPage() {
