@@ -271,7 +271,7 @@ export default function PromotionBannersPage() {
     </section>
 
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="right" className="right-3 top-3 bottom-3 h-auto w-[min(calc(100vw-1.5rem),52rem)] max-w-none gap-0 overflow-hidden rounded-xl border-0 bg-card p-0 shadow-2xl sm:right-4 sm:top-4 sm:bottom-4 sm:w-[min(calc(100vw-2rem),52rem)]">
+      <SheetContent side="right" className="right-3 top-3 bottom-3 h-auto w-[min(calc(100vw-1.5rem),44rem)] max-w-none gap-0 overflow-hidden rounded-xl border-0 bg-card p-0 shadow-2xl sm:right-4 sm:top-4 sm:bottom-4 sm:w-[min(calc(100vw-2rem),44rem)] sm:max-w-[44rem]">
         <SheetHeader className="border-b border-border/70 px-5 py-4 sm:px-6">
           <SheetTitle>{editing ? "Edit banner" : "Create banner"}</SheetTitle>
           <SheetDescription>Configure the content and placement without changing storefront layout.</SheetDescription>
