@@ -470,7 +470,7 @@ describe("PostgreSQL promotion management", () => {
       productIds: [productId],
       discountType: "PERCENTAGE",
       discountValue: "10",
-      priority: 2000,
+      priority: 999,
     });
 
     const feed = await listStorefrontPromotions();
