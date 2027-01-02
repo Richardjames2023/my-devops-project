@@ -38,7 +38,7 @@ const AnnouncementBar = () => {
           <span><span className="hidden sm:inline">7-day easy returns</span><span className="sm:hidden">7-day returns</span></span>
         </Link>
 
-        <div aria-label="Explore ClickClickBuy categories" className="group relative col-span-2 row-start-2 block min-w-0 w-full overflow-hidden rounded-md border border-white/10 bg-gradient-to-r from-[#101326] via-[#18264a] to-[#713b35] shadow-inner sm:col-span-1 sm:row-auto">
+        <div aria-label="Explore ClickClickBuy categories" className="shopsphere-ad-window group relative col-span-2 row-start-2 block min-w-0 w-full overflow-hidden rounded-md border border-white/10 bg-gradient-to-r from-[#101326] via-[#18264a] to-[#713b35] shadow-inner sm:col-span-1 sm:row-auto">
           <div className="shopsphere-ad-track flex w-max">
             {[0, 1].map((copy) => (
               <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
