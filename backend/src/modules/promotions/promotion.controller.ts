@@ -15,7 +15,12 @@ function metadata(req: AuthenticatedRequest) {
   const userAgent = req.get("user-agent");
   return { ...(req.ip ? { ipAddress: req.ip } : {}), ...(userAgent ? { userAgent } : {}) };
 }
-export async function storefront(_req: AuthenticatedRequest, res: Response): Promise<void> {\n  const promotions = await listStorefrontPromotions();\n  res.status(200).json({ message: "Storefront promotions retrieved successfully", promotions });\n}\n\nexport async function create(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function storefront(_req: AuthenticatedRequest, res: Response): Promise<void> {
+  const promotions = await listStorefrontPromotions();
+  res.status(200).json({ message: "Storefront promotions retrieved successfully", promotions });
+}
+
+export async function create(req: AuthenticatedRequest, res: Response): Promise<void> {
   const parsed = createPromotionSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: "Validation failed", errors: z.flattenError(parsed.error).fieldErrors });
