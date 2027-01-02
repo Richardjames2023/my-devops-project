@@ -166,6 +166,7 @@ export default function PromotionsPage() {
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [formStep, setFormStep] = useState(1);
+  const [formError, setFormError] = useState("");
   const [editing, setEditing] = useState<Promotion | null>(null);
   const [form, setForm] = useState<PromotionForm>(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -214,7 +215,7 @@ export default function PromotionsPage() {
 
 
   function openCreate() {
-    setEditing(null); setForm(emptyForm()); setFormStep(1); setError(""); setNotice(""); setFormOpen(true);
+    setEditing(null); setForm(emptyForm()); setFormStep(1); setFormError(""); setError(""); setNotice(""); setFormOpen(true);
   }
 
   async function openEdit(promotion: Promotion) {
@@ -224,6 +225,7 @@ export default function PromotionsPage() {
       setEditing(result.promotion);
       setForm(toForm(result.promotion));
       setFormStep(1);
+      setFormError("");
       setFormOpen(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load this campaign.");
@@ -242,10 +244,10 @@ export default function PromotionsPage() {
   async function savePromotion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(""); setNotice("");
-    if (form.name.trim().length < 2) { setFormStep(1); setError("Enter a campaign name with at least 2 characters."); return; }
-    if (form.applicationMethod === "CODE" && !/^[A-Z0-9_-]{3,40}$/.test(form.code.trim().toUpperCase())) { setFormStep(1); setError("Enter a valid promotion code (3–40 letters, numbers, underscores or hyphens)."); return; }
-    if (form.discountType !== "FREE_DELIVERY" && (!(Number(form.discountValue) > 0) || (form.discountType === "PERCENTAGE" && Number(form.discountValue) > 100))) { setFormStep(1); setError("Enter a valid discount value."); return; }
-    if (!form.startsAt || !form.endsAt || new Date(form.endsAt) <= new Date(form.startsAt)) { setFormStep(3); setError("The campaign end date and time must be after the start date and time."); return; }
+    if (form.name.trim().length < 2) { setFormStep(1); setFormError("Enter a campaign name with at least 2 characters."); return; }
+    if (form.applicationMethod === "CODE" && !/^[A-Z0-9_-]{3,40}$/.test(form.code.trim().toUpperCase())) { setFormStep(1); setFormError("Enter a valid promotion code (3–40 letters, numbers, underscores or hyphens)."); return; }
+    if (form.discountType !== "FREE_DELIVERY" && (!(Number(form.discountValue) > 0) || (form.discountType === "PERCENTAGE" && Number(form.discountValue) > 100))) { setFormStep(1); setFormError("Enter a valid discount value."); return; }
+    if (!form.startsAt || !form.endsAt || new Date(form.endsAt) <= new Date(form.startsAt)) { setFormStep(3); setFormError("The campaign end date and time must be after the start date and time."); return; }
     setSaving(true);
     try {
       const payload = formPayload(form);
@@ -259,7 +261,7 @@ export default function PromotionsPage() {
       setFormOpen(false);
       await loadData();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save this promotion.");
+      setFormError(cause instanceof Error ? cause.message : "Could not save this promotion.");
     } finally {
       setSaving(false);
     }
@@ -379,7 +381,7 @@ export default function PromotionsPage() {
               { number: 3, label: "Schedule" },
               { number: 4, label: "Review" },
             ].map(item => (
-              <button key={item.number} type="button" onClick={() => setFormStep(item.number)} disabled={item.number > formStep} className={`min-w-0 border-t-2 pt-2 text-left transition-colors ${formStep >= item.number ? "border-[#0D62F1] text-foreground" : "border-muted text-muted-foreground"}`}>
+              <button key={item.number} type="button" onClick={() => { setFormStep(item.number); setFormError(""); }} className={`min-w-0 border-t-2 pt-2 text-left transition-colors ${formStep >= item.number ? "border-[#0D62F1] text-foreground" : "border-muted text-muted-foreground"}`}>
                 <span className="block text-[10px] font-semibold">{String(item.number).padStart(2, "0")}</span>
                 <span className="mt-1 block truncate text-[11px] font-medium">{item.label}</span>
               </button>
@@ -387,6 +389,7 @@ export default function PromotionsPage() {
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8">
+          {formError && <div role="alert" className="mb-5 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"><X size={14} className="mt-0.5 shrink-0"/><span>{formError}</span></div>}
           {formStep === 1 && <div className="mx-auto max-w-2xl space-y-6">
             <div><h3 className="text-sm font-semibold">Define the offer</h3><p className="mt-1 text-xs text-muted-foreground">Give the campaign a name and choose how customers receive the discount.</p></div>
             <section className="space-y-4">
@@ -432,14 +435,14 @@ export default function PromotionsPage() {
               {formStep > 1 && <button type="button" onClick={()=>setFormStep(step=>step-1)} className="h-10 rounded-lg border border-border px-4 text-xs font-medium hover:bg-muted">Back</button>}
               {formStep < 4 ? <button type="button" onClick={()=>{
                 if(formStep===1){
-                  if(form.name.trim().length<2){setError("Enter a campaign name with at least 2 characters.");return;}
-                  if(form.applicationMethod==="CODE"&&!/^[A-Z0-9_-]{3,40}$/.test(form.code.trim().toUpperCase())){setError("Enter a valid promotion code (3–40 letters, numbers, underscores or hyphens).");return;}
-                  if(form.discountType!=="FREE_DELIVERY"&&(!(Number(form.discountValue)>0)||(form.discountType==="PERCENTAGE"&&Number(form.discountValue)>100))){setError("Enter a valid discount value.");return;}
+                  if(form.name.trim().length<2){setFormError("Enter a campaign name with at least 2 characters.");return;}
+                  if(form.applicationMethod==="CODE"&&!/^[A-Z0-9_-]{3,40}$/.test(form.code.trim().toUpperCase())){setFormError("Enter a valid promotion code (3–40 letters, numbers, underscores or hyphens).");return;}
+                  if(form.discountType!=="FREE_DELIVERY"&&(!(Number(form.discountValue)>0)||(form.discountType==="PERCENTAGE"&&Number(form.discountValue)>100))){setFormError("Enter a valid discount value.");return;}
                 }
                 if(formStep===3){
-                  if(!form.startsAt||!form.endsAt||new Date(form.endsAt)<=new Date(form.startsAt)){setError("The campaign end date and time must be after the start date and time.");return;}
+                  if(!form.startsAt||!form.endsAt||new Date(form.endsAt)<=new Date(form.startsAt)){setFormError("The campaign end date and time must be after the start date and time.");return;}
                 }
-                setError("");setFormStep(step=>step+1);
+                setFormError("");setFormStep(step=>step+1);
               }} className="h-10 rounded-lg bg-[#0D62F1] px-5 text-xs font-semibold text-white hover:bg-[#0b55d2]">Continue</button> : <button type="submit" disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-5 text-xs font-semibold text-white hover:bg-[#0b55d2] disabled:opacity-60">{saving&&<Loader2 size={14} className="animate-spin" />}{editing?"Save changes":"Create campaign"}</button>}
             </div>
           </div>
