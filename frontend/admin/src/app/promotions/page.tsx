@@ -22,7 +22,8 @@ type PromotionForm = {
   name: string; description: string; applicationMethod: PromotionMethod; code: string;
   discountType: PromotionDiscountType; discountValue: string; maxDiscountAmount: string;
   minimumSubtotal: string; minimumQuantity: string; usageLimit: string; perCustomerLimit: string;
-  priority: string; isStackable: boolean; startsAt: string; endsAt: string; status: PromotionStatus;
+  priority: string; isFeatured: boolean; storefrontPriority: string;
+  isStackable: boolean; startsAt: string; endsAt: string; status: PromotionStatus;
   productIds: string[]; categoryIds: string[];
 };
 
@@ -47,7 +48,8 @@ function emptyForm(): PromotionForm {
     name: "", description: "", applicationMethod: "AUTOMATIC", code: "",
     discountType: "PERCENTAGE", discountValue: "10", maxDiscountAmount: "",
     minimumSubtotal: "0", minimumQuantity: "", usageLimit: "", perCustomerLimit: "",
-    priority: "0", isStackable: false, startsAt: localDate(), endsAt: localDate(7),
+    priority: "0", isFeatured: false, storefrontPriority: "0",
+    isStackable: false, startsAt: localDate(), endsAt: localDate(7),
     status: "DRAFT", productIds: [], categoryIds: [],
   };
 }
@@ -66,6 +68,8 @@ function toForm(promotion: Promotion): PromotionForm {
     usageLimit: promotion.usageLimit == null ? "" : String(promotion.usageLimit),
     perCustomerLimit: promotion.perCustomerLimit == null ? "" : String(promotion.perCustomerLimit),
     priority: String(promotion.priority),
+    isFeatured: promotion.isFeatured,
+    storefrontPriority: String(promotion.storefrontPriority),
     isStackable: promotion.isStackable,
     startsAt: dateTimeLocal(promotion.startsAt),
     endsAt: dateTimeLocal(promotion.endsAt),
@@ -89,6 +93,8 @@ function formPayload(form: PromotionForm): PromotionInput {
     usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
     perCustomerLimit: form.perCustomerLimit ? Number(form.perCustomerLimit) : null,
     priority: Number(form.priority || 0),
+    isFeatured: form.isFeatured,
+    storefrontPriority: Number(form.storefrontPriority || 0),
     isStackable: form.isStackable,
     startsAt: new Date(form.startsAt).toISOString(),
     endsAt: new Date(form.endsAt).toISOString(),
@@ -423,6 +429,14 @@ export default function PromotionsPage() {
           {formStep === 3 && <div className="mx-auto max-w-2xl space-y-6">
             <div><h3 className="text-sm font-semibold">Set campaign timing and limits</h3><p className="mt-1 text-xs text-muted-foreground">Choose when the campaign is available and control its usage.</p></div>
             <section className="space-y-4"><h3 className="text-xs font-semibold">Schedule and status</h3><div className="grid gap-4 sm:grid-cols-2"><DateTimePicker label="Starts at" value={form.startsAt} onChange={value=>setForm({...form,startsAt:value})}/><DateTimePicker label="Ends at" value={form.endsAt} onChange={value=>setForm({...form,endsAt:value})}/></div><Field label="Campaign status"><StyledSelect value={form.status} onChange={value=>setForm({...form,status:value as PromotionStatus})} options={STATUSES.filter(status=>status!=="ENDED").map(status=>({value:status,label:status.charAt(0)+status.slice(1).toLowerCase()}))}/></Field><p className="rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">A campaign is only eligible at checkout while its status is Active and the current time falls inside its schedule.</p></section>
+            <section className="space-y-4 border-t border-border/60 pt-5">
+              <div><h3 className="text-xs font-semibold">Storefront merchandising</h3><p className="mt-1 text-xs text-muted-foreground">These settings control storefront placement only; checkout priority remains unchanged.</p></div>
+              <label className="flex items-center justify-between gap-4 rounded-lg bg-muted/40 p-3">
+                <span><span className="block text-xs font-semibold">Feature this promotion</span><span className="mt-1 block text-[11px] text-muted-foreground">Place this campaign ahead of non-featured promotions in the storefront strip.</span></span>
+                <input type="checkbox" checked={form.isFeatured} onChange={event=>setForm({...form,isFeatured:event.target.checked})} className="h-4 w-4 accent-[#0D62F1]"/>
+              </label>
+              <Field label="Storefront display priority" hint="Higher values appear first among promotions with the same featured status. Range: -1000 to 1000."><input type="number" min="-1000" max="1000" step="1" value={form.storefrontPriority} onChange={event=>setForm({...form,storefrontPriority:event.target.value})} className={inputClass}/></Field>
+            </section>
             <section className="space-y-4 border-t border-border/60 pt-5"><h3 className="text-xs font-semibold">Usage controls</h3><div className="grid gap-4 sm:grid-cols-2"><Field label="Global usage limit"><input type="number" min="1" step="1" value={form.usageLimit} onChange={event=>setForm({...form,usageLimit:event.target.value})} className={inputClass} placeholder="Unlimited"/></Field><Field label="Per-customer limit"><input type="number" min="1" step="1" value={form.perCustomerLimit} onChange={event=>setForm({...form,perCustomerLimit:event.target.value})} className={inputClass} placeholder="Unlimited"/></Field></div><Field label="Priority" hint="Higher priority campaigns are considered first at checkout."><input type="number" min="-1000" max="1000" step="1" value={form.priority} onChange={event=>setForm({...form,priority:event.target.value})} className={inputClass}/></Field><label className="flex cursor-pointer items-start gap-3 rounded-lg bg-muted/30 p-3"><input type="checkbox" checked={form.isStackable} onChange={event=>setForm({...form,isStackable:event.target.checked})} className="mt-0.5 h-4 w-4 accent-[#0D62F1]"/><span><span className="block text-xs font-medium">Allow stacking</span><span className="mt-1 block text-[11px] leading-4 text-muted-foreground">Checkout may continue to consider lower-priority campaigns after applying this one.</span></span></label></section>
           </div>}
           {formStep === 4 && <div className="mx-auto max-w-2xl space-y-5">
