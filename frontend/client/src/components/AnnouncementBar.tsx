@@ -77,15 +77,19 @@ const AnnouncementBar = () => {
     }
 
     void loadPromotionalProducts();
-    const marqueeProducts = Array.from(
-    { length: Math.max(1, Math.ceil(1400 / (promotionalProducts.length * 280))) },
-    () => promotionalProducts,
-  ).flat();
 
-  return () => {
+    return () => {
       active = false;
     };
   }, []);
+
+  const repeatCount = promotionalProducts.length > 0
+    ? Math.max(1, Math.ceil(1400 / (promotionalProducts.length * 280)))
+    : 1;
+  const marqueeProducts = Array.from(
+    { length: repeatCount },
+    () => promotionalProducts,
+  ).flat();
 
   return (
     <div className="bg-[var(--shop-navy)] text-white">
