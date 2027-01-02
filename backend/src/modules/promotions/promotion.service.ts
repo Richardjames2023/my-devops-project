@@ -269,3 +269,123 @@ export async function retirePromotion(
     return promotion;
   });
 }
+
+
+/**
+ * Public storefront feed for automatic percentage campaigns.
+ * Cart-threshold, code-only, fixed-amount and free-delivery campaigns are
+ * intentionally excluded because they cannot be represented as a reliable
+ * per-product markdown in the announcement strip.
+ */
+export async function listStorefrontPromotions() {
+  const now = new Date();
+  const promotions = await prisma.promotion.findMany({
+    where: {
+      status: "ACTIVE",
+      applicationMethod: "AUTOMATIC",
+      discountType: "PERCENTAGE",
+      discountValue: { gt: 0 },
+      minimumSubtotal: 0,
+      minimumQuantity: null,
+      startsAt: { lte: now },
+      endsAt: { gt: now },
+    },
+    orderBy: [{ priority: "desc" }, { createdAt: "asc" }, { id: "asc" }],
+    include: {
+      productTargets: {
+        where: {
+          product: { isActive: true, category: { isActive: true } },
+        },
+        include: {
+          product: {
+            select: {
+              id: true, name: true, slug: true, basePrice: true,
+              compareAtPrice: true,
+              images: {
+                where: { productVariantId: null },
+                orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+                take: 1,
+                select: { url: true, altText: true },
+              },
+            },
+          },
+        },
+      },
+      categoryTargets: {
+        include: {
+          category: {
+            select: {
+              isActive: true,
+              products: {
+                where: { isActive: true },
+                select: {
+                  id: true, name: true, slug: true, basePrice: true,
+                  compareAtPrice: true,
+                  images: {
+                    where: { productVariantId: null },
+                    orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+                    take: 1,
+                    select: { url: true, altText: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      _count: {
+        select: {
+          redemptions: {
+            where: { status: { in: ["RESERVED", "REDEEMED"] } },
+          },
+        },
+      },
+    },
+  });
+
+  const feed = [];
+  for (const promotion of promotions) {
+    if (promotion.usageLimit !== null && promotion._count.redemptions >= promotion.usageLimit) continue;
+
+    const targetedProducts = [
+      ...promotion.productTargets.map((target) => target.product),
+      ...promotion.categoryTargets.flatMap((target) =>
+        target.category.isActive ? target.category.products : [],
+      ),
+    ];
+    const uniqueProducts = new Map(targetedProducts.map((product) => [product.id, product]));
+
+    for (const product of uniqueProducts.values()) {
+      const price = Number(product.basePrice);
+      if (!Number.isFinite(price) || price <= 0) continue;
+      const rawDiscount = price * Number(promotion.discountValue) / 100;
+      const discount = promotion.maxDiscountAmount === null
+        ? rawDiscount
+        : Math.min(rawDiscount, Number(promotion.maxDiscountAmount));
+      const salePrice = Math.max(price - discount, 0);
+      if (discount <= 0 || salePrice >= price) continue;
+
+      feed.push({
+        promotionId: promotion.id,
+        promotionName: promotion.name,
+        priority: promotion.priority,
+        discountType: "PERCENTAGE" as const,
+        discountValue: Number(promotion.discountValue),
+        maxDiscountAmount: promotion.maxDiscountAmount?.toFixed(2) ?? null,
+        product: {
+          id: product.id,
+          name: product.name,
+          slug: product.slug,
+          price: product.basePrice.toFixed(2),
+          promotionalPrice: salePrice.toFixed(2),
+          discountAmount: discount.toFixed(2),
+          image: product.images[0] ?? null,
+        },
+        startsAt: promotion.startsAt,
+        endsAt: promotion.endsAt,
+      });
+    }
+  }
+
+  return feed;
+}
