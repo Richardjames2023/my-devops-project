@@ -260,6 +260,11 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   will-change: transform;
 }
 
+.shopsphere-ad-window {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+}
+
 .shopsphere-ad-track:hover { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
