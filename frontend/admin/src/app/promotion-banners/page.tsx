@@ -131,6 +131,7 @@ export default function PromotionBannersPage() {
   const [editing, setEditing] = useState<PromotionBanner | null>(null);
   const [desktopImage, setDesktopImage] = useState<File | null>(null);
   const [mobileImage, setMobileImage] = useState<File | null>(null);
+  const [targetUrlManuallyEdited, setTargetUrlManuallyEdited] = useState(false);
   const form = useForm<BannerFormValues>({
     resolver: zodResolver(bannerSchema), defaultValues: emptyForm(),
     mode: "onSubmit", reValidateMode: "onChange",
@@ -162,7 +163,7 @@ export default function PromotionBannersPage() {
   }), [banners, positionFilter, statusFilter, search]);
 
   function create() {
-    setEditing(null); form.reset(emptyForm()); setDesktopImage(null); setMobileImage(null);
+    setEditing(null); form.reset(emptyForm()); setDesktopImage(null); setMobileImage(null); setTargetUrlManuallyEdited(false);
     setError(""); setNotice(""); setOpen(true);
   }
   async function edit(item: PromotionBanner) {
@@ -270,14 +271,14 @@ export default function PromotionBannersPage() {
     </section>
 
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="right" className="right-3 top-3 bottom-3 h-auto w-[min(calc(100vw-1.5rem),48rem)] max-w-none gap-0 overflow-hidden rounded-xl border-0 bg-card p-0 shadow-2xl sm:right-4 sm:top-4 sm:bottom-4 sm:w-[min(calc(100vw-2rem),48rem)]">
+      <SheetContent side="right" className="right-3 top-3 bottom-3 h-auto w-[min(calc(100vw-1.5rem),52rem)] max-w-none gap-0 overflow-hidden rounded-xl border-0 bg-card p-0 shadow-2xl sm:right-4 sm:top-4 sm:bottom-4 sm:w-[min(calc(100vw-2rem),52rem)]">
         <SheetHeader className="border-b border-border/70 px-5 py-4 sm:px-6">
           <SheetTitle>{editing ? "Edit banner" : "Create banner"}</SheetTitle>
           <SheetDescription>Configure the content and placement without changing storefront layout.</SheetDescription>
         </SheetHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(save)} className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-card">
-            <div className="mx-auto w-full max-w-[680px] flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
+            <div className="mx-auto w-full min-w-0 max-w-[720px] flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-4 sm:px-6">
               <section className="space-y-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Placement and schedule</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -312,9 +313,9 @@ export default function PromotionBannersPage() {
               <section className="space-y-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Links and calls to action</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="sm:col-span-2"><FormField control={form.control} name="targetUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Banner target URL</FormLabel><FormControl><Input {...field} placeholder="/category/... or https://..." className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/></div>
+                  <div className="sm:col-span-2"><FormField control={form.control} name="targetUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Banner target URL</FormLabel><FormControl><Input {...field} onChange={event => { setTargetUrlManuallyEdited(true); field.onChange(event); }} placeholder="Automatically follows the primary CTA URL; edit to override" className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/></div>
                   <FormField control={form.control} name="primaryCtaLabel" render={({field}) => <FormItem className={fieldClass}><FormLabel>Primary CTA label</FormLabel><FormControl><Input {...field} maxLength={60} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
-                  <FormField control={form.control} name="primaryCtaUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Primary CTA URL</FormLabel><FormControl><Input {...field} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="primaryCtaUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Primary CTA URL</FormLabel><FormControl><Input {...field} onChange={event => { const value = event.target.value; field.onChange(value); if (!targetUrlManuallyEdited) form.setValue("targetUrl", value, { shouldDirty: true, shouldValidate: true }); }} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
                   <FormField control={form.control} name="secondaryCtaLabel" render={({field}) => <FormItem className={fieldClass}><FormLabel>Secondary CTA label</FormLabel><FormControl><Input {...field} maxLength={60} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
                   <FormField control={form.control} name="secondaryCtaUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Secondary CTA URL</FormLabel><FormControl><Input {...field} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
                 </div>
