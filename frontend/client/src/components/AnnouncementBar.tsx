@@ -77,7 +77,12 @@ const AnnouncementBar = () => {
     }
 
     void loadPromotionalProducts();
-    return () => {
+    const marqueeProducts = Array.from(
+    { length: Math.max(1, Math.ceil(1400 / (promotionalProducts.length * 280))) },
+    () => promotionalProducts,
+  ).flat();
+
+  return () => {
       active = false;
     };
   }, []);
@@ -98,7 +103,7 @@ const AnnouncementBar = () => {
                   {marqueeProducts.map((product, index) => (
                     <Link
                       href={`/products/${product.slug}`}
-                      key={product.id}
+                      key={`${product.id}-${index}`}
                       tabIndex={copy === 1 ? -1 : 0}
                       className="flex h-12 w-[220px] shrink-0 items-center gap-2.5 px-3 transition-colors hover:bg-white/10 sm:h-14 sm:w-[280px] sm:gap-3 sm:px-3.5"
                     >
