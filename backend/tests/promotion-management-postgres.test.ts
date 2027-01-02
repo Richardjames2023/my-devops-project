@@ -462,6 +462,8 @@ describe("PostgreSQL promotion management", () => {
       discountValue: "20",
       maxDiscountAmount: "100",
       priority: 1000,
+      isFeatured: true,
+      storefrontPriority: 75,
     });
 
     const codePromotion = await create({
@@ -479,6 +481,8 @@ describe("PostgreSQL promotion management", () => {
     expect(matching).toHaveLength(1);
     expect(matching[0]).toMatchObject({
       promotionId: promotion.id,
+      isFeatured: true,
+      storefrontPriority: 75,
       discountType: "PERCENTAGE",
       discountValue: 20,
       maxDiscountAmount: "100.00",
