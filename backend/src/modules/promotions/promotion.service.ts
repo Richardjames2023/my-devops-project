@@ -353,7 +353,24 @@ export async function listStorefrontPromotions() {
         target.category.isActive ? target.category.products : [],
       ),
     ];
-    const uniqueProducts = new Map(targetedProducts.map((product) => [product.id, product]));
+    // Campaigns without explicit product/category targets apply to the whole
+    // active catalog, matching checkout eligibility semantics.
+    const products = targetedProducts.length > 0
+      ? targetedProducts
+      : await prisma.product.findMany({
+          where: { isActive: true, category: { isActive: true } },
+          select: {
+            id: true, name: true, slug: true, basePrice: true,
+            compareAtPrice: true,
+            images: {
+              where: { productVariantId: null },
+              orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+              take: 1,
+              select: { url: true, altText: true },
+            },
+          },
+        });
+    const uniqueProducts = new Map(products.map((product) => [product.id, product]));
 
     for (const product of uniqueProducts.values()) {
       const price = Number(product.basePrice);
