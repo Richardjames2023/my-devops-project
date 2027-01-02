@@ -13,7 +13,8 @@ function auditValues(value: {
   discountType: string; discountValue: Prisma.Decimal | null;
   maxDiscountAmount: Prisma.Decimal | null; minimumSubtotal: Prisma.Decimal;
   minimumQuantity: number | null; usageLimit: number | null;
-  perCustomerLimit: number | null; priority: number; isStackable: boolean;
+  perCustomerLimit: number | null; priority: number; isFeatured: boolean;
+  storefrontPriority: number; isStackable: boolean;
   startsAt: Date; endsAt: Date; status: string;
 }) {
   return {
@@ -22,7 +23,8 @@ function auditValues(value: {
     maxDiscountAmount: value.maxDiscountAmount?.toString() ?? null,
     minimumSubtotal: value.minimumSubtotal.toString(), minimumQuantity: value.minimumQuantity,
     usageLimit: value.usageLimit, perCustomerLimit: value.perCustomerLimit,
-    priority: value.priority, isStackable: value.isStackable,
+    priority: value.priority, isFeatured: value.isFeatured,
+    storefrontPriority: value.storefrontPriority, isStackable: value.isStackable,
     startsAt: value.startsAt.toISOString(), endsAt: value.endsAt.toISOString(), status: value.status,
   } satisfies Prisma.InputJsonObject;
 }
@@ -41,6 +43,8 @@ function promotionData(input: CreatePromotionInput | UpdatePromotionInput) {
     ...(input.usageLimit !== undefined ? { usageLimit: input.usageLimit } : {}),
     ...(input.perCustomerLimit !== undefined ? { perCustomerLimit: input.perCustomerLimit } : {}),
     ...(input.priority !== undefined ? { priority: input.priority } : {}),
+    ...(input.isFeatured !== undefined ? { isFeatured: input.isFeatured } : {}),
+    ...(input.storefrontPriority !== undefined ? { storefrontPriority: input.storefrontPriority } : {}),
     ...(input.isStackable !== undefined ? { isStackable: input.isStackable } : {}),
     ...(input.startsAt !== undefined ? { startsAt: new Date(input.startsAt) } : {}),
     ...(input.endsAt !== undefined ? { endsAt: new Date(input.endsAt) } : {}),
@@ -76,6 +80,8 @@ export async function createPromotion(
           discountType: input.discountType,
           minimumSubtotal: decimal(input.minimumSubtotal),
           priority: input.priority,
+          isFeatured: input.isFeatured,
+          storefrontPriority: input.storefrontPriority,
           isStackable: input.isStackable,
           startsAt: new Date(input.startsAt),
           endsAt: new Date(input.endsAt),
@@ -290,7 +296,13 @@ export async function listStorefrontPromotions() {
       startsAt: { lte: now },
       endsAt: { gt: now },
     },
-    orderBy: [{ priority: "desc" }, { createdAt: "asc" }, { id: "asc" }],
+    orderBy: [
+      { isFeatured: "desc" },
+      { storefrontPriority: "desc" },
+      { priority: "desc" },
+      { createdAt: "asc" },
+      { id: "asc" },
+    ],
     include: {
       productTargets: {
         where: {
@@ -386,6 +398,8 @@ export async function listStorefrontPromotions() {
         promotionId: promotion.id,
         promotionName: promotion.name,
         priority: promotion.priority,
+        isFeatured: promotion.isFeatured,
+        storefrontPriority: promotion.storefrontPriority,
         discountType: "PERCENTAGE" as const,
         discountValue: Number(promotion.discountValue),
         maxDiscountAmount: promotion.maxDiscountAmount?.toFixed(2) ?? null,
