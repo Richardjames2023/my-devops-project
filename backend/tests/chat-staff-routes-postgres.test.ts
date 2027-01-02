@@ -19,12 +19,14 @@ const pool = new Pool({ connectionString: databaseUrl, max: 4 });
 const [
   { default: app },
   { generateAccessToken },
-  { createConversation, requestHumanHandoff },
+  { createConversation, requestHumanHandoff, sendCustomerMessage },
+  { updateChatAgentPresence },
   { disconnectDatabase },
 ] = await Promise.all([
   import("../src/app"),
   import("../src/common/utils/jwt"),
   import("../src/modules/chat/chat.service"),
+  import("../src/modules/chat/staff-chat.service"),
   import("../src/infrastructure/prisma/client"),
 ]);
 
@@ -34,6 +36,7 @@ type Actor = { id: string; token: string };
 const customerIds: string[] = [];
 const staffIds: string[] = [];
 const roleIds: string[] = [];
+const rolePermissionIds: string[] = [];
 const conversationIds: string[] = [];
 const permissionNames = ["chat.read", "chat.assign"] as const;
 
@@ -57,6 +60,7 @@ async function createActor(input: {
   identityType: Identity;
   permissions?: string[];
   status?: "ACTIVE" | "SUSPENDED";
+  roleName?: string;
 }): Promise<Actor> {
   const id = randomUUID();
 
@@ -77,23 +81,42 @@ async function createActor(input: {
       [id, `chat-route-${id}@test.local`, input.status ?? "ACTIVE"],
     );
 
-    const roleId = randomUUID();
-    roleIds.push(roleId);
-    await pool.query(
-      `INSERT INTO roles (id, name, "createdAt", "updatedAt")
-       VALUES ($1, $2, NOW(), NOW())`,
-      [roleId, `CHAT_ROUTE_TEST_${roleId.replace(/-/g, "")}`],
-    );
+    const roleName = input.roleName ?? `CHAT_ROUTE_TEST_${randomUUID().replace(/-/g, "")}`;
+    const existingRole = await pool.query("SELECT id FROM roles WHERE name = $1", [roleName]);
+    let roleId: string;
+    const createdRole = existingRole.rows.length === 0;
+    if (createdRole) {
+      roleId = randomUUID();
+      roleIds.push(roleId);
+      await pool.query(
+        `INSERT INTO roles (id, name, "createdAt", "updatedAt")
+         VALUES ($1, $2, NOW(), NOW())`,
+        [roleId, roleName],
+      );
+    } else {
+      roleId = existingRole.rows[0].id as string;
+    }
 
     const permissions = await ensureChatPermissions();
+    // Reused seeded roles must receive any grants required by this fixture too.
+    // authorize() deliberately resolves permissions from the database, never
+    // from the JWT claims generated below.
     for (const permissionName of input.permissions ?? []) {
       const permissionId = permissions.get(permissionName);
       if (!permissionId) throw new Error(`Permission ${permissionName} is unavailable`);
-      await pool.query(
-        `INSERT INTO role_permissions (id, "roleId", "permissionId", "createdAt")
-         VALUES ($1, $2, $3, NOW())`,
-        [randomUUID(), roleId, permissionId],
+      const existingGrant = await pool.query(
+        'SELECT id FROM role_permissions WHERE "roleId" = $1 AND "permissionId" = $2',
+        [roleId, permissionId],
       );
+      if (existingGrant.rows.length === 0) {
+        const grantId = randomUUID();
+        rolePermissionIds.push(grantId);
+        await pool.query(
+          `INSERT INTO role_permissions (id, "roleId", "permissionId", "createdAt")
+           VALUES ($1, $2, $3, NOW())`,
+          [grantId, roleId, permissionId],
+        );
+      }
     }
 
     await pool.query(
@@ -135,6 +158,7 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
   let readOnlyStaff: Actor;
   let unauthorizedStaff: Actor;
   let suspendedStaff: Actor;
+  let businessOwner: Actor;
   let conversationId: string;
 
   beforeAll(async () => {
@@ -144,7 +168,7 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
     }
 
     await ensureChatPermissions();
-    [customer, fullyAuthorizedStaff, readOnlyStaff, unauthorizedStaff, suspendedStaff] =
+    [customer, fullyAuthorizedStaff, readOnlyStaff, unauthorizedStaff, suspendedStaff, businessOwner] =
       await Promise.all([
         createActor({ identityType: "CUSTOMER" }),
         createActor({ identityType: "STAFF", permissions: ["chat.read", "chat.assign"] }),
@@ -155,13 +179,18 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
           permissions: ["chat.read", "chat.assign"],
           status: "SUSPENDED",
         }),
+        createActor({ identityType: "STAFF", permissions: ["chat.read", "chat.assign"], roleName: "BUSINESS_OWNER" }),
       ]);
 
     conversationId = await createWaitingConversation(customer);
+    await pool.query('UPDATE chat_conversations SET "assigned_agent_id" = $2 WHERE id = $1', [conversationId, readOnlyStaff.id]);
   });
 
   afterAll(async () => {
     try {
+      if (rolePermissionIds.length) {
+        await pool.query("DELETE FROM role_permissions WHERE id = ANY($1::uuid[])", [rolePermissionIds]);
+      }
       if (conversationIds.length) {
         await pool.query(
           "DELETE FROM chat_conversations WHERE id = ANY($1::uuid[])",
@@ -211,9 +240,14 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
       .set("Authorization", `Bearer ${unauthorizedStaff.token}`)
       .expect(403);
 
-    const usageReport = await request(app)
+    await request(app)
       .get("/api/v1/staff/chat/usage")
       .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(403);
+
+    const usageReport = await request(app)
+      .get("/api/v1/staff/chat/usage")
+      .set("Authorization", `Bearer ${businessOwner.token}`)
       .expect(200);
 
     expect(usageReport.body.data).toMatchObject({
@@ -229,7 +263,7 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
 
     await request(app)
       .get("/api/v1/staff/chat/usage?from=not-a-date")
-      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .set("Authorization", `Bearer ${businessOwner.token}`)
       .expect(400);
 
     const response = await request(app)
@@ -326,6 +360,110 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
       .expect(400);
   });
 
+  it("filters unread conversations server-side and paginates in the selected activity order", async () => {
+    const fixtures = await Promise.all([
+      createActor({ identityType: "CUSTOMER" }),
+      createActor({ identityType: "CUSTOMER" }),
+      createActor({ identityType: "CUSTOMER" }),
+    ]);
+    const ids = await Promise.all(fixtures.map(createWaitingConversation));
+    await Promise.all(ids.map((id) => pool.query('UPDATE chat_conversations SET "assigned_agent_id" = $2 WHERE id = $1', [id, readOnlyStaff.id])));
+    const fixtureTimes = [
+      "2024-01-01T00:00:00.000Z",
+      "2024-01-02T00:00:00.000Z",
+      "2024-01-03T00:00:00.000Z",
+    ];
+
+    for (let index = 0; index < fixtures.length; index += 1) {
+      await pool.query(
+        'UPDATE users SET "firstName" = \'QueueFixture\' WHERE id = $1',
+        [fixtures[index].id],
+      );
+      await sendCustomerMessage(
+        { type: "CUSTOMER", id: fixtures[index].id },
+        ids[index],
+        { content: `Unread queue fixture ${index}`, clientMessageId: randomUUID() },
+      );
+      await pool.query(
+        'UPDATE chat_conversations SET "last_message_at" = $2::timestamptz WHERE id = $1',
+        [ids[index], fixtureTimes[index]],
+      );
+    }
+
+    await request(app)
+      .post(`/api/v1/staff/chat/conversations/${ids[1]}/read`)
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+
+    const allSorted = await request(app)
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&search=QueueFixture&limit=3&sort=OLDEST")
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+
+    expect(allSorted.body.data.items.map((item: { id: string }) => item.id)).toEqual(ids);
+    expect(allSorted.body.data.counts.waiting).toBe(3);
+
+    const newestSorted = await request(app)
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&search=QueueFixture&limit=3&sort=NEWEST")
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+    expect(newestSorted.body.data.items.map((item: { id: string }) => item.id)).toEqual([...ids].reverse());
+
+    const unreadFirstPage = await request(app)
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&search=QueueFixture&unreadOnly=true&sort=OLDEST&limit=1")
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+
+    expect(unreadFirstPage.body.data.items.map((item: { id: string }) => item.id)).toEqual([ids[0]]);
+    expect(unreadFirstPage.body.data.items[0].unreadCount).toBe(1);
+    expect(unreadFirstPage.body.data.counts.waiting).toBe(3);
+    expect(unreadFirstPage.body.data.nextCursor).toBe(ids[0]);
+
+    const unreadSecondPage = await request(app)
+      .get(`/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&search=QueueFixture&unreadOnly=true&sort=OLDEST&limit=1&cursor=${unreadFirstPage.body.data.nextCursor}`)
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+
+    expect(unreadSecondPage.body.data.items.map((item: { id: string }) => item.id)).toEqual([ids[2]]);
+    expect(unreadSecondPage.body.data.items[0].unreadCount).toBe(1);
+    expect(unreadSecondPage.body.data.nextCursor).toBeNull();
+  });
+
+  it("hides unassigned and other-agent conversations from support staff while the business owner can see them", async () => {
+    const otherCustomer = await createActor({ identityType: "CUSTOMER" });
+    const unassignedId = await createWaitingConversation(otherCustomer);
+    const otherAgentCustomer = await createActor({ identityType: "CUSTOMER" });
+    const otherAgentConversationId = await createWaitingConversation(otherAgentCustomer);
+    await pool.query('UPDATE chat_conversations SET "assigned_agent_id" = $2 WHERE id = $1', [otherAgentConversationId, fullyAuthorizedStaff.id]);
+
+    const supportInbox = await request(app)
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&assignment=ALL")
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(200);
+    expect(supportInbox.body.data.items.some((item: { id: string }) => item.id === unassignedId)).toBe(false);
+    expect(supportInbox.body.data.items.some((item: { id: string }) => item.id === otherAgentConversationId)).toBe(false);
+
+    await request(app)
+      .get(`/api/v1/staff/chat/conversations/${unassignedId}`)
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(404);
+    await request(app)
+      .post(`/api/v1/staff/chat/conversations/${unassignedId}/read`)
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(404);
+    await request(app)
+      .get(`/api/v1/staff/chat/conversations/${unassignedId}/events`)
+      .set("Authorization", `Bearer ${readOnlyStaff.token}`)
+      .expect(404);
+
+    const managerInbox = await request(app)
+      .get("/api/v1/staff/chat/conversations?status=WAITING_FOR_AGENT&assignment=ALL")
+      .set("Authorization", `Bearer ${businessOwner.token}`)
+      .expect(200);
+    expect(managerInbox.body.data.items.some((item: { id: string }) => item.id === unassignedId)).toBe(true);
+    expect(managerInbox.body.data.items.some((item: { id: string }) => item.id === otherAgentConversationId)).toBe(true);
+  });
+
   it("requires chat.assign and refuses inactive staff even when the token claims permission", async () => {
     await request(app)
       .post(`/api/v1/staff/chat/conversations/${conversationId}/assign`)
@@ -335,28 +473,27 @@ describe("Staff chat HTTP routes (PostgreSQL)", () => {
     await request(app)
       .get("/api/v1/staff/chat/conversations")
       .set("Authorization", `Bearer ${suspendedStaff.token}`)
-      .expect(403);
+      .expect(401);
   });
 
-  it("allows an authorized active agent to claim through the HTTP endpoint", async () => {
-    const response = await request(app)
-      .post(`/api/v1/staff/chat/conversations/${conversationId}/assign`)
+  it("allows only the business owner to claim an unassigned conversation", async () => {
+    const unassignedId = await createWaitingConversation(customer);
+    await updateChatAgentPresence(fullyAuthorizedStaff.id, "AVAILABLE");
+    await request(app)
+      .post(`/api/v1/staff/chat/conversations/${unassignedId}/assign`)
       .set("Authorization", `Bearer ${fullyAuthorizedStaff.token}`)
+      .expect(403);
+
+    await updateChatAgentPresence(businessOwner.id, "AVAILABLE");
+    const response = await request(app)
+      .post(`/api/v1/staff/chat/conversations/${unassignedId}/assign`)
+      .set("Authorization", `Bearer ${businessOwner.token}`)
       .expect(200);
 
     expect(response.body.data.conversation).toMatchObject({
-      id: conversationId,
+      id: unassignedId,
       status: "HUMAN_ACTIVE",
-      assignedAgentId: fullyAuthorizedStaff.id,
+      assignedAgentId: businessOwner.id,
     });
-
-    const repeatedClaim = await request(app)
-      .post(`/api/v1/staff/chat/conversations/${conversationId}/assign`)
-      .set("Authorization", `Bearer ${fullyAuthorizedStaff.token}`)
-      .expect(200);
-
-    expect(repeatedClaim.body.data.conversation.assignedAgentId).toBe(
-      fullyAuthorizedStaff.id,
-    );
   });
 });

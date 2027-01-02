@@ -39,7 +39,9 @@ export async function create(
 ): Promise<void> {
   const productId = parseProductId(req.params.productId);
   const files = Array.isArray(req.files) ? req.files : [];
-  const images = await createProductImages(productId, files);
+  const variantIdResult = z.uuid("Invalid product variant ID").nullable().optional().safeParse(req.body.productVariantId ?? undefined);
+  if (!variantIdResult.success) throw new AppError("Invalid product variant ID", 400);
+  const images = await createProductImages(productId, files, variantIdResult.data ?? null);
 
   res.status(201).json({
     message: "Product images uploaded successfully",

@@ -17,9 +17,10 @@ type OutboxEvent = {
 };
 
 type Draft = {
-  recipientType: "CUSTOMER" | "STAFF";
+  recipientType: "CUSTOMER" | "STAFF" | "DELIVERY_AGENT";
   customerUserId: string | null;
   staffAccountId: string | null;
+  deliveryAgentAccountId?: string | null;
   recipientEmail: string;
   category: NotificationCategory;
   title: string;
@@ -42,7 +43,11 @@ export function getNotificationEventPolicy(eventType: string): Policy {
     case "payment.succeeded":
     case "payment.reconciliation_required":
       return { category: "PAYMENT", inAppMandatory: true, emailMode: "MANDATORY" };
+    case "delivery.assigned":
+    case "delivery.cancelled":
+      return { category: "DELIVERY", inAppMandatory: true, emailMode: "DISABLED" };
     case "delivery.delivered":
+    case "delivery.progress":
       return { category: "DELIVERY", inAppMandatory: false, emailMode: "DISABLED" };
     case "delivery.exception":
       return { category: "DELIVERY", inAppMandatory: true, emailMode: "MANDATORY" };
@@ -54,7 +59,12 @@ export function getNotificationEventPolicy(eventType: string): Policy {
       return { category: "ORDER", inAppMandatory: false, emailMode: "GUEST_TRANSACTIONAL" };
     case "return.requested":
     case "return.received":
+    case "return.reviewed":
+    case "return.inspection_completed":
       return { category: "RETURN", inAppMandatory: false, emailMode: "DISABLED" };
+    case "refund.succeeded":
+    case "refund.failed":
+      return { category: "REFUND", inAppMandatory: false, emailMode: "DISABLED" };
     case "warranty.claim.created":
       return { category: "WARRANTY", inAppMandatory: false, emailMode: "DISABLED" };
     case "refund.needs_attention":
@@ -62,7 +72,10 @@ export function getNotificationEventPolicy(eventType: string): Policy {
     case "inventory.low_stock":
       return { category: "INVENTORY", inAppMandatory: false, emailMode: "DISABLED" };
     case "chat.handoff_requested":
+    case "chat.waiting_staff_escalation":
       return { category: "STAFF", inAppMandatory: true, emailMode: "DISABLED" };
+    case "chat.waiting_customer_update":
+      return { category: "ACCOUNT", inAppMandatory: true, emailMode: "DISABLED" };
     default:
       throw new Error("Unsupported notification event type: " + eventType);
   }
@@ -202,6 +215,38 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
       });
     }
     return drafts;
+  }
+
+  if (event.eventType === "return.reviewed" || event.eventType === "return.inspection_completed") {
+    const returnRequestId = payloadString(event.payload, "returnRequestId") ?? event.aggregateId;
+    const returnRequest = await tx.returnRequest.findUnique({
+      where: { id: returnRequestId },
+      include: {
+        order: { select: { id: true, orderNumber: true } },
+        user: { select: { id: true, email: true } },
+      },
+    });
+    if (!returnRequest) throw new Error("Return request not found for lifecycle notification: " + returnRequestId);
+    if (!returnRequest.user) return [];
+
+    const reviewedStatus = payloadString(event.payload, "status");
+    const isInspection = event.eventType === "return.inspection_completed";
+    const title = isInspection
+      ? "Return inspection completed"
+      : reviewedStatus === "APPROVED" ? "Return request approved" : "Return request declined";
+    const body = isInspection
+      ? "Inspection of the returned items for order " + returnRequest.order.orderNumber + " is complete."
+      : reviewedStatus === "APPROVED"
+        ? "Your return request for order " + returnRequest.order.orderNumber + " has been approved."
+        : "Your return request for order " + returnRequest.order.orderNumber + " has been declined.";
+    const actionUrl = "/account/returns/" + returnRequest.id;
+    return [{
+      recipientType: "CUSTOMER", customerUserId: returnRequest.user.id, staffAccountId: null,
+      recipientEmail: returnRequest.user.email, category: policy.category, title, body, actionUrl,
+      metadata: { returnRequestId: returnRequest.id, orderId: returnRequest.order.id, orderNumber: returnRequest.order.orderNumber, ...(reviewedStatus ? { status: reviewedStatus } : {}) },
+      templateKey: isInspection ? "customer.return-inspection-completed" : "customer.return-reviewed",
+      templateData: { orderNumber: returnRequest.order.orderNumber, actionUrl, ...(reviewedStatus ? { status: reviewedStatus } : {}) },
+    }];
   }
 
   if (event.eventType === "return.received") {
@@ -362,6 +407,33 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
     }));
   }
 
+  if (event.eventType === "refund.succeeded" || event.eventType === "refund.failed") {
+    const refundId = payloadString(event.payload, "refundId") ?? event.aggregateId;
+    const refund = await tx.refund.findUnique({
+      where: { id: refundId },
+      include: {
+        order: { include: { user: { select: { id: true, email: true } } } },
+      },
+    });
+    if (!refund) throw new Error("Refund not found for customer notification: " + refundId);
+    const user = refund.order.user;
+    if (!user) return [];
+
+    const succeeded = event.eventType === "refund.succeeded";
+    const title = succeeded ? "Refund completed" : "Refund unsuccessful";
+    const body = succeeded
+      ? "Your refund for order " + refund.order.orderNumber + " has been completed."
+      : "Your refund for order " + refund.order.orderNumber + " was unsuccessful. Our team will review the next steps.";
+    const actionUrl = "/account/orders/" + refund.orderId;
+    return [{
+      recipientType: "CUSTOMER", customerUserId: user.id, staffAccountId: null,
+      recipientEmail: user.email, category: policy.category, title, body, actionUrl,
+      metadata: { refundId: refund.id, orderId: refund.orderId, orderNumber: refund.order.orderNumber, status: refund.status },
+      templateKey: succeeded ? "customer.refund-succeeded" : "customer.refund-failed",
+      templateData: { refundReference: refund.reference, orderNumber: refund.order.orderNumber, actionUrl },
+    }];
+  }
+
   if (event.eventType === "refund.needs_attention") {
     const refundId = payloadString(event.payload, "refundId") ?? event.aggregateId;
     const refund = await tx.refund.findUnique({
@@ -468,6 +540,121 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
       templateKey: "staff.payment-reconciliation-required",
       templateData: { title, body, actionUrl, paymentId: payment.id, orderId: payment.order.id, orderNumber: payment.order.orderNumber },
     }));
+  }
+
+  if (event.eventType === "delivery.assigned") {
+    const deliveryId = payloadString(event.payload, "deliveryId") ?? event.aggregateId;
+    const assignedAgentId = payloadString(event.payload, "assignedDeliveryAgentAccountId");
+    const previousAgentId = payloadString(event.payload, "previousDeliveryAgentAccountId");
+    if (!assignedAgentId) throw new Error("Delivery assignment notification is missing assignedDeliveryAgentAccountId");
+
+    const delivery = await tx.delivery.findUnique({
+      where: { id: deliveryId },
+      include: {
+        assignedDeliveryAgent: { select: { id: true, email: true, firstName: true, lastName: true } },
+        package: { include: { fulfillment: { include: { order: { select: { id: true, orderNumber: true } } } } } },
+      },
+    });
+    if (!delivery) throw new Error("Delivery not found for assignment notification: " + deliveryId);
+    if (!delivery.assignedDeliveryAgent || delivery.assignedDeliveryAgent.id !== assignedAgentId) return [];
+
+    const order = delivery.package.fulfillment.order;
+    const drafts: Draft[] = [{
+      recipientType: "DELIVERY_AGENT", customerUserId: null, staffAccountId: null,
+      deliveryAgentAccountId: assignedAgentId, recipientEmail: delivery.assignedDeliveryAgent.email,
+      category: policy.category, title: "New delivery assigned",
+      body: "Order " + order.orderNumber + " has been assigned to you.",
+      actionUrl: "/delivery-agent?deliveryId=" + delivery.id,
+      metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
+      templateKey: "delivery-agent.delivery-assigned",
+      templateData: { orderNumber: order.orderNumber, actionUrl: "/delivery-agent?deliveryId=" + delivery.id },
+    }];
+
+    if (previousAgentId && previousAgentId !== assignedAgentId) {
+      const previousAgent = await tx.deliveryAgentAccount.findUnique({
+        where: { id: previousAgentId }, select: { id: true, email: true, status: true },
+      });
+      if (previousAgent?.status === "ACTIVE") {
+        drafts.push({
+          recipientType: "DELIVERY_AGENT", customerUserId: null, staffAccountId: null,
+          deliveryAgentAccountId: previousAgent.id, recipientEmail: previousAgent.email,
+          category: policy.category, title: "Delivery reassigned",
+          body: "Order " + order.orderNumber + " has been reassigned to another delivery partner.",
+          actionUrl: "/delivery-agent",
+          metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, reassigned: true },
+          templateKey: "delivery-agent.delivery-reassigned",
+          templateData: { orderNumber: order.orderNumber, actionUrl: "/delivery-agent" },
+        });
+      }
+    }
+    return drafts;
+  }
+
+  if (event.eventType === "delivery.progress") {
+    const deliveryId = payloadString(event.payload, "deliveryId") ?? event.aggregateId;
+    const status = payloadString(event.payload, "status");
+    if (!status || !["PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(status)) {
+      throw new Error("Delivery progress notification has an unsupported status");
+    }
+    const delivery = await tx.delivery.findUnique({
+      where: { id: deliveryId },
+      include: {
+        assignedDeliveryAgent: { select: { id: true, email: true } },
+        package: {
+          include: {
+            fulfillment: {
+              include: {
+                order: {
+                  include: {
+                    user: {
+                      select: { id: true, email: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!delivery) throw new Error("Delivery not found for progress notification: " + deliveryId);
+    const order = delivery.package.fulfillment.order;
+    const messages: Record<string, { title: string; body: string }> = {
+      PICKED_UP: { title: "Package picked up", body: "The package for order " + order.orderNumber + " has been picked up." },
+      IN_TRANSIT: { title: "Delivery in transit", body: "The delivery for order " + order.orderNumber + " is now in transit." },
+      OUT_FOR_DELIVERY: { title: "Arrived at destination", body: "The delivery for order " + order.orderNumber + " is out for delivery at the destination." },
+    };
+    const message = messages[status];
+    if (!message) throw new Error("Delivery progress notification has no message for status: " + status);
+    const drafts: Draft[] = [];
+    if (order.user) {
+      const title = status === "PICKED_UP" ? "Your order has been picked up"
+        : status === "IN_TRANSIT" ? "Your order is on the way" : "Your order is out for delivery";
+      const body = status === "PICKED_UP"
+        ? "Your order " + order.orderNumber + " has been picked up by the delivery team."
+        : status === "IN_TRANSIT" ? "Your order " + order.orderNumber + " is now in transit."
+        : "Your order " + order.orderNumber + " is out for delivery.";
+      const actionUrl = "/account/orders/" + order.id;
+      drafts.push({
+        recipientType: "CUSTOMER", customerUserId: order.user.id, staffAccountId: null,
+        recipientEmail: order.user.email, category: policy.category, title, body, actionUrl,
+        metadata: { deliveryId: delivery.id, packageId: delivery.packageId, orderId: order.id, orderNumber: order.orderNumber, status },
+        templateKey: "customer.delivery-progress", templateData: { orderNumber: order.orderNumber, status, actionUrl },
+      });
+    }
+    if (delivery.assignedDeliveryAgent) {
+      drafts.push({
+        recipientType: "DELIVERY_AGENT", customerUserId: null, staffAccountId: null,
+        deliveryAgentAccountId: delivery.assignedDeliveryAgent.id,
+        recipientEmail: delivery.assignedDeliveryAgent.email, category: policy.category,
+        title: message.title, body: message.body,
+        actionUrl: "/delivery-agent?deliveryId=" + delivery.id,
+        metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, status },
+        templateKey: "delivery-agent.delivery-progress",
+        templateData: { orderNumber: order.orderNumber, status, actionUrl: "/delivery-agent?deliveryId=" + delivery.id },
+      });
+    }
+    return drafts;
   }
 
   if (event.eventType === "delivery.exception") {
@@ -638,18 +825,93 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
     }));
   }
 
+  if (event.eventType === "chat.waiting_customer_update") {
+    const conversationId = payloadString(event.payload, "conversationId") ?? event.aggregateId;
+    const conversation = await tx.chatConversation.findUnique({
+      where: { id: conversationId },
+      select: {
+        id: true,
+        status: true,
+        assignedAgentId: true,
+        customer: { select: { id: true, email: true } },
+      },
+    });
+    if (!conversation) throw new Error("Chat conversation not found for waiting update: " + conversationId);
+    // The customer may have been assigned while this event was waiting in the outbox.
+    if (conversation.status !== "WAITING_FOR_AGENT" || conversation.assignedAgentId !== null || !conversation.customer) return [];
+    const thresholdMinutes = payloadNumber(event.payload, "thresholdMinutes") ?? 0;
+    const isLongWait = thresholdMinutes >= 10;
+    const title = isLongWait ? "We're sorry you're still waiting" : "We're still connecting you";
+    const body = isLongWait
+      ? "Your request is still in the customer-care queue. We're sorry for the delay; our team has been alerted."
+      : "Your request is still in the customer-care queue. An agent will join as soon as one is available.";
+    return [{
+      recipientType: "CUSTOMER", customerUserId: conversation.customer.id, staffAccountId: null,
+      recipientEmail: conversation.customer.email, category: policy.category, title, body,
+      actionUrl: "/account",
+      metadata: { conversationId, thresholdMinutes },
+      templateKey: "customer.chat-waiting-update",
+      templateData: { title, body, actionUrl: "/account", thresholdMinutes },
+    }];
+  }
+
+  if (event.eventType === "chat.waiting_staff_escalation") {
+    const conversationId = payloadString(event.payload, "conversationId") ?? event.aggregateId;
+    const conversation = await tx.chatConversation.findUnique({
+      where: { id: conversationId },
+      select: { id: true, status: true, assignedAgentId: true },
+    });
+    if (!conversation) throw new Error("Chat conversation not found for waiting escalation: " + conversationId);
+    if (conversation.status !== "WAITING_FOR_AGENT" || conversation.assignedAgentId !== null) return [];
+    const thresholdMinutes = payloadNumber(event.payload, "thresholdMinutes") ?? 0;
+    const staff = await tx.staffAccount.findMany({
+      where: { status: "ACTIVE" },
+      select: {
+        id: true, email: true,
+        roles: {
+          select: {
+            role: {
+              select: {
+                permissions: {
+                  select: { permission: { select: { name: true } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const title = thresholdMinutes >= 10
+      ? "Customer support queue requires urgent attention"
+      : "Customer support conversation needs assignment";
+    const body = "A customer conversation has been waiting " + thresholdMinutes + " minutes without an agent.";
+    const actionUrl = "/inbox";
+    return staff.filter((account) => account.roles.some(({ role }) =>
+      role.permissions.some(({ permission }) => permission.name === "chat.assign"),
+    )).map((account) => ({
+      recipientType: "STAFF" as const, customerUserId: null, staffAccountId: account.id,
+      recipientEmail: account.email, category: policy.category, title, body, actionUrl,
+      metadata: { conversationId: conversation.id, thresholdMinutes },
+      templateKey: "staff.chat-waiting-escalation",
+      templateData: { title, body, actionUrl, thresholdMinutes },
+    }));
+  }
+
   if (event.eventType === "delivery.delivered") {
     const deliveryId = payloadString(event.payload, "deliveryId") ?? event.aggregateId;
     const delivery = await tx.delivery.findUnique({
       where: { id: deliveryId },
       include: {
+        assignedDeliveryAgent: { select: { id: true, email: true } },
         package: {
           include: {
             fulfillment: {
               include: {
                 order: {
                   include: {
-                    user: { select: { id: true, email: true } },
+                    user: {
+                      select: { id: true, email: true },
+                    },
                   },
                 },
               },
@@ -660,18 +922,60 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
     });
     if (!delivery) throw new Error("Delivery not found for notification event: " + deliveryId);
     const order = delivery.package.fulfillment.order;
+    const drafts: Draft[] = [];
     const user = order.user;
     const recipientEmail = user?.email ?? order.customerEmail;
-    if (!recipientEmail) return [];
-    const title = "Your order has been delivered";
-    const body = "Your order " + order.orderNumber + " has been delivered successfully.";
-    const actionUrl = user ? "/account/orders/" + order.id : "/orders/guest";
+    if (recipientEmail) {
+      const title = "Your order has been delivered";
+      const body = "Your order " + order.orderNumber + " has been delivered successfully.";
+      const actionUrl = user ? "/account/orders/" + order.id : "/orders/guest";
+      drafts.push({
+        recipientType: "CUSTOMER", customerUserId: user?.id ?? null, staffAccountId: null,
+        recipientEmail, category: policy.category, title, body, actionUrl,
+        metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
+        templateKey: "customer.delivery-delivered",
+        templateData: { title, body, actionUrl, deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
+      });
+    }
+    if (delivery.assignedDeliveryAgent) {
+      drafts.push({
+        recipientType: "DELIVERY_AGENT", customerUserId: null, staffAccountId: null,
+        deliveryAgentAccountId: delivery.assignedDeliveryAgent.id,
+        recipientEmail: delivery.assignedDeliveryAgent.email, category: policy.category,
+        title: "Delivery completed",
+        body: "Order " + order.orderNumber + " has been marked as delivered successfully.",
+        actionUrl: "/delivery-agent",
+        metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, status: "DELIVERED" },
+        templateKey: "delivery-agent.delivery-completed",
+        templateData: { orderNumber: order.orderNumber, actionUrl: "/delivery-agent" },
+      });
+    }
+    return drafts;
+  }
+
+  if (event.eventType === "delivery.cancelled") {
+    const deliveryId = payloadString(event.payload, "deliveryId") ?? event.aggregateId;
+    const agentId = payloadString(event.payload, "assignedDeliveryAgentAccountId");
+    if (!agentId) return [];
+    const [delivery, agent] = await Promise.all([
+      tx.delivery.findUnique({
+        where: { id: deliveryId },
+        include: { package: { include: { fulfillment: { include: { order: { select: { id: true, orderNumber: true } } } } } } },
+      }),
+      tx.deliveryAgentAccount.findUnique({ where: { id: agentId }, select: { id: true, email: true, status: true } }),
+    ]);
+    if (!delivery) throw new Error("Delivery not found for cancellation notification: " + deliveryId);
+    if (!agent || agent.status !== "ACTIVE") return [];
+    const order = delivery.package.fulfillment.order;
     return [{
-      recipientType: "CUSTOMER", customerUserId: user?.id ?? null, staffAccountId: null,
-      recipientEmail, category: policy.category, title, body, actionUrl,
-      metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
-      templateKey: "customer.delivery-delivered",
-      templateData: { title, body, actionUrl, deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber },
+      recipientType: "DELIVERY_AGENT", customerUserId: null, staffAccountId: null,
+      deliveryAgentAccountId: agent.id, recipientEmail: agent.email,
+      category: policy.category, title: "Delivery cancelled",
+      body: "The delivery for order " + order.orderNumber + " has been cancelled.",
+      actionUrl: "/delivery-agent",
+      metadata: { deliveryId: delivery.id, orderId: order.id, orderNumber: order.orderNumber, status: "CANCELLED" },
+      templateKey: "delivery-agent.delivery-cancelled",
+      templateData: { orderNumber: order.orderNumber, actionUrl: "/delivery-agent" },
     }];
   }
 
@@ -681,6 +985,7 @@ async function resolveDrafts(tx: Prisma.TransactionClient, event: OutboxEvent): 
 function identity(draft: Draft): string {
   if (draft.customerUserId) return "CUSTOMER:" + draft.customerUserId;
   if (draft.staffAccountId) return "STAFF:" + draft.staffAccountId;
+  if (draft.deliveryAgentAccountId) return "DELIVERY_AGENT:" + draft.deliveryAgentAccountId;
   return "GUEST:" + draft.recipientEmail;
 }
 
@@ -707,11 +1012,13 @@ async function fanOut(event: OutboxEvent, workerId: string): Promise<void> {
       const preferenceMap = new Map(preferences.map((preference) => [
         preference.recipientType === "CUSTOMER"
           ? "CUSTOMER:" + preference.customerUserId
-          : "STAFF:" + preference.staffAccountId,
+          : preference.recipientType === "STAFF"
+            ? "STAFF:" + preference.staffAccountId
+            : "STAFF:" + preference.staffAccountId,
         preference,
       ]));
       const inAppDrafts = drafts.filter((draft) => {
-        if (!draft.customerUserId && !draft.staffAccountId) return false;
+        if (!draft.customerUserId && !draft.staffAccountId && !draft.deliveryAgentAccountId) return false;
         const preference = preferenceMap.get(identity(draft));
         return policy.inAppMandatory || preference?.inAppEnabled !== false;
       });
@@ -722,6 +1029,7 @@ async function fanOut(event: OutboxEvent, workerId: string): Promise<void> {
           data: inAppDrafts.map((draft) => ({
             outboxEventId: event.id, recipientType: draft.recipientType,
             customerUserId: draft.customerUserId, staffAccountId: draft.staffAccountId,
+            deliveryAgentAccountId: draft.deliveryAgentAccountId ?? null,
             category: draft.category, title: draft.title, body: draft.body,
             actionUrl: draft.actionUrl, metadata: draft.metadata,
           })),
@@ -730,20 +1038,24 @@ async function fanOut(event: OutboxEvent, workerId: string): Promise<void> {
 
         const inAppCustomerIds = inAppDrafts.flatMap((draft) => draft.customerUserId ? [draft.customerUserId] : []);
         const inAppStaffIds = inAppDrafts.flatMap((draft) => draft.staffAccountId ? [draft.staffAccountId] : []);
+        const inAppAgentIds = inAppDrafts.flatMap((draft) => draft.deliveryAgentAccountId ? [draft.deliveryAgentAccountId] : []);
         const notificationRows = await tx.notification.findMany({
           where: {
             outboxEventId: event.id,
             OR: [
               ...(inAppCustomerIds.length ? [{ recipientType: "CUSTOMER" as const, customerUserId: { in: inAppCustomerIds } }] : []),
               ...(inAppStaffIds.length ? [{ recipientType: "STAFF" as const, staffAccountId: { in: inAppStaffIds } }] : []),
+              ...(inAppAgentIds.length ? [{ recipientType: "DELIVERY_AGENT" as const, deliveryAgentAccountId: { in: inAppAgentIds } }] : []),
             ],
           },
-          select: { id: true, customerUserId: true, staffAccountId: true },
+          select: { id: true, customerUserId: true, staffAccountId: true, deliveryAgentAccountId: true },
         });
         for (const notification of notificationRows) {
           const key = notification.customerUserId
             ? "CUSTOMER:" + notification.customerUserId
-            : "STAFF:" + notification.staffAccountId;
+            : notification.staffAccountId
+              ? "STAFF:" + notification.staffAccountId
+              : "DELIVERY_AGENT:" + notification.deliveryAgentAccountId;
           notificationByIdentity.set(key, { id: notification.id });
         }
       }

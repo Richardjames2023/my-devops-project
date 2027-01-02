@@ -89,6 +89,7 @@ export async function listDeliveryZones() {
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
     include: {
       locations: { orderBy: [{ state: "asc" }, { city: "asc" }] },
+      warehouseAssignments: { include: { warehouse: { select: { id: true, code: true, name: true, isActive: true } } }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }] },
     },
   });
 }
@@ -184,4 +185,28 @@ export async function updateDeliveryZone(
   } catch (error) {
     mapUniqueConflict(error);
   }
+}
+
+export async function setDeliveryZoneWarehouse(
+  actorStaffId: string,
+  zoneId: string,
+  warehouseId: string,
+  input: { priority: number; isActive: boolean },
+) {
+  return prisma.$transaction(async tx => {
+    const [zone, warehouse] = await Promise.all([
+      tx.deliveryZone.findUnique({ where: { id: zoneId }, select: { id: true, name: true } }),
+      tx.warehouse.findUnique({ where: { id: warehouseId }, select: { id: true, code: true, name: true } }),
+    ]);
+    if (!zone) throw new AppError("Delivery zone not found", 404);
+    if (!warehouse) throw new AppError("Warehouse not found", 404);
+    const assignment = await tx.warehouseDeliveryZone.upsert({
+      where: { warehouseId_zoneId: { warehouseId, zoneId } },
+      create: { warehouseId, zoneId, priority: input.priority, isActive: input.isActive },
+      update: { priority: input.priority, isActive: input.isActive },
+      include: { warehouse: true, zone: true },
+    });
+    await createAuditLog(tx, { staffAccountId: actorStaffId, action: "WAREHOUSE_DELIVERY_ZONE_UPDATED", entity: "WarehouseDeliveryZone", entityId: assignment.id, newValues: { zoneId, warehouseId, priority: input.priority, isActive: input.isActive } });
+    return assignment;
+  });
 }

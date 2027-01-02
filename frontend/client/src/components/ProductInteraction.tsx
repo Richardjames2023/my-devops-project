@@ -18,13 +18,25 @@ const ProductInteraction = ({
   const [quantity, setQuantity] = useState(1);
   const { addToCart } = useCartStore();
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     if (product.stockStatus === "out-of-stock") {
       toast.error("This item is currently out of stock");
       return;
     }
-    addToCart({ ...product, quantity, selectedColor, selectedSize });
-    toast.success("Product added to cart");
+    if (!product.productVariantId) {
+      toast.error("This product is not available for purchase yet");
+      return;
+    }
+    if (product.availableQuantity != null && quantity > product.availableQuantity) {
+      toast.error(`Only ${product.availableQuantity} available`);
+      return;
+    }
+    try {
+      await addToCart({ ...product, productVariantId: product.productVariantId, quantity, selectedColor, selectedSize });
+      toast.success("Product added to cart");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not add this product to your cart");
+    }
   };
 
   return (
@@ -53,9 +65,9 @@ const ProductInteraction = ({
         <span className="text-[var(--shop-muted)]">Quantity</span>
         <button type="button" aria-label="Decrease quantity" className="rounded border border-[var(--shop-border)] p-2" onClick={() => setQuantity((value) => Math.max(1, value - 1))}><Minus className="h-4 w-4" /></button>
         <span aria-live="polite" className="min-w-5 text-center">{quantity}</span>
-        <button type="button" aria-label="Increase quantity" className="rounded border border-[var(--shop-border)] p-2" onClick={() => setQuantity((value) => value + 1)}><Plus className="h-4 w-4" /></button>
+        <button type="button" aria-label="Increase quantity" className="rounded border border-[var(--shop-border)] p-2" disabled={product.availableQuantity != null && quantity >= product.availableQuantity} onClick={() => setQuantity((value) => value + 1)}><Plus className="h-4 w-4" /></button>
       </div>
-      <button type="button" onClick={handleAddToCart} disabled={product.stockStatus === "out-of-stock"} className="flex items-center justify-center gap-2 rounded-lg bg-[var(--shop-navy)] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--shop-orange-dark)] disabled:cursor-not-allowed disabled:opacity-50">
+      <button type="button" onClick={handleAddToCart} disabled={product.stockStatus === "out-of-stock" || !product.productVariantId} className="flex items-center justify-center gap-2 rounded-lg bg-[var(--shop-navy)] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--shop-orange-dark)] disabled:cursor-not-allowed disabled:opacity-50">
         <ShoppingCart className="h-4 w-4" /> Add to Cart
       </button>
     </div>

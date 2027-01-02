@@ -280,7 +280,13 @@ describe("PostgreSQL notification email delivery worker", () => {
         lockedBy: null,
       });
       expect(row.nextAttemptAt).toBeTruthy();
-      expect(row.lastError).toContain("Rate limited");
+      expect(row.lastError).toBe(
+        JSON.stringify({
+          errorName: "EmailProviderError",
+          retryable: true,
+          providerStatusCode: 429,
+        }),
+      );
     } finally {
       errorSpy.mockRestore();
     }
@@ -312,7 +318,11 @@ describe("PostgreSQL notification email delivery worker", () => {
         attemptCount: 1,
         lockedAt: null,
         lockedBy: null,
-        lastError: "Invalid sender",
+        lastError: JSON.stringify({
+          errorName: "EmailProviderError",
+          retryable: false,
+          providerStatusCode: 400,
+        }),
       });
     } finally {
       errorSpy.mockRestore();

@@ -43,6 +43,10 @@ const {
   updateDeliveryStatus,
   createDeliveryAttempt,
   createDelivery,
+  assignDelivery,
+  listDispatchDeliveries,
+  listDeliveryAgents,
+  processNotificationOutboxBatch,
   completeDelivery,
   allocatePackage,
   prisma,
@@ -59,6 +63,10 @@ const {
       updateDeliveryStatus: service.updateDeliveryStatus,
       createDeliveryAttempt: service.createDeliveryAttempt,
       createDelivery: service.createDelivery,
+      assignDelivery: service.assignDelivery,
+      listDispatchDeliveries: service.listDispatchDeliveries,
+      listDeliveryAgents: service.listDeliveryAgents,
+      processNotificationOutboxBatch: (await import("../src/modules/notifications/notification-outbox.processor")).processNotificationOutboxBatch,
       completeDelivery: completion.completeDelivery,
       allocatePackage: fulfillment.allocatePackage,
       prisma: database.default,
@@ -338,6 +346,89 @@ describe("PostgreSQL delivery and warranty activation", () => {
       expect(deliveries.rows).toHaveLength(1);
       expect(deliveries.rows[0].status).toBe("PENDING");
     } finally {
+      await cleanupFixture(fixture);
+    }
+  });
+
+  it("assigns an internal delivery and publishes an agent notification in the same transaction", async () => {
+    const fixture = await createFixture({ quantities: [1], orderQuantity: 1 });
+    const staffId = randomUUID();
+    let createdRoleId: string | null = null;
+    let roleId = "";
+
+    try {
+      await pool.query(
+        `INSERT INTO staff_accounts
+         (id, email, "firstName", "lastName", status, "createdAt", "updatedAt")
+         VALUES ($1, $2, 'Delivery', 'Agent', 'ACTIVE', NOW(), NOW())`,
+        [staffId, `${staffId}@delivery.test`],
+      );
+      const roleInsert = await pool.query(
+        `INSERT INTO roles (id, name, "createdAt", "updatedAt")
+         VALUES ($1, 'DELIVERY_AGENT', NOW(), NOW())
+         ON CONFLICT (name) DO NOTHING
+         RETURNING id`,
+        [randomUUID()],
+      );
+      createdRoleId = roleInsert.rows[0]?.id ?? null;
+      const roleLookup = await pool.query(
+        `SELECT id FROM roles WHERE name = 'DELIVERY_AGENT'`,
+      );
+      roleId = roleLookup.rows[0]?.id as string;
+      if (!roleId) throw new Error("DELIVERY_AGENT role is missing");
+      await pool.query(
+        `INSERT INTO staff_account_roles (id, "staffAccountId", "roleId", "assignedAt")
+         VALUES ($1, $2, $3, NOW())`,
+        [randomUUID(), staffId, roleId],
+      );
+
+      const assigned = await assignDelivery(fixture.deliveryIds[0], staffId);
+      expect(assigned.assignedStaffAccountId).toBe(staffId);
+
+      const events = await pool.query(
+        `SELECT id, "eventType", "aggregateType", "aggregateId", payload
+         FROM notification_outbox
+         WHERE "eventType" = 'delivery.assigned' AND "aggregateId" = $1`,
+        [fixture.deliveryIds[0]],
+      );
+      expect(events.rows).toHaveLength(1);
+      expect(events.rows[0]).toMatchObject({
+        eventType: "delivery.assigned",
+        aggregateType: "DELIVERY",
+        aggregateId: fixture.deliveryIds[0],
+      });
+      expect(events.rows[0].payload).toMatchObject({
+        deliveryId: fixture.deliveryIds[0],
+        assignedStaffAccountId: staffId,
+        previousStaffAccountId: null,
+      });
+
+      const processing = await processNotificationOutboxBatch({ eventId: events.rows[0].id });
+      expect(processing).toEqual({ claimed: 1, processed: 1, failed: 0 });
+      const notifications = await pool.query(
+        `SELECT "recipientType", "staffAccountId", category, title, "actionUrl"
+         FROM notifications WHERE "outboxEventId" = $1`,
+        [events.rows[0].id],
+      );
+      expect(notifications.rows).toHaveLength(1);
+      expect(notifications.rows[0]).toMatchObject({
+        recipientType: "STAFF",
+        staffAccountId: staffId,
+        category: "DELIVERY",
+        title: "New delivery assigned",
+        actionUrl: "/dispatch-delivery",
+      });
+
+      const queue = await listDispatchDeliveries({
+        page: 1, pageSize: 10, channel: "INTERNAL", search: "DELIVERY-",
+      });
+      expect(queue.items.some((item) => item.id === fixture.deliveryIds[0])).toBe(true);
+      const roster = await listDeliveryAgents();
+      expect(roster.some((agent) => agent.id === staffId)).toBe(true);
+    } finally {
+      await pool.query(`DELETE FROM staff_account_roles WHERE "staffAccountId" = $1`, [staffId]);
+      await pool.query(`DELETE FROM staff_accounts WHERE id = $1`, [staffId]);
+      if (createdRoleId) await pool.query(`DELETE FROM roles WHERE id = $1`, [createdRoleId]);
       await cleanupFixture(fixture);
     }
   });

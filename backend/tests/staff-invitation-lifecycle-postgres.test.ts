@@ -10,6 +10,7 @@ if (new URL(databaseUrl).pathname !== "/shop_db_test") {
 }
 process.env.DATABASE_URL = databaseUrl;
 process.env.STAFF_INVITATION_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
+process.env.STAFF_INVITATION_ACCEPTANCE_SESSION_TTL_MINUTES = "30";
 process.env.APP_BASE_URL ??= "http://localhost:3000";
 
 const pool = new Pool({ connectionString: databaseUrl, max: 3 });
@@ -140,6 +141,19 @@ describe("PostgreSQL staff invitation lifecycle", () => {
        VALUES ($1, $2, $3, NOW())`,
       [randomUUID(), actorRoleId, permissionId],
     );
+
+    // The invitation actor must hold every permission attached to DELIVERY_AGENT
+    // to legitimately delegate that role. Keep this fixture aligned with the
+    // current role-permission configuration rather than bypassing authorization.
+    await pool.query(
+      `INSERT INTO role_permissions (id, "roleId", "permissionId", "createdAt")
+       SELECT gen_random_uuid(), $1, delivery_permissions."permissionId", NOW()
+       FROM role_permissions AS delivery_permissions
+       JOIN roles AS delivery_role ON delivery_role.id = delivery_permissions."roleId"
+       WHERE delivery_role.name = 'DELIVERY_AGENT'
+       ON CONFLICT DO NOTHING`,
+      [actorRoleId],
+    );
     await pool.query(
       `INSERT INTO staff_accounts
        (id, email, "firstName", "lastName", status, "createdAt", "updatedAt")
@@ -219,6 +233,16 @@ describe("PostgreSQL staff invitation lifecycle", () => {
       previousStatus: "ACTIVE",
       newStatus: "SUSPENDED",
     });
+  });
+
+  it("uses the configured 30-minute acceptance session lifetime", async () => {
+    const created = await createInvitation(`session-ttl-${suffix}@test.local`);
+    const startedAt = Date.now();
+    const session = await exchangeStaffInvitationToken(created.invitationToken);
+    const lifetimeMs = session.expiresAt.getTime() - startedAt;
+
+    expect(lifetimeMs).toBeGreaterThan(29 * 60 * 1000);
+    expect(lifetimeMs).toBeLessThanOrEqual(30 * 60 * 1000 + 5000);
   });
 
   it("creates a normalized invitation, stores only the token hash, and rejects duplicate pending invitations", async () => {
@@ -402,6 +426,46 @@ describe("PostgreSQL staff invitation lifecycle", () => {
         lastName: "Replay",
       }),
     ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+
+  it("provisions a delivery-agent profile when a DELIVERY_AGENT invitation is accepted", async () => {
+    const deliveryAgentRole = await prisma.role.findUnique({
+      where: { name: "DELIVERY_AGENT" },
+      select: { id: true },
+    });
+    if (!deliveryAgentRole) {
+      throw new Error("The DELIVERY_AGENT role must exist in shop_db_test");
+    }
+
+    const email = `delivery-agent-acceptance-${suffix}@test.local`;
+    const created = await createInvitation(email, [deliveryAgentRole.id]);
+    const staff = await acceptStaffInvitation({
+      token: created.invitationToken,
+      password: "A-strong-staff-password-2026",
+      firstName: "Delivery",
+      lastName: "Agent",
+    });
+    acceptedStaffIds.push(staff.id);
+
+    expect(staff).toMatchObject({
+      email,
+      status: "ACTIVE",
+      roles: ["DELIVERY_AGENT"],
+    });
+
+    const profile = await prisma.deliveryAgentProfile.findUnique({
+      where: { staffAccountId: staff.id },
+      select: { staffAccountId: true, agentCode: true, availabilityStatus: true },
+    });
+    expect(profile).toMatchObject({
+      staffAccountId: staff.id,
+      agentCode: `CCB-AG-${staff.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`,
+      availabilityStatus: "OFFLINE",
+    });
+    expect(await prisma.deliveryAgentProfile.count({
+      where: { staffAccountId: staff.id },
+    })).toBe(1);
   });
 
   it("revokes a pending invitation and rejects its token", async () => {

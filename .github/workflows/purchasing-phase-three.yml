@@ -1,0 +1,95 @@
+name: Purchasing and receiving phase three verification
+
+on:
+  push:
+    branches:
+      - fix/customer-email-verification-flow
+  pull_request:
+    branches:
+      - dev
+
+permissions:
+  contents: write
+
+jobs:
+  backend:
+    name: Backend Prisma, PostgreSQL tests and build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shop_db_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shop_db_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shop_db_test?schema=public
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shop_db_test?schema=public
+      CORS_ORIGIN: http://localhost:3000
+      JWT_ACCESS_SECRET: phase-three-ci-only-secret-rotate-never-used-in-production-12345
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install backend dependencies
+        run: npm ci
+      - name: Validate Prisma schema
+        run: npm run prisma:validate
+      - name: Generate Prisma Client
+        run: npm run prisma:generate
+      - name: Apply migrations to isolated test database
+        run: npx prisma migrate deploy
+      - name: Run purchasing and receiving PostgreSQL tests
+        run: npx vitest run tests/warehouse-receiving-postgres.test.ts tests/warehouse-receiving-validation.test.ts --pool=forks --maxWorkers=1
+      - name: Build backend
+        run: npm run build
+
+  admin:
+    name: Admin frontend tests and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/admin
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+      - name: Install admin dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Commit generated admin lockfile when dependency graph changes
+        run: |
+          if ! git diff --quiet -- pnpm-lock.yaml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pnpm-lock.yaml
+            git commit -m "chore(deps): refresh admin pnpm lockfile [skip ci]"
+            git push
+          fi
+      - name: Run admin inbox regression tests
+        run: pnpm test:inbox
+      - name: Build admin frontend
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:5000
+        run: pnpm build

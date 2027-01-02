@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run --exclude '**/e2e/**'"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.1",
@@ -19,7 +19,8 @@
     "react-toastify": "^11.0.5",
     "zod": "^4.0.14",
     "zustand": "^5.0.7",
-    "socket.io-client": "^4.8.1"
+    "socket.io-client": "^4.8.1",
+    "axios": "^1.13.2"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

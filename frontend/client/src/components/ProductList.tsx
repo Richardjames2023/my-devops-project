@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import ProductCard from "./ProductCard";
 import Link from "next/link";
-import { products, categories } from "@/lib/catalogue";
+import { categories } from "@/lib/catalogue";
+import { apiRequest } from "@/lib/api/client";
+import { mapCatalogProduct, type CatalogApiProduct } from "@/lib/catalogue-api";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 
@@ -44,6 +46,9 @@ const CATEGORY_PRESENTATION: Record<string, { title: string; description: string
 };
 
 const ProductList = ({ category, query, sort, params }: { category?: string; query?: string; sort?: string; params: "homepage" | "products" }) => {
+  const [products, setProducts] = useState<ReturnType<typeof mapCatalogProduct>[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [homeFilter, setHomeFilter] = useState("all");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
@@ -57,6 +62,20 @@ const ProductList = ({ category, query, sort, params }: { category?: string; que
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  useEffect(() => {
+    let active = true;
+    setCatalogLoading(true);
+    setCatalogError(null);
+    const params = new URLSearchParams({ page: "1", limit: "48", sort: "newest" });
+    if (category && category !== "all") params.set("category", category);
+    if (query?.trim()) params.set("q", query.trim());
+    apiRequest<{ items: CatalogApiProduct[] }>(`/products?${params.toString()}`)
+      .then((result) => { if (active) setProducts(result.items.map(mapCatalogProduct)); })
+      .catch((error) => { if (active) setCatalogError(error instanceof Error ? error.message : "Could not load products."); })
+      .finally(() => { if (active) setCatalogLoading(false); });
+    return () => { active = false; };
+  }, [category, query]);
 
   const normalizedCategory = category?.toLowerCase();
   const categoryFilteredProducts = !normalizedCategory || normalizedCategory === "all"
@@ -234,7 +253,7 @@ const ProductList = ({ category, query, sort, params }: { category?: string; que
             </aside>
 
             <div className="category-shop__results">
-              {visibleProducts.length > 0 ? (
+              {catalogLoading ? <p className="category-shop__end-message">Loading products…</p> : catalogError ? <div className="category-shop__empty"><h2>Products are temporarily unavailable</h2><p>{catalogError}</p></div> : visibleProducts.length > 0 ? (
                 <>
                   <div className="category-shop__grid">{displayedProducts.map((product) => <ProductCard key={product.id} product={product} variant="catalogue"/>)}</div>
                   {hasMoreProducts && <div className="category-shop__load-more" ref={loadMoreRef} aria-live="polite">Loading more products…</div>}
@@ -253,7 +272,7 @@ const ProductList = ({ category, query, sort, params }: { category?: string; que
       <div className="homepage-collection__inner">
         <div className="homepage-collection__intro"><div className="homepage-collection__intro-row"><div><h2 id="homepage-collection-title">Something <span className="homepage-collection__title-accent">useful</span> is waiting for you.</h2><p>From everyday essentials to little upgrades, find things that make life easier.</p></div><span className="homepage-collection__intro-note" aria-hidden="true">GOOD FINDS. EVERYDAY.</span></div></div>
         <div className="homepage-collection__discovery-bar"><div className="homepage-collection__filters" role="group" aria-label="Filter collection products">{HOME_FILTERS.map((filter) => <button key={filter.slug} type="button" className={`homepage-collection__filter ${homeFilter === filter.slug ? "is-active" : ""}`} aria-pressed={homeFilter === filter.slug} onClick={() => setHomeFilter(filter.slug)}>{filter.label}</button>)}</div><span className="homepage-collection__count">{homepageFilteredCount} finds</span></div>
-        <div className="homepage-collection__grid">{homepageProducts.length > 0 ? homepageProducts.map((product) => <ProductCard key={product.id} product={product}/>) : <div className="col-span-full rounded-xl border border-[var(--shop-border)] bg-white px-6 py-12 text-center"><h2 className="text-lg font-semibold text-[var(--shop-navy)]">No products found</h2><p className="mt-2 text-sm text-[var(--shop-muted)]">Try another selection.</p></div>}</div>
+        <div className="homepage-collection__grid">{catalogLoading ? <p className="col-span-full py-10 text-center text-sm text-[var(--shop-muted)]">Loading products…</p> : catalogError ? <p className="col-span-full py-10 text-center text-sm text-[var(--shop-muted)]">{catalogError}</p> : homepageProducts.length > 0 ? homepageProducts.map((product) => <ProductCard key={product.id} product={product}/>) : <div className="col-span-full rounded-xl border border-[var(--shop-border)] bg-white px-6 py-12 text-center"><h2 className="text-lg font-semibold text-[var(--shop-navy)]">No products found</h2><p className="mt-2 text-sm text-[var(--shop-muted)]">Try another selection.</p></div>}</div>
         {homepageFilteredCount > 0 && <div className="homepage-collection__more"><Link href={homeFilter === "all" ? "/products" : "/products?category=" + homeFilter}>Explore more finds <span aria-hidden="true">→</span></Link></div>}
       </div>
     </section>

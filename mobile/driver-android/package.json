@@ -1,0 +1,20 @@
+{
+  "name": "clickclickbuy-driver-android",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private Android shell for the existing ClickClickBuy delivery-agent workspace.",
+  "scripts": {
+    "cap": "cap",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "typescript": "^5.8.3"
+  }
+}

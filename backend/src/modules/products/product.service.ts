@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
@@ -11,8 +12,13 @@ const publicProductSelect = {
   id: true,
   name: true,
   slug: true,
+  shortDescription: true,
   description: true,
+  seoTitle: true,
+  seoDescription: true,
+  specifications: true,
   basePrice: true,
+  compareAtPrice: true,
   hasWarranty: true,
   warrantyDuration: true,
   warrantyTerms: true,
@@ -33,6 +39,19 @@ const publicProductSelect = {
       altText: true,
       sortOrder: true,
       isPrimary: true,
+      productVariantId: true,
+    },
+  },
+  options: {
+    orderBy: { sortOrder: "asc" as const },
+    select: {
+      id: true,
+      name: true,
+      isRequired: true,
+      values: {
+        orderBy: { sortOrder: "asc" as const },
+        select: { id: true, value: true, label: true },
+      },
     },
   },
   variants: {
@@ -42,6 +61,13 @@ const publicProductSelect = {
       id: true,
       name: true,
       price: true,
+      compareAtPrice: true,
+      optionValues: {
+        include: {
+          option: { select: { id: true, name: true } },
+          optionValue: { select: { id: true, value: true, label: true } },
+        },
+      },
       inventory: {
         select: {
           quantity: true,
@@ -69,6 +95,7 @@ const adminProductInclude = {
       productId: true,
       sku: true,
       name: true,
+      isDefault: true,
       price: true,
       hasWarranty: true,
       warrantyDuration: true,
@@ -131,8 +158,16 @@ function presentProduct(
       id: variant.id,
       name: variant.name,
       price: variant.price.toFixed(2),
+      compareAtPrice: variant.compareAtPrice?.toFixed(2) ?? null,
       availableQuantity,
       inStock: availableQuantity > 0,
+      options: variant.optionValues.map((selection) => ({
+        optionId: selection.option.id,
+        optionName: selection.option.name,
+        valueId: selection.optionValue.id,
+        value: selection.optionValue.value,
+        label: selection.optionValue.label,
+      })),
     };
   });
 
@@ -144,8 +179,13 @@ function presentProduct(
     id: product.id,
     name: product.name,
     slug: product.slug,
+    shortDescription: product.shortDescription,
     description: product.description,
+    seoTitle: product.seoTitle,
+    seoDescription: product.seoDescription,
+    specifications: product.specifications,
     basePrice: product.basePrice.toFixed(2),
+    compareAtPrice: product.compareAtPrice?.toFixed(2) ?? null,
     priceFrom: Math.min(...prices).toFixed(2),
     priceTo: Math.max(...prices).toFixed(2),
     inStock: variants.some((variant) => variant.inStock),
@@ -154,6 +194,7 @@ function presentProduct(
     warrantyTerms: product.warrantyTerms,
     category: product.category,
     images: product.images,
+    options: product.options,
     variants,
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
@@ -183,18 +224,55 @@ export async function createProduct(input: CreateProductInput) {
       throw new AppError("A product with this slug already exists", 409);
     }
 
-    return tx.product.create({
+    const product = await tx.product.create({
       data: {
         categoryId: input.categoryId,
         name: input.name,
         slug: input.slug,
+        shortDescription: input.shortDescription ?? null,
         description: input.description ?? null,
+        seoTitle: input.seoTitle ?? null,
+        seoDescription: input.seoDescription ?? null,
+        specifications: input.specifications ?? [],
         basePrice: input.basePrice,
+        compareAtPrice: input.compareAtPrice ?? null,
         hasWarranty: input.hasWarranty,
         warrantyDuration: input.warrantyDuration ?? null,
         warrantyTerms: input.warrantyTerms ?? null,
         isActive: true,
       },
+    });
+
+    // Every purchasable product starts with a variant-backed inventory record.
+    // Keep all three writes in this transaction so a partial product cannot
+    // become visible if variant or inventory initialization fails.
+    await tx.productVariant.create({
+      data: {
+        productId: product.id,
+        sku: `DEFAULT-${randomUUID()}`,
+        name: "Default",
+        price: input.basePrice,
+        isDefault: true,
+        hasWarranty: null,
+        warrantyDuration: null,
+        warrantyTerms: null,
+        isActive: true,
+      },
+    }).then((variant) =>
+      tx.inventory.create({
+        data: {
+          productVariantId: variant.id,
+          quantity: 0,
+          reservedQuantity: 0,
+          quarantineQuantity: 0,
+          lowStockThreshold: 5,
+        },
+      }),
+    );
+
+    return tx.product.findUniqueOrThrow({
+      where: { id: product.id },
+      include: adminProductInclude,
     });
   });
 }
@@ -291,19 +369,35 @@ export async function updateProduct(
       throw new AppError("Warranty details cannot be supplied when warranty is disabled", 400);
     }
 
-    return tx.product.update({
+    const updated = await tx.product.update({
       where: { id: productId },
       data: {
         ...(input.categoryId !== undefined ? { categoryId } : {}),
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.slug !== undefined ? { slug: input.slug } : {}),
+        ...(input.shortDescription !== undefined ? { shortDescription: input.shortDescription } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.seoTitle !== undefined ? { seoTitle: input.seoTitle } : {}),
+        ...(input.seoDescription !== undefined ? { seoDescription: input.seoDescription } : {}),
+        ...(input.specifications !== undefined ? { specifications: input.specifications } : {}),
         ...(input.basePrice !== undefined ? { basePrice: input.basePrice } : {}),
+        ...(input.compareAtPrice !== undefined ? { compareAtPrice: input.compareAtPrice } : {}),
         hasWarranty,
         warrantyDuration: hasWarranty ? warrantyDuration : null,
         warrantyTerms: hasWarranty ? warrantyTerms : null,
       },
     });
+
+    // Product basePrice remains the source price for the default variant only.
+    // Explicit variant prices are intentionally independent.
+    if (input.basePrice !== undefined) {
+      await tx.productVariant.updateMany({
+        where: { productId, isDefault: true },
+        data: { price: input.basePrice },
+      });
+    }
+
+    return updated;
   });
 }
 

@@ -43,3 +43,13 @@ export const staffOrderListQuerySchema = z.object({
 });
 
 export type StaffOrderListQuery = z.infer<typeof staffOrderListQuerySchema>;
+
+export const assignStaffOrderSchema = z.object({
+  staffAccountId: z.uuid().nullable(),
+});
+export const staffOrderHoldSchema = z.object({
+  reason: z.string().trim().min(3).max(500).nullable(),
+});
+export const staffOrderNoteSchema = z.object({
+  note: z.string().trim().min(1).max(2000),
+});

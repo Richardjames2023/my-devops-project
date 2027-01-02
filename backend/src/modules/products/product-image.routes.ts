@@ -14,7 +14,7 @@ const router = Router();
 router.get(
   "/:productId/images",
   authenticate,
-  authorize("products.manage"),
+  authorize("products.read"),
   list,
 );
 

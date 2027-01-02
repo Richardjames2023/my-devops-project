@@ -12,6 +12,7 @@ import {
   listDeliveryZones,
   quoteDeliveryFee,
   updateDeliveryZone,
+  setDeliveryZoneWarehouse,
 } from "./delivery-zone.service";
 
 function metadata(req: AuthenticatedRequest) {
@@ -76,4 +77,17 @@ export async function update(req: AuthenticatedRequest, res: Response): Promise<
   }
   const deliveryZone = await updateDeliveryZone(actorId, params.data.zoneId, body.data, metadata(req));
   res.status(200).json({ message: "Delivery zone updated successfully", deliveryZone });
+}
+
+export async function setWarehouseSourcing(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const actorId = staffActor(req, res);
+  if (!actorId) return;
+  const params = z.object({ zoneId: z.uuid(), warehouseId: z.uuid() }).safeParse(req.params);
+  const body = z.object({ priority: z.number().int().min(0).max(100000), isActive: z.boolean().default(true) }).safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ message: "Validation failed", errors: { ...(!params.success ? z.flattenError(params.error).fieldErrors : {}), ...(!body.success ? z.flattenError(body.error).fieldErrors : {}) } });
+    return;
+  }
+  const assignment = await setDeliveryZoneWarehouse(actorId, params.data.zoneId, params.data.warehouseId, body.data);
+  res.status(200).json({ message: "Warehouse sourcing updated", assignment });
 }

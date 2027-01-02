@@ -16,7 +16,7 @@ const router = Router();
 router.get("/", list);
 
 // Category administration.
-router.get("/admin", authenticate, authorize("categories.manage"), listAdmin);
+router.get("/admin", authenticate, authorize("categories.read"), listAdmin);
 router.post("/", authenticate, authorize("categories.manage"), create);
 router.patch("/:categoryId", authenticate, authorize("categories.manage"), update);
 router.patch("/:categoryId/status", authenticate, authorize("categories.manage"), updateStatus);

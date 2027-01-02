@@ -9,12 +9,27 @@ import prisma from "../../infrastructure/prisma/client";
 import type { ChatOwner } from "./chat.types";
 import { publishNotificationEvent } from "../notifications/notification-outbox.publisher";
 import { emitChatConversationStatus, emitChatMessage } from "./chat-realtime.events";
+import { hashGuestOrderAccessToken, isValidGuestOrderAccessToken } from "../orders/guest-order-access";
 
 const conversationSelect = {
   id: true,
+  orderId: true,
+  order: {
+    select: {
+      orderNumber: true,
+      status: true,
+      totalAmount: true,
+      currency: true,
+      createdAt: true,
+    },
+  },
   status: true,
   lastMessageAt: true,
   closedAt: true,
+  followUpPromptedAt: true,
+  followUpDismissedAt: true,
+  resolutionConfirmedAt: true,
+  customerLastActivityAt: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.ChatConversationSelect;
@@ -30,6 +45,7 @@ const messageSelect = {
       lastName: true,
     },
   },
+  attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true } },
 } satisfies Prisma.ChatMessageSelect;
 
 function ownerWhere(owner: ChatOwner): Prisma.ChatConversationWhereInput {
@@ -38,22 +54,60 @@ function ownerWhere(owner: ChatOwner): Prisma.ChatConversationWhereInput {
     : { guestSessionId: owner.id };
 }
 
-function assertUuid(value: string): void {
+function assertUuid(value: string, label = "conversation ID"): void {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
-    throw new AppError("Invalid conversation ID", 400);
+    throw new AppError(`Invalid ${label}`, 400);
   }
 }
 
-export async function createConversation(owner: ChatOwner) {
+export async function createConversation(
+  owner: ChatOwner,
+  input: { orderId?: string; guestOrderAccessToken?: string } = {},
+) {
+  let orderId: string | undefined;
+
+  if (input.orderId) {
+    assertUuid(input.orderId, "order ID");
+    if (owner.type === "CUSTOMER") {
+      const order = await prisma.order.findFirst({
+        where: { id: input.orderId, userId: owner.id },
+        select: { id: true },
+      });
+      if (!order) throw new AppError("Order not found", 404);
+      orderId = order.id;
+    } else {
+      if (!isValidGuestOrderAccessToken(input.guestOrderAccessToken)) {
+        throw new AppError("Order not found", 404);
+      }
+      const order = await prisma.order.findFirst({
+        where: {
+          id: input.orderId,
+          guestAccessTokenHash: hashGuestOrderAccessToken(input.guestOrderAccessToken),
+          guestAccessTokenExpiresAt: { gt: new Date() },
+          guestAccessTokenRevokedAt: null,
+          userId: null,
+        },
+        select: { id: true },
+      });
+      if (!order) throw new AppError("Order not found", 404);
+      orderId = order.id;
+    }
+  } else if (input.guestOrderAccessToken) {
+    throw new AppError("An order ID is required with guest order access", 400);
+  }
+
   return prisma.chatConversation.create({
     data: {
       ...(owner.type === "CUSTOMER"
         ? { customerUserId: owner.id }
         : { guestSessionId: owner.id }),
+      ...(orderId ? { orderId } : {}),
       messages: {
         create: {
           senderType: ChatSenderType.SYSTEM,
-          content: "Thanks for contacting customer support. How can we help you today?",
+          content: orderId
+            ? "Thanks for contacting customer support. We have your order context. How can we help?"
+            : "Thanks for contacting customer support. How can we help you today?",
         },
       },
     },
@@ -66,7 +120,10 @@ export async function listConversations(
   limit: number,
   cursor?: string,
 ) {
-  const where: Prisma.ChatConversationWhereInput = ownerWhere(owner);
+  const where: Prisma.ChatConversationWhereInput = {
+    ...ownerWhere(owner),
+    status: { not: ChatConversationStatus.CLOSED },
+  };
 
   if (cursor) {
     assertUuid(cursor);
@@ -227,6 +284,10 @@ export async function sendCustomerMessage(
         conversationId,
         message.createdAt,
       );
+      await tx.chatConversation.update({
+        where: { id: conversationId },
+        data: { customerLastActivityAt: message.createdAt },
+      });
       return { message, created: true };
     });
 
@@ -263,7 +324,10 @@ export async function requestHumanHandoff(
       throw new AppError("Conversation not found", 404);
     }
 
-    if (conversation.status === ChatConversationStatus.WAITING_FOR_AGENT) {
+    if (
+      conversation.status === ChatConversationStatus.WAITING_FOR_AGENT ||
+      conversation.status === ChatConversationStatus.HUMAN_ACTIVE
+    ) {
       return {
         conversation: await tx.chatConversation.findUniqueOrThrow({
           where: { id: conversationId },
@@ -353,4 +417,89 @@ export async function requestHumanHandoff(
   }
 
   return result.conversation;
+}
+
+
+/**
+ * A customer can confirm resolution only while the AI assistant owns the
+ * conversation. Human-agent conversations always require agent closure.
+ */
+export async function confirmCustomerChatResolution(
+  owner: ChatOwner,
+  conversationId: string,
+) {
+  assertUuid(conversationId);
+  const result = await prisma.$transaction(async (tx) => {
+    const conversation = await tx.chatConversation.findFirst({
+      where: { id: conversationId, ...ownerWhere(owner) },
+      select: { id: true, status: true, followUpPromptedAt: true, resolutionConfirmedAt: true },
+    });
+    if (!conversation) throw new AppError("Conversation not found", 404);
+    if (conversation.status === ChatConversationStatus.CLOSED && conversation.resolutionConfirmedAt) {
+      return { conversation: await tx.chatConversation.findUniqueOrThrow({ where: { id: conversationId }, select: conversationSelect }), transitioned: false };
+    }
+    if (conversation.status !== ChatConversationStatus.BOT_ACTIVE || !conversation.followUpPromptedAt) {
+      throw new AppError("This conversation is not awaiting customer resolution confirmation", 409);
+    }
+    const now = new Date();
+    const changed = await tx.chatConversation.updateMany({
+      where: { id: conversationId, status: ChatConversationStatus.BOT_ACTIVE, resolutionConfirmedAt: null },
+      data: { status: ChatConversationStatus.CLOSED, closedAt: now, resolutionConfirmedAt: now },
+    });
+    if (changed.count !== 1) throw new AppError("Conversation could not be closed", 409);
+    await tx.chatEvent.create({
+      data: {
+        conversationId,
+        eventType: ChatEventType.CONVERSATION_CLOSED,
+        previousStatus: ChatConversationStatus.BOT_ACTIVE,
+        newStatus: ChatConversationStatus.CLOSED,
+        metadata: { source: "customer_resolution_confirmation" },
+        createdAt: now,
+      },
+    });
+    const message = await tx.chatMessage.create({
+      data: { conversationId, senderType: ChatSenderType.SYSTEM, content: "Thanks for confirming. This conversation has been closed. You can start a new conversation any time." },
+      select: messageSelect,
+    });
+    await updateConversationLastMessageAt(tx, conversationId, message.createdAt);
+    return { conversation: await tx.chatConversation.findUniqueOrThrow({ where: { id: conversationId }, select: conversationSelect }), transitioned: true, message };
+  });
+  if (result.transitioned) {
+    if ("message" in result && result.message) emitChatMessage({ ...result.message, conversationId });
+    emitChatConversationStatus({
+      conversationId,
+      status: result.conversation.status,
+      assignedAgentId: null,
+      closedAt: result.conversation.closedAt,
+      updatedAt: result.conversation.updatedAt,
+    });
+  }
+  return result.conversation;
+}
+
+
+export async function dismissCustomerChatFollowUp(owner: ChatOwner, conversationId: string) {
+  assertUuid(conversationId);
+  const changed = await prisma.chatConversation.updateMany({
+    where: {
+      id: conversationId,
+      ...ownerWhere(owner),
+      status: ChatConversationStatus.BOT_ACTIVE,
+      followUpPromptedAt: { not: null },
+      followUpDismissedAt: null,
+    },
+    data: { followUpDismissedAt: new Date() },
+  });
+  if (changed.count === 0) {
+    const existing = await prisma.chatConversation.findFirst({
+      where: { id: conversationId, ...ownerWhere(owner) },
+      select: { followUpDismissedAt: true, followUpPromptedAt: true, status: true },
+    });
+    if (!existing) throw new AppError("Conversation not found", 404);
+    if (!existing.followUpDismissedAt) throw new AppError("This follow-up cannot be dismissed", 409);
+  }
+  return prisma.chatConversation.findFirstOrThrow({
+    where: { id: conversationId, ...ownerWhere(owner) },
+    select: conversationSelect,
+  });
 }

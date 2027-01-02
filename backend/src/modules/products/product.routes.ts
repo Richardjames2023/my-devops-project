@@ -10,6 +10,7 @@ import {
   updateStatus,
 } from "./product.controller";
 import { authenticate } from "../../common/middleware/authenticate";
+import { getConfiguration, replaceConfiguration } from "./product-configuration.controller";
 import { authorize } from "../../common/middleware/authorize";
 
 const router = Router();
@@ -18,8 +19,10 @@ const router = Router();
 router.get("/", list);
 
 // Keep fixed admin paths before the public slug parameter route.
-router.get("/admin", authenticate, authorize("products.manage"), listAdmin);
-router.get("/admin/:productId", authenticate, authorize("products.manage"), getAdminById);
+router.get("/admin", authenticate, authorize("products.read"), listAdmin);
+router.get("/admin/:productId", authenticate, authorize("products.read"), getAdminById);
+router.get("/:productId/configuration", authenticate, authorize("products.read"), getConfiguration);
+router.put("/:productId/configuration", authenticate, authorize("products.manage"), replaceConfiguration);
 
 // Product administration.
 router.post("/", authenticate, authorize("products.manage"), create);

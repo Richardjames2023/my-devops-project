@@ -11,18 +11,31 @@ const productSlugSchema = z
 
 const priceSchema = z.string().regex(/^\d+(?:\.\d{1,2})?$/, "Invalid price format");
 
+const productSpecificationsSchema = z.array(z.object({
+  name: z.string().trim().min(1).max(80),
+  value: z.string().trim().min(1).max(300),
+})).max(40).default([]);
+
 export const createProductSchema = z
   .object({
     categoryId: z.uuid("Invalid category ID"),
     name: z.string().trim().min(1, "Product name is required"),
     slug: productSlugSchema,
-    description: z.string().trim().optional(),
+    shortDescription: z.string().trim().max(320).nullable().optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+    seoTitle: z.string().trim().max(70).nullable().optional(),
+    seoDescription: z.string().trim().max(180).nullable().optional(),
+    specifications: productSpecificationsSchema,
     basePrice: priceSchema,
+    compareAtPrice: priceSchema.nullable().optional(),
     hasWarranty: z.boolean().default(false),
     warrantyDuration: z.number().int().positive().optional(),
     warrantyTerms: z.string().trim().min(1).optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.compareAtPrice != null && Number(data.compareAtPrice) <= Number(data.basePrice)) {
+      ctx.addIssue({ code: "custom", path: ["compareAtPrice"], message: "Original price must be greater than the selling price." });
+    }
     if (data.hasWarranty && data.warrantyDuration === undefined) {
       ctx.addIssue({
         code: "custom",
@@ -49,11 +62,20 @@ export const updateProductSchema = z
     categoryId: z.uuid("Invalid category ID").optional(),
     name: z.string().trim().min(1, "Product name is required").optional(),
     slug: productSlugSchema.optional(),
-    description: z.string().trim().nullable().optional(),
+    shortDescription: z.string().trim().max(320).nullable().optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+    seoTitle: z.string().trim().max(70).nullable().optional(),
+    seoDescription: z.string().trim().max(180).nullable().optional(),
+    specifications: productSpecificationsSchema.optional(),
     basePrice: priceSchema.optional(),
+    compareAtPrice: priceSchema.nullable().optional(),
     hasWarranty: z.boolean().optional(),
     warrantyDuration: z.number().int().positive().nullable().optional(),
     warrantyTerms: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine((data) => data.compareAtPrice == null || data.basePrice === undefined || Number(data.compareAtPrice) > Number(data.basePrice), {
+    path: ["compareAtPrice"],
+    message: "Original price must be greater than the selling price.",
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one product field must be provided",

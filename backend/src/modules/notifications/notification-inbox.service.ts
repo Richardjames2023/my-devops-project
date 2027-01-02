@@ -13,9 +13,13 @@ export interface NotificationPageInput {
 }
 
 function recipientWhere(identity: NotificationIdentity): Prisma.NotificationWhereInput {
-  return identity.recipientType === "CUSTOMER"
-    ? { recipientType: "CUSTOMER", customerUserId: identity.recipientId, staffAccountId: null }
-    : { recipientType: "STAFF", staffAccountId: identity.recipientId, customerUserId: null };
+  if (identity.recipientType === "CUSTOMER") {
+    return { recipientType: "CUSTOMER", customerUserId: identity.recipientId, staffAccountId: null, deliveryAgentAccountId: null };
+  }
+  if (identity.recipientType === "STAFF") {
+    return { recipientType: "STAFF", staffAccountId: identity.recipientId, customerUserId: null, deliveryAgentAccountId: null };
+  }
+  return { recipientType: "DELIVERY_AGENT", deliveryAgentAccountId: identity.recipientId, customerUserId: null, staffAccountId: null };
 }
 
 const notificationSelect = {

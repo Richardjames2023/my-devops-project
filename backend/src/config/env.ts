@@ -35,6 +35,10 @@ const envSchema = z.object({
     (value) => value === "" ? undefined : value,
     z.string().min(1, "PAYSTACK_SECRET_KEY cannot be empty").optional(),
   ),
+  PAYSTACK_CALLBACK_URL: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.string().url("PAYSTACK_CALLBACK_URL must be a valid URL").optional(),
+  ),
 
   CHAT_AI_ENABLED: z
     .enum(["true", "false"])
@@ -47,7 +51,7 @@ const envSchema = z.object({
     .transform((value) => value === "true"),
 
   CHAT_AI_PROVIDER: z
-    .enum(["gemini"])
+    .enum(["gemini", "groq"])
     .default("gemini"),
 
   GEMINI_API_KEY: z.preprocess(
@@ -56,6 +60,13 @@ const envSchema = z.object({
   ),
 
   GEMINI_MODEL: z.string().min(1).default("gemini-3.8-flash"),
+
+  GROQ_API_KEY: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.string().min(1, "GROQ_API_KEY cannot be empty").optional(),
+  ),
+
+  GROQ_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
 
   CHAT_AI_TIMEOUT_MS: z.coerce
     .number()
@@ -93,6 +104,11 @@ const envSchema = z.object({
     z.string().trim().min(1).max(100).optional(),
   ),
 
+  R2_ACCOUNT_ID: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  R2_ACCESS_KEY_ID: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  R2_SECRET_ACCESS_KEY: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  R2_BUCKET_NAME: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+
   CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
@@ -106,6 +122,9 @@ const envSchema = z.object({
     .default("false")
     .transform((value) => value === "true"),
   RESEND_WEBHOOK_SECRET: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  COURIER_WEBHOOK_SECRETS: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  COURIER_CREDENTIAL_ENCRYPTION_KEYRING: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+  COURIER_CREDENTIAL_ENCRYPTION_ACTIVE_KEY_ID: z.string().min(1).default("v1"),
   RESEND_API_KEY: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
   EMAIL_FROM: z.preprocess((value) => value === "" ? undefined : value, z.string().min(3).refine((value) => {
     const normalized = value.trim();
@@ -127,8 +146,12 @@ const envSchema = z.object({
     (value) => value === "" ? undefined : value,
     z.string().url().optional(),
   ),
+  STAFF_PASSWORD_RESET_URL: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.string().url().optional(),
+  ),
   STAFF_INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(48),
-  STAFF_INVITATION_ACCEPTANCE_SESSION_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
+  STAFF_INVITATION_ACCEPTANCE_SESSION_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(30),
   GOOGLE_CLIENT_ID: z.string().optional(),
   FACEBOOK_APP_ID: z.string().optional(),
   FACEBOOK_APP_SECRET: z.string().optional(),
@@ -140,6 +163,15 @@ const envSchema = z.object({
       code: "custom",
       path: ["CHAT_AI_PRICING_VERSION"],
       message: "Configure both chat AI token rates and a pricing version together",
+    });
+  }
+
+  const r2Values = [value.R2_ACCOUNT_ID, value.R2_ACCESS_KEY_ID, value.R2_SECRET_ACCESS_KEY, value.R2_BUCKET_NAME];
+  if (r2Values.some(Boolean) && !r2Values.every(Boolean)) {
+    context.addIssue({
+      code: "custom",
+      path: ["R2_BUCKET_NAME"],
+      message: "Configure R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME together",
     });
   }
 
@@ -181,6 +213,36 @@ const envSchema = z.object({
       path: ["PAYSTACK_SECRET_KEY"],
       message: "PAYSTACK_SECRET_KEY is required in production",
     });
+  }
+
+  if (value.COURIER_CREDENTIAL_ENCRYPTION_KEYRING) {
+    let courierKeys: Record<string, string> = {};
+    try {
+      const parsed: unknown = JSON.parse(value.COURIER_CREDENTIAL_ENCRYPTION_KEYRING);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid keyring");
+      courierKeys = parsed as Record<string, string>;
+      for (const [id, key] of Object.entries(courierKeys)) {
+        const decoded = typeof key === "string" && /^[A-Za-z0-9+/]{43}=$/.test(key)
+          ? Buffer.from(key, "base64")
+          : Buffer.alloc(0);
+        if (!/^[A-Za-z0-9._-]{1,64}$/.test(id) || decoded.length !== 32 || decoded.toString("base64") !== key) {
+          throw new Error("invalid key");
+        }
+      }
+    } catch {
+      context.addIssue({
+        code: "custom",
+        path: ["COURIER_CREDENTIAL_ENCRYPTION_KEYRING"],
+        message: "COURIER_CREDENTIAL_ENCRYPTION_KEYRING must map key IDs to canonical base64-encoded 32-byte keys",
+      });
+    }
+    if (!courierKeys[value.COURIER_CREDENTIAL_ENCRYPTION_ACTIVE_KEY_ID]) {
+      context.addIssue({
+        code: "custom",
+        path: ["COURIER_CREDENTIAL_ENCRYPTION_ACTIVE_KEY_ID"],
+        message: "The active courier credential encryption key ID must exist in the configured keyring",
+      });
+    }
   }
 
   if (value.EMAIL_DELIVERY_ENABLED && !value.RESEND_API_KEY) {
@@ -274,6 +336,28 @@ const envSchema = z.object({
       message: "APP_BASE_URL must use HTTP or HTTPS",
     });
   }
+  if (value.STAFF_PASSWORD_RESET_URL) {
+    try {
+      const resetUrl = new URL(value.STAFF_PASSWORD_RESET_URL);
+      if (!["http:", "https:"].includes(resetUrl.protocol) ||
+          (value.NODE_ENV === "production" && resetUrl.protocol !== "https:")) {
+        throw new Error("invalid staff reset URL");
+      }
+    } catch {
+      context.addIssue({
+        code: "custom",
+        path: ["STAFF_PASSWORD_RESET_URL"],
+        message: "STAFF_PASSWORD_RESET_URL must use HTTP or HTTPS (HTTPS in production)",
+      });
+    }
+  }
+  if (value.NODE_ENV === "production" && value.EMAIL_DELIVERY_ENABLED && !value.STAFF_PASSWORD_RESET_URL) {
+    context.addIssue({
+      code: "custom",
+      path: ["STAFF_PASSWORD_RESET_URL"],
+      message: "STAFF_PASSWORD_RESET_URL is required in production so staff reset links open the admin application",
+    });
+  }
   if (
     value.EMAIL_DELIVERY_ENABLED &&
     value.APP_BASE_URL &&
@@ -285,11 +369,18 @@ const envSchema = z.object({
       message: "APP_BASE_URL must use HTTPS when email delivery is enabled in production",
     });
   }
-  if(value.CHAT_AI_ENABLED && !value.GEMINI_API_KEY) {
+  if (value.CHAT_AI_ENABLED && value.CHAT_AI_PROVIDER === "gemini" && !value.GEMINI_API_KEY) {
     context.addIssue({
       code: "custom",
       path: ["GEMINI_API_KEY"],
-      message: "GEMINI_API_KEY is required when CHAT_AI_ENABLED is true",
+      message: "GEMINI_API_KEY is required when CHAT_AI_PROVIDER=gemini and CHAT_AI_ENABLED=true",
+    });
+  }
+  if (value.CHAT_AI_ENABLED && value.CHAT_AI_PROVIDER === "groq" && !value.GROQ_API_KEY) {
+    context.addIssue({
+      code: "custom",
+      path: ["GROQ_API_KEY"],
+      message: "GROQ_API_KEY is required when CHAT_AI_PROVIDER=groq and CHAT_AI_ENABLED=true",
     });
   }
 });

@@ -71,16 +71,50 @@ describe("structured logger", () => {
     expect(write).toHaveBeenCalledOnce();
   });
 
-  it("omits exception messages and stacks but preserves safe diagnostic codes", () => {
+  it("logs sanitized exception messages without exposing secrets or stacks outside development", () => {
     const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    const error = Object.assign(new Error("customer@example.com secret-token"), { code: "P2002" });
-    logger.error("Database operation failed", error);
-    const line = String(write.mock.calls[0]?.[0]);
-    const entry = JSON.parse(line) as { error?: { name?: string; code?: string; message?: string; stack?: string } };
-    expect(entry.error).toEqual({ name: "Error", code: "P2002" });
-    expect(line).not.toContain("customer@example.com");
-    expect(line).not.toContain("secret-token");
-    expect(line).not.toContain(" at ");
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "test";
+    try {
+      const error = Object.assign(
+        new Error("Database operation failed token=secret-token password=hunter2"),
+        { code: "P2002" },
+      );
+      logger.error("Database operation failed", error);
+      const line = String(write.mock.calls[0]?.[0]);
+      const entry = JSON.parse(line) as {
+        error?: { name?: string; code?: string; message?: string; stack?: string };
+      };
+      expect(entry.error).toMatchObject({
+        name: "Error",
+        code: "P2002",
+        message: "Database operation failed token=[REDACTED] password=[REDACTED]",
+      });
+      expect(entry.error?.stack).toBeUndefined();
+      expect(line).not.toContain("secret-token");
+      expect(line).not.toContain("hunter2");
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+    }
+  });
+
+  it("includes a redacted stack trace in development logs", () => {
+    const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "development";
+    try {
+      const error = new Error("Request failed?access_token=secret-value");
+      logger.error("Request failed", error);
+      const line = String(write.mock.calls[0]?.[0]);
+      const entry = JSON.parse(line) as { error?: { message?: string; stack?: string } };
+      expect(entry.error?.message).toBe("Request failed?access_token=[REDACTED]");
+      expect(entry.error?.stack).toContain("Error: Request failed?access_token=[REDACTED]");
+      expect(line).not.toContain("secret-value");
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+    }
   });
 
   it("handles circular references", () => {

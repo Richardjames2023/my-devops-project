@@ -142,6 +142,7 @@ describe("product image management services", () => {
     expect(mocks.createImage).toHaveBeenCalledWith({
       data: {
         productId,
+        productVariantId: null,
         url: "https://res.cloudinary.com/demo/image/upload/front.png",
         publicId: "products/product/front",
         sortOrder: 0,

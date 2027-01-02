@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   updatePackage: vi.fn(),
   createAttempt: vi.fn(),
   transaction: vi.fn(),
+  notificationOutboxUpsert: vi.fn(),
 }));
 
 vi.mock("../src/infrastructure/prisma/client", () => ({
@@ -48,6 +49,9 @@ function transactionClient() {
     deliveryAttempt: {
       create: mocks.createAttempt,
     },
+    notificationOutbox: {
+      upsert: mocks.notificationOutboxUpsert,
+    },
   };
 }
 
@@ -62,6 +66,7 @@ describe("delivery staff assignment", () => {
   it("does not allow an agent to update a delivery assigned to another agent", async () => {
     mocks.findDelivery.mockResolvedValue({
       id: deliveryId,
+      channel: "INTERNAL",
       packageId: "f6d1a5b4-6c7e-7d8f-a9b0-1c2d3e4f5a6b",
       status: "ASSIGNED",
       assignedStaffAccountId: otherAgentId,
@@ -80,6 +85,7 @@ describe("delivery staff assignment", () => {
   it("prevents a Delivery Agent from cancelling an assigned delivery", async () => {
     mocks.findDelivery.mockResolvedValue({
       id: deliveryId,
+      channel: "INTERNAL",
       packageId: "f6d1a5b4-6c7e-7d8f-a9b0-1c2d3e4f5a6b",
       status: "ASSIGNED",
       assignedStaffAccountId: agentId,
@@ -98,6 +104,7 @@ describe("delivery staff assignment", () => {
   it("allows an agent to update their assigned delivery", async () => {
     mocks.findDelivery.mockResolvedValue({
       id: deliveryId,
+      channel: "INTERNAL",
       packageId: "f6d1a5b4-6c7e-7d8f-a9b0-1c2d3e4f5a6b",
       status: "ASSIGNED",
       assignedStaffAccountId: agentId,
@@ -120,6 +127,7 @@ describe("delivery staff assignment", () => {
   it("allows a staff member with an additional elevated role to manage deliveries outside their own assignments", async () => {
     mocks.findDelivery.mockResolvedValue({
       id: deliveryId,
+      channel: "INTERNAL",
       packageId: "f6d1a5b4-6c7e-7d8f-a9b0-1c2d3e4f5a6b",
       status: "ASSIGNED",
       assignedStaffAccountId: otherAgentId,
@@ -141,6 +149,7 @@ describe("delivery staff assignment", () => {
   it("does not allow an agent to change tracking details for another agent's delivery", async () => {
     mocks.findDelivery.mockResolvedValue({
       id: deliveryId,
+      channel: "INTERNAL",
       packageId: "f6d1a5b4-6c7e-7d8f-a9b0-1c2d3e4f5a6b",
       status: "ASSIGNED",
       assignedStaffAccountId: otherAgentId,
@@ -161,6 +170,7 @@ describe("delivery staff assignment", () => {
   it("does not allow an agent to create an attempt for another agent's delivery", async () => {
     mocks.findDelivery.mockResolvedValue({
       id: deliveryId,
+      channel: "INTERNAL",
       packageId: "f6d1a5b4-6c7e-7d8f-a9b0-1c2d3e4f5a6b",
       status: "OUT_FOR_DELIVERY",
       assignedStaffAccountId: otherAgentId,
@@ -192,6 +202,7 @@ describe("delivery staff assignment", () => {
   it("assigns a delivery to an active Delivery Agent and moves it to ASSIGNED", async () => {
     mocks.findDelivery.mockResolvedValue({
       id: deliveryId,
+      channel: "INTERNAL",
       status: "PENDING",
       assignedStaffAccountId: null,
     });
@@ -201,6 +212,7 @@ describe("delivery staff assignment", () => {
       status: "ASSIGNED",
       assignedStaffAccountId: agentId,
     });
+    mocks.notificationOutboxUpsert.mockResolvedValue({ id: "outbox-event-1" });
 
     const result = await assignDelivery(deliveryId, agentId);
 
@@ -208,6 +220,16 @@ describe("delivery staff assignment", () => {
       status: "ASSIGNED",
       assignedStaffAccountId: agentId,
     });
+    expect(mocks.notificationOutboxUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { eventKey: expect.stringContaining("v1:delivery.assigned:DELIVERY:") },
+      create: expect.objectContaining({
+        eventType: "delivery.assigned",
+        aggregateType: "DELIVERY",
+        aggregateId: deliveryId,
+        status: "PENDING",
+      }),
+      update: {},
+    }));
     expect(mocks.findStaff).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         id: agentId,
@@ -220,6 +242,7 @@ describe("delivery staff assignment", () => {
   it("only assigns deliveries to active staff members with the DELIVERY_AGENT role", async () => {
     mocks.findDelivery.mockResolvedValue({
       id: deliveryId,
+      channel: "INTERNAL",
       status: "PENDING",
       assignedStaffAccountId: null,
     });

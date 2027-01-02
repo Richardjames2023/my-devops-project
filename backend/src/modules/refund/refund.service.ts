@@ -181,6 +181,14 @@ export async function createRefund(
           payload: { refundId: updatedRefund.id, orderId: updatedRefund.orderId },
         });
       }
+      if (status === RefundStatus.SUCCESS || status === RefundStatus.FAILED) {
+        await publishNotificationEvent(tx, {
+          eventType: status === RefundStatus.SUCCESS ? "refund.succeeded" : "refund.failed",
+          aggregateType: "REFUND",
+          aggregateId: updatedRefund.id,
+          payload: { refundId: updatedRefund.id, orderId: updatedRefund.orderId },
+        });
+      }
       return updatedRefund;
     });
   } catch {
@@ -790,6 +798,15 @@ export async function reconcileRefund(
         payload: { refundId: refund.id, orderId: refund.orderId },
       });
     }
+    if (result.count === 1 && (status === RefundStatus.SUCCESS || status === RefundStatus.FAILED)) {
+      await publishNotificationEvent(tx, {
+        eventType: status === RefundStatus.SUCCESS ? "refund.succeeded" : "refund.failed",
+        aggregateType: "REFUND",
+        aggregateId: refund.id,
+        deduplicationKey: status,
+        payload: { refundId: refund.id, orderId: refund.orderId },
+      });
+    }
     return result;
   });
 
@@ -993,6 +1010,15 @@ export async function processPaystackRefundWebhook(
         aggregateType: "REFUND",
         aggregateId: current.id,
         deduplicationKey: occurredAt.toISOString(),
+        payload: { refundId: current.id, orderId: current.orderId },
+      });
+    }
+    if (result.count === 1 && (status === RefundStatus.SUCCESS || status === RefundStatus.FAILED)) {
+      await publishNotificationEvent(tx, {
+        eventType: status === RefundStatus.SUCCESS ? "refund.succeeded" : "refund.failed",
+        aggregateType: "REFUND",
+        aggregateId: current.id,
+        deduplicationKey: status,
         payload: { refundId: current.id, orderId: current.orderId },
       });
     }

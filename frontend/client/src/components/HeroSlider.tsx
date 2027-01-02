@@ -4,11 +4,27 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Pause, Play } from "lucide-react";
+import { apiRequest } from "@/lib/api/client";
 
 type HeroCallToAction = {
   label: string;
   href: string;
 };
+
+type PublicBanner = {
+  id?: string;
+  title?: string;
+  imageUrl: string;
+  altText?: string | null;
+  eyebrow?: string | null;
+  headline?: string | null;
+  description?: string | null;
+  badge?: { text: string } | null;
+  targetUrl?: string | null;
+  primaryCta?: { label: string; url: string } | null;
+  secondaryCta?: { label: string; url: string } | null;
+};
+type PublicBannerResponse = { banners: { heroSlides?: PublicBanner[] } };
 
 type HeroSlide = {
   eyebrow: string;
@@ -21,7 +37,7 @@ type HeroSlide = {
   secondaryCta?: HeroCallToAction;
 };
 
-const slides: HeroSlide[] = [
+const fallbackSlides: HeroSlide[] = [
   {
     eyebrow: "EVERYDAY ESSENTIALS",
     title: "Everything You Need, All in One Place.",
@@ -72,21 +88,58 @@ const slides: HeroSlide[] = [
 const AUTOPLAY_INTERVAL = 7000;
 
 export default function HeroSlider() {
+  const [slides, setSlides] = useState<HeroSlide[]>(fallbackSlides);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isAutoplayEnabled, setIsAutoplayEnabled] = useState(true);
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadPublishedBanners() {
+      try {
+        const response = await apiRequest<PublicBannerResponse>("/promotions/banners/public");
+        const publishedSlides = (response.banners?.heroSlides ?? [])
+          .filter((banner) => Boolean(banner.imageUrl))
+          .map((banner): HeroSlide => ({
+            eyebrow: banner.eyebrow?.trim() || banner.title?.trim() || "FEATURED",
+            ...(banner.badge?.text ? { badgeText: banner.badge.text } : {}),
+            title: banner.headline?.trim() || banner.title?.trim() || "Discover more at ClickClickBuy.",
+            description: banner.description?.trim() || "",
+            image: banner.imageUrl,
+            imageAlt: banner.altText?.trim() || banner.title?.trim() || "Featured ClickClickBuy promotion",
+            primaryCta: banner.primaryCta
+              ? { label: banner.primaryCta.label, href: banner.primaryCta.url }
+              : { label: "Explore Products", href: banner.targetUrl || "/products" },
+            ...(banner.secondaryCta
+              ? { secondaryCta: { label: banner.secondaryCta.label, href: banner.secondaryCta.url } }
+              : {}),
+          }));
+
+        if (active && publishedSlides.length > 0) {
+          setSlides(publishedSlides);
+          setActiveIndex(0);
+        }
+      } catch {
+        // Keep the established ShopSphere slides if the public API is unavailable.
+      }
+    }
+
+    void loadPublishedBanners();
+    return () => { active = false; };
+  }, []);
+
   const goTo = useCallback((index: number) => {
     setActiveIndex((index + slides.length) % slides.length);
-  }, []);
+  }, [slides.length]);
 
   const goNext = useCallback(() => {
     setActiveIndex((current) => (current + 1) % slides.length);
-  }, []);
+  }, [slides.length]);
 
   const goPrevious = useCallback(() => {
     setActiveIndex((current) => (current - 1 + slides.length) % slides.length);
-  }, []);
+  }, [slides.length]);
 
   useEffect(() => {
     if (

@@ -5,6 +5,7 @@ import type { AuthenticatedRequest } from "../../common/middleware/authenticate"
 import { mergeGuestCartIntoUserCart } from "../cart/cart.service";
 import { GUEST_SESSION_COOKIE, clearGuestSessionCookie } from "../guest-session/guest-session.cookie";
 import { getValidGuestSession, revokeGuestSession } from "../guest-session/guest-session.service";
+import { setCustomerRefreshCookie } from "./customer-refresh-cookie";
 
 
 async function mergeGuestCart(req: Request, res: Response, userId: string) {
@@ -27,7 +28,9 @@ export async function googleSignIn(req: Request, res: Response): Promise<void> {
   }
 
   await mergeGuestCart(req, res, result.user.id);
-  res.status(200).json(result);
+  setCustomerRefreshCookie(res, result.refreshToken);
+  const { refreshToken: _refreshToken, ...session } = result;
+  res.status(200).json(session);
 }
 
 export async function facebookSignIn(req: Request, res: Response): Promise<void> {
@@ -40,7 +43,9 @@ export async function facebookSignIn(req: Request, res: Response): Promise<void>
   }
 
   await mergeGuestCart(req, res, result.user.id);
-  res.status(200).json(result);
+  setCustomerRefreshCookie(res, result.refreshToken);
+  const { refreshToken: _refreshToken, ...session } = result;
+  res.status(200).json(session);
 }
 
 export async function linkGoogle(req: AuthenticatedRequest, res: Response): Promise<void> {

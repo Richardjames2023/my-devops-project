@@ -41,6 +41,7 @@ function makeToken() {
 function authorizeAs(permissions: string[]) {
   mocks.findStaff.mockResolvedValue({
     status: "ACTIVE",
+    sessionVersion: 0,
     roles: [{
       role: {
         name: "TEST_STAFF",

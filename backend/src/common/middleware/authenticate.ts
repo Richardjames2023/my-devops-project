@@ -49,7 +49,8 @@ export function authenticate(
       payload.sub.length === 0 ||
       (payload.identityType !== undefined &&
         payload.identityType !== "CUSTOMER" &&
-        payload.identityType !== "STAFF") ||
+        payload.identityType !== "STAFF" &&
+        payload.identityType !== "DELIVERY_AGENT") ||
       !Array.isArray(payload.roles) ||
       !payload.roles.every((role: unknown) => typeof role === "string") ||
       !Array.isArray(payload.permissions) ||

@@ -105,6 +105,14 @@ export async function completeDelivery(
     });
   }
 
+  await tx.inventorySerialUnit.updateMany({
+    where: {
+      status: "PICKED",
+      packageItemPick: { is: { packageItem: { packageId: delivery.package.id } } },
+    },
+    data: { status: "SOLD" },
+  });
+
   // Recalculate the parent Fulfillment and Order from the package states.
   // This keeps split-package orders partially fulfilled until every package
   // has been delivered, then marks the fulfillment and order as fulfilled.

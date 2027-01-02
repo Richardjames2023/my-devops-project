@@ -54,6 +54,15 @@ function emitToConversation(
   }
 }
 
+/** Publish the assistant's live generation state to the conversation room. */
+export function emitChatTyping(payload: {
+  conversationId: string;
+  actorType: "BOT";
+  isTyping: boolean;
+}): void {
+  emitToConversation(payload.conversationId, "chat:typing", payload);
+}
+
 /** Emit only after the message transaction has committed. */
 export function emitChatMessage(message: ChatMessagePayload): void {
   emitToConversation(message.conversationId, "chat:message:new", message);

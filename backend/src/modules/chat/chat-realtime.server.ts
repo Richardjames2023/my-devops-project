@@ -29,7 +29,7 @@ type ChatSocket = Socket & {
 
 const CHAT_ROOM_PREFIX = "chat:conversation:";
 const MAX_ROOMS_PER_SOCKET = 50;
-const IDENTITY_RECHECK_INTERVAL_MS = 30_000;
+const IDENTITY_RECHECK_INTERVAL_MS = 5_000;
 
 export function getChatConversationRoomName(conversationId: string): string {
   return `${CHAT_ROOM_PREFIX}${conversationId}`;
@@ -116,7 +116,7 @@ function verifyAccessToken(token: string): {
   };
 }
 
-async function staffHasChatReadPermission(staffId: string): Promise<boolean> {
+async function getStaffChatAccess(staffId: string): Promise<{ allowed: boolean; isBusinessOwner: boolean }> {
   const staff = await prisma.staffAccount.findUnique({
     where: { id: staffId },
     select: {
@@ -125,6 +125,7 @@ async function staffHasChatReadPermission(staffId: string): Promise<boolean> {
         select: {
           role: {
             select: {
+              name: true,
               permissions: {
                 select: { permission: { select: { name: true } } },
               },
@@ -135,12 +136,20 @@ async function staffHasChatReadPermission(staffId: string): Promise<boolean> {
     },
   });
 
-  return Boolean(
+  const allowed = Boolean(
     staff?.status === "ACTIVE" &&
     staff.roles.some(({ role }) =>
       role.permissions.some(({ permission }) => permission.name === "chat.read"),
     ),
   );
+  return {
+    allowed,
+    isBusinessOwner: Boolean(staff?.status === "ACTIVE" && staff.roles.some(({ role }) => role.name === "BUSINESS_OWNER")),
+  };
+}
+
+async function staffHasChatReadPermission(staffId: string): Promise<boolean> {
+  return (await getStaffChatAccess(staffId)).allowed;
 }
 
 async function isIdentityCurrent(identity: ChatSocketIdentity): Promise<boolean> {
@@ -252,8 +261,13 @@ export async function canJoinConversation(
     return Boolean(conversation);
   }
 
-  const conversation = await prisma.chatConversation.findUnique({
-    where: { id: conversationId },
+  const access = await getStaffChatAccess(identity.id);
+  if (!access.allowed) return false;
+  const conversation = await prisma.chatConversation.findFirst({
+    where: {
+      id: conversationId,
+      ...(access.isBusinessOwner ? {} : { assignedAgentId: identity.id }),
+    },
     select: { id: true },
   });
   return Boolean(conversation);
@@ -314,8 +328,20 @@ export function createChatRealtimeServer(
       if (identityCheckRunning) return;
       identityCheckRunning = true;
       void isIdentityCurrent(identity)
-        .then((valid) => {
-          if (!valid) socket.disconnect(true);
+        .then(async (valid) => {
+          if (!valid) {
+            socket.disconnect(true);
+            return;
+          }
+          if (identity.type === "STAFF") {
+            const rooms = [...socket.rooms].filter((name) => name.startsWith(CHAT_ROOM_PREFIX));
+            for (const room of rooms) {
+              const conversationId = room.slice(CHAT_ROOM_PREFIX.length);
+              if (!(await canJoinConversation(identity, conversationId))) {
+                await socket.leave(room);
+              }
+            }
+          }
         })
         .catch(() => socket.disconnect(true))
         .finally(() => { identityCheckRunning = false; });
@@ -323,6 +349,135 @@ export function createChatRealtimeServer(
 
     socket.on("disconnect", () => {
       clearInterval(identityTimer);
+      void prisma.chatCustomerPresence.updateMany({
+        where: { connectionId: socket.id, disconnectedAt: null },
+        data: { disconnectedAt: new Date() },
+      }).then(async (result) => {
+        if (result.count > 0) {
+          const rows = await prisma.chatCustomerPresence.findMany({
+            where: { connectionId: socket.id },
+            select: { conversationId: true },
+          });
+          for (const row of rows) {
+            io.to(getChatConversationRoomName(row.conversationId)).emit("chat:customer:presence", {
+              conversationId: row.conversationId,
+              connected: false,
+            });
+          }
+        }
+      }).catch(() => undefined);
+    });
+
+    const updateCustomerActivity = async (payload: unknown, activity: boolean) => {
+      if (identity.type !== "CUSTOMER" && identity.type !== "GUEST") return;
+      const conversationId =
+        typeof payload === "object" && payload !== null && !Array.isArray(payload)
+          ? (payload as Record<string, unknown>).conversationId
+          : undefined;
+      if (typeof conversationId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId) ||
+        !socket.rooms.has(getChatConversationRoomName(conversationId)) ||
+        !(await canJoinConversation(identity, conversationId))) return;
+
+      const now = new Date();
+      const conversation = await prisma.chatConversation.findUnique({
+        where: { id: conversationId },
+        select: { status: true },
+      });
+      if (!conversation || conversation.status === "CLOSED") return;
+      await prisma.chatCustomerPresence.upsert({
+        where: { conversationId_connectionId: { conversationId, connectionId: socket.id } },
+        create: {
+          conversationId,
+          connectionId: socket.id,
+          connectedAt: now,
+          lastSeenAt: now,
+          lastActivityAt: now,
+        },
+        update: {
+          lastSeenAt: now,
+          ...(activity ? { lastActivityAt: now } : {}),
+          disconnectedAt: null,
+        },
+      });
+      if (activity) {
+        await prisma.chatConversation.update({
+          where: { id: conversationId },
+          data: { customerLastActivityAt: now },
+        });
+      }
+      io.to(getChatConversationRoomName(conversationId)).emit("chat:customer:presence", {
+        conversationId,
+        connected: true,
+        lastSeenAt: now.toISOString(),
+        ...(activity ? { lastActivityAt: now.toISOString() } : {}),
+      });
+    };
+
+    socket.on("chat:typing", (payload: unknown) => {
+      void (async () => {
+        const value = typeof payload === "object" && payload !== null && !Array.isArray(payload)
+          ? payload as Record<string, unknown>
+          : null;
+        const conversationId = value?.conversationId;
+        const isTyping = value?.isTyping;
+        if (typeof conversationId !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId) ||
+          typeof isTyping !== "boolean") return;
+        const room = getChatConversationRoomName(conversationId);
+        if (!socket.rooms.has(room) || !(await canJoinConversation(identity, conversationId))) return;
+        const conversation = await prisma.chatConversation.findUnique({
+          where: { id: conversationId },
+          select: { status: true },
+        });
+        if (!conversation || conversation.status === "CLOSED") return;
+        socket.to(room).emit("chat:typing", {
+          conversationId,
+          actorType: identity.type === "STAFF" ? "AGENT" : "CUSTOMER",
+          isTyping,
+        });
+      })().catch(() => undefined);
+    });
+
+    socket.on("chat:customer:heartbeat", (payload: unknown) => {
+      void updateCustomerActivity(payload, false).catch(() => undefined);
+    });
+    socket.on("chat:customer:activity", (payload: unknown) => {
+      void updateCustomerActivity(payload, true).catch(() => undefined);
+    });
+
+    socket.on("chat:conversation:leave", (payload: unknown, callback?: unknown) => {
+      const conversationId =
+        typeof payload === "object" && payload !== null && !Array.isArray(payload)
+          ? (payload as Record<string, unknown>).conversationId
+          : undefined;
+
+      if (
+        typeof conversationId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)
+      ) {
+        acknowledge(callback, { ok: false, error: "Invalid conversation ID" });
+        return;
+      }
+
+      const room = getChatConversationRoomName(conversationId);
+      if (!socket.rooms.has(room)) {
+        acknowledge(callback, { ok: true, conversationId });
+        return;
+      }
+
+      void Promise.resolve(socket.leave(room))
+        .then(async () => {
+          if (identity.type === "CUSTOMER" || identity.type === "GUEST") {
+            await prisma.chatCustomerPresence.updateMany({
+              where: { conversationId, connectionId: socket.id, disconnectedAt: null },
+              data: { disconnectedAt: new Date() },
+            });
+            io.to(room).emit("chat:customer:presence", { conversationId, connected: false });
+          }
+          acknowledge(callback, { ok: true, conversationId });
+        })
+        .catch(() => acknowledge(callback, { ok: false, error: "Unable to leave conversation" }));
     });
 
     socket.on("chat:conversation:join", (payload: unknown, callback?: unknown) => {
@@ -372,6 +527,19 @@ export function createChatRealtimeServer(
           }
 
           await socket.join(room);
+          if (identity.type === "CUSTOMER" || identity.type === "GUEST") {
+            const now = new Date();
+            await prisma.chatCustomerPresence.upsert({
+              where: { conversationId_connectionId: { conversationId, connectionId: socket.id } },
+              create: { conversationId, connectionId: socket.id, connectedAt: now, lastSeenAt: now, lastActivityAt: now },
+              update: { lastSeenAt: now, disconnectedAt: null },
+            });
+            io.to(room).emit("chat:customer:presence", {
+              conversationId,
+              connected: true,
+              lastSeenAt: now.toISOString(),
+            });
+          }
           acknowledge(callback, { ok: true, conversationId });
         } finally {
           if (reservesCapacity) pendingRoomJoins.delete(room);

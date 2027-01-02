@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const chatAiResponseSchema = z.object({
   reply: z.string().trim().min(1).max(4_000),
+  resolutionLikely: z.boolean().default(false),
   handoff: z.object({
     recommended: z.boolean(),
     reason: z.string().trim().max(500).nullable(),

@@ -83,6 +83,8 @@ export async function resendInvitation(req: AuthenticatedRequest, res: Response)
   });
 }
 
-export async function listRoles(_req: AuthenticatedRequest, res: Response): Promise<void> {
-  res.status(200).json({ roles: await listStaffRoles() });
+export async function listRoles(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const actorId = actor(req, res);
+  if (!actorId) return;
+  res.status(200).json({ roles: await listStaffRoles(actorId) });
 }

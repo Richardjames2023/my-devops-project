@@ -40,6 +40,8 @@ const [
   import("../src/infrastructure/prisma/client"),
 ]);
 
+const { processInactiveCustomerChatBatch } = await import("../src/modules/chat/chat-inactivity.service");
+
 const customerIds: string[] = [];
 const guestSessionIds: string[] = [];
 const conversationIds: string[] = [];
@@ -153,6 +155,50 @@ describe("Chat conversation foundation (PostgreSQL)", () => {
     const otherList = await listConversations(otherOwner, 20);
 
     expect(otherList.items).toHaveLength(0);
+  });
+
+  it("closes bot sessions after 30 minutes of inactivity and hides them from customers", async () => {
+    const owner = await createCustomerOwner();
+    const conversation = await createConversation(owner);
+    conversationIds.push(conversation.id);
+
+    await prisma.chatConversation.update({
+      where: { id: conversation.id },
+      data: {
+        customerLastActivityAt: new Date(Date.now() - 31 * 60 * 1000),
+        lastMessageAt: new Date(Date.now() - 31 * 60 * 1000),
+      },
+    });
+
+    const result = await processInactiveCustomerChatBatch();
+    // The batch may also close unrelated stale conversations in the shared test database.
+    // Verify at least one closure here, then assert this test's conversation was closed below.
+    expect(result.closed).toBeGreaterThanOrEqual(1);
+
+    const closed = await getConversation(owner, conversation.id);
+    expect(closed.status).toBe("CLOSED");
+
+    const customerList = await listConversations(owner, 20);
+    expect(customerList.items.map((item: { id: string }) => item.id))
+      .not.toContain(conversation.id);
+
+    const expiryMessage = await prisma.chatMessage.findFirst({
+      where: {
+        conversationId: conversation.id,
+        senderType: "SYSTEM",
+        content: { contains: "30 minutes of inactivity" },
+      },
+    });
+    expect(expiryMessage).not.toBeNull();
+
+    const closureEvent = await prisma.chatEvent.findFirst({
+      where: {
+        conversationId: conversation.id,
+        eventType: "CONVERSATION_CLOSED",
+        metadata: { path: ["source"], equals: "customer_inactivity" },
+      },
+    });
+    expect(closureEvent).not.toBeNull();
   });
 
   it("persists customer messages idempotently and paginates history in chronological order", async () => {

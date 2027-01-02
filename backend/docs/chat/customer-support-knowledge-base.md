@@ -1,13 +1,13 @@
 # Store Customer Support Knowledge Base
 
 - **Document ID:** CS-KB-001
-- **Version:** 1.0-draft
-- **Status:** Draft — business rules captured; outstanding details require approval
-- **Last updated:** 2026-11-18
+- **Version:** 1.0
+- **Status:** Approved
+- **Last updated:** 2026-12-12
 - **Audience:** Customer-support staff, chatbot maintainers, and backend developers
 - **AI provider:** Google Gemini (provider-independent adapter architecture)
 
-> This document is the approved source for customer-support answers only after the store owner reviews and promotes it from draft. Items marked **Pending confirmation** must not be represented by the chatbot as established policy.
+> This document is approved by the store owner as the current source for customer-support answers. Items listed under **Pending business decisions** remain unconfirmed and must not be represented by the chatbot as established policy.
 
 ## 1. Purpose and authority
 
@@ -258,7 +258,7 @@ The following information has not yet been confirmed and must remain unavailable
 
 ## 12. Change control
 
-- This file is the version-controlled draft of the store's customer-support rules.
+- This file is the version-controlled, store-owner-approved source of the store's customer-support rules.
 - Business-policy changes must be reviewed and approved by the store owner before they are treated as current policy.
 - Keep the document and any machine-readable AI knowledge source synchronized.
 - Do not silently fill gaps with generic retail practices or model-generated assumptions.

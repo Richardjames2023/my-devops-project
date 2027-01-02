@@ -31,31 +31,31 @@ export async function createProductVariant(input: CreateProductVariantInput) {
       throw new AppError("A variant with this SKU already exists", 409);
     }
 
-    return tx.productVariant.create({
+    const variant = await tx.productVariant.create({
       data: {
         productId: input.productId,
         sku: input.sku,
         name: input.name,
         price: input.price,
+        isDefault: false,
         hasWarranty: input.hasWarranty ?? null,
         warrantyDuration: input.warrantyDuration ?? null,
         warrantyTerms: input.warrantyTerms ?? null,
         isActive: true,
       },
-      select: {
-      id: true,
-      productId: true,
-      sku: true,
-      name: true,
-      price: true,
-      hasWarranty: true,
-      warrantyDuration: true,
-      warrantyTerms: true,
-      isActive: true,
-      createdAt: true,
-      updatedAt: true,
-    },
     });
+
+    const inventory = await tx.inventory.create({
+      data: {
+        productVariantId: variant.id,
+        quantity: 0,
+        reservedQuantity: 0,
+        quarantineQuantity: 0,
+        lowStockThreshold: 5,
+      },
+    });
+
+    return { ...variant, inventory };
   });
 }
 

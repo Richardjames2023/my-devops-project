@@ -4,6 +4,8 @@ import prisma from "../../infrastructure/prisma/client";
 import { AppError } from "../../common/errors/AppError";
 import { publishNotificationEvent } from "../notifications/notification-outbox.publisher";
 import { publishInventoryLowStockIfCrossed } from "../inventory/inventory-low-stock.notification";
+import { assertWarehouseStaffAccess } from "../warehouse-receiving/warehouse-access.service";
+import { applyFifoLocationDelta } from "../inventory/inventory-batch.service";
 import { hashGuestOrderAccessToken } from "../orders/guest-order-access";
 
 import type {
@@ -25,6 +27,7 @@ function sleep(ms: number): Promise<void> {
 async function receiveReturnTransaction(
   returnRequestId: string,
   input: ReceiveReturnRequestInput,
+  receivedByStaffAccountId?: string,
 ) {
   return prisma.$transaction(
     async (tx) => {
@@ -117,6 +120,43 @@ async function receiveReturnTransaction(
           },
         });
 
+        const assignedWarehouse = receivedByStaffAccountId
+          ? await tx.warehouseStaffAssignment.findFirst({
+              where: { staffAccountId: receivedByStaffAccountId, isActive: true, warehouse: { isActive: true } },
+              orderBy: { createdAt: "asc" },
+              select: { warehouseId: true },
+            })
+          : null;
+        const quarantineLocation = await tx.warehouseLocation.findFirst({
+          where: {
+            type: "QUARANTINE",
+            isActive: true,
+            warehouse: { isActive: true },
+            ...(assignedWarehouse ? { warehouseId: assignedWarehouse.warehouseId } : { code: "LEGACY-QUARANTINE" }),
+          },
+          orderBy: { createdAt: "asc" },
+        });
+        if (!quarantineLocation) throw new AppError("No active quarantine location is configured for returned stock", 409);
+        if (receivedByStaffAccountId) {
+          await assertWarehouseStaffAccess(tx, quarantineLocation.warehouseId, receivedByStaffAccountId);
+        }
+        await tx.inventoryLocationBalance.upsert({
+          where: { locationId_productVariantId: { locationId: quarantineLocation.id, productVariantId: returnItem.orderItem.productVariantId } },
+          create: { locationId: quarantineLocation.id, productVariantId: returnItem.orderItem.productVariantId, quantity: inputItem.receivedQuantity },
+          update: { quantity: { increment: inputItem.receivedQuantity } },
+        });
+        await tx.inventoryLocationMovement.create({
+          data: {
+            productVariantId: returnItem.orderItem.productVariantId,
+            destinationLocationId: quarantineLocation.id,
+            quantity: inputItem.receivedQuantity,
+            movementType: "RETURN_RECEIVED_QUARANTINE",
+            referenceType: "RETURN",
+            referenceId: returnRequest.id,
+            ...(receivedByStaffAccountId ? { actorStaffAccountId: receivedByStaffAccountId } : {}),
+            reason: "Returned units received into quarantine pending inspection",
+          },
+        });
         const updatedInventory = await tx.inventory.update({
           where: { id: inventory.id },
           data: {
@@ -406,7 +446,7 @@ export async function reviewReturnRequest(
 
     const now = new Date();
 
-    return tx.returnRequest.update({
+    const updatedReturnRequest = await tx.returnRequest.update({
       where: { id: returnRequest.id },
       data: {
         status: requestedStatus,
@@ -420,16 +460,29 @@ export async function reviewReturnRequest(
         order: true,
       },
     });
+
+    if (requestedStatus === "APPROVED" || requestedStatus === "REJECTED") {
+      await publishNotificationEvent(tx, {
+        eventType: "return.reviewed",
+        aggregateType: "RETURN",
+        aggregateId: returnRequest.id,
+        deduplicationKey: requestedStatus,
+        payload: { returnRequestId: returnRequest.id, status: requestedStatus },
+      });
+    }
+
+    return updatedReturnRequest;
   });
 }
 
 export async function receiveReturnRequest(
   returnRequestId: string,
   input: ReceiveReturnRequestInput,
+  receivedByStaffAccountId?: string,
 ) {
   for (let attempt = 1; attempt <= MAX_TRANSACTION_RETRIES; attempt++) {
     try {
-      return await receiveReturnTransaction(returnRequestId, input);
+      return await receiveReturnTransaction(returnRequestId, input, receivedByStaffAccountId);
     } catch (error) {
       const isSerializationConflict =
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -608,6 +661,88 @@ async function inspectReturnTransaction(
           },
         });
 
+        let quarantineRemaining = inputItem.inspectedQuantity;
+        const quarantineBalances = await tx.inventoryLocationBalance.findMany({
+          where: {
+            productVariantId: returnItem.orderItem.productVariantId,
+            location: { type: "QUARANTINE", isActive: true },
+            quantity: { gt: 0 },
+          },
+          orderBy: [{ location: { code: "asc" } }, { locationId: "asc" }],
+        });
+        const locationMovements: Array<{ locationId: string; quantity: number }> = [];
+        for (const balance of quarantineBalances) {
+          if (quarantineRemaining === 0) break;
+          const movedQuantity = Math.min(balance.quantity, quarantineRemaining);
+          const removed = await tx.inventoryLocationBalance.updateMany({
+            where: { id: balance.id, quantity: { gte: movedQuantity } },
+            data: { quantity: { decrement: movedQuantity } },
+          });
+          if (removed.count !== 1) throw new AppError("Return quarantine location changed during inspection", 409);
+          locationMovements.push({ locationId: balance.locationId, quantity: movedQuantity });
+          quarantineRemaining -= movedQuantity;
+        }
+        if (quarantineRemaining > 0) {
+          throw new AppError("Quarantine location balances do not cover the inspected return quantity", 409);
+        }
+        let acceptedToAllocate = inputItem.acceptedQuantity;
+        let rejectedToAllocate = inputItem.rejectedQuantity;
+        for (const source of locationMovements) {
+          const accepted = Math.min(source.quantity, acceptedToAllocate);
+          const rejected = source.quantity - accepted;
+          const sourceLocation = await tx.warehouseLocation.findUnique({
+            where: { id: source.locationId },
+            select: { warehouseId: true },
+          });
+          if (!sourceLocation) throw new AppError("Return quarantine location not found", 409);
+          await assertWarehouseStaffAccess(tx, sourceLocation.warehouseId, inspectedByStaffAccountId);
+          if (accepted > 0) {
+            const storageLocation = await tx.warehouseLocation.findFirst({
+              where: { warehouseId: sourceLocation.warehouseId, type: "STORAGE", isActive: true },
+              orderBy: { code: "asc" },
+              select: { id: true },
+            });
+            if (!storageLocation) throw new AppError("No active storage location exists in the return warehouse", 409);
+            await tx.inventoryLocationBalance.upsert({
+              where: { locationId_productVariantId: { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId } },
+              create: { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId, quantity: accepted },
+              update: { quantity: { increment: accepted } },
+            });
+            await applyFifoLocationDelta(tx, { locationId: storageLocation.id, productVariantId: returnItem.orderItem.productVariantId, delta: accepted, reference: `RETURN-${returnRequest.id}-${returnItem.id}-${source.locationId}` });
+            await tx.inventoryLocationMovement.create({
+              data: {
+                productVariantId: returnItem.orderItem.productVariantId,
+                sourceLocationId: source.locationId,
+                destinationLocationId: storageLocation.id,
+                quantity: accepted,
+                movementType: "RETURN_ACCEPTED",
+                referenceType: "RETURN",
+                referenceId: returnRequest.id,
+                actorStaffAccountId: inspectedByStaffAccountId,
+                reason: "Returned units accepted after inspection",
+              },
+            });
+            acceptedToAllocate -= accepted;
+          }
+          if (rejected > 0) {
+            await tx.inventoryLocationMovement.create({
+              data: {
+                productVariantId: returnItem.orderItem.productVariantId,
+                sourceLocationId: source.locationId,
+                quantity: rejected,
+                movementType: "RETURN_REJECTED",
+                referenceType: "RETURN",
+                referenceId: returnRequest.id,
+                actorStaffAccountId: inspectedByStaffAccountId,
+                reason: "Rejected returned units removed from inventory after inspection",
+              },
+            });
+            rejectedToAllocate -= rejected;
+          }
+        }
+        if (acceptedToAllocate !== 0 || rejectedToAllocate !== 0) {
+          throw new AppError("Return inspection disposition does not match the inspected quantity", 409);
+        }
         await tx.inventory.update({
           where: { id: inventory.id },
           data: {
@@ -669,7 +804,7 @@ async function inspectReturnTransaction(
 
       const nextStatus = allReceivedUnitsInspected ? "INSPECTED" : "RECEIVED";
 
-      return tx.returnRequest.update({
+      const updatedReturnRequest = await tx.returnRequest.update({
         where: { id: returnRequest.id },
         data: { status: nextStatus },
         include: {
@@ -692,6 +827,17 @@ async function inspectReturnTransaction(
           order: true,
         },
       });
+
+      if (nextStatus === "INSPECTED" && returnRequest.status !== "INSPECTED") {
+        await publishNotificationEvent(tx, {
+          eventType: "return.inspection_completed",
+          aggregateType: "RETURN",
+          aggregateId: returnRequest.id,
+          payload: { returnRequestId: returnRequest.id },
+        });
+      }
+
+      return updatedReturnRequest;
     },
     { isolationLevel: "Serializable" },
   );

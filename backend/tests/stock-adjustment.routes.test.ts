@@ -36,6 +36,7 @@ describe("audited stock adjustment HTTP endpoint", () => {
     vi.resetAllMocks();
     mocks.findStaffAccount.mockResolvedValue({
       status: "ACTIVE",
+      sessionVersion: 0,
       roles: [{
         role: {
           name: "INVENTORY_MANAGER",
@@ -71,6 +72,7 @@ describe("audited stock adjustment HTTP endpoint", () => {
   it("requires the current inventory.manage staff permission", async () => {
     mocks.findStaffAccount.mockResolvedValue({
       status: "ACTIVE",
+      sessionVersion: 0,
       roles: [{ role: { name: "SUPPORT_STAFF", permissions: [] } }],
     });
 

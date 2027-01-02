@@ -149,9 +149,14 @@ export async function receive(
     return;
   }
 
+  if (req.user.identityType !== "STAFF") {
+    res.status(403).json({ message: "Staff authentication is required" });
+    return;
+  }
   const returnRequest = await receiveReturnRequest(
     paramsResult.data.returnRequestId,
     bodyResult.data,
+    req.user.id,
   );
 
   res.status(200).json({

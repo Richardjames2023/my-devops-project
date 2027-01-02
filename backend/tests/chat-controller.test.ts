@@ -86,6 +86,57 @@ describe("sendCustomerMessageController", () => {
     });
   });
 
+  it.each([
+    "Can I speak to a human agent?",
+    "I want to talk to a real person",
+    "Please connect me to customer care",
+    "Transfer me to a live agent",
+    "I'd like to speak with a representative",
+  ])("automatically hands off explicit human-support request: %s", async (content) => {
+    mocks.sendCustomerMessage.mockResolvedValue({
+      ...customerMessage,
+      content,
+    });
+    mocks.requestHumanHandoff.mockResolvedValue({
+      id: conversationId,
+      status: "WAITING_FOR_AGENT",
+    });
+
+    const req = createRequest({ content, clientMessageId });
+    const res = createResponse();
+
+    await sendCustomerMessageController(req, res as unknown as Response);
+
+    expect(mocks.requestHumanHandoff).toHaveBeenCalledWith(owner, conversationId);
+    expect(mocks.generateChatAiReply).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Chat message accepted",
+      data: {
+        message: { ...customerMessage, content },
+        automation: { status: "HANDOFF_RECOMMENDED" },
+      },
+    });
+  });
+
+  it("does not hand off when the customer is only asking about a human-related policy", async () => {
+    mocks.sendCustomerMessage.mockResolvedValue({
+      ...customerMessage,
+      content: "What are your human resources office hours?",
+    });
+
+    const req = createRequest({
+      content: "What are your human resources office hours?",
+      clientMessageId,
+    });
+    const res = createResponse();
+
+    await sendCustomerMessageController(req, res as unknown as Response);
+
+    expect(mocks.requestHumanHandoff).not.toHaveBeenCalled();
+    expect(mocks.generateChatAiReply).toHaveBeenCalled();
+  });
+
   it("accepts the customer message when AI is not configured", async () => {
     const req = createRequest();
     const res = createResponse();
