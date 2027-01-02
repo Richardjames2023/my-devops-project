@@ -6,66 +6,77 @@ import { useEffect, useState } from "react";
 import { RotateCcw, ShieldCheck } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
 
-type StorefrontCategory = {
+type StorefrontProduct = {
   id: string;
   name: string;
   slug: string;
-  description: string | null;
-  sortOrder: number;
-};
-
-type StorefrontProduct = {
-  category: { id: string; name: string; slug: string };
+  basePrice: string;
+  compareAtPrice: string | null;
   images: Array<{
     url: string;
     isPrimary: boolean;
     sortOrder?: number;
   }>;
+  variants: Array<{
+    price: string;
+    compareAtPrice: string | null;
+  }>;
 };
 
-type CategoriesResponse = { categories: StorefrontCategory[] };
 type ProductsResponse = { items: StorefrontProduct[] };
 
-type FeaturedCategory = StorefrontCategory & { image: string };
+type PromotionalProduct = StorefrontProduct & {
+  image: string;
+  discountPercent: number;
+};
+
+function getDiscountPercent(price: string | null, compareAtPrice: string | null) {
+  const currentPrice = Number(price);
+  const previousPrice = Number(compareAtPrice);
+  if (!Number.isFinite(currentPrice) || !Number.isFinite(previousPrice) || previousPrice <= currentPrice) {
+    return 0;
+  }
+  return Math.round(((previousPrice - currentPrice) / previousPrice) * 100);
+}
 
 const AnnouncementBar = () => {
-  const [featuredCategories, setFeaturedCategories] = useState<FeaturedCategory[]>([]);
+  const [promotionalProducts, setPromotionalProducts] = useState<PromotionalProduct[]>([]);
 
   useEffect(() => {
     let active = true;
 
-    async function loadFeaturedCategories() {
+    async function loadPromotionalProducts() {
       try {
-        const [categoryResponse, productResponse] = await Promise.all([
-          apiRequest<CategoriesResponse>("/categories"),
-          apiRequest<ProductsResponse>("/products?page=1&limit=48&sort=newest"),
-        ]);
+        const response = await apiRequest<ProductsResponse>(
+          "/products?page=1&limit=48&sort=newest",
+        );
 
-        const imageByCategory = new Map<string, string>();
-        for (const product of productResponse.items ?? []) {
-          if (imageByCategory.has(product.category.id)) continue;
-          const image = [...(product.images ?? [])]
-            .filter((item) => Boolean(item.url))
-            .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) ||
-              (a.sortOrder ?? 0) - (b.sortOrder ?? 0))[0];
-          if (image) imageByCategory.set(product.category.id, image.url);
-        }
+        const products = (response.items ?? [])
+          .map((product) => {
+            const productDiscount = getDiscountPercent(product.basePrice, product.compareAtPrice);
+            const variantDiscount = (product.variants ?? []).reduce(
+              (best, variant) => Math.max(best, getDiscountPercent(variant.price, variant.compareAtPrice)),
+              0,
+            );
+            const discountPercent = Math.max(productDiscount, variantDiscount);
+            const image = [...(product.images ?? [])]
+              .filter((item) => Boolean(item.url))
+              .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) ||
+                (a.sortOrder ?? 0) - (b.sortOrder ?? 0))[0];
 
-        const categories = [...(categoryResponse.categories ?? [])]
-          .filter((category) => imageByCategory.has(category.id))
-          .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
-          .map((category) => ({
-            ...category,
-            image: imageByCategory.get(category.id)!,
-          }));
+            return image && discountPercent > 0
+              ? { ...product, image: image.url, discountPercent }
+              : null;
+          })
+          .filter((product): product is PromotionalProduct => product !== null);
 
-        if (active) setFeaturedCategories(categories);
+        if (active) setPromotionalProducts(products);
       } catch {
-        if (active) setFeaturedCategories([]);
+        if (active) setPromotionalProducts([]);
       }
     }
 
-    void loadFeaturedCategories();
+    void loadPromotionalProducts();
     return () => {
       active = false;
     };
@@ -79,24 +90,22 @@ const AnnouncementBar = () => {
           <span><span className="hidden sm:inline">7-day easy returns</span><span className="sm:hidden">7-day returns</span></span>
         </Link>
 
-        <div aria-label="Explore ClickClickBuy categories" className="shopsphere-ad-window group relative col-span-2 row-start-2 block min-w-0 w-full overflow-hidden rounded-md border border-white/10 bg-gradient-to-r from-[#101326] via-[#18264a] to-[#713b35] shadow-inner sm:col-span-1 sm:row-auto">
-          {featuredCategories.length > 0 ? (
+        <div aria-label="Products currently on promotion" className="shopsphere-ad-window group relative col-span-2 row-start-2 block min-w-0 w-full overflow-hidden rounded-md border border-white/10 bg-gradient-to-r from-[#101326] via-[#18264a] to-[#713b35] shadow-inner sm:col-span-1 sm:row-auto">
+          {promotionalProducts.length > 0 ? (
             <div className="shopsphere-ad-track flex w-max">
               {[0, 1].map((copy) => (
                 <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
-                  {featuredCategories.map((category) => (
+                  {promotionalProducts.map((product) => (
                     <Link
-                      href={`/products?category=${encodeURIComponent(category.slug)}`}
-                      key={category.id}
+                      href={`/products/${product.slug}`}
+                      key={product.id}
                       tabIndex={copy === 1 ? -1 : 0}
                       className="flex h-12 w-[220px] shrink-0 items-center gap-2.5 px-3 transition-colors hover:bg-white/10 sm:h-14 sm:w-[280px] sm:gap-3 sm:px-3.5"
                     >
-                      <Image src={category.image} alt="" width={40} height={40} unoptimized className="h-9 w-9 shrink-0 rounded-md object-cover sm:h-10 sm:w-10" />
+                      <Image src={product.image} alt="" width={40} height={40} unoptimized className="h-9 w-9 shrink-0 rounded-md bg-white object-contain sm:h-10 sm:w-10" />
                       <span className="min-w-0">
-                        <span className="block truncate text-xs font-bold tracking-wide text-white sm:text-[13px]">{category.name}</span>
-                        {category.description ? (
-                          <span className="mt-0.5 block truncate text-[10px] font-medium text-white/75">{category.description}</span>
-                        ) : null}
+                        <span className="block truncate text-xs font-bold tracking-wide text-white sm:text-[13px]">{product.name}</span>
+                        <span className="mt-0.5 block truncate text-[10px] font-semibold text-white/80">{product.discountPercent}% off</span>
                       </span>
                     </Link>
                   ))}
