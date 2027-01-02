@@ -19,6 +19,8 @@ export type Promotion = {
   usageLimit: number | null;
   perCustomerLimit: number | null;
   priority: number;
+  isFeatured: boolean;
+  storefrontPriority: number;
   isStackable: boolean;
   startsAt: string;
   endsAt: string;
@@ -43,6 +45,8 @@ export type PromotionInput = {
   usageLimit: number | null;
   perCustomerLimit: number | null;
   priority: number;
+  isFeatured: boolean;
+  storefrontPriority: number;
   isStackable: boolean;
   startsAt: string;
   endsAt: string;
