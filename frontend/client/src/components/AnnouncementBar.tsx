@@ -95,7 +95,7 @@ const AnnouncementBar = () => {
             <div className="shopsphere-ad-track flex w-max">
               {[0, 1].map((copy) => (
                 <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
-                  {promotionalProducts.map((product) => (
+                  {marqueeProducts.map((product, index) => (
                     <Link
                       href={`/products/${product.slug}`}
                       key={product.id}
