@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, ImagePlus, Loader2, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { ImagePlus, Loader2, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
 
 type BannerPosition = "HERO" | "TOP" | "BOTTOM";
