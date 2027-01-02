@@ -88,6 +88,7 @@ const fallbackSlides: HeroSlide[] = [
 const AUTOPLAY_INTERVAL = 7000;
 
 export default function HeroSlider() {
+  const [slides, setSlides] = useState<HeroSlide[]>(fallbackSlides);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isAutoplayEnabled, setIsAutoplayEnabled] = useState(true);
@@ -130,15 +131,15 @@ export default function HeroSlider() {
 
   const goTo = useCallback((index: number) => {
     setActiveIndex((index + slides.length) % slides.length);
-  }, []);
+  }, [slides.length]);
 
   const goNext = useCallback(() => {
     setActiveIndex((current) => (current + 1) % slides.length);
-  }, []);
+  }, [slides.length]);
 
   const goPrevious = useCallback(() => {
     setActiveIndex((current) => (current - 1 + slides.length) % slides.length);
-  }, []);
+  }, [slides.length]);
 
   useEffect(() => {
     if (
