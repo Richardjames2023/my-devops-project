@@ -241,7 +241,12 @@ export default function PromotionsPage() {
 
   async function savePromotion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true); setError(""); setNotice("");
+    setError(""); setNotice("");
+    if (form.name.trim().length < 2) { setFormStep(1); setError("Enter a campaign name with at least 2 characters."); return; }
+    if (form.applicationMethod === "CODE" && !/^[A-Z0-9_-]{3,40}$/.test(form.code.trim().toUpperCase())) { setFormStep(1); setError("Enter a valid promotion code (3–40 letters, numbers, underscores or hyphens)."); return; }
+    if (form.discountType !== "FREE_DELIVERY" && (!(Number(form.discountValue) > 0) || (form.discountType === "PERCENTAGE" && Number(form.discountValue) > 100))) { setFormStep(1); setError("Enter a valid discount value."); return; }
+    if (!form.startsAt || !form.endsAt || new Date(form.endsAt) <= new Date(form.startsAt)) { setFormStep(3); setError("The campaign end date and time must be after the start date and time."); return; }
+    setSaving(true);
     try {
       const payload = formPayload(form);
       if (editing) {
@@ -374,7 +379,7 @@ export default function PromotionsPage() {
               { number: 3, label: "Schedule" },
               { number: 4, label: "Review" },
             ].map(item => (
-              <button key={item.number} type="button" onClick={() => setFormStep(item.number)} className={`min-w-0 border-t-2 pt-2 text-left transition-colors ${formStep >= item.number ? "border-[#0D62F1] text-foreground" : "border-muted text-muted-foreground"}`}>
+              <button key={item.number} type="button" onClick={() => setFormStep(item.number)} disabled={item.number > formStep} className={`min-w-0 border-t-2 pt-2 text-left transition-colors ${formStep >= item.number ? "border-[#0D62F1] text-foreground" : "border-muted text-muted-foreground"}`}>
                 <span className="block text-[10px] font-semibold">{String(item.number).padStart(2, "0")}</span>
                 <span className="mt-1 block truncate text-[11px] font-medium">{item.label}</span>
               </button>
