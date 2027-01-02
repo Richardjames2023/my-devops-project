@@ -139,8 +139,11 @@ export default function PromotionBannersPage() {
 
   const api = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     const response = await request(path, init);
-    const payload = await response.json().catch(() => ({})) as { message?: string; error?: string };
-    if (!response.ok) throw new Error(payload.message || payload.error || `Request failed (${response.status})`);
+    const payload = await response.json().catch(() => ({})) as { message?: string; error?: string; errors?: Record<string, string[]> };
+    if (!response.ok) {
+      const details = payload.errors ? Object.entries(payload.errors).flatMap(([field, messages]) => messages.map(message => `${field}: ${message}`)).join(" · ") : "";
+      throw new Error(details || payload.message || payload.error || `Request failed (${response.status})`);
+    }
     return payload as T;
   }, [request]);
 
@@ -187,13 +190,14 @@ export default function PromotionBannersPage() {
     const fields: Record<string, string> = {
       title: values.title.trim(), position: values.position,
       startAt: new Date(values.startAt).toISOString(), endAt: new Date(values.endAt).toISOString(),
-      targetUrl: values.targetUrl.trim(), altText: values.altText.trim(),
+      altText: values.altText.trim(),
       eyebrow: values.eyebrow.trim(), headline: values.headline.trim(), description: values.description.trim(),
       badgeText: values.badgeText.trim(), primaryCtaLabel: values.primaryCtaLabel.trim(),
       primaryCtaUrl: values.primaryCtaUrl.trim(), secondaryCtaLabel: values.secondaryCtaLabel.trim(),
       secondaryCtaUrl: values.secondaryCtaUrl.trim(), priority: values.priority || "0", status: values.status,
     };
     Object.entries(fields).forEach(([key, value]) => body.append(key, value));
+    if (values.targetUrl.trim()) body.append("targetUrl", values.targetUrl.trim());
     if (desktopImage) body.append("image", desktopImage);
     if (mobileImage) body.append("mobileImage", mobileImage);
     setSaving(true);
