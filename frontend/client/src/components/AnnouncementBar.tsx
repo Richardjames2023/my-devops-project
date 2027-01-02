@@ -43,13 +43,12 @@ const AnnouncementBar = () => {
             {[0, 1].map((copy) => (
               <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
                 {featuredCategories.map((category) => (
-                  <Link href={category.href} key={category.name} tabIndex={copy === 1 ? -1 : 0} className="flex h-10 w-[190px] items-center gap-2 px-2 transition-colors hover:bg-white/10 sm:h-12 sm:w-[260px] sm:gap-2.5 sm:px-3">
-                    <Image src={category.image} alt="" width={36} height={36} className="h-8 w-8 shrink-0 rounded object-cover sm:h-10 sm:w-10" />
+                  <Link href={category.href} key={category.name} tabIndex={copy === 1 ? -1 : 0} className="flex h-12 w-[220px] shrink-0 items-center gap-2.5 px-3 transition-colors hover:bg-white/10 sm:h-14 sm:w-[280px] sm:gap-3 sm:px-3.5">
+                    <Image src={category.image} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-md object-cover sm:h-10 sm:w-10" />
                     <span className="min-w-0">
-                      <span className="block truncate text-[11px] font-extrabold tracking-wide text-white sm:text-xs">{category.name}</span>
-                      <span className="hidden truncate text-[10px] font-medium text-white/80 sm:block sm:text-[10px]">{category.detail}</span>
+                      <span className="block truncate text-xs font-bold tracking-wide text-white sm:text-[13px]">{category.name}</span>
+                      <span className="mt-0.5 block truncate text-[10px] font-medium text-white/75">{category.detail}</span>
                     </span>
-                    <span className="ml-auto shrink-0 rounded-full bg-[var(--shop-orange)] px-1.5 py-1 text-[8px] font-bold uppercase tracking-wider text-white sm:px-2 sm:text-[9px]">Explore</span>
                   </Link>
                 ))}
               </div>
