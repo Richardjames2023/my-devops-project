@@ -85,12 +85,13 @@ const AnnouncementBar = () => {
 
   return (
     <div className="bg-[var(--shop-navy)] text-white">
-      <div className="header-inner mx-auto grid min-h-[48px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2 gap-y-1 py-2 sm:min-h-[64px] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-1 sm:gap-4 sm:py-1">
+      <div className={`header-inner mx-auto grid items-center gap-x-2 py-2 sm:gap-4 sm:py-1 ${promotionalProducts.length > 0 ? "min-h-[48px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] gap-y-1 sm:min-h-[64px] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-1" : "min-h-[44px] grid-cols-2 sm:min-h-[48px] sm:grid-cols-2"}`}>
         <Link href="/returns-policy" className="col-start-1 row-start-1 flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold transition-colors hover:text-[var(--shop-orange)] sm:col-auto sm:row-auto sm:gap-2 sm:text-xs">
           <RotateCcw size={15} className="text-[var(--shop-orange)]" aria-hidden="true" />
           <span><span className="hidden sm:inline">7-day easy returns</span><span className="sm:hidden">7-day returns</span></span>
         </Link>
 
+        {promotionalProducts.length > 0 && (
         <div aria-label="Products currently on promotion" className="shopsphere-ad-window group relative col-span-2 row-start-2 block min-w-0 w-full overflow-hidden rounded-md border border-white/10 bg-gradient-to-r from-[#101326] via-[#18264a] to-[#713b35] shadow-inner sm:col-span-1 sm:row-auto">
           {promotionalProducts.length > 0 ? (
             <div className="shopsphere-ad-track flex w-max">
@@ -114,7 +115,8 @@ const AnnouncementBar = () => {
               ))}
             </div>
           ) : null}
-        </div>
+        </div> 
+        )}
 
         <Link href="/payment-information" className="col-start-2 row-start-1 flex shrink-0 items-center justify-self-end gap-1.5 whitespace-nowrap text-[10px] font-semibold transition-colors hover:text-[var(--shop-orange)] sm:col-auto sm:row-auto sm:gap-2 sm:text-xs">
           <ShieldCheck size={15} className="text-[var(--shop-orange)]" aria-hidden="true" />
