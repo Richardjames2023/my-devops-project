@@ -201,7 +201,7 @@ export default function PromotionsPage() {
 
   useEffect(() => {
     if (formError) setFormError("");
-  }, [form, formError]);
+  }, [form]);
 
 
   const filteredPromotions = useMemo(() => promotions.filter(promotion => {
