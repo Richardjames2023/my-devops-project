@@ -93,7 +93,7 @@ const AnnouncementBar = () => {
 
   return (
     <div className="bg-[var(--shop-navy)] text-white">
-      <div className={`header-inner mx-auto grid items-center gap-x-2 py-2 sm:gap-4 sm:py-1 ${promotionalProducts.length > 0 ? "min-h-[48px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] gap-y-1 sm:min-h-[64px] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-1" : "min-h-[44px] grid-cols-2 sm:min-h-[48px] sm:grid-cols-2"}`}>
+      <div className="header-inner mx-auto grid min-h-[48px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2 gap-y-1 py-2 sm:min-h-[64px] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-1 sm:gap-4 sm:py-1">
         <Link href="/returns-policy" className="col-start-1 row-start-1 flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold transition-colors hover:text-[var(--shop-orange)] sm:col-auto sm:row-auto sm:gap-2 sm:text-xs">
           <RotateCcw size={15} className="text-[var(--shop-orange)]" aria-hidden="true" />
           <span><span className="hidden sm:inline">7-day easy returns</span><span className="sm:hidden">7-day returns</span></span>
