@@ -49,7 +49,7 @@ const bannerSchema = z.object({
   primaryCtaUrl: z.string().trim(),
   secondaryCtaLabel: z.string().trim().max(60),
   secondaryCtaUrl: z.string().trim(),
-  priority: z.string().refine(value => /^-?\\d+$/.test(value) && Number(value) >= -1000 && Number(value) <= 1000, "Priority must be between -1000 and 1000."),
+  priority: z.string().refine(value => /^-?\d+$/.test(value) && Number(value) >= -1000 && Number(value) <= 1000, "Priority must be between -1000 and 1000."),
   status: z.enum(["DRAFT", "PUBLISHED", "PAUSED"]),
 }).superRefine((value, context) => {
   if (value.startAt && value.endAt && new Date(value.endAt) <= new Date(value.startAt)) {
