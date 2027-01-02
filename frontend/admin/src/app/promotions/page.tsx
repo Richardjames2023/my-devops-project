@@ -16,6 +16,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format } from "date-fns";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { useStaffSession } from "@/lib/staff-session";
 
 type PromotionForm = {
   name: string; description: string; applicationMethod: PromotionMethod; code: string;
@@ -144,6 +145,16 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 const inputClass = "h-10 w-full min-w-0 rounded-lg border border-transparent bg-background px-3 text-sm outline-none transition focus:border-[#0D62F1] focus:ring-2 focus:ring-[#0D62F1]/15 disabled:opacity-50";
 
 export default function PromotionsPage() {
+  const { request } = useStaffSession();
+  const staffApiRequest = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
+    const response = await request(path, init);
+    const payload = await response.json().catch(() => ({})) as { message?: string; error?: string };
+    if (!response.ok) {
+      throw new Error(payload.message || payload.error || `Request failed (${response.status})`);
+    }
+    return payload as T;
+  }, [request]);
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -169,9 +180,9 @@ export default function PromotionsPage() {
     setError("");
     try {
       const [list, productList, categoryList] = await Promise.all([
-        apiRequest<{ promotions: Promotion[] }>("/api/v1/promotions?page=1&limit=100"),
-        apiRequest<{ items: CatalogProduct[] }>("/api/v1/products/admin?page=1&limit=100"),
-        apiRequest<{ categories: CatalogCategory[] }>("/api/v1/categories/admin"),
+        staffApiRequest<{ promotions: Promotion[] }>("/api/v1/promotions?page=1&limit=100"),
+        staffApiRequest<{ items: CatalogProduct[] }>("/api/v1/products/admin?page=1&limit=100"),
+        staffApiRequest<{ categories: CatalogCategory[] }>("/api/v1/categories/admin"),
       ]);
       setPromotions(list.promotions);
       setProducts(productList.items.filter(product => product.isActive));
@@ -182,7 +193,7 @@ export default function PromotionsPage() {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [staffApiRequest]);
 
   useEffect(() => { void loadData(); }, [loadData]);
 
@@ -208,7 +219,7 @@ export default function PromotionsPage() {
   async function openEdit(promotion: Promotion) {
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await apiRequest<{ promotion: Promotion }>(`/api/v1/promotions/${promotion.id}`);
+      const result = await staffApiRequest<{ promotion: Promotion }>(`/api/v1/promotions/${promotion.id}`);
       setEditing(result.promotion);
       setForm(toForm(result.promotion));
       setFormOpen(true);
@@ -232,10 +243,10 @@ export default function PromotionsPage() {
     try {
       const payload = formPayload(form);
       if (editing) {
-        await apiRequest<{ promotion: Promotion }>(`/api/v1/promotions/${editing.id}`, { method: "PATCH", body: JSON.stringify(payload) });
+        await staffApiRequest<{ promotion: Promotion }>(`/api/v1/promotions/${editing.id}`, { method: "PATCH", body: JSON.stringify(payload) });
         setNotice("Promotion updated successfully.");
       } else {
-        await apiRequest<{ promotion: Promotion }>("/api/v1/promotions", { method: "POST", body: JSON.stringify(payload) });
+        await staffApiRequest<{ promotion: Promotion }>("/api/v1/promotions", { method: "POST", body: JSON.stringify(payload) });
         setNotice("Promotion created successfully.");
       }
       setFormOpen(false);
@@ -251,7 +262,7 @@ export default function PromotionsPage() {
     if (!window.confirm(`Retire “${promotion.name}”? It will be ended without deleting redemption history.`)) return;
     setError(""); setNotice("");
     try {
-      await apiRequest<{ promotion: Promotion }>(`/api/v1/promotions/${promotion.id}/retire`, { method: "POST" });
+      await staffApiRequest<{ promotion: Promotion }>(`/api/v1/promotions/${promotion.id}/retire`, { method: "POST" });
       setNotice(`“${promotion.name}” has been retired.`);
       await loadData();
     } catch (cause) {
@@ -264,7 +275,7 @@ export default function PromotionsPage() {
     if (!previewProductId) { setError("Choose an active product to preview."); return; }
     setPreviewBusy(true); setError("");
     try {
-      const result = await apiRequest<{ preview: PromotionPreview }>("/api/v1/promotions/preview", {
+      const result = await staffApiRequest<{ preview: PromotionPreview }>("/api/v1/promotions/preview", {
         method: "POST",
         body: JSON.stringify({
           items: [{ productId: previewProductId, quantity: Number(previewQuantity) }],
