@@ -142,7 +142,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   return <label className="block min-w-0 space-y-1.5"><span className="block text-xs font-medium">{label}</span>{children}{hint && <span className="block text-[10px] leading-4 text-muted-foreground">{hint}</span>}</label>;
 }
 
-const inputClass = "h-10 w-full min-w-0 rounded-lg border border-transparent bg-background px-3 text-sm outline-none transition focus:border-[#0D62F1] focus:ring-2 focus:ring-[#0D62F1]/15 disabled:opacity-50";
+const inputClass = "h-10 w-full min-w-0 rounded-lg border border-border/70 bg-muted/55 px-3 text-sm text-foreground placeholder:text-muted-foreground/80 outline-none transition focus:border-[#0D62F1] focus:bg-muted/70 focus:ring-2 focus:ring-[#0D62F1]/20 disabled:opacity-50";
 
 export default function PromotionsPage() {
   const { request } = useStaffSession();
@@ -368,10 +368,10 @@ export default function PromotionsPage() {
       </aside>
     </section>
 
-    {formOpen&&<Sheet open={formOpen} onOpenChange={setFormOpen}><SheetContent side="right" className="w-full gap-0 overflow-hidden border-0 bg-background p-0 shadow-2xl sm:max-w-4xl">
-      <form onSubmit={savePromotion} className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background">
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-transparent bg-background/95 p-5 backdrop-blur"><div><p className="text-[10px] font-semibold uppercase tracking-widest text-[#4D91FF]">Campaign setup</p><h2 id="promotion-form-title" className="mt-1 text-lg font-semibold">{editing?"Edit promotion":"Create promotion"}</h2><p className="mt-1 text-xs text-muted-foreground">Configure the offer, audience, schedule and checkout rules.</p></div></div>
-        <div className="border-b border-border/60 px-5 py-4">
+    {formOpen&&<Sheet open={formOpen} onOpenChange={setFormOpen}><SheetContent side="right" className="right-3 top-3 bottom-3 h-auto w-[min(calc(100vw-1.5rem),48rem)] max-w-none gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-2xl sm:right-4 sm:top-4 sm:bottom-4 sm:w-[min(calc(100vw-2rem),48rem)]">
+      <form onSubmit={savePromotion} className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-card">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border/70 bg-card p-5"><div><p className="text-[10px] font-semibold uppercase tracking-widest text-[#4D91FF]">Campaign setup</p><h2 id="promotion-form-title" className="mt-1 text-lg font-semibold">{editing?"Edit promotion":"Create promotion"}</h2><p className="mt-1 text-xs text-muted-foreground">Configure the offer, audience, schedule and checkout rules.</p></div></div>
+        <div className="border-b border-border/70 bg-muted/15 px-5 py-4">
           <div className="grid grid-cols-4 gap-2">
             {[
               { number: 1, label: "Offer" },
@@ -386,12 +386,12 @@ export default function PromotionsPage() {
             ))}
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8">
           {formStep === 1 && <div className="mx-auto max-w-2xl space-y-6">
             <div><h3 className="text-sm font-semibold">Define the offer</h3><p className="mt-1 text-xs text-muted-foreground">Give the campaign a name and choose how customers receive the discount.</p></div>
             <section className="space-y-4">
               <Field label="Campaign name"><input required minLength={2} maxLength={120} value={form.name} onChange={event=>setForm({...form,name:event.target.value})} className={inputClass} placeholder="e.g. Weekend savings"/></Field>
-              <Field label="Description"><textarea maxLength={1000} rows={3} value={form.description} onChange={event=>setForm({...form,description:event.target.value})} className="w-full rounded-lg border-0 bg-muted/40 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#0D62F1]/20" placeholder="Describe what this campaign offers"/></Field>
+              <Field label="Description"><textarea maxLength={1000} rows={3} value={form.description} onChange={event=>setForm({...form,description:event.target.value})} className="w-full rounded-lg border border-border/70 bg-muted/55 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/80 outline-none focus:border-[#0D62F1] focus:bg-muted/70 focus:ring-2 focus:ring-[#0D62F1]/20" placeholder="Describe what this campaign offers"/></Field>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Application method"><StyledSelect value={form.applicationMethod} onChange={value=>setForm({...form,applicationMethod:value as PromotionMethod})} options={[{value:"AUTOMATIC",label:"Automatic"},{value:"CODE",label:"Promotion code"}]}/></Field>
                 {form.applicationMethod==="CODE"&&<Field label="Promotion code"><input required minLength={3} maxLength={40} pattern="[A-Za-z0-9_-]+" value={form.code} onChange={event=>setForm({...form,code:event.target.value.toUpperCase()})} className={inputClass} placeholder="SAVE20"/></Field>}
@@ -425,7 +425,7 @@ export default function PromotionsPage() {
             <div className="rounded-xl bg-muted/40 p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Checkout controls</p><p className="mt-2 text-xs">Global limit: {form.usageLimit||"Unlimited"} · Per customer: {form.perCustomerLimit||"Unlimited"} · Priority: {form.priority}</p><p className="mt-1 text-xs text-muted-foreground">Stacking: {form.isStackable?"Allowed":"Not allowed"}</p></div>
           </div>}
         </div>
-        <div className="shrink-0 border-t border-border/60 bg-background/95 p-4 sm:px-6">
+        <div className="shrink-0 border-t border-border/70 bg-card p-4 sm:px-6">
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
             <button type="button" onClick={()=>setFormOpen(false)} className="h-10 rounded-lg px-4 text-xs font-medium hover:bg-muted">Cancel</button>
             <div className="flex gap-2">
