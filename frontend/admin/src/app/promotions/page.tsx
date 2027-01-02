@@ -393,7 +393,7 @@ export default function PromotionsPage() {
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8">
-          {formError && <div role="alert" className="mb-5 flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"><span className="flex min-w-0 items-start gap-2"><X size={14} className="mt-0.5 shrink-0"/><span>{formError}</span></span><button type="button" onClick={() => setFormError("")} aria-label="Dismiss validation message" className="shrink-0 rounded p-0.5 text-destructive/80 transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive"><X size={14}/></button></div>}
+          {formError && <div role="alert" className="mb-5 flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"><span className="min-w-0 flex-1">{formError}</span><button type="button" onClick={() => setFormError("")} aria-label="Dismiss validation message" className="shrink-0 rounded p-0.5 text-destructive/80 transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive"><X size={14}/></button></div>}
           {formStep === 1 && <div className="mx-auto max-w-2xl space-y-6">
             <div><h3 className="text-sm font-semibold">Define the offer</h3><p className="mt-1 text-xs text-muted-foreground">Give the campaign a name and choose how customers receive the discount.</p></div>
             <section className="space-y-4">
