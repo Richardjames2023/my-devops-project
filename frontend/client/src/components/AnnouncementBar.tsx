@@ -32,7 +32,7 @@ const featuredCategories = [
 const AnnouncementBar = () => {
   return (
     <div className="bg-[var(--shop-navy)] text-white">
-      <div className="header-inner mx-auto grid min-h-[48px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2 gap-y-1 py-2 sm:min-h-[58px] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-1 sm:gap-4 sm:py-1">
+      <div className="header-inner mx-auto grid min-h-[48px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2 gap-y-1 py-2 sm:min-h-[64px] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-1 sm:gap-4 sm:py-1">
         <Link href="/returns-policy" className="col-start-1 row-start-1 flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold transition-colors hover:text-[var(--shop-orange)] sm:col-auto sm:row-auto sm:gap-2 sm:text-xs">
           <RotateCcw size={15} className="text-[var(--shop-orange)]" aria-hidden="true" />
           <span><span className="hidden sm:inline">7-day easy returns</span><span className="sm:hidden">7-day returns</span></span>
@@ -43,11 +43,11 @@ const AnnouncementBar = () => {
             {[0, 1].map((copy) => (
               <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
                 {featuredCategories.map((category) => (
-                  <Link href={category.href} key={category.name} tabIndex={copy === 1 ? -1 : 0} className="flex h-10 w-[190px] items-center gap-2 px-2 transition-colors hover:bg-white/10 sm:h-11 sm:w-[310px] sm:gap-3 sm:px-4">
+                  <Link href={category.href} key={category.name} tabIndex={copy === 1 ? -1 : 0} className="flex h-10 w-[190px] items-center gap-2 px-2 transition-colors hover:bg-white/10 sm:h-12 sm:w-[260px] sm:gap-2.5 sm:px-3">
                     <Image src={category.image} alt="" width={36} height={36} className="h-8 w-8 shrink-0 rounded object-cover sm:h-10 sm:w-10" />
                     <span className="min-w-0">
-                      <span className="block truncate text-[10px] font-extrabold tracking-wide text-white sm:text-xs">{category.name}</span>
-                      <span className="hidden truncate text-[9px] font-medium text-white/75 sm:block sm:text-[10px]">{category.detail}</span>
+                      <span className="block truncate text-[11px] font-extrabold tracking-wide text-white sm:text-xs">{category.name}</span>
+                      <span className="hidden truncate text-[10px] font-medium text-white/80 sm:block sm:text-[10px]">{category.detail}</span>
                     </span>
                     <span className="ml-auto shrink-0 rounded-full bg-[var(--shop-orange)] px-1.5 py-1 text-[8px] font-bold uppercase tracking-wider text-white sm:px-2 sm:text-[9px]">Explore</span>
                   </Link>
