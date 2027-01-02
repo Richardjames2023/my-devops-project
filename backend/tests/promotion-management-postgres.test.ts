@@ -9,7 +9,7 @@ if (new URL(databaseUrl).pathname !== "/shop_db_test") {
 process.env.DATABASE_URL = databaseUrl;
 
 const [
-  { createPromotion, getPromotion, listPromotions, retirePromotion, updatePromotion },
+  { createPromotion, getPromotion, listPromotions, listStorefrontPromotions, retirePromotion, updatePromotion },
   { createPromotionSchema, updatePromotionSchema },
   { calculatePromotionsForCheckout, reservePromotionRedemptions },
   { previewPromotion },
@@ -453,6 +453,45 @@ describe("PostgreSQL promotion management", () => {
       [promotion.id],
     );
     expect(repeatedAudit.rows).toHaveLength(1);
+  });
+
+  it("returns only eligible automatic percentage campaigns with capped product markdowns", async () => {
+    await pool.query("UPDATE promotions SET status = 'PAUSED' WHERE status = 'ACTIVE'");
+    const promotion = await create({
+      productIds: [productId],
+      discountValue: "20",
+      maxDiscountAmount: "100",
+      priority: 1000,
+    });
+
+    const feed = await listStorefrontPromotions();
+    const matching = feed.filter((entry) => entry.promotionId === promotion.id);
+
+    expect(matching).toHaveLength(1);
+    expect(matching[0]).toMatchObject({
+      promotionId: promotion.id,
+      discountType: "PERCENTAGE",
+      discountValue: 20,
+      maxDiscountAmount: "100.00",
+      product: {
+        id: productId,
+        name: "Promotion Test Product",
+        price: "1250.00",
+        promotionalPrice: "1150.00",
+        discountAmount: "100.00",
+        image: null,
+      },
+    });
+
+    const codePromotion = await create({
+      applicationMethod: "CODE",
+      code: `STOREFRONT-${randomUUID().slice(0, 8)}`,
+      productIds: [productId],
+      discountType: "PERCENTAGE",
+      discountValue: "10",
+      priority: 2000,
+    });
+    expect(feed.some((entry) => entry.promotionId === codePromotion.id)).toBe(false);
   });
 
   it("records old and new values when a campaign is updated", async () => {
