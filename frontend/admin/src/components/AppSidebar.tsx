@@ -136,6 +136,7 @@ const navigationGroups: { title: string; items: NavigationItem[] }[] = [
     title: "Pricing",
     items: [
       { title: "Promotions", url: "/promotions", permission: "promotions.manage", icon: BadgePercent },
+      { title: "Storefront banners", url: "/promotion-banners", permission: "promotions.manage", icon: ImageIcon },
       { title: "Bulk prices", url: "/pricing/bulk-prices", permission: "products.manage", icon: Percent },
     ],
   },
