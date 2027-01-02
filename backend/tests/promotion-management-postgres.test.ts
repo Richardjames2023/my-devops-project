@@ -464,6 +464,15 @@ describe("PostgreSQL promotion management", () => {
       priority: 1000,
     });
 
+    const codePromotion = await create({
+      applicationMethod: "CODE",
+      code: `STOREFRONT-${randomUUID().slice(0, 8)}`,
+      productIds: [productId],
+      discountType: "PERCENTAGE",
+      discountValue: "10",
+      priority: 2000,
+    });
+
     const feed = await listStorefrontPromotions();
     const matching = feed.filter((entry) => entry.promotionId === promotion.id);
 
@@ -481,15 +490,6 @@ describe("PostgreSQL promotion management", () => {
         discountAmount: "100.00",
         image: null,
       },
-    });
-
-    const codePromotion = await create({
-      applicationMethod: "CODE",
-      code: `STOREFRONT-${randomUUID().slice(0, 8)}`,
-      productIds: [productId],
-      discountType: "PERCENTAGE",
-      discountValue: "10",
-      priority: 2000,
     });
     expect(feed.some((entry) => entry.promotionId === codePromotion.id)).toBe(false);
   });
