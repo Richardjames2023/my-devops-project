@@ -7623,3 +7623,97 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 .ccb-chat-selected-file > button:hover { color:#a83227; background:#fee9e6; }
 .ccb-chat-selected-file > button:focus-visible { outline:2px solid var(--shop-blue); outline-offset:2px; }
+
+
+/* Published top and bottom storefront banner placements. */
+.promotion-placement {
+  width: 100%;
+  margin: 18px 0 26px;
+}
+.promotion-placement__link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.promotion-placement__inner {
+  position: relative;
+  display: flex;
+  min-height: 230px;
+  overflow: hidden;
+  align-items: center;
+  border-radius: 18px;
+  isolation: isolate;
+  background: var(--shop-navy, #101326);
+}
+.promotion-placement__image {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center;
+}
+.promotion-placement__wash {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(10, 16, 34, .88) 0%, rgba(10, 16, 34, .58) 48%, rgba(10, 16, 34, .08) 100%);
+}
+.promotion-placement__content {
+  display: flex;
+  width: min(620px, 72%);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 34px 42px;
+  color: #fff;
+}
+.promotion-placement__badge {
+  border-radius: 999px;
+  background: var(--shop-orange, #f28b42);
+  padding: 5px 11px;
+  color: #171717;
+  font-size: 11px;
+  font-weight: 700;
+}
+.promotion-placement__eyebrow {
+  color: rgba(255,255,255,.78);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.promotion-placement__title {
+  margin: 0;
+  max-width: 560px;
+  font-size: clamp(24px, 3vw, 38px);
+  font-weight: 750;
+  line-height: 1.08;
+}
+.promotion-placement__description {
+  margin: 0;
+  max-width: 520px;
+  color: rgba(255,255,255,.86);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.promotion-placement__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  border-radius: 9px;
+  background: var(--shop-orange, #f28b42);
+  padding: 11px 16px;
+  color: #171717;
+  font-size: 13px;
+  font-weight: 700;
+}
+.promotion-placement__link:hover .promotion-placement__cta {
+  transform: translateY(-1px);
+}
+@media (max-width: 640px) {
+  .promotion-placement { margin: 12px 0 20px; }
+  .promotion-placement__inner { min-height: 190px; border-radius: 14px; }
+  .promotion-placement__wash { background: linear-gradient(90deg, rgba(10,16,34,.86), rgba(10,16,34,.35)); }
+  .promotion-placement__content { width: 88%; gap: 7px; padding: 24px 20px; }
+  .promotion-placement__title { font-size: clamp(23px, 7vw, 31px); }
+  .promotion-placement__description { font-size: 12px; }
+}
