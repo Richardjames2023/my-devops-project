@@ -16,6 +16,8 @@ const fields = {
   usageLimit: z.number().int().positive().nullable().optional(),
   perCustomerLimit: z.number().int().positive().nullable().optional(),
   priority: z.number().int().min(-1000).max(1000).default(0),
+  isFeatured: z.boolean().default(false),
+  storefrontPriority: z.number().int().min(-1000).max(1000).default(0),
   isStackable: z.boolean().default(false),
   startsAt: z.iso.datetime({ offset: true }),
   endsAt: z.iso.datetime({ offset: true }),
