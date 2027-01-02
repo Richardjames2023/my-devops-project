@@ -1,65 +1,75 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ImagePlus, Loader2, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { ImagePlus, Loader2, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useStaffSession } from "@/lib/staff-session";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Form, FormControl, FormField, FormItem, FormLabel, FormMessage,
+} from "@/components/ui/form";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle,
+} from "@/components/ui/sheet";
 
 type BannerPosition = "HERO" | "TOP" | "BOTTOM";
 type BannerStatus = "DRAFT" | "PUBLISHED" | "PAUSED";
 type PromotionBanner = {
-  id: string;
-  title: string;
-  position: BannerPosition;
-  startAt: string;
-  endAt: string;
-  targetUrl: string | null;
-  altText: string | null;
-  eyebrow: string | null;
-  headline: string | null;
-  description: string | null;
-  badgeText: string | null;
-  primaryCtaLabel: string | null;
-  primaryCtaUrl: string | null;
-  secondaryCtaLabel: string | null;
-  secondaryCtaUrl: string | null;
-  priority: number;
-  status: BannerStatus;
-  imageUrl: string;
-  mobileImageUrl: string | null;
-  createdAt: string;
+  id: string; title: string; position: BannerPosition; startAt: string; endAt: string;
+  targetUrl: string | null; altText: string | null; eyebrow: string | null;
+  headline: string | null; description: string | null; badgeText: string | null;
+  primaryCtaLabel: string | null; primaryCtaUrl: string | null;
+  secondaryCtaLabel: string | null; secondaryCtaUrl: string | null;
+  priority: number; status: BannerStatus; imageUrl: string;
+  mobileImageUrl: string | null; createdAt: string;
 };
 
-type BannerForm = {
-  title: string;
-  position: BannerPosition;
-  startAt: string;
-  endAt: string;
-  targetUrl: string;
-  altText: string;
-  eyebrow: string;
-  headline: string;
-  description: string;
-  badgeText: string;
-  primaryCtaLabel: string;
-  primaryCtaUrl: string;
-  secondaryCtaLabel: string;
-  secondaryCtaUrl: string;
-  priority: string;
-  status: BannerStatus;
-};
+const bannerSchema = z.object({
+  title: z.string().trim().min(2, "Enter a banner title with at least 2 characters.").max(120),
+  position: z.enum(["HERO", "TOP", "BOTTOM"]),
+  startAt: z.string().min(1, "Choose a start date and time."),
+  endAt: z.string().min(1, "Choose an end date and time."),
+  targetUrl: z.string().trim(),
+  altText: z.string().trim().max(255),
+  eyebrow: z.string().trim().max(80),
+  headline: z.string().trim().max(160),
+  description: z.string().trim().max(500),
+  badgeText: z.string().trim().max(40),
+  primaryCtaLabel: z.string().trim().max(60),
+  primaryCtaUrl: z.string().trim(),
+  secondaryCtaLabel: z.string().trim().max(60),
+  secondaryCtaUrl: z.string().trim(),
+  priority: z.string().refine(value => /^-?\\d+$/.test(value) && Number(value) >= -1000 && Number(value) <= 1000, "Priority must be between -1000 and 1000."),
+  status: z.enum(["DRAFT", "PUBLISHED", "PAUSED"]),
+}).superRefine((value, context) => {
+  if (value.startAt && value.endAt && new Date(value.endAt) <= new Date(value.startAt)) {
+    context.addIssue({ code: "custom", path: ["endAt"], message: "The end date and time must be after the start date and time." });
+  }
+  if (Boolean(value.primaryCtaLabel) !== Boolean(value.primaryCtaUrl)) {
+    context.addIssue({ code: "custom", path: ["primaryCtaUrl"], message: "Provide both the primary CTA label and URL, or leave both empty." });
+  }
+  if (Boolean(value.secondaryCtaLabel) !== Boolean(value.secondaryCtaUrl)) {
+    context.addIssue({ code: "custom", path: ["secondaryCtaUrl"], message: "Provide both the secondary CTA label and URL, or leave both empty." });
+  }
+});
+type BannerFormValues = z.infer<typeof bannerSchema>;
 
 const positions: BannerPosition[] = ["HERO", "TOP", "BOTTOM"];
 const statuses: BannerStatus[] = ["DRAFT", "PUBLISHED", "PAUSED"];
-const inputClass = "h-10 w-full min-w-0 rounded-lg border border-border/70 bg-muted/55 px-3 text-sm text-foreground placeholder:text-muted-foreground/80 outline-none transition focus:border-[#0D62F1] focus:bg-muted/70 focus:ring-2 focus:ring-[#0D62F1]/20";
-
 function localDate(daysFromNow = 0) {
   const date = new Date();
   date.setDate(date.getDate() + daysFromNow);
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   return date.toISOString().slice(0, 16);
 }
-
-function emptyForm(): BannerForm {
+function emptyForm(): BannerFormValues {
   return {
     title: "", position: "HERO", startAt: localDate(), endAt: localDate(7),
     targetUrl: "", altText: "", eyebrow: "", headline: "", description: "",
@@ -67,8 +77,7 @@ function emptyForm(): BannerForm {
     secondaryCtaLabel: "", secondaryCtaUrl: "", priority: "0", status: "DRAFT",
   };
 }
-
-function toForm(banner: PromotionBanner): BannerForm {
+function toForm(banner: PromotionBanner): BannerFormValues {
   const local = (value: string) => {
     const date = new Date(value);
     return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -82,11 +91,6 @@ function toForm(banner: PromotionBanner): BannerForm {
     priority: String(banner.priority), status: banner.status,
   };
 }
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block min-w-0 space-y-1.5"><span className="block text-xs font-medium">{label}</span>{children}</label>;
-}
-
 function dateTime(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
@@ -103,9 +107,12 @@ export default function PromotionBannersPage() {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<PromotionBanner | null>(null);
-  const [form, setForm] = useState<BannerForm>(emptyForm);
   const [desktopImage, setDesktopImage] = useState<File | null>(null);
   const [mobileImage, setMobileImage] = useState<File | null>(null);
+  const form = useForm<BannerFormValues>({
+    resolver: zodResolver(bannerSchema), defaultValues: emptyForm(),
+    mode: "onSubmit", reValidateMode: "onChange",
+  });
 
   const api = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     const response = await request(path, init);
@@ -115,21 +122,17 @@ export default function PromotionBannersPage() {
   }, [request]);
 
   const load = useCallback(async () => {
-    setBusy(true);
-    setError("");
+    setBusy(true); setError("");
     try {
       const result = await api<{ banners: PromotionBanner[] }>("/api/v1/promotions/banners?page=1&limit=100");
       setBanners(result.banners);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load banners.");
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }, [api]);
-
   useEffect(() => { void load(); }, [load]);
 
-  const filtered = useMemo(() => banners.filter((banner) => {
+  const filtered = useMemo(() => banners.filter(banner => {
     const term = search.trim().toLowerCase();
     return (positionFilter === "ALL" || banner.position === positionFilter) &&
       (statusFilter === "ALL" || banner.status === statusFilter) &&
@@ -137,60 +140,39 @@ export default function PromotionBannersPage() {
   }), [banners, positionFilter, statusFilter, search]);
 
   function create() {
-    setEditing(null);
-    setForm(emptyForm());
-    setDesktopImage(null);
-    setMobileImage(null);
-    setError("");
-    setNotice("");
-    setOpen(true);
+    setEditing(null); form.reset(emptyForm()); setDesktopImage(null); setMobileImage(null);
+    setError(""); setNotice(""); setOpen(true);
   }
-
   async function edit(item: PromotionBanner) {
-    setBusy(true);
-    setError("");
+    setBusy(true); setError("");
     try {
       const result = await api<{ banner: PromotionBanner }>(`/api/v1/promotions/banners/${item.id}`);
-      setEditing(result.banner);
-      setForm(toForm(result.banner));
-      setDesktopImage(null);
-      setMobileImage(null);
-      setOpen(true);
+      setEditing(result.banner); form.reset(toForm(result.banner));
+      setDesktopImage(null); setMobileImage(null); setOpen(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load this banner.");
-    } finally {
-      setBusy(false);
+    } finally { setBusy(false); }
+  }
+
+  async function save(values: BannerFormValues) {
+    setError(""); setNotice("");
+    if (!editing && !desktopImage) {
+      setError("Choose a desktop banner image.");
+      return;
     }
-  }
-
-  function update<K extends keyof BannerForm>(key: K, value: BannerForm[K]) {
-    setForm(current => ({ ...current, [key]: value }));
-  }
-
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setNotice("");
-    if (form.title.trim().length < 2) { setError("Enter a banner title with at least 2 characters."); return; }
-    if (!form.startAt || !form.endAt || new Date(form.endAt) <= new Date(form.startAt)) { setError("The end date and time must be after the start date and time."); return; }
-    if (!editing && !desktopImage) { setError("Choose a desktop banner image."); return; }
-    if (Boolean(form.primaryCtaLabel.trim()) !== Boolean(form.primaryCtaUrl.trim())) { setError("Provide both the primary CTA label and URL, or leave both empty."); return; }
-    if (Boolean(form.secondaryCtaLabel.trim()) !== Boolean(form.secondaryCtaUrl.trim())) { setError("Provide both the secondary CTA label and URL, or leave both empty."); return; }
-
     const body = new FormData();
     const fields: Record<string, string> = {
-      title: form.title.trim(), position: form.position,
-      startAt: new Date(form.startAt).toISOString(), endAt: new Date(form.endAt).toISOString(),
-      targetUrl: form.targetUrl.trim(), altText: form.altText.trim(),
-      eyebrow: form.eyebrow.trim(), headline: form.headline.trim(), description: form.description.trim(),
-      badgeText: form.badgeText.trim(), primaryCtaLabel: form.primaryCtaLabel.trim(),
-      primaryCtaUrl: form.primaryCtaUrl.trim(), secondaryCtaLabel: form.secondaryCtaLabel.trim(),
-      secondaryCtaUrl: form.secondaryCtaUrl.trim(), priority: form.priority || "0", status: form.status,
+      title: values.title.trim(), position: values.position,
+      startAt: new Date(values.startAt).toISOString(), endAt: new Date(values.endAt).toISOString(),
+      targetUrl: values.targetUrl.trim(), altText: values.altText.trim(),
+      eyebrow: values.eyebrow.trim(), headline: values.headline.trim(), description: values.description.trim(),
+      badgeText: values.badgeText.trim(), primaryCtaLabel: values.primaryCtaLabel.trim(),
+      primaryCtaUrl: values.primaryCtaUrl.trim(), secondaryCtaLabel: values.secondaryCtaLabel.trim(),
+      secondaryCtaUrl: values.secondaryCtaUrl.trim(), priority: values.priority || "0", status: values.status,
     };
     Object.entries(fields).forEach(([key, value]) => body.append(key, value));
     if (desktopImage) body.append("image", desktopImage);
     if (mobileImage) body.append("mobileImage", mobileImage);
-
     setSaving(true);
     try {
       if (editing) {
@@ -200,27 +182,25 @@ export default function PromotionBannersPage() {
         await api("/api/v1/promotions/banners", { method: "POST", body });
         setNotice("Banner created successfully.");
       }
-      setOpen(false);
-      await load();
+      setOpen(false); await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save this banner.");
-    } finally {
-      setSaving(false);
-    }
+    } finally { setSaving(false); }
   }
 
   async function remove(item: PromotionBanner) {
     if (!window.confirm(`Delete “${item.title}”? Its uploaded images will be queued for cleanup.`)) return;
-    setError("");
-    setNotice("");
+    setError(""); setNotice("");
     try {
       await api(`/api/v1/promotions/banners/${item.id}`, { method: "DELETE" });
-      setNotice(`“${item.title}” was deleted.`);
-      await load();
+      setNotice(`“${item.title}” was deleted.`); await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not delete this banner.");
     }
   }
+
+  const fieldClass = "grid gap-2";
+  const selectOptions = (values: string[]) => values.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>);
 
   return <main className="w-full space-y-6 pb-10">
     <header className="flex flex-wrap items-end justify-between gap-4 pt-4">
@@ -230,12 +210,12 @@ export default function PromotionBannersPage() {
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Manage hero, top and bottom banner placements, images and publishing schedules.</p>
       </div>
       <div className="flex items-center gap-2">
-        <button onClick={() => void load()} disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-lg bg-card px-3 text-xs font-medium hover:bg-accent disabled:opacity-50"><RefreshCw size={14} className={busy ? "animate-spin" : ""}/>Refresh</button>
-        <button onClick={create} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0D62F1] px-4 text-xs font-semibold text-white hover:bg-[#0b55d2]"><Plus size={15}/>New banner</button>
+        <Button type="button" variant="outline" onClick={() => void load()} disabled={busy}><RefreshCw size={14} className={busy ? "animate-spin" : ""}/>Refresh</Button>
+        <Button type="button" onClick={create}><Plus size={15}/>New banner</Button>
       </div>
     </header>
 
-    {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-xs text-destructive"><span>{error}</span><button onClick={() => setError("")} aria-label="Dismiss error"><X size={14}/></button></div>}
+    {error && <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-xs text-destructive">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-xs text-emerald-600">{notice}</div>}
 
     <section className="grid gap-3 sm:grid-cols-3">
@@ -248,55 +228,84 @@ export default function PromotionBannersPage() {
         <span className="text-[10px] text-muted-foreground">{filtered.length} results</span>
       </div>
       <div className="flex flex-wrap gap-2 border-y border-border/70 p-4">
-        <label className="relative min-w-[180px] flex-1"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search banners..." className={inputClass + " pl-9"}/></label>
-        <select value={positionFilter} onChange={event => setPositionFilter(event.target.value)} className={inputClass + " w-auto min-w-32"}><option value="ALL">All placements</option>{positions.map(value => <option key={value} value={value}>{value}</option>)}</select>
-        <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className={inputClass + " w-auto min-w-32"}><option value="ALL">All statuses</option>{statuses.map(value => <option key={value} value={value}>{value}</option>)}</select>
+        <div className="relative min-w-[180px] flex-1"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search banners..." className="pl-9"/></div>
+        <Select value={positionFilter} onValueChange={setPositionFilter}>
+          <SelectTrigger className="w-full sm:w-40"><SelectValue placeholder="All placements"/></SelectTrigger>
+          <SelectContent><SelectItem value="ALL">All placements</SelectItem>{selectOptions(positions)}</SelectContent>
+        </Select>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-full sm:w-40"><SelectValue placeholder="All statuses"/></SelectTrigger>
+          <SelectContent><SelectItem value="ALL">All statuses</SelectItem>{selectOptions(statuses)}</SelectContent>
+        </Select>
       </div>
       {busy && banners.length === 0 ? <div className="p-10 text-center text-xs text-muted-foreground"><Loader2 size={18} className="mx-auto mb-2 animate-spin"/>Loading banners...</div> : filtered.length === 0 ? <div className="p-10 text-center text-xs text-muted-foreground">No banners match these filters.</div> : <div className="divide-y divide-border/70">
         {filtered.map(item => <article key={item.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
           <img src={item.imageUrl} alt={item.altText || item.title} className="h-24 w-full rounded-lg object-cover sm:w-40"/>
           <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold">{item.title}</h3><span className="rounded-full bg-muted px-2 py-1 text-[10px]">{item.position}</span><span className="rounded-full bg-muted px-2 py-1 text-[10px]">{item.status}</span></div><p className="mt-1 truncate text-xs text-muted-foreground">{item.headline || item.description || "No headline or description"}</p><p className="mt-2 text-[10px] text-muted-foreground">Priority {item.priority} · {dateTime(item.startAt)} – {dateTime(item.endAt)}</p></div>
-          <div className="flex shrink-0 gap-2"><button onClick={() => void edit(item)} className="h-9 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted">Edit</button><button onClick={() => void remove(item)} aria-label={`Delete ${item.title}`} className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-destructive hover:bg-destructive/5"><Trash2 size={14}/></button></div>
+          <div className="flex shrink-0 gap-2"><Button type="button" variant="outline" size="sm" onClick={() => void edit(item)}>Edit</Button><Button type="button" variant="outline" size="icon" onClick={() => void remove(item)} aria-label={`Delete ${item.title}`} className="text-destructive"><Trash2 size={14}/></Button></div>
         </article>)}
       </div>}
     </section>
 
-    {open && <div className="fixed inset-0 z-50 flex justify-end bg-black/45">
-      <button aria-label="Close banner editor" onClick={() => setOpen(false)} className="absolute inset-0 cursor-default"/>
-      <form onSubmit={save} className="relative flex h-full w-full max-w-3xl flex-col bg-background shadow-2xl">
-        <div className="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6"><div><h2 className="text-base font-semibold">{editing ? "Edit banner" : "Create banner"}</h2><p className="mt-1 text-xs text-muted-foreground">Configure the content and placement without changing storefront layout.</p></div><button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded-lg p-2 hover:bg-muted"><X size={17}/></button></div>
-        <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
-          {error && <div role="alert" className="rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">{error}</div>}
-          <section className="space-y-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Placement and schedule</h3><div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Banner title"><input required minLength={2} maxLength={120} value={form.title} onChange={event => update("title", event.target.value)} className={inputClass} placeholder="Campaign banner name"/></Field>
-            <Field label="Placement"><select value={form.position} onChange={event => update("position", event.target.value as BannerPosition)} className={inputClass}>{positions.map(value => <option key={value} value={value}>{value}</option>)}</select></Field>
-            <Field label="Starts at"><input required type="datetime-local" value={form.startAt} onChange={event => update("startAt", event.target.value)} className={inputClass}/></Field>
-            <Field label="Ends at"><input required type="datetime-local" value={form.endAt} onChange={event => update("endAt", event.target.value)} className={inputClass}/></Field>
-            <Field label="Status"><select value={form.status} onChange={event => update("status", event.target.value as BannerStatus)} className={inputClass}>{statuses.map(value => <option key={value} value={value}>{value}</option>)}</select></Field>
-            <Field label="Priority"><input type="number" min={-1000} max={1000} value={form.priority} onChange={event => update("priority", event.target.value)} className={inputClass}/></Field>
-          </div></section>
-          <section className="space-y-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Banner images</h3><div className="grid gap-4 sm:grid-cols-2">
-            <Field label={editing ? "Replace desktop image (optional)" : "Desktop image (required)"}><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" required={!editing} onChange={event => setDesktopImage(event.target.files?.[0] ?? null)} className="block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-muted file:px-3 file:py-2 file:text-xs"/></Field>
-            <Field label="Mobile image (optional)"><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => setMobileImage(event.target.files?.[0] ?? null)} className="block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-muted file:px-3 file:py-2 file:text-xs"/></Field>
-            {editing && <div className="sm:col-span-2"><p className="mb-2 text-[11px] text-muted-foreground">Current desktop image</p><img src={editing.imageUrl} alt={editing.altText || editing.title} className="h-28 w-full rounded-lg object-cover sm:w-56"/>{editing.mobileImageUrl && <p className="mt-2 text-[11px] text-muted-foreground">A mobile image is currently configured.</p>}</div>}
-            <Field label="Image alt text"><input maxLength={255} value={form.altText} onChange={event => update("altText", event.target.value)} className={inputClass}/></Field>
-          </div></section>
-          <section className="space-y-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Content</h3><div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Eyebrow"><input maxLength={80} value={form.eyebrow} onChange={event => update("eyebrow", event.target.value)} className={inputClass}/></Field>
-            <Field label="Badge text"><input maxLength={40} value={form.badgeText} onChange={event => update("badgeText", event.target.value)} className={inputClass}/></Field>
-            <div className="sm:col-span-2"><Field label="Headline"><input maxLength={160} value={form.headline} onChange={event => update("headline", event.target.value)} className={inputClass}/></Field></div>
-            <div className="sm:col-span-2"><Field label="Description"><textarea maxLength={500} rows={3} value={form.description} onChange={event => update("description", event.target.value)} className={inputClass + " h-auto py-2"}/></Field></div>
-          </div></section>
-          <section className="space-y-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Links and calls to action</h3><div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2"><Field label="Banner target URL"><input value={form.targetUrl} onChange={event => update("targetUrl", event.target.value)} className={inputClass} placeholder="/category/... or https://..."/></Field></div>
-            <Field label="Primary CTA label"><input maxLength={60} value={form.primaryCtaLabel} onChange={event => update("primaryCtaLabel", event.target.value)} className={inputClass}/></Field>
-            <Field label="Primary CTA URL"><input value={form.primaryCtaUrl} onChange={event => update("primaryCtaUrl", event.target.value)} className={inputClass}/></Field>
-            <Field label="Secondary CTA label"><input maxLength={60} value={form.secondaryCtaLabel} onChange={event => update("secondaryCtaLabel", event.target.value)} className={inputClass}/></Field>
-            <Field label="Secondary CTA URL"><input value={form.secondaryCtaUrl} onChange={event => update("secondaryCtaUrl", event.target.value)} className={inputClass}/></Field>
-          </div></section>
-        </div>
-        <div className="flex items-center justify-between gap-3 border-t border-border/70 bg-card p-4 sm:px-6"><button type="button" onClick={() => setOpen(false)} className="h-10 rounded-lg px-4 text-xs font-medium hover:bg-muted">Cancel</button><button type="submit" disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0D62F1] px-5 text-xs font-semibold text-white hover:bg-[#0b55d2] disabled:opacity-60">{saving && <Loader2 size={14} className="animate-spin"/>}{editing ? "Save changes" : "Create banner"}</button></div>
-      </form>
-    </div>}
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetContent side="right" className="w-full overflow-hidden p-0 sm:max-w-3xl">
+        <SheetHeader className="border-b border-border/70 px-5 py-4 sm:px-6">
+          <SheetTitle>{editing ? "Edit banner" : "Create banner"}</SheetTitle>
+          <SheetDescription>Configure the content and placement without changing storefront layout.</SheetDescription>
+        </SheetHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(save)} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
+              <section className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Placement and schedule</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField control={form.control} name="title" render={({field}) => <FormItem className={fieldClass}><FormLabel>Banner title</FormLabel><FormControl><Input {...field} placeholder="Campaign banner name" maxLength={120}/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="position" render={({field}) => <FormItem className={fieldClass}><FormLabel>Placement</FormLabel><Select value={field.value} onValueChange={field.onChange}><FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl><SelectContent>{selectOptions(positions)}</SelectContent></Select><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="startAt" render={({field}) => <FormItem className={fieldClass}><FormLabel>Starts at</FormLabel><FormControl><Input type="datetime-local" {...field}/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="endAt" render={({field}) => <FormItem className={fieldClass}><FormLabel>Ends at</FormLabel><FormControl><Input type="datetime-local" {...field}/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="status" render={({field}) => <FormItem className={fieldClass}><FormLabel>Status</FormLabel><Select value={field.value} onValueChange={field.onChange}><FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl><SelectContent>{selectOptions(statuses)}</SelectContent></Select><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="priority" render={({field}) => <FormItem className={fieldClass}><FormLabel>Priority</FormLabel><FormControl><Input type="number" min={-1000} max={1000} {...field}/></FormControl><FormMessage/></FormItem>}/>
+                </div>
+              </section>
+
+              <section className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Banner images</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormItem><FormLabel>{editing ? "Replace desktop image (optional)" : "Desktop image (required)"}</FormLabel><FormControl><Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => setDesktopImage(event.target.files?.[0] ?? null)} className="h-auto py-2 text-xs"/></FormControl>{desktopImage && <p className="text-xs text-muted-foreground">{desktopImage.name}</p>}</FormItem>
+                  <FormItem><FormLabel>Mobile image (optional)</FormLabel><FormControl><Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => setMobileImage(event.target.files?.[0] ?? null)} className="h-auto py-2 text-xs"/></FormControl>{mobileImage && <p className="text-xs text-muted-foreground">{mobileImage.name}</p>}</FormItem>
+                  {editing && <div className="sm:col-span-2"><p className="mb-2 text-[11px] text-muted-foreground">Current desktop image</p><img src={editing.imageUrl} alt={editing.altText || editing.title} className="h-28 w-full rounded-lg object-cover sm:w-56"/>{editing.mobileImageUrl && <p className="mt-2 text-[11px] text-muted-foreground">A mobile image is currently configured.</p>}</div>}
+                  <FormField control={form.control} name="altText" render={({field}) => <FormItem className={fieldClass}><FormLabel>Image alt text</FormLabel><FormControl><Input {...field} maxLength={255}/></FormControl><FormMessage/></FormItem>}/>
+                </div>
+              </section>
+
+              <section className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Content</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField control={form.control} name="eyebrow" render={({field}) => <FormItem className={fieldClass}><FormLabel>Eyebrow</FormLabel><FormControl><Input {...field} maxLength={80}/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="badgeText" render={({field}) => <FormItem className={fieldClass}><FormLabel>Badge text</FormLabel><FormControl><Input {...field} maxLength={40}/></FormControl><FormMessage/></FormItem>}/>
+                  <div className="sm:col-span-2"><FormField control={form.control} name="headline" render={({field}) => <FormItem className={fieldClass}><FormLabel>Headline</FormLabel><FormControl><Input {...field} maxLength={160}/></FormControl><FormMessage/></FormItem>}/></div>
+                  <div className="sm:col-span-2"><FormField control={form.control} name="description" render={({field}) => <FormItem className={fieldClass}><FormLabel>Description</FormLabel><FormControl><Textarea {...field} maxLength={500} rows={3}/></FormControl><FormMessage/></FormItem>}/></div>
+                </div>
+              </section>
+
+              <section className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Links and calls to action</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2"><FormField control={form.control} name="targetUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Banner target URL</FormLabel><FormControl><Input {...field} placeholder="/category/... or https://..."/></FormControl><FormMessage/></FormItem>}/></div>
+                  <FormField control={form.control} name="primaryCtaLabel" render={({field}) => <FormItem className={fieldClass}><FormLabel>Primary CTA label</FormLabel><FormControl><Input {...field} maxLength={60}/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="primaryCtaUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Primary CTA URL</FormLabel><FormControl><Input {...field}/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="secondaryCtaLabel" render={({field}) => <FormItem className={fieldClass}><FormLabel>Secondary CTA label</FormLabel><FormControl><Input {...field} maxLength={60}/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="secondaryCtaUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Secondary CTA URL</FormLabel><FormControl><Input {...field}/></FormControl><FormMessage/></FormItem>}/>
+                </div>
+              </section>
+            </div>
+            <SheetFooter className="shrink-0 flex-row justify-end border-t border-border/70 bg-card px-5 py-4 sm:px-6">
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={saving}>{saving && <Loader2 size={14} className="animate-spin"/>}{editing ? "Save changes" : "Create banner"}</Button>
+            </SheetFooter>
+          </form>
+        </Form>
+      </SheetContent>
+    </Sheet>
   </main>;
 }
