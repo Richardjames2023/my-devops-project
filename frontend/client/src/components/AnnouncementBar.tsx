@@ -6,38 +6,31 @@ import { useEffect, useState } from "react";
 import { RotateCcw, ShieldCheck } from "lucide-react";
 import { apiRequest } from "@/lib/api/client";
 
-type StorefrontProduct = {
+type StorefrontPromotion = {
+  promotionId: string;
+  promotionName: string;
+  isFeatured: boolean;
+  storefrontPriority: number;
+  product: {
+    id: string;
+    name: string;
+    slug: string;
+    price: string;
+    promotionalPrice: string;
+    discountAmount: string;
+    image: { url: string; altText: string | null } | null;
+  };
+};
+
+type StorefrontPromotionsResponse = { promotions: StorefrontPromotion[] };
+
+type PromotionalProduct = {
   id: string;
   name: string;
   slug: string;
-  basePrice: string;
-  compareAtPrice: string | null;
-  images: Array<{
-    url: string;
-    isPrimary: boolean;
-    sortOrder?: number;
-  }>;
-  variants: Array<{
-    price: string;
-    compareAtPrice: string | null;
-  }>;
-};
-
-type ProductsResponse = { items: StorefrontProduct[] };
-
-type PromotionalProduct = StorefrontProduct & {
   image: string;
   discountPercent: number;
 };
-
-function getDiscountPercent(price: string | null, compareAtPrice: string | null) {
-  const currentPrice = Number(price);
-  const previousPrice = Number(compareAtPrice);
-  if (!Number.isFinite(currentPrice) || !Number.isFinite(previousPrice) || previousPrice <= currentPrice) {
-    return 0;
-  }
-  return Math.round(((previousPrice - currentPrice) / previousPrice) * 100);
-}
 
 const AnnouncementBar = () => {
   const [promotionalProducts, setPromotionalProducts] = useState<PromotionalProduct[]>([]);
@@ -47,28 +40,25 @@ const AnnouncementBar = () => {
 
     async function loadPromotionalProducts() {
       try {
-        const response = await apiRequest<ProductsResponse>(
-          "/products?page=1&limit=48&sort=newest",
-        );
+        const response = await apiRequest<StorefrontPromotionsResponse>("/promotions/storefront");
+        const products = (response.promotions ?? [])
+          .filter((promotion) => promotion.product.image?.url)
+          .map((promotion) => {
+            const price = Number(promotion.product.price);
+            const discount = Number(promotion.product.discountAmount);
+            const discountPercent = price > 0 && discount > 0
+              ? Math.round((discount / price) * 100)
+              : 0;
 
-        const products = (response.items ?? [])
-          .map((product) => {
-            const productDiscount = getDiscountPercent(product.basePrice, product.compareAtPrice);
-            const variantDiscount = (product.variants ?? []).reduce(
-              (best, variant) => Math.max(best, getDiscountPercent(variant.price, variant.compareAtPrice)),
-              0,
-            );
-            const discountPercent = Math.max(productDiscount, variantDiscount);
-            const image = [...(product.images ?? [])]
-              .filter((item) => Boolean(item.url))
-              .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) ||
-                (a.sortOrder ?? 0) - (b.sortOrder ?? 0))[0];
-
-            return image && discountPercent > 0
-              ? { ...product, image: image.url, discountPercent }
-              : null;
+            return {
+              id: promotion.product.id,
+              name: promotion.product.name,
+              slug: promotion.product.slug,
+              image: promotion.product.image!.url,
+              discountPercent,
+            };
           })
-          .filter((product): product is PromotionalProduct => product !== null);
+          .filter((product) => product.discountPercent > 0);
 
         if (active) setPromotionalProducts(products);
       } catch {
