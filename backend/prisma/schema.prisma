@@ -1401,6 +1401,8 @@ model Promotion {
   usageLimit              Int?
   perCustomerLimit        Int?
   priority                Int                        @default(0)
+  isFeatured              Boolean                    @default(false)
+  storefrontPriority      Int                        @default(0)
   isStackable             Boolean                    @default(false)
   startsAt                DateTime
   endsAt                  DateTime
