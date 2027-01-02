@@ -1,35 +1,76 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { RotateCcw, ShieldCheck } from "lucide-react";
+import { apiRequest } from "@/lib/api/client";
 
-const featuredCategories = [
-  {
-    name: "Home & Living",
-    detail: "Everyday essentials for your space",
-    image: "https://images.unsplash.com/photo-1593085260707-5377ba37f868?w=160&auto=format&fit=crop&q=80",
-    href: "/products?category=home-living",
-  },
-  {
-    name: "Garden & Outdoor",
-    detail: "Make more of your outdoor space",
-    image: "https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=160&auto=format&fit=crop&q=80",
-    href: "/products?category=garden-outdoor",
-  },
-  {
-    name: "Kitchen & Dining",
-    detail: "Useful finds for everyday meals",
-    image: "https://images.unsplash.com/photo-1603199506016-b9a594b593c0?w=160&auto=format&fit=crop&q=80",
-    href: "/products?category=kitchen-dining",
-  },
-  {
-    name: "Electrical & Lighting",
-    detail: "Bright ideas for home and work",
-    image: "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=160&auto=format&fit=crop&q=80",
-    href: "/products?category=electrical-lighting",
-  },
-];
+type StorefrontCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  sortOrder: number;
+};
+
+type StorefrontProduct = {
+  category: { id: string; name: string; slug: string };
+  images: Array<{
+    url: string;
+    isPrimary: boolean;
+    sortOrder?: number;
+  }>;
+};
+
+type CategoriesResponse = { categories: StorefrontCategory[] };
+type ProductsResponse = { items: StorefrontProduct[] };
+
+type FeaturedCategory = StorefrontCategory & { image: string };
 
 const AnnouncementBar = () => {
+  const [featuredCategories, setFeaturedCategories] = useState<FeaturedCategory[]>([]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadFeaturedCategories() {
+      try {
+        const [categoryResponse, productResponse] = await Promise.all([
+          apiRequest<CategoriesResponse>("/categories"),
+          apiRequest<ProductsResponse>("/products?page=1&limit=48&sort=newest"),
+        ]);
+
+        const imageByCategory = new Map<string, string>();
+        for (const product of productResponse.items ?? []) {
+          if (imageByCategory.has(product.category.id)) continue;
+          const image = [...(product.images ?? [])]
+            .filter((item) => Boolean(item.url))
+            .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) ||
+              (a.sortOrder ?? 0) - (b.sortOrder ?? 0))[0];
+          if (image) imageByCategory.set(product.category.id, image.url);
+        }
+
+        const categories = [...(categoryResponse.categories ?? [])]
+          .filter((category) => imageByCategory.has(category.id))
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+          .map((category) => ({
+            ...category,
+            image: imageByCategory.get(category.id)!,
+          }));
+
+        if (active) setFeaturedCategories(categories);
+      } catch {
+        if (active) setFeaturedCategories([]);
+      }
+    }
+
+    void loadFeaturedCategories();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <div className="bg-[var(--shop-navy)] text-white">
       <div className="header-inner mx-auto grid min-h-[48px] grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2 gap-y-1 py-2 sm:min-h-[64px] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-1 sm:gap-4 sm:py-1">
@@ -39,21 +80,30 @@ const AnnouncementBar = () => {
         </Link>
 
         <div aria-label="Explore ClickClickBuy categories" className="shopsphere-ad-window group relative col-span-2 row-start-2 block min-w-0 w-full overflow-hidden rounded-md border border-white/10 bg-gradient-to-r from-[#101326] via-[#18264a] to-[#713b35] shadow-inner sm:col-span-1 sm:row-auto">
-          <div className="shopsphere-ad-track flex w-max">
-            {[0, 1].map((copy) => (
-              <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
-                {featuredCategories.map((category) => (
-                  <Link href={category.href} key={category.name} tabIndex={copy === 1 ? -1 : 0} className="flex h-12 w-[220px] shrink-0 items-center gap-2.5 px-3 transition-colors hover:bg-white/10 sm:h-14 sm:w-[280px] sm:gap-3 sm:px-3.5">
-                    <Image src={category.image} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-md object-cover sm:h-10 sm:w-10" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-bold tracking-wide text-white sm:text-[13px]">{category.name}</span>
-                      <span className="mt-0.5 block truncate text-[10px] font-medium text-white/75">{category.detail}</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ))}
-          </div>
+          {featuredCategories.length > 0 ? (
+            <div className="shopsphere-ad-track flex w-max">
+              {[0, 1].map((copy) => (
+                <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
+                  {featuredCategories.map((category) => (
+                    <Link
+                      href={`/products?category=${encodeURIComponent(category.slug)}`}
+                      key={category.id}
+                      tabIndex={copy === 1 ? -1 : 0}
+                      className="flex h-12 w-[220px] shrink-0 items-center gap-2.5 px-3 transition-colors hover:bg-white/10 sm:h-14 sm:w-[280px] sm:gap-3 sm:px-3.5"
+                    >
+                      <Image src={category.image} alt="" width={40} height={40} unoptimized className="h-9 w-9 shrink-0 rounded-md object-cover sm:h-10 sm:w-10" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-bold tracking-wide text-white sm:text-[13px]">{category.name}</span>
+                        {category.description ? (
+                          <span className="mt-0.5 block truncate text-[10px] font-medium text-white/75">{category.description}</span>
+                        ) : null}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <Link href="/payment-information" className="col-start-2 row-start-1 flex shrink-0 items-center justify-self-end gap-1.5 whitespace-nowrap text-[10px] font-semibold transition-colors hover:text-[var(--shop-orange)] sm:col-auto sm:row-auto sm:gap-2 sm:text-xs">
