@@ -196,15 +196,13 @@ export default function HeroSlider() {
           key={activeSlide.eyebrow}
           aria-live="polite"
         >
-          <div className="hero-slider__eyebrow-row">
-            {activeSlide.badgeText ? (
-              <span className="hero-slider__badge">{activeSlide.badgeText}</span>
-            ) : null}
-            <span className="hero-slider__eyebrow">
-              <span className="hero-slider__eyebrow-mark" />
-              {activeSlide.eyebrow}
-            </span>
-          </div>
+          {activeSlide.badgeText ? (
+            <span className="hero-slider__badge">{activeSlide.badgeText}</span>
+          ) : null}
+          <span className="hero-slider__eyebrow">
+            <span className="hero-slider__eyebrow-mark" />
+            {activeSlide.eyebrow}
+          </span>
           <h1 className="hero-slider__title">{activeSlide.title}</h1>
           <p className="hero-slider__description">{activeSlide.description}</p>
           <div className="hero-slider__actions">
