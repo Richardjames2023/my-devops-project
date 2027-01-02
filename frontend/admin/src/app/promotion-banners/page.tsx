@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { ImagePlus, Loader2, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { CalendarDays, Clock, ImagePlus, Loader2, Plus, RefreshCw, Search, Trash2, X, Eye } from "lucide-react";
+import { format } from "date-fns";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useStaffSession } from "@/lib/staff-session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,6 +96,25 @@ function toForm(banner: PromotionBanner): BannerFormValues {
 }
 function dateTime(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+function DateTimePicker({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const parsed = value ? new Date(value) : new Date();
+  const validDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const timeValue = value ? value.slice(11, 16) : "09:00";
+  function commit(date: Date, time: string) {
+    const [hours, minutes] = time.split(":").map(Number);
+    date.setHours(hours || 0, minutes || 0, 0, 0);
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    onChange(local.toISOString().slice(0, 16));
+  }
+  return <div className="space-y-1.5"><span className="block text-xs font-medium">{label}</span><div className="flex min-w-0 gap-2">
+    <Popover><PopoverTrigger asChild><button type="button" className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-muted/45 px-3 text-left text-xs hover:bg-muted focus:outline-none focus:ring-2 focus:ring-[#0D62F1]/20"><CalendarDays size={13} className="shrink-0 text-muted-foreground"/><span className="truncate">{format(validDate, "dd MMM yyyy")}</span></button></PopoverTrigger><PopoverContent align="start" className="w-auto rounded-xl border-0 p-2 shadow-xl"><Calendar mode="single" selected={validDate} onSelect={date => date && commit(date, timeValue)} initialFocus/></PopoverContent></Popover>
+    <label className="flex h-9 w-24 shrink-0 items-center gap-2 rounded-lg bg-muted/45 px-2.5 focus-within:ring-2 focus-within:ring-[#0D62F1]/20"><Clock size={13} className="shrink-0 text-muted-foreground"/><input aria-label={label + " time"} type="time" value={timeValue} onChange={event => commit(new Date(validDate), event.target.value)} className="min-w-0 w-full bg-transparent text-xs outline-none"/></label>
+  </div></div>;
+}
+function ImagePreview({ src, alt }: { src: string; alt: string }) {
+  return <Popover><PopoverTrigger asChild><button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-muted/55 px-2.5 text-[11px] font-medium text-muted-foreground hover:bg-muted"><Eye size={13}/>Preview</button></PopoverTrigger><PopoverContent align="start" className="w-72 rounded-xl border-0 p-2 shadow-xl"><img src={src} alt={alt} className="max-h-48 w-full rounded-lg object-contain"/><p className="mt-2 truncate text-[11px] text-muted-foreground">{alt}</p></PopoverContent></Popover>;
 }
 
 export default function PromotionBannersPage() {
@@ -199,7 +221,7 @@ export default function PromotionBannersPage() {
     }
   }
 
-  const fieldClass = "grid gap-2";
+  const fieldClass = "grid gap-1.5";
   const selectOptions = (values: string[]) => values.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>);
 
   return <main className="w-full space-y-6 pb-10">
@@ -248,21 +270,21 @@ export default function PromotionBannersPage() {
     </section>
 
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="right" className="w-full overflow-hidden p-0 sm:max-w-3xl">
+      <SheetContent side="right" className="right-3 top-3 bottom-3 h-auto w-[min(calc(100vw-1.5rem),48rem)] max-w-none gap-0 overflow-hidden rounded-xl border-0 bg-card p-0 shadow-2xl sm:right-4 sm:top-4 sm:bottom-4 sm:w-[min(calc(100vw-2rem),48rem)]">
         <SheetHeader className="border-b border-border/70 px-5 py-4 sm:px-6">
           <SheetTitle>{editing ? "Edit banner" : "Create banner"}</SheetTitle>
           <SheetDescription>Configure the content and placement without changing storefront layout.</SheetDescription>
         </SheetHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(save)} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
+          <form onSubmit={form.handleSubmit(save)} className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-card">
+            <div className="mx-auto w-full max-w-[680px] flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
               <section className="space-y-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Placement and schedule</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField control={form.control} name="title" render={({field}) => <FormItem className={fieldClass}><FormLabel>Banner title</FormLabel><FormControl><Input {...field} placeholder="Campaign banner name" maxLength={120}/></FormControl><FormMessage/></FormItem>}/>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField control={form.control} name="title" render={({field}) => <FormItem className={fieldClass}><FormLabel>Banner title</FormLabel><FormControl><Input {...field} placeholder="Campaign banner name" maxLength={120} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
                   <FormField control={form.control} name="position" render={({field}) => <FormItem className={fieldClass}><FormLabel>Placement</FormLabel><Select value={field.value} onValueChange={field.onChange}><FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl><SelectContent>{selectOptions(positions)}</SelectContent></Select><FormMessage/></FormItem>}/>
-                  <FormField control={form.control} name="startAt" render={({field}) => <FormItem className={fieldClass}><FormLabel>Starts at</FormLabel><FormControl><Input type="datetime-local" {...field}/></FormControl><FormMessage/></FormItem>}/>
-                  <FormField control={form.control} name="endAt" render={({field}) => <FormItem className={fieldClass}><FormLabel>Ends at</FormLabel><FormControl><Input type="datetime-local" {...field}/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="startAt" render={({field}) => <FormItem className={fieldClass}><FormControl><DateTimePicker label="Starts at" value={field.value} onChange={field.onChange}/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="endAt" render={({field}) => <FormItem className={fieldClass}><FormControl><DateTimePicker label="Ends at" value={field.value} onChange={field.onChange}/></FormControl><FormMessage/></FormItem>}/>
                   <FormField control={form.control} name="status" render={({field}) => <FormItem className={fieldClass}><FormLabel>Status</FormLabel><Select value={field.value} onValueChange={field.onChange}><FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl><SelectContent>{selectOptions(statuses)}</SelectContent></Select><FormMessage/></FormItem>}/>
                   <FormField control={form.control} name="priority" render={({field}) => <FormItem className={fieldClass}><FormLabel>Priority</FormLabel><FormControl><Input type="number" min={-1000} max={1000} {...field}/></FormControl><FormMessage/></FormItem>}/>
                 </div>
@@ -270,32 +292,31 @@ export default function PromotionBannersPage() {
 
               <section className="space-y-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Banner images</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className={fieldClass}><label className="text-sm font-medium">{editing ? "Replace desktop image (optional)" : "Desktop image (required)"}</label><Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => setDesktopImage(event.target.files?.[0] ?? null)} className="h-auto py-2 text-xs"/>{desktopImage && <p className="text-xs text-muted-foreground">{desktopImage.name}</p>}</div>
-                  <div className={fieldClass}><label className="text-sm font-medium">Mobile image (optional)</label><Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => setMobileImage(event.target.files?.[0] ?? null)} className="h-auto py-2 text-xs"/>{mobileImage && <p className="text-xs text-muted-foreground">{mobileImage.name}</p>}</div>
-                  {editing && <div className="sm:col-span-2"><p className="mb-2 text-[11px] text-muted-foreground">Current desktop image</p><img src={editing.imageUrl} alt={editing.altText || editing.title} className="h-28 w-full rounded-lg object-cover sm:w-56"/>{editing.mobileImageUrl && <p className="mt-2 text-[11px] text-muted-foreground">A mobile image is currently configured.</p>}</div>}
-                  <FormField control={form.control} name="altText" render={({field}) => <FormItem className={fieldClass}><FormLabel>Image alt text</FormLabel><FormControl><Input {...field} maxLength={255}/></FormControl><FormMessage/></FormItem>}/>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className={fieldClass}><label className="text-xs font-medium">{editing ? "Replace desktop image (optional)" : "Desktop image (required)"}</label><div className="flex min-w-0 items-center gap-2"><Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => setDesktopImage(event.target.files?.[0] ?? null)} className="h-9 min-w-0 flex-1 rounded-lg border-0 bg-muted/50 px-2 text-[11px] shadow-none file:mr-2 file:border-0 file:bg-transparent file:text-[11px]"/>{desktopImage && <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Remove selected desktop image" onClick={() => setDesktopImage(null)}><X size={14}/></Button>}</div>{desktopImage && <div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">{desktopImage.name}</span><ImagePreview src={URL.createObjectURL(desktopImage)} alt={desktopImage.name}/></div>}{!desktopImage && editing && <ImagePreview src={editing.imageUrl} alt={editing.altText || editing.title}/>}</div>
+                  <div className={fieldClass}><label className="text-xs font-medium">Mobile image (optional)</label><div className="flex min-w-0 items-center gap-2"><Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => setMobileImage(event.target.files?.[0] ?? null)} className="h-9 min-w-0 flex-1 rounded-lg border-0 bg-muted/50 px-2 text-[11px] shadow-none file:mr-2 file:border-0 file:bg-transparent file:text-[11px]"/>{mobileImage && <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Remove selected mobile image" onClick={() => setMobileImage(null)}><X size={14}/></Button>}</div>{mobileImage && <div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">{mobileImage.name}</span><ImagePreview src={URL.createObjectURL(mobileImage)} alt={mobileImage.name}/></div>}{!mobileImage && editing?.mobileImageUrl && <ImagePreview src={editing.mobileImageUrl} alt="Current mobile banner image"/>}</div>
+                  <FormField control={form.control} name="altText" render={({field}) => <FormItem className={fieldClass}><FormLabel>Image alt text</FormLabel><FormControl><Input {...field} maxLength={255} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
                 </div>
               </section>
 
               <section className="space-y-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Content</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField control={form.control} name="eyebrow" render={({field}) => <FormItem className={fieldClass}><FormLabel>Eyebrow</FormLabel><FormControl><Input {...field} maxLength={80}/></FormControl><FormMessage/></FormItem>}/>
-                  <FormField control={form.control} name="badgeText" render={({field}) => <FormItem className={fieldClass}><FormLabel>Badge text</FormLabel><FormControl><Input {...field} maxLength={40}/></FormControl><FormMessage/></FormItem>}/>
-                  <div className="sm:col-span-2"><FormField control={form.control} name="headline" render={({field}) => <FormItem className={fieldClass}><FormLabel>Headline</FormLabel><FormControl><Input {...field} maxLength={160}/></FormControl><FormMessage/></FormItem>}/></div>
-                  <div className="sm:col-span-2"><FormField control={form.control} name="description" render={({field}) => <FormItem className={fieldClass}><FormLabel>Description</FormLabel><FormControl><Textarea {...field} maxLength={500} rows={3}/></FormControl><FormMessage/></FormItem>}/></div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField control={form.control} name="eyebrow" render={({field}) => <FormItem className={fieldClass}><FormLabel>Eyebrow</FormLabel><FormControl><Input {...field} maxLength={80} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="badgeText" render={({field}) => <FormItem className={fieldClass}><FormLabel>Badge text</FormLabel><FormControl><Input {...field} maxLength={40} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
+                  <div className="sm:col-span-2"><FormField control={form.control} name="headline" render={({field}) => <FormItem className={fieldClass}><FormLabel>Headline</FormLabel><FormControl><Input {...field} maxLength={160} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/></div>
+                  <div className="sm:col-span-2"><FormField control={form.control} name="description" render={({field}) => <FormItem className={fieldClass}><FormLabel>Description</FormLabel><FormControl><Textarea {...field} maxLength={500} rows={2} className="min-h-16 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/></div>
                 </div>
               </section>
 
               <section className="space-y-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Links and calls to action</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="sm:col-span-2"><FormField control={form.control} name="targetUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Banner target URL</FormLabel><FormControl><Input {...field} placeholder="/category/... or https://..."/></FormControl><FormMessage/></FormItem>}/></div>
-                  <FormField control={form.control} name="primaryCtaLabel" render={({field}) => <FormItem className={fieldClass}><FormLabel>Primary CTA label</FormLabel><FormControl><Input {...field} maxLength={60}/></FormControl><FormMessage/></FormItem>}/>
-                  <FormField control={form.control} name="primaryCtaUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Primary CTA URL</FormLabel><FormControl><Input {...field}/></FormControl><FormMessage/></FormItem>}/>
-                  <FormField control={form.control} name="secondaryCtaLabel" render={({field}) => <FormItem className={fieldClass}><FormLabel>Secondary CTA label</FormLabel><FormControl><Input {...field} maxLength={60}/></FormControl><FormMessage/></FormItem>}/>
-                  <FormField control={form.control} name="secondaryCtaUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Secondary CTA URL</FormLabel><FormControl><Input {...field}/></FormControl><FormMessage/></FormItem>}/>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="sm:col-span-2"><FormField control={form.control} name="targetUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Banner target URL</FormLabel><FormControl><Input {...field} placeholder="/category/... or https://..." className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/></div>
+                  <FormField control={form.control} name="primaryCtaLabel" render={({field}) => <FormItem className={fieldClass}><FormLabel>Primary CTA label</FormLabel><FormControl><Input {...field} maxLength={60} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="primaryCtaUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Primary CTA URL</FormLabel><FormControl><Input {...field} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="secondaryCtaLabel" render={({field}) => <FormItem className={fieldClass}><FormLabel>Secondary CTA label</FormLabel><FormControl><Input {...field} maxLength={60} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
+                  <FormField control={form.control} name="secondaryCtaUrl" render={({field}) => <FormItem className={fieldClass}><FormLabel>Secondary CTA URL</FormLabel><FormControl><Input {...field} className="h-9 rounded-lg border-0 bg-muted/50 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[#0D62F1]/20"/></FormControl><FormMessage/></FormItem>}/>
                 </div>
               </section>
             </div>
