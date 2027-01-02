@@ -350,21 +350,27 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 
 
-.hero-slider__badge {
+.hero-slider__eyebrow-row {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 11px;
+  margin-bottom: 16px;
+}
+
+.hero-slider__badge {
+  display: inline-flex;
   width: fit-content;
   align-items: center;
-  align-self: flex-start;
-  margin: 0 0 14px;
-  border: 0;
-  border-radius: 7px;
-  padding: 8px 13px;
+  border: 1px solid rgba(236, 112, 46, 0.22);
+  border-radius: 999px;
+  padding: 6px 12px;
   color: #fff;
   background: var(--shop-orange, #f07832);
-  box-shadow: 0 5px 14px rgba(177, 75, 25, 0.22);
-  font-size: 12px;
+  box-shadow: 0 3px 9px rgba(177, 75, 25, 0.16);
+  font-size: 11px;
   font-weight: 850;
-  letter-spacing: 0.055em;
+  letter-spacing: 0.045em;
   line-height: 1;
   text-transform: uppercase;
 }
@@ -557,10 +563,11 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   .hero-slider__wash {
     background: linear-gradient(
       180deg,
-      rgba(253, 240, 232, 0.99) 0%,
-      rgba(253, 240, 232, 0.95) 42%,
-      rgba(253, 240, 232, 0.7) 65%,
-      rgba(253, 240, 232, 0.12) 100%
+      rgba(253, 240, 232, 0.9) 0%,
+      rgba(253, 240, 232, 0.78) 24%,
+      rgba(253, 240, 232, 0.38) 48%,
+      rgba(253, 240, 232, 0.04) 72%,
+      rgba(253, 240, 232, 0) 100%
     );
   }
   .hero-slider__content {
@@ -570,7 +577,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
     transform: none;
     animation: hero-copy-enter-mobile 420ms ease both;
   }
-  .hero-slider__eyebrow { margin-bottom: 14px; font-size: 10px; }
+  .hero-slider__eyebrow-row { gap: 8px; margin-bottom: 13px; }\n  .hero-slider__badge { padding: 6px 10px; font-size: 10px; }\n  .hero-slider__eyebrow { margin-bottom: 0; font-size: 10px; }
   .hero-slider__title { max-width: 440px; font-size: clamp(32px, 8vw, 40px); line-height: 1.04; }
   .hero-slider__description { max-width: 390px; margin-top: 13px; font-size: 14px; line-height: 1.52; }
   .hero-slider__actions { margin-top: 19px; }
