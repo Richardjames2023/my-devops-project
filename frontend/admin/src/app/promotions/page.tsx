@@ -165,6 +165,7 @@ export default function PromotionsPage() {
   const [methodFilter, setMethodFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
+  const [formStep, setFormStep] = useState(1);
   const [editing, setEditing] = useState<Promotion | null>(null);
   const [form, setForm] = useState<PromotionForm>(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -213,7 +214,7 @@ export default function PromotionsPage() {
 
 
   function openCreate() {
-    setEditing(null); setForm(emptyForm()); setError(""); setNotice(""); setFormOpen(true);
+    setEditing(null); setForm(emptyForm()); setFormStep(1); setError(""); setNotice(""); setFormOpen(true);
   }
 
   async function openEdit(promotion: Promotion) {
@@ -222,6 +223,7 @@ export default function PromotionsPage() {
       const result = await staffApiRequest<{ promotion: Promotion }>(`/api/v1/promotions/${promotion.id}`);
       setEditing(result.promotion);
       setForm(toForm(result.promotion));
+      setFormStep(1);
       setFormOpen(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load this campaign.");
@@ -364,26 +366,79 @@ export default function PromotionsPage() {
     {formOpen&&<Sheet open={formOpen} onOpenChange={setFormOpen}><SheetContent side="right" className="w-full gap-0 overflow-hidden border-0 bg-background p-0 shadow-2xl sm:max-w-4xl">
       <form onSubmit={savePromotion} className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-transparent bg-background/95 p-5 backdrop-blur"><div><p className="text-[10px] font-semibold uppercase tracking-widest text-[#4D91FF]">Campaign setup</p><h2 id="promotion-form-title" className="mt-1 text-lg font-semibold">{editing?"Edit promotion":"Create promotion"}</h2><p className="mt-1 text-xs text-muted-foreground">Configure the offer, audience, schedule and checkout rules.</p></div></div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6"><div className="grid gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)]">
-          <div className="space-y-5">
-            <section className="space-y-3"><h3 className="text-xs font-semibold">Campaign details</h3><Field label="Campaign name"><input required minLength={2} maxLength={120} value={form.name} onChange={event=>setForm({...form,name:event.target.value})} className={inputClass} placeholder="e.g. Weekend savings"/></Field><Field label="Description"><textarea maxLength={1000} rows={2} value={form.description} onChange={event=>setForm({...form,description:event.target.value})} className="w-full rounded-lg border-0 bg-background px-3 py-2 text-sm outline-none focus:border-[#0D62F1]" placeholder="Describe what this campaign offers"/></Field>
-              <div className="grid gap-3 sm:grid-cols-2"><Field label="Application method"><StyledSelect value={form.applicationMethod} onChange={value=>setForm({...form,applicationMethod:value as PromotionMethod})} options={[{value:"AUTOMATIC",label:"Automatic"},{value:"CODE",label:"Promotion code"}]}/></Field>{form.applicationMethod==="CODE"&&<Field label="Promotion code"><input required minLength={3} maxLength={40} pattern="[A-Za-z0-9_-]+" value={form.code} onChange={event=>setForm({...form,code:event.target.value.toUpperCase()})} className={inputClass} placeholder="SAVE20"/></Field>}</div>
+        <div className="border-b border-border/60 px-5 py-4">
+          <div className="grid grid-cols-4 gap-2">
+            {[
+              { number: 1, label: "Offer" },
+              { number: 2, label: "Audience" },
+              { number: 3, label: "Schedule" },
+              { number: 4, label: "Review" },
+            ].map(item => (
+              <button key={item.number} type="button" onClick={() => setFormStep(item.number)} className={`min-w-0 border-t-2 pt-2 text-left transition-colors ${formStep >= item.number ? "border-[#0D62F1] text-foreground" : "border-muted text-muted-foreground"}`}>
+                <span className="block text-[10px] font-semibold">{String(item.number).padStart(2, "0")}</span>
+                <span className="mt-1 block truncate text-[11px] font-medium">{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+          {formStep === 1 && <div className="mx-auto max-w-2xl space-y-6">
+            <div><h3 className="text-sm font-semibold">Define the offer</h3><p className="mt-1 text-xs text-muted-foreground">Give the campaign a name and choose how customers receive the discount.</p></div>
+            <section className="space-y-4">
+              <Field label="Campaign name"><input required minLength={2} maxLength={120} value={form.name} onChange={event=>setForm({...form,name:event.target.value})} className={inputClass} placeholder="e.g. Weekend savings"/></Field>
+              <Field label="Description"><textarea maxLength={1000} rows={3} value={form.description} onChange={event=>setForm({...form,description:event.target.value})} className="w-full rounded-lg border-0 bg-muted/40 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#0D62F1]/20" placeholder="Describe what this campaign offers"/></Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Application method"><StyledSelect value={form.applicationMethod} onChange={value=>setForm({...form,applicationMethod:value as PromotionMethod})} options={[{value:"AUTOMATIC",label:"Automatic"},{value:"CODE",label:"Promotion code"}]}/></Field>
+                {form.applicationMethod==="CODE"&&<Field label="Promotion code"><input required minLength={3} maxLength={40} pattern="[A-Za-z0-9_-]+" value={form.code} onChange={event=>setForm({...form,code:event.target.value.toUpperCase()})} className={inputClass} placeholder="SAVE20"/></Field>}
+              </div>
             </section>
-            <section className="space-y-3 border-t border-transparent pt-5"><h3 className="text-xs font-semibold">Discount and eligibility</h3><div className="grid gap-3 sm:grid-cols-2"><Field label="Discount type"><StyledSelect value={form.discountType} onChange={value=>setForm({...form,discountType:value as PromotionDiscountType,discountValue:value==="FREE_DELIVERY"?"":form.discountValue,maxDiscountAmount:value==="FREE_DELIVERY"?"":form.maxDiscountAmount})} options={[{value:"PERCENTAGE",label:"Percentage discount"},{value:"FIXED_AMOUNT",label:"Fixed amount"},{value:"FREE_DELIVERY",label:"Free delivery"}]}/></Field>{form.discountType!=="FREE_DELIVERY"&&<Field label={form.discountType==="PERCENTAGE"?"Discount percentage":"Discount amount (NGN)"}><input required type="number" min="0.01" max={form.discountType==="PERCENTAGE"?"100":undefined} step="0.01" value={form.discountValue} onChange={event=>setForm({...form,discountValue:event.target.value})} className={inputClass}/></Field>}</div>
+            <section className="space-y-4 border-t border-border/60 pt-5">
+              <h3 className="text-xs font-semibold">Discount</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Discount type"><StyledSelect value={form.discountType} onChange={value=>setForm({...form,discountType:value as PromotionDiscountType,discountValue:value==="FREE_DELIVERY"?"":form.discountValue,maxDiscountAmount:value==="FREE_DELIVERY"?"":form.maxDiscountAmount})} options={[{value:"PERCENTAGE",label:"Percentage discount"},{value:"FIXED_AMOUNT",label:"Fixed amount"},{value:"FREE_DELIVERY",label:"Free delivery"}]}/></Field>
+                {form.discountType!=="FREE_DELIVERY"&&<Field label={form.discountType==="PERCENTAGE"?"Discount percentage":"Discount amount (NGN)"}><input required type="number" min="0.01" max={form.discountType==="PERCENTAGE"?"100":undefined} step="0.01" value={form.discountValue} onChange={event=>setForm({...form,discountValue:event.target.value})} className={inputClass}/></Field>}
+              </div>
               {form.discountType!=="FREE_DELIVERY"&&<Field label="Maximum discount (NGN)" hint="Optional cap for percentage and fixed discounts."><input type="number" min="0.01" step="0.01" value={form.maxDiscountAmount} onChange={event=>setForm({...form,maxDiscountAmount:event.target.value})} className={inputClass} placeholder="No cap"/></Field>}
-              <div className="grid gap-3 sm:grid-cols-2"><Field label="Minimum cart subtotal (NGN)"><input required type="number" min="0" step="0.01" value={form.minimumSubtotal} onChange={event=>setForm({...form,minimumSubtotal:event.target.value})} className={inputClass}/></Field><Field label="Minimum eligible quantity"><input type="number" min="1" step="1" value={form.minimumQuantity} onChange={event=>setForm({...form,minimumQuantity:event.target.value})} className={inputClass} placeholder="No minimum"/></Field></div>
             </section>
-            <section className="space-y-3 border-t border-transparent pt-5"><h3 className="text-xs font-semibold">Target audience</h3><p className="text-[10px] leading-4 text-muted-foreground">Leave both lists empty to apply this campaign to all products. If targets are selected, a product or its category can qualify.</p>
-              <Field label={`Categories (${form.categoryIds.length} selected)`}><div className="max-h-36 space-y-2 overflow-y-auto rounded-lg border-0 p-3">{categories.length?categories.map(category=><label key={category.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.categoryIds.includes(category.id)} onChange={()=>toggleTarget("categoryIds",category.id)} className="h-4 w-4 accent-[#0D62F1]"/><span>{category.name}</span></label>):<p className="text-xs text-muted-foreground">No active categories available.</p>}</div></Field>
-              <Field label={`Products (${form.productIds.length} selected)`}><div className="max-h-44 space-y-2 overflow-y-auto rounded-lg border-0 p-3">{products.length?products.map(product=><label key={product.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.productIds.includes(product.id)} onChange={()=>toggleTarget("productIds",product.id)} className="h-4 w-4 accent-[#0D62F1]"/><span className="min-w-0 flex-1 truncate">{product.name}</span><span className="text-[10px] text-muted-foreground">{money(product.basePrice)}</span></label>):<p className="text-xs text-muted-foreground">No active products available.</p>}</div></Field>
-            </section>
+          </div>}
+          {formStep === 2 && <div className="mx-auto max-w-2xl space-y-6">
+            <div><h3 className="text-sm font-semibold">Choose who qualifies</h3><p className="mt-1 text-xs text-muted-foreground">Select products or categories, then set any minimum purchase requirements.</p></div>
+            <p className="rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">Leave both target lists empty to apply this campaign to all eligible products. If targets are selected, a product or its category can qualify.</p>
+            <section className="space-y-2"><h3 className="text-xs font-semibold">Categories ({form.categoryIds.length} selected)</h3><div className="max-h-48 space-y-1 overflow-y-auto rounded-lg bg-muted/30 p-3">{categories.length?categories.map(category=><label key={category.id} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-xs hover:bg-muted"><input type="checkbox" checked={form.categoryIds.includes(category.id)} onChange={()=>toggleTarget("categoryIds",category.id)} className="h-4 w-4 accent-[#0D62F1]"/><span>{category.name}</span></label>):<p className="px-2 py-3 text-xs text-muted-foreground">No active categories available.</p>}</div></section>
+            <section className="space-y-2"><h3 className="text-xs font-semibold">Products ({form.productIds.length} selected)</h3><div className="max-h-56 space-y-1 overflow-y-auto rounded-lg bg-muted/30 p-3">{products.length?products.map(product=><label key={product.id} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-xs hover:bg-muted"><input type="checkbox" checked={form.productIds.includes(product.id)} onChange={()=>toggleTarget("productIds",product.id)} className="h-4 w-4 accent-[#0D62F1]"/><span className="min-w-0 flex-1 truncate">{product.name}</span><span className="text-[10px] text-muted-foreground">{money(product.basePrice)}</span></label>):<p className="px-2 py-3 text-xs text-muted-foreground">No active products available.</p>}</div></section>
+            <div className="grid gap-4 sm:grid-cols-2"><Field label="Minimum cart subtotal (NGN)"><input required type="number" min="0" step="0.01" value={form.minimumSubtotal} onChange={event=>setForm({...form,minimumSubtotal:event.target.value})} className={inputClass}/></Field><Field label="Minimum eligible quantity"><input type="number" min="1" step="1" value={form.minimumQuantity} onChange={event=>setForm({...form,minimumQuantity:event.target.value})} className={inputClass} placeholder="No minimum"/></Field></div>
+          </div>}
+          {formStep === 3 && <div className="mx-auto max-w-2xl space-y-6">
+            <div><h3 className="text-sm font-semibold">Set campaign timing and limits</h3><p className="mt-1 text-xs text-muted-foreground">Choose when the campaign is available and control its usage.</p></div>
+            <section className="space-y-4"><h3 className="text-xs font-semibold">Schedule and status</h3><div className="grid gap-4 sm:grid-cols-2"><DateTimePicker label="Starts at" value={form.startsAt} onChange={value=>setForm({...form,startsAt:value})}/><DateTimePicker label="Ends at" value={form.endsAt} onChange={value=>setForm({...form,endsAt:value})}/></div><Field label="Campaign status"><StyledSelect value={form.status} onChange={value=>setForm({...form,status:value as PromotionStatus})} options={STATUSES.filter(status=>status!=="ENDED").map(status=>({value:status,label:status.charAt(0)+status.slice(1).toLowerCase()}))}/></Field><p className="rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">A campaign is only eligible at checkout while its status is Active and the current time falls inside its schedule.</p></section>
+            <section className="space-y-4 border-t border-border/60 pt-5"><h3 className="text-xs font-semibold">Usage controls</h3><div className="grid gap-4 sm:grid-cols-2"><Field label="Global usage limit"><input type="number" min="1" step="1" value={form.usageLimit} onChange={event=>setForm({...form,usageLimit:event.target.value})} className={inputClass} placeholder="Unlimited"/></Field><Field label="Per-customer limit"><input type="number" min="1" step="1" value={form.perCustomerLimit} onChange={event=>setForm({...form,perCustomerLimit:event.target.value})} className={inputClass} placeholder="Unlimited"/></Field></div><Field label="Priority" hint="Higher priority campaigns are considered first at checkout."><input type="number" min="-1000" max="1000" step="1" value={form.priority} onChange={event=>setForm({...form,priority:event.target.value})} className={inputClass}/></Field><label className="flex cursor-pointer items-start gap-3 rounded-lg bg-muted/30 p-3"><input type="checkbox" checked={form.isStackable} onChange={event=>setForm({...form,isStackable:event.target.checked})} className="mt-0.5 h-4 w-4 accent-[#0D62F1]"/><span><span className="block text-xs font-medium">Allow stacking</span><span className="mt-1 block text-[11px] leading-4 text-muted-foreground">Checkout may continue to consider lower-priority campaigns after applying this one.</span></span></label></section>
+          </div>}
+          {formStep === 4 && <div className="mx-auto max-w-2xl space-y-5">
+            <div><h3 className="text-sm font-semibold">Review campaign</h3><p className="mt-1 text-xs text-muted-foreground">Check the details below before saving. You can go back to change any section.</p></div>
+            <div className="rounded-xl border border-border/60 p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Offer</p><h4 className="mt-2 text-base font-semibold">{form.name || "Untitled campaign"}</h4><p className="mt-1 text-xs text-muted-foreground">{form.description || "No description"}</p><div className="mt-4 flex flex-wrap gap-2"><span className="rounded-full bg-muted px-3 py-1.5 text-xs">{form.applicationMethod==="AUTOMATIC"?"Automatic":"Code: "+(form.code||"Not set")}</span><span className="rounded-full bg-[#0D62F1]/10 px-3 py-1.5 text-xs text-[#4D91FF]">{form.discountType==="FREE_DELIVERY"?"Free delivery":form.discountType==="PERCENTAGE"?form.discountValue+"% off":money(form.discountValue)+" off"}</span></div></div>
+            <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-muted/40 p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Audience</p><p className="mt-2 text-sm font-medium">{form.productIds.length+form.categoryIds.length===0?"All eligible products":`${form.productIds.length} products · ${form.categoryIds.length} categories`}</p><p className="mt-1 text-xs text-muted-foreground">Minimum spend: {money(form.minimumSubtotal)} · Quantity: {form.minimumQuantity||"No minimum"}</p></div><div className="rounded-xl bg-muted/40 p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Schedule</p><p className="mt-2 text-sm font-medium">{new Date(form.startsAt).toLocaleString("en-NG")}</p><p className="mt-1 text-xs text-muted-foreground">Until {new Date(form.endsAt).toLocaleString("en-NG")}</p><p className="mt-2 text-xs text-muted-foreground">Status: {form.status}</p></div></div>
+            <div className="rounded-xl bg-muted/40 p-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Checkout controls</p><p className="mt-2 text-xs">Global limit: {form.usageLimit||"Unlimited"} · Per customer: {form.perCustomerLimit||"Unlimited"} · Priority: {form.priority}</p><p className="mt-1 text-xs text-muted-foreground">Stacking: {form.isStackable?"Allowed":"Not allowed"}</p></div>
+          </div>}
+        </div>
+        <div className="shrink-0 border-t border-border/60 bg-background/95 p-4 sm:px-6">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={()=>setFormOpen(false)} className="h-10 rounded-lg px-4 text-xs font-medium hover:bg-muted">Cancel</button>
+            <div className="flex gap-2">
+              {formStep > 1 && <button type="button" onClick={()=>setFormStep(step=>step-1)} className="h-10 rounded-lg border border-border px-4 text-xs font-medium hover:bg-muted">Back</button>}
+              {formStep < 4 ? <button type="button" onClick={()=>{
+                if(formStep===1){
+                  if(form.name.trim().length<2){setError("Enter a campaign name with at least 2 characters.");return;}
+                  if(form.applicationMethod==="CODE"&&!/^[A-Z0-9_-]{3,40}$/.test(form.code.trim().toUpperCase())){setError("Enter a valid promotion code (3–40 letters, numbers, underscores or hyphens).");return;}
+                  if(form.discountType!=="FREE_DELIVERY"&&(!(Number(form.discountValue)>0)||(form.discountType==="PERCENTAGE"&&Number(form.discountValue)>100))){setError("Enter a valid discount value.");return;}
+                }
+                if(formStep===3){
+                  if(!form.startsAt||!form.endsAt||new Date(form.endsAt)<=new Date(form.startsAt)){setError("The campaign end date and time must be after the start date and time.");return;}
+                }
+                setError("");setFormStep(step=>step+1);
+              }} className="h-10 rounded-lg bg-[#0D62F1] px-5 text-xs font-semibold text-white hover:bg-[#0b55d2]">Continue</button> : <button type="submit" disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-5 text-xs font-semibold text-white hover:bg-[#0b55d2] disabled:opacity-60">{saving&&<Loader2 size={14} className="animate-spin" />}{editing?"Save changes":"Create campaign"}</button>}
+            </div>
           </div>
-          <div className="space-y-5">
-            <section className="space-y-3"><h3 className="text-xs font-semibold">Schedule and status</h3><DateTimePicker label="Starts at" value={form.startsAt} onChange={value=>setForm({...form,startsAt:value})}/><DateTimePicker label="Ends at" value={form.endsAt} onChange={value=>setForm({...form,endsAt:value})}/><Field label="Campaign status"><StyledSelect value={form.status} onChange={value=>setForm({...form,status:value as PromotionStatus})} options={STATUSES.filter(status=>status!=="ENDED").map(status=>({value:status,label:status.charAt(0)+status.slice(1).toLowerCase()}))}/></Field><p className="rounded-lg bg-muted/60 p-3 text-[10px] leading-4 text-muted-foreground">A campaign is only eligible at checkout while its status is Active and the current time falls inside its schedule.</p></section>
-            <section className="space-y-3 border-t border-transparent pt-5"><h3 className="text-xs font-semibold">Usage controls</h3><Field label="Global usage limit"><input type="number" min="1" step="1" value={form.usageLimit} onChange={event=>setForm({...form,usageLimit:event.target.value})} className={inputClass} placeholder="Unlimited"/></Field><Field label="Per-customer limit"><input type="number" min="1" step="1" value={form.perCustomerLimit} onChange={event=>setForm({...form,perCustomerLimit:event.target.value})} className={inputClass} placeholder="Unlimited"/></Field><Field label="Priority" hint="Higher priority campaigns are considered first at checkout."><input type="number" min="-1000" max="1000" step="1" value={form.priority} onChange={event=>setForm({...form,priority:event.target.value})} className={inputClass}/></Field><label className="flex items-start gap-3 rounded-lg border-0 p-3"><input type="checkbox" checked={form.isStackable} onChange={event=>setForm({...form,isStackable:event.target.checked})} className="mt-0.5 h-4 w-4 accent-[#0D62F1]"/><span><span className="block text-xs font-medium">Allow stacking</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">Checkout may continue to consider lower-priority campaigns after applying this one.</span></span></label></section>
-          </div>
-        </div></div>
-        <div className="shrink-0 flex flex-col-reverse gap-2 bg-background/95 p-5 sm:flex-row sm:justify-end"><button type="button" onClick={()=>setFormOpen(false)} className="h-10 rounded-lg px-4 text-xs font-medium hover:bg-muted">Cancel</button><button disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0D62F1] px-5 text-xs font-semibold text-white hover:bg-[#0b55d2] disabled:opacity-60">{saving&&<Loader2 size={14} className="animate-spin" />}{editing?"Save changes":"Create campaign"}</button></div>
+        </div>
       </form>
     </SheetContent></Sheet>}
   </main>;
